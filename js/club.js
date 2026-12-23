@@ -313,7 +313,7 @@ function renderClubHub(){
         <span style="font-size:30px">${lvl.icon}</span>
         <span class="pz-fila-txt"><div class="pz-titulo" style="margin:0;font-size:22px">${esc(d.name)}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="pz-chip" style="background:var(--card);margin:0">${lvl.label}</span>${fil?`<span class="pz-chip" style="background:var(--card);margin:0">${fil.emoji} ${fil.label}</span>`:''}</div></span>
-        <span style="text-align:right"><div class="pz-label">Temporada</div><div class="pz-num" style="font-size:24px">${d.temporada}</div></span>
+        <span style="text-align:right"><div class="pz-label" style="color:var(--ink2)">Temporada</div><div class="pz-num" style="font-size:24px">${d.temporada}</div></span>
       </div>
     </div>
     ${d._coachingHistory?`<div class="pz-diag" style="margin-bottom:10px">Legado previo: <b class="pz-num">${d._coachingHistory.years}</b> años entrenando · <b class="pz-num">${d._coachingHistory.coachReputation}/100</b> de reputación acumulada</div>`:''}
@@ -346,7 +346,7 @@ function renderClubHub(){
       ?`<button class="pz-btn" onclick="G.screen='clubSeasonEnd';render()">Ver balance de temporada →</button>`
       :`${!d.monthlyFocus?`<div class="pz-label" style="margin:14px 0 6px">¿En qué enfoca el club este mes?</div>
           ${[['resultados','🏆','Resultados','Entrenamiento intensivo — rendimiento +5% esta temporada'],['marketing','📣','Marketing','Campaña de visibilidad — +4 socios extra al cerrar temporada'],['formacion','🌱','Formación','Desarrollo de jóvenes — cantera crece un 20% más rápido'],['ahorro','💰','Gestión','Control de costes — ahorro de €200 en gastos de inscripción']].map(([id,emoji,label,desc])=>`<button class="pz-opcion" onclick="doClubMonthlyFocus('${id}')"><b>${emoji} ${label}</b><div class="pz-efectos">${desc}</div></button>`).join('')}`
-         :`<div class="pz-diag mas" style="margin-bottom:8px">Foco del mes: <b>${d.monthlyFocus}</b> · <button class="pz-consejo-ok" style="margin:0" onclick="clearClubMonthlyFocus()">Cambiar el foco</button></div>`}
+         :`<div class="pz-diag mas" style="margin-bottom:8px">Foco del mes: <b>${d.monthlyFocus}</b> · <button class="enlace-toque" onclick="clearClubMonthlyFocus()">Cambiar el foco</button></div>`}
        <button class="pz-btn ${allAssigned?'sec':''}" ${!d.monthlyFocus?'disabled':''} onclick="G.screen='clubCalendar';render()">📅 Asignar equipo a carreras</button>
        ${allAssigned?`<button class="pz-btn" onclick="doClubSimulateSeason()">🏁 Simular temporada →</button>`:''}`}
     <div class="pz-tarjeta" style="padding:2px 14px;margin-top:12px">
@@ -376,7 +376,7 @@ function renderClubPlantilla(){
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista: corredores en tarjeta con sus cifras;
   // potencial, rol y etiquetas como chips neutros (el color de cada rol ya no se usa). Sin hex.
   const chip=(t,st)=>`<span class="pz-chip" style="margin:0;${st||'background:var(--soft)'}">${t}</span>`;
-  const potSt={alto:'background:var(--tier-nacional);color:var(--card)',medio:'background:var(--tier-regional)',bajo:'border:1px solid var(--line2)'};
+  const potSt={alto:'background:var(--tier-nacional);color:var(--card)',medio:'background:var(--tier-regional);color:var(--ink)',bajo:'border:1px solid var(--line2)'};
   const runnerCard=(r,i,isCantera)=>{
     const role=CLUB_ROLES[r.role||'normal'];
     // La tarjeta anunciaba «+30%» escrito a mano mientras growthBonus valía 1.3

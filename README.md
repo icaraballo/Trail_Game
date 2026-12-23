@@ -55,7 +55,7 @@ pega el texto de «Exportar partida». Para un problema de seguridad, mira [SECU
 
 ## Cómo está hecho
 
-JavaScript sin framework ni dependencias: un `index.html` y once scripts en `js/`, sin
+JavaScript sin framework ni dependencias: un `index.html` y los scripts de `js/`, sin
 compilar. Desarrollado con [Claude Code](https://claude.com/claude-code).
 
 ```

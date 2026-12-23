@@ -249,7 +249,7 @@ function renderRunnerTab(){
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span class="rank-badge rank-global">Global #${G.ranking<900?G.ranking:'—'}</span>
           <span class="rank-badge rank-spec">${specLabel[r.specialty]} #${G.specRanking<900?G.specRanking:'—'}</span>
-          <button onclick="G._achPrev=G.screen;G._achPrevTab=G.activeTab;G.screen='achievements';render()" style="padding:2px 8px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:12px;cursor:pointer;color:var(--ink3);line-height:1.6" title="Ver logros">🏅</button>
+          <button class="btn-logros" onclick="G._achPrev=G.screen;G._achPrevTab=G.activeTab;G.screen='achievements';render()" title="Ver logros" aria-label="Ver logros">🏅</button>
         </div>
       </div>
     </div>
@@ -409,7 +409,7 @@ function renderRunnerTab(){
       return `<div class="card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
           <div style="font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px">Tu club</div>
-          <span style="font-size:12px;color:var(--cuerpo);cursor:pointer" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Cambiar →</span>
+          <button class="enlace-toque" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Cambiar →</button>
         </div>
         <div class="card-title">${G.club.name}</div>
         <div class="card-sub">${G.club.desc}</div>
@@ -428,7 +428,7 @@ function renderRunnerTab(){
       </div>`;
     })():`<div class="card" style="text-align:center;padding:16px">
       <div style="font-size:13px;color:var(--ink3);margin-bottom:8px">Sin club — corriendo como independiente</div>
-      <span style="font-size:13px;color:var(--cuerpo);cursor:pointer" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Unirse a un club →</span>
+      <button class="enlace-toque" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Unirse a un club →</button>
     </div>`}
 
     ${G.careerHistory.length>0?`<div class="card">

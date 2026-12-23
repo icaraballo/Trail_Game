@@ -159,7 +159,7 @@ function profSegInfo(race, si, mode, raceProgress){
   const border=isAhead?'var(--line2)':ter.l;
   return `<div style="margin-top:8px;padding:8px 11px;border-radius:8px;background:${bg};border:1px solid ${border}">
     <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px">${TYPE_LABEL[s.type]} — ${s.name}${badge}</div>
-    <div style="font-size:12px;color:var(--ink2)">${s.km}km${s.gain>0?` · +${s.gain}m`:s.gain<0?` · ${s.gain}m`:''}${s.aid?' · 🔵 Avituallamiento':''}${mode==='race'&&!isDone?` · <strong>${kmLeft.toFixed(0)}km para meta</strong>`:''}</div>
+    <div style="font-size:12.5px;color:var(--ink)">${s.km} km${s.gain>0?` · +${s.gain}m`:s.gain<0?` · ${s.gain}m`:''}${s.aid?' · 🔵 Avituallamiento':''}${mode==='race'&&!isDone?` · <strong>${kmLeft.toFixed(0)}km para meta</strong>`:''}</div>
   </div>`;
 }
 

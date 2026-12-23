@@ -1,0 +1,30 @@
+// ══════════════════════════════════════
+//  NOVEDADES Y VERSIÓN NUEVA (v112) — pieza común de todas las apps
+// ══════════════════════════════════════
+// La pieza (lib/avisos-version.js) es una copia exacta de Vault_Proyectos/Comun/avisos-version.js:
+// no se toca aquí. Este fichero solo dice qué contar en cada versión.
+// Al cerrar una versión: su entrada aquí, con frases cortas que entienda quien juega («+ » añadido,
+// «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
+// version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
+const NOVEDADES={
+  '112':[
+    '+ Al abrir una versión nueva, aquí verás lo que ha cambiado.',
+    '~ Guardar encima de una ranura e importar una partida ya funcionan bien.',
+    '~ Recargar la página ya no te hace perder decisiones a medias.',
+    '~ Los botones pequeños ahora se tocan mejor con el dedo.',
+    '~ En Canicross ya no se puede comprar sin dinero, y en Entrenador los geles se pagan.',
+  ],
+  '111':[],
+};
+// ¿Jugaba antes de que existiera este aviso? Mira lo que guarda el juego, sin escribir nada.
+function novedadesUsuarioPrevio(){
+  if(LS.get('globalAchs')||LS.get('by_run')||LS.get('by_records')||LS.get('ut_propias'))return true;
+  for(let i=0;i<NUM_SLOTS;i++)if(LS.get(SAVE_KEY+i))return true;
+  return false;
+}
+// La llama index.html justo antes del primer render. En el modo desarrollador, no.
+function iniciarNovedades(){
+  if(window.DEV_ON||!window.AvisosVersion)return;
+  try{window.AvisosVersion.iniciar({app:'trail-game',nombre:'Trail Game',version:String(GAME_BUILD),novedades:NOVEDADES,usuarioPrevio:novedadesUsuarioPrevio,icono:'img/apple-touch-icon.png'});}
+  catch(e){console.warn('Avisos de versión:',e.message);}
+}

@@ -51,7 +51,7 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'utSumarVeterania','utEnvejecer','utEpilogoDisparado','utCuentaPendiente','utPuedeMontar','utEpilogos','utElegirEpilogo','utCerrarCuenta','utCarreraPropia','utCorrerPropia',
   'utMontarCarrera','utPropias','utProyectos','utEmpezarProyecto','utEtapa','utCerrarReferencia','utResumenVida','UT_EDAD_FINAL',
   'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements',
-  'hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
+  'NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
 const t=scorer();
 const setG=o=>{const g=T.freshState();Object.assign(g,o);T.setG(g);return g;};
 
@@ -1856,6 +1856,23 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   t('nadie lee localStorage sin limpiar', Object.keys(src).filter(f=>f!=='save.js'&&f!=='devmode.js').every(f=>!/JSON\.parse\(LS\.get/.test(src[f])));
   t('ningún nombre tecleado entra sin limpiar', Object.keys(src).every(f=>!/(runner\.name|runName|_cnDogName|_clubNameDraft|\.nombre)=(_?\w+|e\.target|this)\.value/.test(src[f])));
   Object.assign(T.LS,real);ctx.alert=viejo.alert;ctx.confirm=viejo.confirm;
+}
+
+console.log('\n── v112 · novedades y versión nueva ──');
+{
+  const fs=require('fs'),path=require('path'),raiz=path.join(__dirname,'..'),leer=f=>fs.readFileSync(path.join(raiz,f),'utf8').replace(/\r\n/g,'\n');
+  const n=T.NOVEDADES[String(T.GAME_BUILD)];
+  t('esta versión tiene sus novedades escritas ([] si no hay nada que contar)', Array.isArray(n), 'v'+T.GAME_BUILD);
+  t('cada línea empieza por + ~ o -', Object.values(T.NOVEDADES).flat().every(x=>/^[+~-] \S/.test(x)));
+  t('version.json dice lo mismo que el juego', JSON.parse(leer('version.json')).version===String(T.GAME_BUILD));
+  const html=leer('index.html');
+  t('la pieza se carga antes que el juego y arranca antes del primer render', html.indexOf('lib/avisos-version.js')>0&&html.indexOf('lib/avisos-version.js')<html.indexOf('js/constants.js')&&html.indexOf('iniciarNovedades();')<html.indexOf('else render();'));
+  const vault=path.join(raiz,'..','Vault_Proyectos','Comun','avisos-version.js');
+  if(fs.existsSync(vault))t('la copia es igual que la del vault', leer('lib/avisos-version.js')===fs.readFileSync(vault,'utf8').replace(/\r\n/g,'\n'));
+  const get=T.LS.get;T.LS.get=()=>null;
+  t('una instalación nueva no es usuario de antes', T.novedadesUsuarioPrevio()===false);
+  T.LS.get=k=>k==='save_slot_3'?'{}':null;
+  t('con una partida guardada, sí', T.novedadesUsuarioPrevio()===true);T.LS.get=get;
 }
 
 t.done('TODO OK');

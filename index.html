@@ -69,7 +69,7 @@ addEventListener('keydown',e=>{
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v111</title>
+<title>Trail Game · v112</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -192,6 +192,8 @@ addEventListener('keydown',e=>{
 @font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}
 *{box-sizing:border-box;margin:0;padding:0}
+/* Novedades y «Recargar» (lib/avisos-version.js): los colores salen de los tokens */
+:root{--av-fondo:var(--card);--av-texto:var(--ink);--av-acento:var(--ink);--av-acento-texto:var(--card);--av-fuente:var(--f-text);--av-fuente-titulo:var(--f-num);--av-radio:14px;--av-radio-boton:10px;--av-velo:rgba(0,0,0,.45);--av-nuevo:var(--fill-medio);--av-cambiado:var(--fill-medio);--av-quitado:var(--fill-medio);--av-foco:var(--cuerpo);--av-bloqueo-fondo:var(--ground);--av-bloqueo-texto:var(--ink)}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--soft);color:var(--ink);min-height:100vh;display:flex;justify-content:center;padding:1.5rem 1rem 5rem}
 #app{width:100%;max-width:560px}
 /* ── PESTAÑAS (chasis, v102) — iconos de línea y raya del acento del modo en la activa ── */
@@ -399,7 +401,7 @@ button.secondary:hover{background:var(--soft)}
 .dropbag-item:hover{background:var(--soft)}
 .dropbag-item.sel-bag{border-color:var(--acc);background:var(--soft)}
 /* ── SPEC RACES DROPDOWN ── */
-.spec-toggle{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-radius:8px;background:var(--soft);margin-bottom:6px;font-size:13px;font-weight:600;border:0.5px solid var(--line)}
+.spec-toggle{min-height:44px;display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-radius:8px;background:var(--soft);margin-bottom:6px;font-size:13px;font-weight:600;border:0.5px solid var(--line)}
 .spec-toggle:hover{background:var(--trk)}
 .spec-arrow{font-size:12px;transition:transform .2s;flex-shrink:0}
 .spec-arrow.open{transform:rotate(90deg)}
@@ -491,6 +493,9 @@ button.secondary:hover{background:var(--soft)}
 /* ── TIP INLINE BUTTON ── */
 /* v102 (chasis): ⓘ y su hoja inferior con los tokens; la hoja, con el estilo de la tarjeta */
 .tip-btn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);background:var(--card);color:var(--ink3);font-size:10px;cursor:pointer;vertical-align:middle;margin-left:5px;padding:0;line-height:1;flex-shrink:0;font-style:normal;transition:background .15s}
+/* v112: zona de toque de 40 px sin agrandar el dibujo */
+.tip-btn{position:relative}
+.tip-btn::after{content:'';position:absolute;inset:-12px}
 .tip-btn:hover{background:var(--soft);color:var(--ink2);border-color:var(--ink3)}
 /* ── TIP OVERLAY (bottom sheet) ── */
 #tip-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;align-items:flex-end;justify-content:center;padding-bottom:0}
@@ -622,7 +627,7 @@ input[type=text]:focus{border-color:var(--ink3)}
 .pz-consejo{display:flex;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:12px;font-size:14px;color:var(--ink2);line-height:1.5}
 .pz-consejo>.ico{width:18px;height:18px;flex-shrink:0;color:var(--ink3);margin-top:1px}
 .pz-consejo b:first-child{color:var(--ink)}
-.pz-consejo .pz-consejo-ok{margin-top:6px;border:none;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.pz-consejo .pz-consejo-ok{margin:2px 0 -8px;border:none;background:none;padding:9px 14px 9px 0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .pz-consejo.plegado{padding:7px 12px;cursor:pointer;color:var(--ink3);font-weight:500}
 /* Opción: borde fino; elegida, borde de 2 px del acento + check. Nunca fondo de color */
 .pz-opcion{position:relative;display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:12px 40px 12px 14px;margin-bottom:8px;cursor:pointer;font:inherit;color:inherit}
@@ -681,6 +686,13 @@ input[type=text]:focus{border-color:var(--ink3)}
 /* Botones: principal fondo tinta, secundario blanco con borde. Uno solo principal por pantalla */
 .pz-btn{display:block;width:100%;padding:13px 16px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:var(--card);font-family:var(--f-text);font-size:16px;font-weight:600;cursor:pointer;text-align:center}
 .pz-btn:hover:not([disabled]){filter:brightness(1.25)}
+/* v112 · Botones que se tocan con el dedo: 40 px de alto como poco, aunque la pantalla les ponga
+   menos relleno. Chips pulsables y botones secundarios, igual. */
+.pz-btn{min-height:40px;min-width:44px}
+button.pz-chip{min-height:38px;min-width:40px;padding:6px 11px;font-family:inherit}
+button.secondary{min-height:38px}
+.enlace-toque{border:none;background:none;padding:10px 0 10px 12px;margin:-10px 0;font:inherit;font-size:14px;font-weight:600;color:var(--cuerpo);cursor:pointer;white-space:nowrap}
+.btn-logros{min-width:44px;min-height:38px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:15px;cursor:pointer;color:var(--ink3)}
 .pz-btn.sec{background:var(--card);color:var(--ink);border-color:var(--line2)}
 .pz-btn.sec:hover:not([disabled]){filter:none;background:var(--soft)}
 .pz-btn[disabled]{opacity:.35;cursor:default}
@@ -694,7 +706,7 @@ input[type=text]:focus{border-color:var(--ink3)}
 .pz-franja.dnf{background:var(--trk);color:var(--ink)}
 .pz-franja.negativo{background:var(--momento-neg)}
 .pz-franja.cierre{background:var(--fill-oscuro)}
-.pz-franja.transicion{background:var(--acc)}
+.pz-franja.transicion{background:var(--acc);background:color-mix(in srgb,var(--acc) 82%,black)}
 .pz-franja>svg.pz-franja-fondo{position:absolute;inset:auto 0 0 0;width:100%;height:60%;opacity:.18;pointer-events:none}
 /* Cabecera de carrera: posición en grande, tiempo, km y perfil por terreno con tu punto */
 .pz-cab-carrera{background:var(--card);border-bottom:1px solid var(--line);padding:8px 2px 10px;margin-bottom:14px}
@@ -844,26 +856,29 @@ input[type=text]:focus{border-color:var(--ink3)}
 </nav>
 
 
-<script src="js/constants.js?v=111"></script>
-<script src="js/state.js?v=111"></script>
-<script src="js/save.js?v=111"></script>
-<script src="js/race.js?v=111"></script>
-<script src="js/coach.js?v=111"></script>
-<script src="js/club.js?v=111"></script>
-<script src="js/canicross.js?v=111"></script>
-<script src="js/canicross-render.js?v=111"></script>
-<script src="js/backyard.js?v=111"></script>
-<script src="js/backyard-render.js?v=111"></script>
-<script src="js/ultra.js?v=111"></script>
-<script src="js/ultra-render.js?v=111"></script>
-<script src="js/ultratrail.js?v=111"></script>
-<script src="js/ultratrail-render.js?v=111"></script>
+<!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
+<script src="lib/avisos-version.js?v=112"></script>
+<script src="js/constants.js?v=112"></script>
+<script src="js/state.js?v=112"></script>
+<script src="js/save.js?v=112"></script>
+<script src="js/novedades.js?v=112"></script>
+<script src="js/race.js?v=112"></script>
+<script src="js/coach.js?v=112"></script>
+<script src="js/club.js?v=112"></script>
+<script src="js/canicross.js?v=112"></script>
+<script src="js/canicross-render.js?v=112"></script>
+<script src="js/backyard.js?v=112"></script>
+<script src="js/backyard-render.js?v=112"></script>
+<script src="js/ultra.js?v=112"></script>
+<script src="js/ultra-render.js?v=112"></script>
+<script src="js/ultratrail.js?v=112"></script>
+<script src="js/ultratrail-render.js?v=112"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=111"></script>
-<script src="js/render-clasico.js?v=111"></script>
-<script src="js/render-temporada.js?v=111"></script>
+<script src="js/render-core.js?v=112"></script>
+<script src="js/render-clasico.js?v=112"></script>
+<script src="js/render-temporada.js?v=112"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -873,9 +888,10 @@ input[type=text]:focus{border-color:var(--ink3)}
 // v98: DEV_ON lo pone el script del <head>; el panel crea su propio botón y drawer.
 // Patrón de carga de modos: ya están todos registrados (MODE_STATE): el estado inicial, de nuevo.
 G=freshState();
+iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   const s=document.createElement('script');
-  s.src='js/devmode.js?v=111';
+  s.src='js/devmode.js?v=112';
   s.onload=()=>render();
   s.onerror=()=>{console.warn('devmode.js no se pudo cargar; se arranca sin panel');window.DEV_ON=false;render();};
   document.body.appendChild(s);

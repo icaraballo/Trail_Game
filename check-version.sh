@@ -56,6 +56,11 @@ for name in "${SCRIPTS[@]}"; do
   fi
 done
 
+# v112: version.json y las novedades de esta versión
+VJ="$(grep -oE '[0-9]+' "$DIR/version.json" 2>/dev/null || true)"
+if [ "$VJ" != "$BUILD" ]; then echo "FALLO  version.json dice v${VJ:-"(no encontrado)"}, debería ser v$BUILD"; FAIL=1; else echo "OK     version.json (v$BUILD)"; fi
+if ! grep -q "'$BUILD':" "$DIR/js/novedades.js"; then echo "FALLO  js/novedades.js no tiene entrada para la v$BUILD"; FAIL=1; else echo "OK     novedades de la v$BUILD"; fi
+
 echo
 if [ "$FAIL" -eq 1 ]; then
   echo "FALLO: hay sitios desincronizados. Corrige a mano o ejecuta ./bump-version.sh $BUILD"

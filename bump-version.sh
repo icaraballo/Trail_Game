@@ -63,7 +63,10 @@ sed -i.bak -E "s/(<title>Trail Game · v)[0-9]+(<\/title>)/\1$NEW\2/" "$INDEX_HT
 # T53 (v92): el patrón era [a-zA-Z]+ y render-core.js lleva guion — sin el
 # guion aquí, los tres ficheros de render se quedaban sin actualizar y en
 # silencio: el script decía "OK" y el navegador servía caché vieja.
-sed -i.bak -E "s/(js\/[a-zA-Z-]+\.js\?v=)[0-9]+/\1$NEW/g" "$INDEX_HTML"
+sed -i.bak -E "s/((js|lib)\/[a-zA-Z-]+\.js\?v=)[0-9]+/\1$NEW/g" "$INDEX_HTML"
+
+# 4) version.json (v112): lo que mira la página para ofrecer «Recargar»
+printf '{"version": "%s"}\n' "$NEW" > "$DIR/version.json"
 
 rm -f "$SAVE_JS.bak" "$INDEX_HTML.bak"
 
@@ -74,4 +77,7 @@ echo "  - js/save.js            (GAME_BUILD)"
 echo "  - index.html <title>"
 echo "  - index.html (16 query strings ?v= de los <script>)"
 echo
+echo "  - version.json"
+echo
+echo "Escribe las novedades de la v$NEW en js/novedades.js ([] si no hay nada que contar)."
 echo "Verifica con: ./check-version.sh"
