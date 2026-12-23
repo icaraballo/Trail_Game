@@ -110,6 +110,7 @@ function seasonMonthLabel(){
     const cr=(G.coachSelectedRaces||[])[G.coachRaceIdx||0];
     return 'A'+(G.coachSeason||1)+' · '+(cr?M[cr.month||1]:'—');
   }
+  if(prEnFase())return 'A'+G.prote.anio+' · '+M[G.prote.mes];
   if(G.canicrossMode)return 'A'+(G.cnSeason||1)+' · '+M[cnMonth()];
   const curRace=G.selectedRaces&&G.selectedRaces[G.currentRaceIdx||0];
   return 'A'+G.year+' · '+(curRace?M[curRace.month||1]:(['','T1','T2','T3','T4'][G.currentQuarter||1]));
@@ -127,6 +128,9 @@ const ICONOS={
   corredor:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 3.8-6 7-6s6 2 7 6"/>',
   reputacion:'<path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4.1-4 5.6-.8z"/>',
   perro:'<circle cx="8" cy="8.5" r="1.7"/><circle cx="16" cy="8.5" r="1.7"/><circle cx="4.8" cy="12.8" r="1.5"/><circle cx="19.2" cy="12.8" r="1.5"/><path d="M12 12c-2.8 0-4.8 3-4.8 5.3 0 1.5 1.4 2 2.4 1.6.9-.4 1.5-.6 2.4-.6s1.5.2 2.4.6c1 .4 2.4-.1 2.4-1.6 0-2.3-2-5.3-4.8-5.3z"/>',
+  casa:'<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/>',
+  adopcion:'<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0112 7.4 4.2 4.2 0 0119.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  obra:'<path d="M14.5 6.5l3 3M5 19l8.5-8.5M12 4.5l7.5 7.5-2.5 2.5L9.5 7z"/>',
   equipo:'<path d="M7 9a5 5 0 0110 0v10a1 1 0 01-1 1H8a1 1 0 01-1-1z"/><path d="M10 4.5V3.5h4v1M7 13.5h10M10.5 13.5v3h3v-3"/>',
   entrenador:'<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3.5h6v2.5H9zM8.5 11h7M8.5 14.5h7M8.5 18h4"/>',
   guardar:'<path d="M5.5 4h10.5l3 3v12a1 1 0 01-1 1H6.5a1 1 0 01-1-1z"/><path d="M8.5 4v4.5h6.5V4M8.5 20v-6h7v6"/>',
@@ -181,6 +185,7 @@ function fmtEur(n,signo){return (n<0?'−':signo&&n>0?'+':'')+'€'+fmtMiles(n);
 // Qué acento lleva el chasis (data-modo en <html>, lo lee el CSS de los tokens).
 // Solo lee G: pintar no cambia la partida.
 function chasisModo(){
+  if(typeof G.screen==='string'&&G.screen.startsWith('prote'))return 'protectora';
   if(G.canicrossMode||G.gameMode==='canicross')return 'canicross';
   // Backyard, la ultra suelta y Ultratrail comparten acento (el Backyard entra en Ultratrail, paso 6)
   if(G.gameMode==='backyard'||G.gameMode==='ultra'||G.gameMode==='ultratrail'||(typeof G.screen==='string'&&/^(by|ut)[A-Z]/.test(G.screen)))return 'backyard';
@@ -212,7 +217,7 @@ function updateFinBar(){
   // T103 (v88): el saldo se pintaba de Canicross y el neto/mes seguía saliendo de
   // monthlyNet(), que calcula sobre la economía de Clásico. En Canicross el único
   // gasto recurrente es la manutención del perro, cobrada cada 4 semanas.
-  const net=G.canicrossMode?-(typeof cnMonthlyDogCost==='function'?cnMonthlyDogCost():0):monthlyNet();
+  const net=prEnFase()?prNeto():G.canicrossMode?-(typeof cnMonthlyDogCost==='function'?cnMonthlyDogCost():0):monthlyNet();
   // T145 (v91): fb-debt sí se comprobaba y estos dos no, en la misma función.
   const mb=document.getElementById('fb-money');
   if(mb)mb.textContent=fmtEur(G.canicrossMode?(G.cnMoney||0):G.money);
@@ -250,6 +255,7 @@ function updateFinBar(){
     }
   }
   document.getElementById('fb-year').textContent=seasonMonthLabel();   // H15-bis (v95)
+  ['fb-rank','fb-specrank'].forEach(id=>{const x=document.getElementById(id)?.parentElement;if(x)x.style.display=G.canicrossMode?'none':'';});
   document.getElementById('fb-rank').textContent=G.ranking<900?'#'+G.ranking:'—';
   const sr=document.getElementById('fb-specrank');
   if(sr)sr.textContent=G.specRanking<900?'#'+G.specRanking:'—';
@@ -309,7 +315,9 @@ function updateTabNav(){
   // entrar, se deja a la vista para no esconder la pestaña en la que estás.
   const enCarrera=RACE_SCREENS.includes(G.screen);
   // v102: [icono, etiqueta] por pestaña y modo. Iconos de línea en lugar de emojis.
-  const TABS=isCanicross
+  const TABS=prEnFase()
+    ?{game:['casa','Protectora'],calendar:['adopcion','Adoptar'],finances:['finanzas','Finanzas'],runner:['perro','Perros'],fame:['obra','Obras']}
+    :isCanicross
     ?{game:['corredor','Corredor'],calendar:['calendario','Calendario'],finances:['finanzas','Finanzas'],runner:['perro','Perro'],fame:['equipo','Equipo']}
     :{game:['temporada','Temporada'],calendar:['calendario','Calendario'],finances:['finanzas','Finanzas'],
       runner:['corredor',isCoach?'Atleta':'Corredor'],fame:['reputacion','Reputación']};
@@ -490,6 +498,8 @@ function render(){
   // Canicross — tab routing propio. La pestaña «game» no se enruta aquí: el despachador
   // ya lleva canicrossHub a renderCnCorredorTab, y enrutarla pintaba el hub también en
   // canicrossSeasonBalance, así que «Cerrar temporada» no llegaba nunca al balance (BUG-05).
+  // La Protectora reparte sus pestañas ella misma (renderPrTab)
+  if(G.screen==='proteHub'){screenRoutes().proteHub();triggerFade(el);return;}
   if(G.gameMode==='canicross'&&SCREENS_WITH_TABS.includes(G.screen)){
     if(G.activeTab==='runner'){renderCnPerroTab();triggerFade(el);return;}
     if(G.activeTab==='fame'){renderCnEquipoTab();triggerFade(el);return;}

@@ -183,6 +183,14 @@ const ACHIEVEMENTS=[
   {id:'cn_suspendida',  rarity:'easy',   mode:'cn',label:'Hoy no',                  desc:'Que suspendan una carrera por calor',                       check:()=>(G.cnCancelledRaces||[]).some(c=>c.why==='calor')},
   {id:'cn_sync_100',    rarity:'hard',   mode:'cn',label:'Un solo animal',          desc:'Terminar una carrera sin bajar de 95 de sincronía',          check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.minSync!=null&&r.minSync>=95)},
   {id:'cn_exdog_podio', rarity:'legendary',mode:'cn',label:'Lo que le enseñaste',   desc:'Que un perro tuyo, corriendo con otro, suba al podio contra ti', check:()=>(G.cnExDogPodium||0)>=1},
+  // La Protectora (v113)
+  {id:'pr_primera',    rarity:'easy',   mode:'cn',label:'A casa',                   desc:'La primera adopción de la protectora',                      check:()=>(G.prote?.cont?.familia||0)>=1},
+  {id:'pr_queda',      rarity:'medium', mode:'cn',label:'El que no quería nadie',   desc:'Que un perro de la protectora se quede contigo',            check:()=>(G.prote?.cont?.casa||0)>=1},
+  {id:'pr_aciertos',   rarity:'hard',   mode:'cn',label:'A la primera',             desc:'Acertar con el primer programa en diez perros',             check:()=>(G.prote?.cont?.aciertos||0)>=10},
+  {id:'pr_mayores',    rarity:'hard',   mode:'cn',label:'Nunca es tarde',           desc:'Encontrar familia a tres perros de 9 años o más',           check:()=>(G.prote?.cont?.mayores||0)>=3},
+  {id:'pr_podio',      rarity:'hard',   mode:'cn',label:'Llegó roto',               desc:'Que un perro de la protectora suba a un podio',             check:()=>(G.prote?.cont?.podios||0)>=1},
+  {id:'pr_ocho',       rarity:'medium', mode:'cn',label:'Ocho cuencos',             desc:'Tener la protectora llena con las ocho plazas',             check:()=>!!G.prote?.lleno},
+  {id:'pr_llaves',     rarity:'legendary',mode:'cn',label:'Pasar las llaves',       desc:'Dejar la protectora en otras manos, abierta',               check:()=>G.prote?.fin?.tipo==='llaves'},
   {id:'cn_all_cmds',   rarity:'easy',   mode:'cn',label:'Bien adiestrado',        desc:'Enseñar los 6 comandos al perro, al menos el primer nivel',check:()=>{const c=cnActiveDog()?.commands||{};return CN_COMMANDS.every(k=>(Number(c[k.id])||0)>=1);}},
   // ══ CANICROSS — MEDIO ════════════════════════════════
   {id:'cn_win_1',      rarity:'medium', mode:'cn',label:'Primer triunfo juntos',  desc:'Ganar una carrera de canicross',                     check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1)},
@@ -860,6 +868,8 @@ const FICHAS_SISTEMA={
   ut_final:{modo:'Ultratrail',titulo:'El final',frases:['Llega cuando ya no te dejan entrar: el índice no llega y el cuerpo pide meses.','No es un menú: es un acto, con una última carrera a elegir.','La pantalla final no dice si ganaste: dice si lo hiciste.']},
   by_regla:{modo:'Backyard',titulo:'El backyard',frases:['Una vuelta de 6,7 km cada hora en punto: si no estás en la línea al sonar el cencerro, fuera.','Correr rápido no da ventaja: da minutos de descanso, y las piernas se gastan antes.','Gana el último en pie; todos los demás acaban como DNF.']},
   by_corral:{modo:'Backyard',titulo:'El corral',frases:['La cuenta atrás es lo que te queda hasta el cencerro.','Cada acción la gasta: comer, curarte, dormir, o sentarte, que puede ser no levantarse.','Si fijas una rutina, las vueltas se encadenan solas hasta que algo la rompe.']},
+  pr_gestos:{modo:'La protectora',titulo:'Leer a un perro',frases:['Nadie sabe qué le pasa: solo ves lo que hace, igual que en carrera.','Si tu cuaderno conoce el gesto, te lo recuerda; y cada perro que se va te dice qué tenía.','Su línea empieza tensa y se va soltando. Si no cambia, igual no era eso.']},
+  pr_horas:{modo:'La protectora',titulo:'Las horas y las plazas',frases:['Cada perro lleva un programa al mes, y las horas no dan para todos.','Hacer sitio a uno más es darle un programa peor a otro.','Con dinero se amplía; con buen nombre llegan voluntarios.']},
 };
 const MODE_LABELS={
   facil:    {label:'Fácil',     emoji:'🟢'},
@@ -2217,7 +2227,7 @@ const INJURY_TYPES={
 };
 
 // ══════════════════════════════════════
-const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance'];
+const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance','proteHub'];
 const RACE_SCREENS=['preRace','segment','aid','raceResult','midRaceEvent'];
 
 // ── CANICROSS ──────────────────────────────────────────

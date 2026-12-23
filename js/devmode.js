@@ -285,6 +285,14 @@ window.devJumpToCanicross=()=>{
   showToast('DEV: saltado a Canicross');
   render();
 };
+// La Protectora se abre tras el epílogo: aquí, con un perro en casa y un cuaderno a medio llenar.
+window.devJumpToProtectora=()=>{
+  devJumpToCanicross();
+  const d=cnActiveDog();d.retired=true;d.status='casa';d.destiny='casa';d.retiredSeason=G.cnSeason;
+  ['orejas_atras','pre_lame_pata','tira_sin_mirar','busca_mirada'].forEach(id=>{for(let i=0;i<4;i++)cnNoteSeen({id,temp:6,terrain:'climb'});});
+  G.followers=Math.max(G.followers||0,5000);G.runner.age=Math.max(46,G.runner.age||0);
+  G.prote=null;prAbrir();
+};
 // La carrera ultra suelta salió del menú con la carcasa de Ultratrail (paso 5a): queda aquí para
 // probar el motor de ultra.js sin partida. No usa ranura.
 window.devJumpToUltraSuelta=()=>{
@@ -1528,7 +1536,7 @@ function devSeasonBody(am){
   return h;
 }
 function devScreenGroup(s){
-  if(s.startsWith('canicross'))return 'Canicross';
+  if(s.startsWith('canicross')||s.startsWith('prote'))return 'Canicross';
   if(s.startsWith('club'))return 'Club';
   if(s.startsWith('coach'))return 'Entrenador';
   if(s.startsWith('expres'))return 'Exprés';
@@ -1541,6 +1549,7 @@ const DEV_SCREEN_NEEDS=[
   {label:'Carrera de Canicross en curso',test:s=>s==='canicrossSegment',ok:()=>DEV_MODES.canicross.inRace()},
   {label:'Club fundado',test:s=>s.startsWith('club')&&!['clubCreate','clubOffer'].includes(s),ok:()=>!!G.clubModeData},
   {label:'Atleta',test:s=>s.startsWith('coach')&&!['coachSelect','coachIntro','coachStyleSelect'].includes(s),ok:()=>!!G.coachAthlete},
+  {label:'La Protectora abierta',test:s=>s.startsWith('prote'),ok:()=>!!G.prote},
   {label:'Perro',test:s=>s.startsWith('canicross')&&s!=='canicrossCreateDog',ok:()=>!!cnActiveDog()},
 ];
 function devScreenNeedText(s){
@@ -1559,6 +1568,7 @@ function devJumpBody(){
       ${devBtn('📋 Entrenador',()=>devJumpToCoach(),{when:'ya'})}
       ${devBtn('🏕 Club',()=>devJumpToClub(),{when:'ya'})}
       ${devBtn('🐕 Canicross',()=>devJumpToCanicross(),{when:'ya'})}
+      ${devBtn('🏠 Protectora',()=>devJumpToProtectora(),{when:'ya'})}
       ${devBtn('🏔 Ultra suelta',()=>devJumpToUltraSuelta(),{when:'ya'})}
     </div>
     <div class="dev-note">Entrenador pasa por el flujo real de transición (bonus de fama y pantalla coachIntro). Club crea el club de pruebas con evento y objetivo, como doClubCreate().</div>

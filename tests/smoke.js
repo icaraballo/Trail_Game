@@ -51,7 +51,7 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'utSumarVeterania','utEnvejecer','utEpilogoDisparado','utCuentaPendiente','utPuedeMontar','utEpilogos','utElegirEpilogo','utCerrarCuenta','utCarreraPropia','utCorrerPropia',
   'utMontarCarrera','utPropias','utProyectos','utEmpezarProyecto','utEtapa','utCerrarReferencia','utResumenVida','UT_EDAD_FINAL',
   'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements',
-  'NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
+  'PR_GESTOS','PR_PROGRAMAS','PR_CAUSAS','PR_CASOS','PR_EVENTOS','PR_SENALES','prAcogidos','prHoras','prHorasUsadas','prProg','prPerro','prValida','prAplicarPrograma','prPista','prCrearPerro','prTxt','prNeto','cnNoteSeen','NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
 const t=scorer();
 const setG=o=>{const g=T.freshState();Object.assign(g,o);T.setG(g);return g;};
 
@@ -1856,6 +1856,71 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   t('nadie lee localStorage sin limpiar', Object.keys(src).filter(f=>f!=='save.js'&&f!=='devmode.js').every(f=>!/JSON\.parse\(LS\.get/.test(src[f])));
   t('ningún nombre tecleado entra sin limpiar', Object.keys(src).every(f=>!/(runner\.name|runName|_cnDogName|_clubNameDraft|\.nombre)=(_?\w+|e\.target|this)\.value/.test(src[f])));
   Object.assign(T.LS,real);ctx.alert=viejo.alert;ctx.confirm=viejo.confirm;
+}
+
+console.log('\n── v113 · La Protectora ──');
+{
+  const viejo=ctx.confirm;ctx.confirm=()=>true;const pinta=domStub(ctx);ctx.scrollTo=()=>{};
+  const abre=(o={})=>{const g=setG({gameMode:'canicross',canicrossMode:true,cnRev:T.CN_REV,cnMoney:800,followers:5000,cnPhase:'fin',screen:'canicrossEpilogo',...o});g.runner.name='Ane';g.runner.age=47;
+    const d=T.cnAddDog(T.cnInitDog('Txuri','husky'));Object.assign(d,{retired:true,status:'casa',destiny:'casa',birthSeason:1,retiredSeason:7});ctx.prAbrir();return g;};
+  const html=(g,s,tab)=>{g.screen=s;if(tab)g.activeTab=tab;return pinta(()=>T.screenRoutes()[s]());};
+  let g=abre(),p=g.prote;
+  t('se entra desde el epílogo, con dos perros dentro y las cuentas de siempre', g.screen==='proteHub'&&g.cnPhase==='protectora'&&T.prAcogidos().length===2&&g.cnMoney===800);
+  t('cada causa tiene su programa y al menos cuatro gestos', Object.keys(T.PR_CAUSAS).every(c=>T.PR_PROGRAMAS.filter(x=>x.cura===c).length===1&&T.PR_GESTOS.filter(x=>x.causas.includes(c)).length>=4));
+  t('las causas de los casos existen', T.PR_CASOS.every(c=>Object.keys(c.causas).every(k=>T.PR_CAUSAS[k])));
+  t('ningún texto deja llaves ni [DOG] sin cambiar', ['macho','hembra'].every(sexo=>[...T.PR_CASOS.map(c=>c.hist),...T.PR_GESTOS.map(x=>x.text),...T.PR_SENALES].every(x=>!/[{}|[\]]/.test(T.prTxt(x,{name:'Eko',sexo})))));
+  t('todo evento tiene una salida que no cuesta dinero', T.PR_EVENTOS.every(e=>e.op.some(o=>!(o.d<0))));
+  // Nadie te dice qué le pasa
+  const d0=T.prAcogidos()[0];g.cnNotebook={};p.aprendido={};d0.suelto=33.7;
+  const ficha=(g._prFicha=d0.id,html(g,'proteFicha')),hub=html(g,'proteHub','game');
+  t('ni la ficha ni la portada enseñan la causa ni el número', [ficha,hub].every(h=>h.length>500&&!h.includes(T.PR_CAUSAS[d0.causa].era)&&!/33[.,]7/.test(h)));
+  t('sin haberlo visto antes, el cuaderno calla', T.prPista(d0.gestos[0].id)==='');
+  for(let i=0;i<4;i++)T.cnNoteSeen({id:'orejas_atras',temp:4,terrain:'climb'});
+  t('un gesto de tu carrera se reconoce, con el nombre del perro', /Txuri, 4 veces/.test(T.prPista('orejas_atras'))&&/miedo/.test(T.prPista('orejas_atras')));
+  // Leer bien importa; equivocarse no avisa
+  const media=prog=>{let s=0;for(let i=0;i<300;i++){const d=T.prCrearPerro(T.PR_CASOS[0]);d.causa='miedo';d.causa2=null;d.grav=2;d.suelto=20;d.programa=prog;s+=T.prAplicarPrograma(d);}return s/300;};
+  const bien=media('calma'),mal=media('trabajo');
+  t('el programa que toca lo suelta; otro es un mes perdido', bien>12&&Math.abs(mal)<2, bien.toFixed(1)+' / '+mal.toFixed(1));
+  // Las horas no dan para todos
+  for(let i=0;i<4;i++){const d=T.prCrearPerro();d.estado='acogido';p.perros.push(d);}
+  T.prAcogidos().forEach(d=>ctx.prPrograma(d.id,'calma'));
+  t('las horas del mes no se pasan nunca', T.prHorasUsadas()<=T.prHoras()&&T.prAcogidos().some(d=>d.programa==='basico'));
+  // Pintar no cambia la partida
+  const foto=JSON.stringify(T.serializableState());['game','runner','calendar','fame','finances'].forEach(x=>html(g,'proteHub',x));g.activeTab=JSON.parse(foto).activeTab;g.screen=JSON.parse(foto).screen;
+  t('pintar las cinco pestañas no cambia la partida', JSON.stringify(T.serializableState())===foto);
+  // Adopciones
+  g=abre();p=g.prote;let d=T.prAcogidos()[0];Object.assign(d,{grav:1,edad:3,causa:'miedo',causa2:null,suelto:95});p.ofertas=[{id:900,perro:d.id,tipo:'familia',fam:'sola'}];const antes=g.cnMoney,rep=p.repu;
+  ctx.prAdoptar(900);
+  t('una adopción da nombre, no dinero', g.cnMoney===antes&&p.repu>rep&&d.estado==='familia'&&p.cont.familia===1);
+  t('al irse se cierra su ficha y el cuaderno aprende', Object.values(p.aprendido).some(x=>x.miedo>=1)&&/miedo/.test(html(g,'proteAdios')));
+  d=T.prAcogidos()[0];Object.assign(d,{edad:3,fis:80,causa:'energia',suelto:90});p.ofertas=[{id:901,perro:d.id,tipo:'deporte',quien:'Noa Rey',dinero:300}];ctx.prAdoptar(901);
+  const riv=g.cnRivals['pr_'+d.id];
+  t('la colocación deportiva paga y el perro pasa a los rivales', g.cnMoney===antes+300&&riv?.exDog&&riv.tiers.length>=1);
+  const race=T.CANICROSS_RACES.find(r=>riv.tiers.includes(r.tier));
+  t('y corre: sale en su carrera', T.cnGenerateRivals(race).some(r=>r.id==='pr_'+d.id));
+  p.mes=race.month;p.evento=null;ctx.prCerrarMes();
+  t('sus resultados llegan a la oficina', p.resultados.some(r=>r.id==='pr_'+d.id&&r.race===race.name));
+  // Guardar y cargar
+  g=abre();for(let i=0;i<9;i++){g.cnMoney=900;g.prote.evento=null;ctx.prCerrarMes();ctx.prSeguir();}
+  const est=T.serializableState(),vuelta=T.sanitizeState(JSON.parse(JSON.stringify(est)));
+  t('la partida se guarda y se carga igual', JSON.stringify(vuelta.prote)===JSON.stringify(T.sanitizeState(vuelta).prote)&&vuelta.prote.perros.length===g.prote.perros.length&&vuelta.prote.mes===g.prote.mes);
+  t('la ranura dice que es la protectora', /La protectora · año/.test(T.slotLabel({ts:Date.now(),state:vuelta}).linea));
+  t('una protectora dañada no rompe la carga', T.prValida({v:1,perros:'x',anio:'a'}).perros.length===0&&T.prValida(7)===null);
+  g.prote=null;t('y sin ella se vuelve al epílogo', (html(g,'proteHub','game'),g.screen==='canicrossEpilogo'));
+  // El cierre, con aviso largo
+  g=abre({followers:0});p=g.prote;let meses=0;
+  while(!p.fin&&meses<6){
+    g.cnMoney=-900;p.evento=null;p.repu=0;ctx.prCerrarMes();meses++;
+    if(p.fin)break;
+    ctx.prSeguir();if(p.evento)ctx.prEventoElegir(T.PR_EVENTOS.find(e=>e.id===p.evento).op.findIndex(o=>!(o.d<0)));
+    t('mes '+meses+' en rojo: avisa y da salidas', g.screen==='proteCrisis');
+  }
+  t('al tercer mes se cierra y ningún perro desaparece', meses===3&&p.fin?.tipo==='cierre'&&T.prAcogidos().length===0&&p.fin.recolocados.length===p.perros.filter(x=>x.estado==='recolocado').length&&/cada uno tiene sitio/.test(html(g,'proteFin')));
+  g=abre();ctx.prLlaves();t('las llaves no se pasan antes del cuarto año', !g.prote.fin);
+  g.prote.anio=4;ctx.prLlaves();t('desde entonces, sí', g.prote.fin?.tipo==='llaves'&&T.prNeto()===0);
+  abre();const lg=T.ACHIEVEMENTS.filter(x=>x.id.startsWith('pr_'));
+  t('sus siete logros existen y ninguno sale al empezar', lg.length===7&&lg.every(x=>!x.check()));
+  ctx.confirm=viejo;
 }
 
 console.log('\n── v112 · novedades y versión nueva ──');

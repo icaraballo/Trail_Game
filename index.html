@@ -69,7 +69,7 @@ addEventListener('keydown',e=>{
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v112</title>
+<title>Trail Game · v113</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -186,6 +186,20 @@ addEventListener('keydown',e=>{
 :root[data-modo="entrenador"]{--acc:var(--acc-entrenador);--acc-t:var(--acc-entrenador-t)}
 :root[data-modo="club"]{--acc:var(--acc-club);--acc-t:var(--acc-club-t)}
 :root[data-modo="backyard"]{--acc:var(--acc-backyard);--acc-t:var(--acc-backyard-t)}
+/* La Protectora (Canicross, segunda pasada): interior, madera y luz de tarde. El cambio de paleta
+   cuenta que esto es otra etapa; ningún texto lo dice. Solo redefine los tokens de base. */
+:root[data-modo="protectora"]{
+  --ground:#F5EBDC;--card:#FFFAF1;--soft:#FAF1E2;--line:#E9DBC4;--line2:#D2BD9D;--trk:#F0E3CE;
+  --ink:#2C2219;--ink2:#645442;--ink3:#74634F;
+  --acc:#96571C;--acc-t:#F6E3C8;--fill-oscuro:#3A2A1C;--fill-medio:#5C452F;
+}
+@media (prefers-color-scheme: dark){
+:root[data-modo="protectora"]{
+  --ground:#1D1711;--card:#282019;--soft:#2F261D;--line:#3E3326;--line2:#584936;--trk:#382E22;
+  --ink:#F2E8DA;--ink2:#CBBBA5;--ink3:#A8977F;
+  --acc:#C98744;--acc-t:#41301C;--fill-oscuro:#3E3022;--fill-medio:#5C452F;
+}
+}
 /* Barlow servida desde el repo (la CSP tiene font-src 'self'). Licencia: fonts/OFL.txt */
 @font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
@@ -547,6 +561,22 @@ button.secondary:hover{background:var(--soft)}
 .cn-franja .ico{width:22px;height:22px;color:var(--ink)}
 .cn-cuaderno{background:var(--card) repeating-linear-gradient(to bottom,transparent 0,transparent 27px,var(--line) 27px,var(--line) 28px);border:1px solid var(--line);border-left:3px solid var(--neg-t);border-radius:6px;padding:10px 14px 14px 18px;font-size:15px;line-height:28px;color:var(--ink)}
 .cn-cuaderno-entrada{padding:6px 0 10px;border-bottom:1px dashed var(--line2)}
+.pr-linea{display:block;width:100%;margin:4px 0 6px}
+.pr-linea path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pr-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%}
+.pr-cab>b{font-size:17px}
+.pr-hist{font-size:15px;line-height:1.45;margin:4px 0 8px}
+.pr-perro{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.pr-perro:hover{border-color:var(--line2)}
+.pr-gesto{display:block;margin-bottom:8px}
+.pr-pie{display:flex;gap:6px;flex-wrap:wrap}
+.pr-dos,.pr-tres{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pr-tres{grid-template-columns:repeat(3,1fr);text-align:center;margin-top:6px}
+.pr-grande{font-size:30px;line-height:1.1}
+.pr-dosbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pr-cuaderno{background:var(--card)}
+.pr-dosbtn .pz-btn,.pr-dosbtn .pz-btn+.pz-btn{margin:0;padding:12px 8px;font-size:15px}
+.pr-enlace{border:none;background:none;min-height:40px;padding:10px 0;font:inherit;font-size:14px;color:var(--ink2);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .cn-cuaderno-ctx{font-size:13px;color:var(--ink2);line-height:20px}
 .cn-cuaderno-nota{width:100%;min-height:44px;border:none;border-bottom:1px solid var(--line2);background:transparent;font:italic 15px/24px var(--f-text);color:var(--cuerpo-i);resize:vertical;margin-top:4px}
 
@@ -857,28 +887,30 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=112"></script>
-<script src="js/constants.js?v=112"></script>
-<script src="js/state.js?v=112"></script>
-<script src="js/save.js?v=112"></script>
-<script src="js/novedades.js?v=112"></script>
-<script src="js/race.js?v=112"></script>
-<script src="js/coach.js?v=112"></script>
-<script src="js/club.js?v=112"></script>
-<script src="js/canicross.js?v=112"></script>
-<script src="js/canicross-render.js?v=112"></script>
-<script src="js/backyard.js?v=112"></script>
-<script src="js/backyard-render.js?v=112"></script>
-<script src="js/ultra.js?v=112"></script>
-<script src="js/ultra-render.js?v=112"></script>
-<script src="js/ultratrail.js?v=112"></script>
-<script src="js/ultratrail-render.js?v=112"></script>
+<script src="lib/avisos-version.js?v=113"></script>
+<script src="js/constants.js?v=113"></script>
+<script src="js/state.js?v=113"></script>
+<script src="js/save.js?v=113"></script>
+<script src="js/novedades.js?v=113"></script>
+<script src="js/race.js?v=113"></script>
+<script src="js/coach.js?v=113"></script>
+<script src="js/club.js?v=113"></script>
+<script src="js/canicross.js?v=113"></script>
+<script src="js/canicross-render.js?v=113"></script>
+<script src="js/protectora.js?v=113"></script>
+<script src="js/protectora-render.js?v=113"></script>
+<script src="js/backyard.js?v=113"></script>
+<script src="js/backyard-render.js?v=113"></script>
+<script src="js/ultra.js?v=113"></script>
+<script src="js/ultra-render.js?v=113"></script>
+<script src="js/ultratrail.js?v=113"></script>
+<script src="js/ultratrail-render.js?v=113"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=112"></script>
-<script src="js/render-clasico.js?v=112"></script>
-<script src="js/render-temporada.js?v=112"></script>
+<script src="js/render-core.js?v=113"></script>
+<script src="js/render-clasico.js?v=113"></script>
+<script src="js/render-temporada.js?v=113"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -891,7 +923,7 @@ G=freshState();
 iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   const s=document.createElement('script');
-  s.src='js/devmode.js?v=112';
+  s.src='js/devmode.js?v=113';
   s.onload=()=>render();
   s.onerror=()=>{console.warn('devmode.js no se pudo cargar; se arranca sin panel');window.DEV_ON=false;render();};
   document.body.appendChild(s);

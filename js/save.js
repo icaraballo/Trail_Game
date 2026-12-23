@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=112; // incrementar con cada versión del juego
+const GAME_BUILD=113; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -377,6 +377,7 @@ function sanitizeState(raw){
   }else if(s.ut!=null)s.ut=null;
   // v111: la tirada de Backyard que va dentro de una partida de Ultratrail pasaba sin mirar
   if(s.by!=null)s.by=byValida(s.by);
+  if(s.prote!=null)s.prote=prValida(s.prote);   // La Protectora: una sola entrada, como G.ut
   if(Array.isArray(s.coachRoster))s.coachRoster.forEach(sl=>{
     if(sl&&typeof sl==='object'&&sl.coachAthlete&&typeof sl.coachAthlete==='object')
       sl.coachAthlete.name=cut(sl.coachAthlete.name,30);
@@ -602,7 +603,10 @@ function slotLabel(data){
   const phase=s.carreraVida?(PHASE_LABEL[s.lifecyclePhase]||PHASE_LABEL.runner):null;   // T54 (v93)
   // Ultratrail no tiene ranking ni especialidad: su línea es temporada, edad y ultras terminadas
   const linea=s.gameMode==='ultratrail'&&s.ut?(s.ut.retirado?`Carrera deportiva cerrada · ${s.ut.temporada||1} temporadas · ${s.runner?.age||'—'} años`
-    :`Temporada ${s.ut.temporada||1} · ${s.runner?.age||'—'} años · ${(s.ut.historial||[]).filter(h=>h&&h.kind==='finisher').length} terminadas`):null;
+    :`Temporada ${s.ut.temporada||1} · ${s.runner?.age||'—'} años · ${(s.ut.historial||[]).filter(h=>h&&h.kind==='finisher').length} terminadas`)
+    // Canicross tampoco: salía «Año 1 · Global —» en todas
+    :s.gameMode==='canicross'&&s.prote?(s.prote.fin?'La protectora · cerrada tu etapa':`La protectora · año ${s.prote.anio} · ${s.prote.perros.filter(d=>d.estado==='acogido').length} perros`)
+    :s.gameMode==='canicross'?`Temporada ${s.cnSeason||1}${(d=>d?' · con '+esc(d.name):'')((s.dogs||[]).find(d=>d.id===s.activeDogId))}`:null;
   return {name,runName,year,ranking,specRanking,spec,mode,totalKm,date,phase,linea,
           ended:s.careerEnded||null};   // T29 (v86)
 }

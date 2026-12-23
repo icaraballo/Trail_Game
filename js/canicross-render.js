@@ -1081,7 +1081,7 @@ function renderCnNotebook(){
 function cnDestinyText(x){return (CN_DESTINY_TEXT[x.destiny]||'').replace(/\[DOG\]/g,esc(x.name));}
 
 // ── EPÍLOGO (paso 7 · § 4.14) ─────────────────────────────────────────────
-// Final provisional: todos tus perros y qué fue de cada uno. Bisagra de la Protectora.
+// El final de tu carrera: todos tus perros y qué fue de cada uno. Y la puerta de la Protectora.
 function renderCnEpilogo(){
   hideChrome();
   const perros=cnDogs();
@@ -1091,7 +1091,9 @@ function renderCnEpilogo(){
     ${perros.map(x=>`<div class="pz-tarjeta"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">${esc(x.name)}</b><span class="pz-efectos">${(CN_BREED_MODS[x.breed]||{}).label||''}</span></div>
       <div class="pz-efectos" style="margin:4px 0">${x.seasonsWithYou||1} temporada${(x.seasonsWithYou||1)!==1?'s':''} contigo · ${x.races||0} carreras · ${x.kmTogether||0} km · vínculo más alto ${x.peakBond||0}</div>
       <div>${x.destiny?cnDestinyText(x):esc(x.name)+' sigue contigo.'}</div></div>`).join('')}
-    <button class="pz-btn" onclick="backToMainMenu()">Volver al menú</button>
+    <div class="pz-consejo" style="margin-top:14px">${icono('casa')}<div><b>La protectora del valle busca a alguien.</b> ${(()=>{const r=perros.find(x=>x.adoptionOrigin==='rescate');return r?`Es la misma de la que sacaste a ${esc(r.name)}.`:'Hay quince perros y nadie que sepa leerlos.';})()} No se corre. Se mira.</div></div>
+    <button class="pz-btn" onclick="${G.prote?"G.screen='proteHub';G.activeTab='game';render()":'prAbrir()'}">Coger las llaves →</button>
+    <button class="pz-btn sec" onclick="backToMainMenu()">Volver al menú</button>
   </div>`;
 }
 
