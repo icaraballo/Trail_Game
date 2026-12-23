@@ -1217,6 +1217,7 @@ function cnRetireDogAs(d,voluntary){
     G.cnRivals['dog_'+d.id]={name:human+' · '+d.name,human,dog:d.name,level,style:'regular',age:25+((d.id*13)%25),dogAge:d.age||3,
       tier:level<45?1:level<60?2:level<72?3:4,exDog:true,tiers:level<45?[1,2]:level<60?[2,3]:level<72?[3,4]:[4]};
   }
+  prGuardarLegado();   // abre La Protectora en el menú
 }
 window.cnRetireDog=()=>{
   const d=cnActiveDog();if(!d)return;

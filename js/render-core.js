@@ -623,6 +623,7 @@ window.loadSlot=slot=>{
       G.screen='overlapHub';
     }
     render();
+    if(G.canicrossMode&&G.screen!=='canicrossAntigua'&&!LS.get('pr_legado'))prGuardarLegado();   // perros retirados antes de la v113
     if(G.screen==='canicrossAntigua')return;   // no se ha actualizado nada: lo explica la pantalla
     if(savedBuild>0&&savedBuild<GAME_BUILD){
       setTimeout(()=>showToast(`Partida de v${savedBuild} actualizada a v${GAME_BUILD} ✓`),300);
@@ -712,12 +713,13 @@ function renderModeSelect(){
     {id:'infinite_prog', icon:'📈',  label:'Modo infinito',   desc:'Dificultad progresiva · sin techo · próximamente',   available:false, lockable:false},
     {id:'coach',         icon:'📋',  label:'Entrenador',      desc:'Lleva un atleta ajeno · honorarios + bonus',          available:true,  lockable:true},
     {id:'club',          icon:'🏕️', label:'Club',            desc:'Gestiona un club · plantilla · presupuesto',          available:true,  lockable:true},
+    {id:'protectora',    icon:'🏠',  label:'La Protectora',   desc:prLegadoTxt(), available:true, lockable:true, motivo:'Retira a tu primer perro en Canicross para desbloquear'},
     {id:'canicross',     icon:'🐕',  label:'Canicross',       desc:'Corres con tu perro · el perro no tiene barra, tiene gestos', available:true, lockable:false},
     {id:'backyard',      icon:'🔔',  label:'Backyard',        desc:'Una vuelta cada hora en punto · gana el último en pie · reto suelto', available:true, lockable:false},
     {id:'ultratrail',    icon:'🏔',  label:'Ultratrail',      desc:'Quince temporadas de ultras con trabajo · objetivos, noches y barreras · en pruebas', available:true, lockable:false},
   ];
   // Leer desbloqueos del localStorage
-  let unlocked={coach:false,club:false};
+  let unlocked={coach:false,club:false,protectora:false};
   Object.assign(unlocked,LS.json('unlocked',{}));
   const sel=G.gameMode||'medio';
   const dif=DIFICULTADES[sel];
@@ -749,8 +751,8 @@ function renderModeSelect(){
     <div class="pz-tarjeta" style="padding:4px 14px">
       ${otros.map(m=>{
         if(!m.available)return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-efectos">${m.desc}</div></span><span class="pz-efectos">Próximamente</span></div>`;
-        if(m.lockable&&!unlocked[m.id])return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-motivo"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Sigue el arco narrativo en modo carrera para desbloquear</div></span></div>`;
-        if(m.lockable&&unlocked[m.id])return `<div class="pz-fila" style="flex-wrap:wrap">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b> <span class="pz-chip mas">Desbloqueado</span><div class="pz-efectos">${m.desc}</div></span>
+        if(m.lockable&&!unlocked[m.id])return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-motivo"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>${m.motivo||'Sigue el arco narrativo en modo carrera para desbloquear'}</div></span></div>`;
+        if(m.lockable&&unlocked[m.id]&&m.id!=='protectora')return `<div class="pz-fila" style="flex-wrap:wrap">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b> <span class="pz-chip mas">Desbloqueado</span><div class="pz-efectos">${m.desc}</div></span>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
             <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}','continuar')">Continuar historia</button>
             <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}','nuevo')">Nuevo desde cero</button></div></div>`;
@@ -808,6 +810,8 @@ window.selectAndConfirm=(id,path)=>{
 };
 window.confirmMode=()=>{
   if(G.gameMode==='canicross'){G.screen='intro';render();return;}
+  // Trae a tu corredor de Canicross: no hay nada que crear
+  if(G.gameMode==='protectora'){prDesdeMenu();return;}
   // El Backyard guarda su tirada en su propia clave, no en una ranura de partida (§ 18)
   if(G.gameMode==='backyard'){G._saveSlot=null;G.screen=byTiradaGuardada()?'byMenu':'byPre';render();return;}
   // La carrera ultra suelta (solo desde el panel de desarrollo) no usa ranura

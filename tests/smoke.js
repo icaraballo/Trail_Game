@@ -51,7 +51,7 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'utSumarVeterania','utEnvejecer','utEpilogoDisparado','utCuentaPendiente','utPuedeMontar','utEpilogos','utElegirEpilogo','utCerrarCuenta','utCarreraPropia','utCorrerPropia',
   'utMontarCarrera','utPropias','utProyectos','utEmpezarProyecto','utEtapa','utCerrarReferencia','utResumenVida','UT_EDAD_FINAL',
   'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements',
-  'PR_GESTOS','PR_PROGRAMAS','PR_CAUSAS','PR_CASOS','PR_EVENTOS','PR_SENALES','prAcogidos','prHoras','prHorasUsadas','prProg','prPerro','prValida','prAplicarPrograma','prPista','prCrearPerro','prTxt','prNeto','cnNoteSeen','NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
+  'PR_GESTOS','PR_PROGRAMAS','PR_CAUSAS','PR_CASOS','PR_EVENTOS','PR_SENALES','prAcogidos','prHoras','prHorasUsadas','prProg','prPerro','prValida','prAplicarPrograma','prPista','prCrearPerro','prTxt','prNeto','prLegado','renderModeSelect','cnRetireDogAs','cnNoteSeen','NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
 const t=scorer();
 const setG=o=>{const g=T.freshState();Object.assign(g,o);T.setG(g);return g;};
 
@@ -1918,6 +1918,26 @@ console.log('\n── v113 · La Protectora ──');
   t('al tercer mes se cierra y ningún perro desaparece', meses===3&&p.fin?.tipo==='cierre'&&T.prAcogidos().length===0&&p.fin.recolocados.length===p.perros.filter(x=>x.estado==='recolocado').length&&/cada uno tiene sitio/.test(html(g,'proteFin')));
   g=abre();ctx.prLlaves();t('las llaves no se pasan antes del cuarto año', !g.prote.fin);
   g.prote.anio=4;ctx.prLlaves();t('desde entonces, sí', g.prote.fin?.tipo==='llaves'&&T.prNeto()===0);
+  // Desde el menú
+  {
+    const mem={},real={get:T.LS.get,set:T.LS.set,del:T.LS.del};
+    T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
+    const menu=()=>pinta(()=>T.renderModeSelect());
+    setG({screen:'modeSelect'});
+    t('en el menú, bloqueada y con su motivo', /Retira a tu primer perro/.test(menu())&&!/selectMode\('protectora'\)/.test(menu()));
+    ctx.prDesdeMenu();t('sin legado no se entra', T.getG().prote===null);
+    let k=setG({gameMode:'canicross',canicrossMode:true,cnRev:T.CN_REV,followers:900,cnSeason:6});k.runner.name='Ane';k.runner.age=31;
+    const x=T.cnAddDog(T.cnInitDog('Txuri','husky'));x.age=6;x.bond=x.peakBond=80;x.health=80;for(let i=0;i<4;i++)T.cnNoteSeen({id:'orejas_atras',temp:4,terrain:'climb'});
+    T.cnRetireDogAs(x,false);
+    t('retirar a tu primer perro la abre', JSON.parse(mem.unlocked).protectora===true&&!!T.prLegado());
+    setG({screen:'modeSelect',gameMode:'protectora',_saveSlot:2});
+    t('y en el menú dice con quién vas', /con Txuri y tu cuaderno/.test(menu()));
+    ctx.confirmMode();k=T.getG();
+    t('se entra con tu perro, tu cuaderno y tu ranura', k.screen==='proteHub'&&k.runner.name==='Ane'&&k.runner.age===45&&k._saveSlot===2&&k.dogs[0].status==='casa'&&/Txuri/.test(T.prPista('orejas_atras')));
+    t('y se guarda', JSON.parse(mem.save_slot_2).state.prote.v===1);
+    mem.pr_legado='{"v":1,"perros":"x"}';t('un legado dañado no rompe el menú', T.prLegado()===null&&menu().length>500);
+    Object.assign(T.LS,real);
+  }
   abre();const lg=T.ACHIEVEMENTS.filter(x=>x.id.startsWith('pr_'));
   t('sus siete logros existen y ninguno sale al empezar', lg.length===7&&lg.every(x=>!x.check()));
   ctx.confirm=viejo;

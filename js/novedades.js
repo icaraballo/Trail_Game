@@ -9,6 +9,7 @@
 const NOVEDADES={
   '113':[
     '+ La Protectora: cuando dejas de correr en Canicross te dan las llaves. Entran perros, nadie sabe qué les pasa y solo ves lo que hacen.',
+    '+ También se abre en el menú, en cuanto retiras a tu primer perro.',
     '+ Lo que apuntaste en tu cuaderno te ayuda a leerlos, y a los que colocas los ves correr.',
     '~ Guardar encima de una ranura, importar y recargar ya no te hacen perder nada.',
     '~ Los botones pequeños se tocan mejor y hay menos textos difíciles de leer.',

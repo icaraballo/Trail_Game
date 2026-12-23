@@ -234,6 +234,41 @@ window.prAbrir=()=>{
   prLog('Te dan las llaves. Una no abre nada.');
   G.screen='proteHub';G.activeTab='game';checkAndUnlockAchievements();autoSave();render();
 };
+// Desde el menú (Iñigo, 23-12-2026): por la vía larga hacen falta 45 años y dos perros retirados.
+// Al retirar al primero se guarda lo que te llevarías —tus perros, el cuaderno, el nombre y quienes
+// te siguen— en una clave propia ('pr_legado'), y el modo queda abierto en el menú. Es una copia:
+// tu partida de Canicross sigue igual.
+function prGuardarLegado(){
+  const perros=cnDogs().filter(d=>d.retired);
+  if(!perros.length||G.cnPhase==='protectora')return;
+  LS.set('pr_legado',JSON.stringify({v:1,nombre:G.runner?.name||'Corredor',edad:G.runner?.age||45,seguidores:G.followers||0,temporada:G.cnSeason||1,cuaderno:G.cnNotebook||{},perros}));
+  const u=LS.json('unlocked',{});
+  if(!u.protectora){u.protectora=true;LS.set('unlocked',JSON.stringify(u));showToast('La Protectora se ha abierto en el menú');}
+}
+function prLegado(){
+  const l=LS.json('pr_legado',null);
+  if(!l||typeof l!=='object'||l.v!==1||!Array.isArray(l.perros))return null;
+  l.perros=l.perros.filter(d=>d&&typeof d==='object'&&d.name&&Number.isFinite(d.id));
+  return l.perros.length?l:null;
+}
+function prLegadoTxt(){
+  const l=prLegado();if(!l)return 'Perros que nadie sabe leer · horas que no dan para todos';
+  const d=l.perros.filter(x=>x.status==='casa').slice(-1)[0];
+  return 'Perros que nadie sabe leer · '+(d?'con '+esc(d.name)+' y tu cuaderno':'con tu cuaderno de Canicross');
+}
+// Años después: el corredor llega con 45 como poco
+window.prDesdeMenu=()=>{
+  const l=prLegado();if(!l){showToast('Retira antes a un perro en Canicross');return;}
+  const num=(v,a,b,def)=>{const n=Number(v);return Number.isFinite(n)?Math.max(a,Math.min(b,n)):def;};
+  const slot=G._saveSlot;
+  Object.assign(G,freshState());G._saveSlot=slot;
+  G.gameMode='canicross';G.canicrossMode=true;G.cnRev=CN_REV;
+  G.runner.name=String(l.nombre||'Corredor').slice(0,30);G.runner.age=Math.round(num(l.edad,45,75,45));
+  G.followers=Math.round(num(l.seguidores,1500,99999999,1500));G.cnSeason=Math.round(num(l.temporada,1,60,1));
+  G.cnNotebook=l.cuaderno&&typeof l.cuaderno==='object'&&!Array.isArray(l.cuaderno)?l.cuaderno:{};
+  G.dogs=l.perros;G.activeDogId=l.perros[l.perros.length-1].id;G.cnNextDogId=Math.max(...l.perros.map(d=>d.id))+1;
+  prAbrir();
+};
 function prMeter(d){d.estado='acogido';d.entro=G.prote.anio*12+G.prote.mes;d.linea=[d.suelto];G.prote.perros.push(d);}
 
 // ── Decisiones del mes ─────────────────
