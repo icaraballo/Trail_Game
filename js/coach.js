@@ -557,6 +557,18 @@ function coachRollDayCondition(){
   return modDc;
 }
 
+// v111: el coste de los geles se enseñaba y no se cobraba. Sale de tus ganancias con el atleta al
+// acabar la carrera, a la vez que entran los honorarios (la primera de la temporada empiezas a
+// cero). `||3` leía 0 geles como 3: se elegía ninguno y se corría con tres.
+const COACH_GEL_COST=2;
+function coachGelsN(){const n=Number(G.coachGels);return Number.isFinite(n)?Math.max(0,Math.min(6,n)):3;}
+function coachGelsCaben(n){return n*COACH_GEL_COST<=(G.coachEarnings||0)+(G.coachAthlete?.monthlyFee||250);}
+function coachEventText(t){
+  const a=G.coachAthlete;
+  return (t||'').replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival'));
+}
+function coachPuedePagar(c){return !(c.money<0)||(G.coachEarnings||0)>=-c.money;}
+
 window.doCoachStartRace=()=>{
   const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
   if(!race)return;
@@ -571,7 +583,7 @@ function renderCoachPreRace(){
   const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
   if(!race){G.screen='coachHome';render();return;}
   const a=G.coachAthlete;
-  const gels=G.coachGels||3;
+  const gels=coachGelsN();
   // CR-81: la sortea doCoachStartRace(); aquí solo se lee (sin ella, la neutra, como coachBuildRaceData)
   const dc=G.coachDayCondition||COACH_DAY_CONDITIONS[0];
   const MONTH_NAMES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -591,7 +603,7 @@ function renderCoachPreRace(){
       // Rival hijo en esta carrera
       const children=G.rivalChildren||[];
       if(!children.length)return '';
-      const child=children[Math.floor(Math.random()*children.length)];
+      const child=children[((G.coachSeason||1)*7+(G.coachRaceIdx||0))%children.length];   // v111: al azar, cambiaba en cada redibujo
       return `<div class="pz-tarjeta"><span class="pz-etiqueta fam-gente">🎯 ${esc(child.name)} corre hoy</span>
         <div class="pz-efectos" style="margin-top:4px">Hijo de ${esc(child.parentName)} — te ganó ${child.parentWins} vece${child.parentWins!==1?'s':''} en tu época. Ahora corre él.</div></div>`;
     })()}
@@ -603,8 +615,8 @@ function renderCoachPreRace(){
       <div class="pz-label" style="margin-bottom:4px">Geles</div>
       <div class="pz-efectos" style="margin-bottom:8px">Cuántos geles lleva ${esc(a.name)} al bolsillo. Cada gel da +12 % energía en avituallamiento.</div>
       <div style="display:flex;align-items:center;gap:14px">
-        <span class="pz-stepper"><button onclick="G.coachGels=Math.max(0,G.coachGels-1);render()" ${gels<=0?'disabled':''}>−</button><span class="pz-stepper-n">${gels}</span><button onclick="G.coachGels=Math.min(6,G.coachGels+1);render()" ${gels>=6?'disabled':''}>+</button></span>
-        <span class="pz-efectos">Coste: <span class="pz-num">€${gels*2}</span></span>
+        <span class="pz-stepper"><button onclick="G.coachGels=Math.max(0,coachGelsN()-1);render()" ${gels<=0?'disabled':''}>−</button><span class="pz-stepper-n">${gels}</span><button onclick="G.coachGels=Math.min(6,coachGelsN()+1);render()" ${gels>=6||!coachGelsCaben(gels+1)?'disabled':''}>+</button></span>
+        <span class="pz-efectos">Coste: <span class="pz-num">€${gels*COACH_GEL_COST}</span> · de tus ganancias, al acabar. Si delegas, ni se cobran ni cuentan.</span>
       </div>
       ${race.km>=40?`<div class="pz-diag ${gels<4?'ojo':'mas'}" style="margin-top:6px">Para una ${race.km} km se recomiendan al menos 4 geles.</div>`:''}
     </div>
@@ -834,7 +846,7 @@ function renderCoachRace(){
   const rival=G.coachAthlete?.rivalName||'el rival';
   const aName=G.coachAthlete?.name||'el atleta';
   const dc=G.coachDayCondition;
-  const gelsLeft=(G.coachGels||3)-(G.coachGelsUsed||0);
+  const gelsLeft=coachGelsN()-(G.coachGelsUsed||0);
   const lastSeg=shown[shown.length-1];
 
   // Radio: show only when the 3.5s window is open
@@ -980,7 +992,7 @@ window.doCoachRadio=msgIdx=>{
 };
 
 window.doCoachGiveGel=aidNum=>{
-  if((G.coachGelsUsed||0)>=(G.coachGels||3))return;
+  if((G.coachGelsUsed||0)>=coachGelsN())return;
   G.coachGelsUsed=(G.coachGelsUsed||0)+1;
   if(!G.coachAidExtras)G.coachAidExtras={};
   G.coachAidExtras[aidNum]=true;
@@ -1084,7 +1096,8 @@ window.doCoachRaceFinish=()=>{
   }
 
   G.coachRaceResults.push({pos,dnf:false,prize,coachCut,raceName:race.name,tier:race.tier||'local'});
-  G.coachEarnings=(G.coachEarnings||0)+coachCut+mFee;
+  const gelCost=coachGelsN()*COACH_GEL_COST;
+  G.coachEarnings=Math.max(0,(G.coachEarnings||0)+coachCut+mFee-gelCost);
   // Sponsor income
   (G.coachSponsors||[]).forEach(sp=>{
     const monthly=Math.round((sp.salary||0)*(sp.coachCut||0.15)/12);
@@ -1803,9 +1816,8 @@ function renderCoachEvent(){
   const ev=G.coachPendingEvent;
   if(!ev){G.screen='coachHome';render();return;}
   const a=G.coachAthlete;
-  const rival=a?.rivalName||'el rival';
   const name=a?.name||'el atleta';
-  const desc=(ev.desc||'').replace(/\{\{name\}\}/g,esc(name)).replace(/\{\{rival\}\}/g,esc(rival));
+  const desc=coachEventText(ev.desc);
   // Paso 6 de la dirección visual (2026-10-30): tipo Evento de familia gente; efectos en línea.
   el.innerHTML=`<div class="pz">
     <span class="pz-etiqueta fam-gente">${ev.icon||'📋'} Entre carreras · ${esc(name)}</span>
@@ -1817,27 +1829,28 @@ function renderCoachEvent(){
       if(c.bodyLoad)meta.push(`<span class="${c.bodyLoad<0?'pz-mas':'pz-menos'}">${c.bodyLoad>0?'+':''}${c.bodyLoad} carga</span>`);
       if(c.money)meta.push(`<span class="${c.money>0?'pz-mas':'pz-menos'}">${c.money>0?'+':'−'}€${Math.abs(c.money)}</span>`);
       if(c.reputation)meta.push(`<span class="pz-mas">+${c.reputation} reputación</span>`);
-      return`<button class="pz-opcion sin-check" onclick="doCoachEventChoice(${ci})"><b>${c.text}</b>${meta.length?`<div class="pz-efectos">${meta.join(' · ')}</div>`:''}</button>`;
+      const ok=coachPuedePagar(c);   // v111: el dinero sale de tus ganancias con el atleta
+      return`<button class="pz-opcion sin-check${ok?'':' pz-bloqueado'}" ${ok?`onclick="doCoachEventChoice(${ci})"`:''}><b>${coachEventText(c.text)}</b>${meta.length?`<div class="pz-efectos">${meta.join(' · ')}</div>`:''}${ok?'':motivoHTML('No te llega con lo ganado esta temporada')}</button>`;
     }).join('')}
   </div>`;
 }
 
 window.doCoachEventChoice=choiceIdx=>{
   const ev=G.coachPendingEvent;if(!ev)return;
-  const c=ev.choices[choiceIdx];if(!c)return;
+  const c=ev.choices[choiceIdx];if(!c||!coachPuedePagar(c))return;
   if(c.trust)G.coachTrust=Math.max(0,Math.min(100,G.coachTrust+(c.trust||0)));
   if(c.bodyLoad)G.coachBodyLoad=Math.max(0,Math.min(100,(G.coachBodyLoad||0)+(c.bodyLoad||0)));
-  if(c.money)G.money=(G.money||0)+(c.money||0);
+  if(c.money)G.coachEarnings=Math.max(0,(G.coachEarnings||0)+c.money);   // v111: iba a G.money, el dinero del corredor
   if(c.reputation)G.coachReputation=Math.min(100,(G.coachReputation||0)+(c.reputation||0));
   // Registrar decisión si el evento la define
-  if(c.decisionType)logCoachDecision(c.decisionType, c.text.replace(/"/g,'').slice(0,60), c.decisionPositive===true);
+  if(c.decisionType)logCoachDecision(c.decisionType, coachEventText(c.text).replace(/"/g,'').slice(0,60), c.decisionPositive===true);
   const delta=c.trust||0;
   showToast(delta>0?`+${delta} confianza`:delta<0?`${delta} confianza`:'Evento resuelto');
   if(!G.coachEventLog)G.coachEventLog=[];
   G.coachEventLog.push({evtId:ev.id,choice:c.text,trust:c.trust||0});
   G.coachPendingEvent=null;
   updateEmotionalState();
-  G.screen='coachHome';render();
+  G.screen='coachHome';autoSave();render();
 };
 
 // DS05 (v95): el objetivo guardaba su comprobación como función (checkAll).

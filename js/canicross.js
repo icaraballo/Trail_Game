@@ -634,8 +634,8 @@ function cnFinishRace(){
 
 // ── INIT FLOW ─────────────────────────────────────────
 window.doStartCanicross=()=>{
-  const nm=document.getElementById('rname');if(nm)G.runner.name=nm.value;
-  const rn=document.getElementById('runname');if(rn)G.runName=rn.value;
+  const nm=document.getElementById('rname');if(nm)G.runner.name=cleanSavedText(nm.value);
+  const rn=document.getElementById('runname');if(rn)G.runName=cleanSavedText(rn.value);
   if(!(G.runner.name||'').trim())G.runner.name='Corredor';
   G.runner.stats=applyAgeToStats({...SPEC_STATS[G.runner.specialty]},G.runner.age||25);
   G.canicrossMode=true;
@@ -655,7 +655,7 @@ window.doStartCanicross=()=>{
 
 window.doCreateDog=()=>{
   const nm=document.getElementById('dogname');
-  const name=(nm?nm.value:'').trim();
+  const name=cleanSavedText(nm?nm.value:'').trim();
   if(!name){showToast('Ponle nombre al perro primero');return;}
   if(!G._cnDogBreed){showToast('Elige una raza');return;}
   if(!G._cnAdoptionOrigin){showToast('Elige cómo llegó el perro a ti');return;}
@@ -685,7 +685,7 @@ window.doCreateDog=()=>{
   render();
 };
 
-window.cnSelectBreed=breed=>{G._cnDogBreed=breed;const nm=document.getElementById('dogname');if(nm)G._cnDogName=nm.value;render();};
+window.cnSelectBreed=breed=>{G._cnDogBreed=breed;const nm=document.getElementById('dogname');if(nm)G._cnDogName=cleanSavedText(nm.value);render();};
 
 window.cnToggleSeasonMonth=m=>{
   if(!G.cnOpenSeasonMonths)G.cnOpenSeasonMonths=[];
@@ -793,6 +793,7 @@ window.cnBrokeChoice=opt=>{
 window.cnBuyEquip=(cat,id)=>{
   const it=(CN_EQUIP[cat]||[]).find(x=>x.id===id);if(!it)return;
   if((G.cnOwned[cat]||[]).includes(id)){showToast('Ya lo tienes');return;}
+  if((G.cnMoney||0)<it.price){showToast('No te llega el dinero');return;}   // v111: se compraba a crédito sin límite
   G.cnMoney=(G.cnMoney||0)-it.price;
   G.cnOwned[cat]=[...(G.cnOwned[cat]||[]),id];
   showToast(it.name+' comprado');autoSave();render();
@@ -803,6 +804,7 @@ window.cnSelectEquip=(cat,id)=>{
 };
 window.cnBuyConsumable=id=>{
   const c=CN_CONSUMABLES.find(x=>x.id===id);if(!c)return;
+  if((G.cnMoney||0)<c.price){showToast('No te llega el dinero');return;}
   G.cnMoney=(G.cnMoney||0)-c.price;
   G.cnConsumables[id]=(Number(G.cnConsumables[id])||0)+1;
   autoSave();render();
@@ -1106,11 +1108,12 @@ window.cnCallVet=type=>{
 window.cnEndSeason=()=>{
   const d=cnActiveDog();
   if(d&&!d.retired){
-    if((d.injuryRaces||0)>0){d.injuryRaces=Math.max(0,d.injuryRaces-1);if(d.injuryRaces===0)d.injury=null;}
     // Displasia: 8% chance, ages 4-7, once — evaluate BEFORE incrementing age
+    // v111: lo primero, porque al tratarla o ignorarla se vuelve aquí a cerrar la temporada
     if(d.age>=4&&d.age<=7&&!G._cnDislasiaEvent&&Math.random()<0.08){
       G._cnDislasiaEvent=true;G.screen='canicrossDisplasia';render();return;
     }
+    if((d.injuryRaces||0)>0){d.injuryRaces=Math.max(0,d.injuryRaces-1);if(d.injuryRaces===0)d.injury=null;}
     d.age=(d.age||1)+1;
     G._cnAgingWarned=d.age>=6;
     // Neglect health decay age 7+
@@ -1179,14 +1182,14 @@ window.cnResolveDislasia=opt=>{
     d.speed=Math.round((d.speed||50)*0.85);
     d.stamina=Math.round((d.stamina||50)*0.85);
     showToast('Tratamiento intensivo iniciado 💊');
-    cnDoSeasonTransition();
+    cnEndSeason();   // v111: iba directo a la transición y ese año ni cumplía años ni se cobraba el patrocinio
   } else if(opt==='retire'){
     cnRetireDogAs(d,false);G.screen='canicrossDogRetirement';render();
   } else if(opt==='ignore'){
     d.health=Math.max(0,(d.health||100)-5);
     d.bond=Math.max(0,(d.bond||0)-5);
     showToast(esc(d.name)+' nota que no le cuidas. -5 vínculo');
-    cnDoSeasonTransition();
+    cnEndSeason();
   }
 };
 

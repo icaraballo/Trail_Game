@@ -783,12 +783,13 @@ function applyLifeClubFounding(){
       name:athlete.name, flag:athlete.flag||'🇪🇸', spec:athlete.spec||'fondista',
       stats:{...((athlete.currentStats||athlete.baseStats)||{})},
       salary:athlete.monthlyFee||200, currentSalary:athlete.monthlyFee||200, role:'capitan',
+      age:athlete.age||26, potential:clubPotentialOf(athlete), bio:athlete.bio||'Te eligió como entrenador. Ahora estrena tu club.',
     };
     G.clubModeData.plantilla.unshift(clubRunner);
   }
   // Desbloquear modo club en localStorage
   try{
-    let ul={};try{ul=JSON.parse(LS.get('unlocked')||'{}');}catch(_e){}
+    const ul=LS.json('unlocked',{});
     ul.club=true;
     LS.set('unlocked',JSON.stringify(ul));
   }catch(e){}
@@ -835,6 +836,7 @@ function renderClubIntro(){
 }
 
 window.rejectClubOffer=()=>{
+  G._clubFromLife=false;   // por si volvió atrás desde la fundación
   G._clubOfferDelay=(G.coachSeason||1)+2;
   showToast('Les dices que no de momento. Volverán a llamar.');
   G.screen='coachHome';
@@ -990,7 +992,7 @@ window.confirmLifeCoachTransition=()=>{
   G.coachRaceIdx=0;
   // Desbloquear modo entrenador en localStorage
   try{
-    let ul={};try{ul=JSON.parse(LS.get('unlocked')||'{}');}catch(_e){}
+    const ul=LS.json('unlocked',{});
     ul.coach=true;
     LS.set('unlocked',JSON.stringify(ul));
   }catch(e){}

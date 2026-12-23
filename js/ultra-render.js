@@ -167,7 +167,7 @@ function utGuardarCarrera(){
   if(!c||c.fin){LS.del('ultra_run');return;}
   LS.set('ultra_run',JSON.stringify({v:1,ut:G.ut,selectedRaces:G.selectedRaces,seg:G.seg,time:G.time,paceLog:G.paceLog,runner:G.runner,weather:G.weather,screen:G.screen}));
 }
-function ultraSueltaGuardada(){try{const s=JSON.parse(LS.get('ultra_run')||'null');return s&&s.v===1&&s.ut?.carrera&&!s.ut.carrera.fin?s:null;}catch(e){return null;}}
+function ultraSueltaGuardada(){try{const s=LS.json('ultra_run',null);return s&&s.v===1&&s.ut?.carrera&&!s.ut.carrera.fin?s:null;}catch(e){return null;}}
 window.utContinuarSuelta=()=>{const s=ultraSueltaGuardada();if(!s)return;
   ['ut','selectedRaces','seg','time','paceLog','runner','weather'].forEach(k=>{G[k]=s[k];});G.currentRaceIdx=0;
   G.screen=['utBloque','utBolsa'].includes(s.screen)?s.screen:'utBloque';render();window.scrollTo(0,0);};

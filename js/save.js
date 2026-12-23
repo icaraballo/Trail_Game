@@ -4,7 +4,11 @@ const LS={
   // PUB-15 (v99): se guarda el nombre del error para que el aviso diga si es cuota
   // llena o un navegador que no deja guardar (Safari privado, datos bloqueados).
   set:(k,v)=>{try{localStorage.setItem(LS_PREFIX+k,v);LS.lastErr=null;return true;}catch(e){LS.lastErr=(e&&e.name)||'Error';return false;}},
-  del:(k)=>{try{localStorage.removeItem(LS_PREFIX+k);}catch(e){}}
+  del:(k)=>{try{localStorage.removeItem(LS_PREFIX+k);}catch(e){}},
+  // v111: las claves sueltas (logros, desbloqueos, tirada de Backyard, ultra suelta, carreras
+  // propias) se leían con JSON.parse a pelo y se saltaban la limpieza de las ranuras (PUB-01).
+  // Todo lo que no sea una ranura se lee por aquí.
+  json:(k,def)=>{try{const v=JSON.parse(LS.get(k)||'null');return v==null?def:cleanSavedTexts(v);}catch(e){return def;}}
 };
 // Migración one-shot v40→v41: claves sin prefijo → mpt_*
 (function migrateLS_v41(){
@@ -22,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=110; // incrementar con cada versión del juego
+const GAME_BUILD=111; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -54,6 +58,15 @@ const PERSISTENT_UNDERSCORE_KEYS=[
   // pero al no persistir se vaciaba en cada recarga y los cinco avisos de
   // umbral volvían a salir en la siguiente carrera. Mismo caso que _yearObjectiveRewardPaid.
   '_thresholdsSeen',
+  // v111: decisiones a medias y «ya hecho esta vez» que se perdían al recargar. El juego se
+  // comportaba distinto según recargaras o no: la oferta de club volvía antes de tiempo, el club
+  // de Carrera de Vida se fundaba sin herencia, entrenar no constaba (y daba el logro «¿Entrenar
+  // para qué?»), la recuperación entre carreras se podía repetir y la precarrera se volvía a sortear.
+  '_clubOfferSeen','_clubOfferDelay','_clubFromLife','_clubUnlockedHint',
+  '_clubNameDraft','_clubSpecDraft','_clubFilDraft','_clubArqDraft',
+  '_seasonTrainingDone','_recoveryUsed','_raceInitialized','_pendingSponsors',
+  '_cnDislasiaEvent',   // la displasia sale una vez por perro; al recargar podía repetirse
+  '_taperUsedThisRace','_slot1Celebrated','_slot2Celebrated','_coachSlotNotifs',
 ];
 
 // Devuelve una copia de G sin las claves transitorias (timers, flags de un solo
@@ -217,7 +230,13 @@ function migrateState(saved){
   delete merged.dog;
   if(Array.isArray(saved.dogs))merged.dogs=saved.dogs.filter(d=>d&&typeof d==='object').map(d=>({...d}));
   if(saved.club)         merged.club={...base.club,...saved.club};
-  if(saved.clubModeData) merged.clubModeData={...saved.clubModeData};
+  if(saved.clubModeData){
+    merged.clubModeData={...saved.clubModeData};
+    // v111: el capitán que llegaba de Carrera de Vida entraba sin edad ni potencial («Potencial
+    // undefined») y no progresaba. Los clubes ya fundados se arreglan al cargar.
+    ['plantilla','cantera'].forEach(k=>{if(Array.isArray(merged.clubModeData[k]))
+      merged.clubModeData[k]=merged.clubModeData[k].filter(r=>r&&typeof r==='object').map(r=>CLUB_POTENTIALS.includes(r.potential)?r:{...r,age:Number(r.age)||26,potential:clubPotentialOf(r)});});
+  }
   if(saved.ownBrand)     merged.ownBrand={...saved.ownBrand};
   if(saved.cnRaceState)  merged.cnRaceState={...saved.cnRaceState};
   if(saved.coachAthlete) merged.coachAthlete={...saved.coachAthlete};
@@ -274,6 +293,9 @@ function sanitizeState(raw){
   if(typeof raw.money!=='number'||!Number.isFinite(raw.money))return null;
   const s=JSON.parse(JSON.stringify(raw));
   const clampI=(v,lo,hi,def)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):def;};
+  // v111: lo que en partida lleva decimales no se redondea al cargar. En Ultratrail la edad quita
+  // 1,5 de golpe y cada recarga devolvía el medio punto.
+  const clampF=(v,lo,hi,def)=>{const n=(v===null||v==='')?NaN:Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):def;};
   s.runner.name=String(s.runner.name||'').slice(0,30);
   s.runName=String(s.runName||'').slice(0,40);
   s.year=clampI(s.year,1,50,1);
@@ -285,11 +307,11 @@ function sanitizeState(raw){
   s.careerEnded=(typeof s.careerEnded==='string')?s.careerEnded.slice(0,20):null;
   s.debtInterestTotal=clampI(s.debtInterestTotal,0,9999999,0);   // T29b (v87)
   s.runner.age=clampI(s.runner.age,14,80,25);
-  s.runner.energy=clampI(s.runner.energy,0,100,100);
-  s.runner.hydration=clampI(s.runner.hydration,0,100,100);
-  s.runner.legs=clampI(s.runner.legs,0,100,100);
+  s.runner.energy=clampF(s.runner.energy,0,110,100);   // 110: la nutrición profesional sale por encima de 100
+  s.runner.hydration=clampF(s.runner.hydration,0,100,100);
+  s.runner.legs=clampF(s.runner.legs,0,100,100);
   ['resistencia','velocidad','subida','bajada','nutricion','mental'].forEach(k=>{
-    s.runner.stats[k]=clampI(s.runner.stats[k],0,100,50);
+    s.runner.stats[k]=clampF(s.runner.stats[k],0,100,50);
   });
   s.ranking=clampI(s.ranking,1,999,999);
   s.specRanking=clampI(s.specRanking,1,999,999);
@@ -353,6 +375,8 @@ function sanitizeState(raw){
     // alucina: grado máximo (diario · pantalla · todas); las de antes eran sí/no
     u.opciones={alucina:['diario','pantalla','todas'].includes(op.alucina)?op.alucina:op.alucina===false?'diario':'pantalla',tenso:!!op.tenso};
   }else if(s.ut!=null)s.ut=null;
+  // v111: la tirada de Backyard que va dentro de una partida de Ultratrail pasaba sin mirar
+  if(s.by!=null)s.by=byValida(s.by);
   if(Array.isArray(s.coachRoster))s.coachRoster.forEach(sl=>{
     if(sl&&typeof sl==='object'&&sl.coachAthlete&&typeof sl.coachAthlete==='object')
       sl.coachAthlete.name=cut(sl.coachAthlete.name,30);

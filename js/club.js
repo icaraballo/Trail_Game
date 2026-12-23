@@ -78,6 +78,18 @@ function simClubRace(runner,race,clubData){
   return{pos:isDnf?99:pos, perf:Math.round(perf), prize:isDnf?0:prize, rivals, dnf:isDnf};
 }
 
+// v111: potencial de quien entra en la plantilla sin tenerlo (el atleta de Carrera de Vida). Los
+// atletas de vida traen otra escala; los de Entrenador, ninguna: se saca de la edad. Y nunca por
+// debajo de lo que ya corre, que el techo de cada potencial (88 y 82) le quitaría puntos.
+const CLUB_POTENTIALS=['alto','medio','bajo'];
+function clubPotentialOf(a){
+  const top=Math.max(0,...Object.values(a.stats||a.currentStats||a.baseStats||{}).map(v=>Number(v)||0));
+  if(CLUB_POTENTIALS.includes(a.potential))return a.potential;
+  if(a.potential==='bruto'||a.potential==='talento_oculto'||top>88)return 'alto';
+  if(a.potential==='prometedor'||top>82)return 'medio';
+  const edad=Number(a.age)||26;
+  return edad<=24?'alto':edad<=31?'medio':'bajo';
+}
 function initClubModeData(name,specialty,filosofia,archetype){
   const fil=filosofia||'montanero';
   // T115 (v84): el arquetipo filtra el pool por edad y potencial, y el sorteo
@@ -219,7 +231,7 @@ function renderClubCreate(){
     ${G._clubFromLife?`<div class="pz-diag" style="margin-bottom:12px">Inversión inicial: <span class="pz-num">€${Math.round((G.money||0)*0.6)}</span> (60 % de tus ahorros).${G.coachAthlete?` ${esc(G.coachAthlete.name)} entra como capitán.`:''}</div>`:''}
     ${G._clubUnlockedHint&&!G._clubFromLife?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti. Empiezas con presupuesto un 15 % mayor y reputación inicial de 13 en lugar de 10.</div>`:''}
     <label class="pz-label" for="club-name-inp" style="display:block;margin-bottom:6px">Nombre del club</label>
-    <input id="club-name-inp" type="text" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=this.value;"/>
+    <input id="club-name-inp" type="text" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
     <div class="pz-label" style="margin-bottom:6px">Especialidad de la plantilla</div>
     ${specs.map(x=>op(spec===x.id,`G._clubSpecDraft='${x.id}';render()`,'',x.label,x.desc)).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Filosofía del club</div>
@@ -234,7 +246,7 @@ function renderClubCreate(){
 
 window.doClubCreate=()=>{
   const nameEl=document.getElementById('club-name-inp');
-  const name=(nameEl?nameEl.value:G._clubNameDraft||'').trim()||'Mi Club Trail';
+  const name=cleanSavedText(nameEl?nameEl.value:G._clubNameDraft||'').trim()||'Mi Club Trail';
   const spec=G._clubSpecDraft||'mixto';
   const fil=G._clubFilDraft||'montanero';
   const arqSel=G._clubArqDraft||'equilibrado';

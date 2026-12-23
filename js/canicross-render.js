@@ -61,7 +61,7 @@ function renderCnCreateDog(){
     <button class="main" style="margin-top:6px;opacity:0.5" onclick="G.screen='modeSelect';render()">← Volver al menú</button>`;
   setTimeout(()=>{
     const i=document.getElementById('dogname');
-    if(i){i.oninput=e=>{G._cnDogName=e.target.value;};if(G._cnDogName)i.value=G._cnDogName;}
+    if(i){i.oninput=e=>{G._cnDogName=cleanSavedText(e.target.value);};if(G._cnDogName)i.value=G._cnDogName;}
   },0);
 }
 
@@ -317,10 +317,13 @@ function renderCnPerroTab(){
 function renderCnEquipoTab(){
   // Paso 6 (§ 4.10): lo duradero no es mejor, es distinto; los consumibles se gastan.
   const el=$main();
+  // v111: si no te llega, el precio se ve pero no se puede pulsar
+  const comprar=(precio,click)=>{const ok=(G.cnMoney||0)>=precio;
+    return `<button class="pz-btn sec" style="width:auto;padding:8px 12px" ${ok?`onclick="${click}"`:'disabled title="No te llega el dinero"'}>€${precio}</button>`;};
   const sec=(t,cat)=>`<div class="pz-label" style="margin:12px 0 6px">${t}</div><div class="pz-tarjeta">${CN_EQUIP[cat].map(it=>{
     const own=(G.cnOwned[cat]||[]).includes(it.id);
     return`<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(it.name)}</b><div class="pz-efectos">${esc(it.desc)}</div></span>
-      ${own?`<span class="pz-efectos">${G.cnEquipped[cat]===it.id?'Puesto':'Tuyo'}</span>`:`<button class="pz-btn sec" style="width:auto;padding:8px 12px" onclick="cnBuyEquip('${cat}','${it.id}')">€${it.price}</button>`}</div>`;}).join('')}</div>`;
+      ${own?`<span class="pz-efectos">${G.cnEquipped[cat]===it.id?'Puesto':'Tuyo'}</span>`:comprar(it.price,`cnBuyEquip('${cat}','${it.id}')`)}</div>`;}).join('')}</div>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-dinero">${icono('equipo')}Dinero · equipación</div>
     <div class="pz-titulo">Equipo</div>
@@ -328,7 +331,7 @@ function renderCnEquipoTab(){
     ${sec('Arneses','harness')}${sec('Líneas','line')}${sec('Cinturones','belt')}
     <div class="pz-label" style="margin:12px 0 6px">Consumibles</div>
     <div class="pz-tarjeta">${CN_CONSUMABLES.map(c=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${c.name}</b> <span class="pz-efectos">· tienes ${Number(G.cnConsumables[c.id])||0}</span><div class="pz-efectos">${esc(c.desc)}</div></span>
-      <button class="pz-btn sec" style="width:auto;padding:8px 12px" onclick="cnBuyConsumable('${c.id}')">€${c.price}</button></div>`).join('')}</div>
+      ${comprar(c.price,`cnBuyConsumable('${c.id}')`)}</div>`).join('')}</div>
   </div>`;
 }
 

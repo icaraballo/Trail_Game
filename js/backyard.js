@@ -164,9 +164,16 @@ function byStart({corredor,dificultad,ultra,tenso}){
 // ── Guardado propio (§ 18) ─────────────
 // Desde Ultratrail, la tirada va dentro de la partida (G.by en la ranura), no en su clave.
 function byGuardar(){if(!G.by)return;if(G.by.ut){if(typeof autoSave==='function')autoSave();return;}LS.set('by_run',JSON.stringify(G.by));}
-function byTiradaGuardada(){try{const s=JSON.parse(LS.get('by_run')||'null');return s&&s.v===1&&s.phase!=='end'?s:null;}catch(e){return null;}}
+// v111: una tirada a la que le falte algo de lo que pintan las pantallas no se intenta jugar
+function byValida(s){
+  if(!s||typeof s!=='object'||s.v!==1||!BY_EVENTOS[s.dif]||!BY_ESFUERZO[s.esfuerzo])return null;
+  if(!['lap','piernas','energia','lucidez','animo','corral','lastLap','pies'].every(k=>Number.isFinite(s[k])))return null;
+  if(!['rivals','log','corralUsado','cafeDeuda'].every(k=>Array.isArray(s[k])))return null;
+  return ['st','meteo','circ','inv','farol'].every(k=>s[k]&&typeof s[k]==='object')?s:null;
+}
+function byTiradaGuardada(){const s=byValida(LS.json('by_run',null));return s&&s.phase!=='end'?s:null;}
 function byBorrarTirada(){LS.del('by_run');}
-function byRecords(){try{return JSON.parse(LS.get('by_records')||'{}')||{};}catch(e){return {};}}
+function byRecords(){return LS.json('by_records',{});}
 function byGuardarRecord(){
   const b=G.by,r=byRecords();const prev=r[b.dif];
   if(!prev||b.lap>prev.laps){r[b.dif]={laps:b.lap,corredor:b.name,gano:b.result?.kind==='gana'};LS.set('by_records',JSON.stringify(r));return true;}

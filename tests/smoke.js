@@ -50,7 +50,8 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'utAceptarBackyard','utNoPuedeBackyard','utBackyardHoy','utEmpezarBackyard','utCerrarBackyard','utBackyardCorredor','utBackyardDif','UT_BACKYARD','byNoSalgo','byALaLineaLogica',
   'utSumarVeterania','utEnvejecer','utEpilogoDisparado','utCuentaPendiente','utPuedeMontar','utEpilogos','utElegirEpilogo','utCerrarCuenta','utCarreraPropia','utCorrerPropia',
   'utMontarCarrera','utPropias','utProyectos','utEmpezarProyecto','utEtapa','utCerrarReferencia','utResumenVida','UT_EDAD_FINAL',
-  'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements']);
+  'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements',
+  'hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
 const t=scorer();
 const setG=o=>{const g=T.freshState();Object.assign(g,o);T.setG(g);return g;};
 
@@ -1758,6 +1759,103 @@ console.log('\n── Ultratrail · lo que no entraba (otras carreras, logros, o
   t('en circuito cuenta menos que en línea', T.utEsfuerzo(T.ULTRA_RACES.find(r=>r.id==='macizo'))<105+62);
   t('Ultratrail guarda la carrera a medias en cada bloque', /utGuardarCarrera\(\);render\(\)/.test(src['ultra-render.js']));
   t('y en cada parada, al salir de la bolsa y en el corral del backyard', /window\.utParar=id=>\{ultraParar\(id\);utGuardarCarrera\(\)/.test(src['ultra-render.js'])&&/byGuardar\(\);   \/\/ dejarlo a medias/.test(src['backyard.js']));
+}
+
+console.log('\n── v111 · guardar, cargar y cobrar ──');
+{
+  const mem={},real={get:T.LS.get,set:T.LS.set,del:T.LS.del},viejo={alert:ctx.alert,confirm:ctx.confirm,si:ctx.setInterval,ci:ctx.clearInterval};
+  T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
+  let avisos=[],preguntas=0,digo=true;
+  ctx.alert=m=>avisos.push(m);ctx.confirm=()=>{preguntas++;return digo;};
+  const pinta=domStub(ctx);ctx.scrollTo=()=>{};
+  const juego=o=>{for(const k in mem)delete mem[k];avisos=[];preguntas=0;digo=true;const g=setG(o);if(!o.sinNombre)g.runner.name='Ana';return g;};
+  const ranura=n=>T.loadFromSlot(n)?.state;
+  const atleta=()=>({...T.COACH_ATHLETE_POOL[0],currentStats:{...T.COACH_ATHLETE_POOL[0].baseStats}});
+  const recarga=()=>{T.saveToSlot(0);T.setG(T.freshState());ctx.loadSlot(0);return T.getG();};
+
+  let g=juego({screen:'seasonStart',money:777,_saveSlot:0});T.saveToSlot(1);g.money=1234;ctx.openSaveScreen();ctx.saveCurrentToSlot(1);
+  t('«Sobreescribir» guarda la partida en otra ranura', ranura(1).money===1234, avisos.join());
+  t('y guarda la pantalla del juego, no la de partidas', ranura(1).screen==='seasonStart'&&T.getG().screen==='saveScreen');
+  t('es una copia: se sigue jugando en la ranura de siempre', T.getG()._saveSlot===0&&/Copia/.test(avisos[0]));
+  digo=false;g.money=5;ctx.saveCurrentToSlot(1);
+  t('si dices que no, no se toca la otra ranura', ranura(1).money===1234);
+  juego({screen:'modeSelect',sinNombre:true});ctx.openSaveScreen();ctx.saveCurrentToSlot(2);
+  t('sin partida no se guarda nada', !mem.save_slot_2);
+
+  g=juego({screen:'seasonStart',money:100,_saveSlot:0});T.saveToSlot(0);
+  const otra={...ranura(0),money:9999},txt=T.SAVE_VERSION+'::'+Buffer.from(JSON.stringify(otra)).toString('base64');
+  const getEl=ctx.document.getElementById;ctx.document.getElementById=id=>id==='import-txt'?{value:txt}:getEl(id);
+  ctx.openSaveScreen();ctx.doImport(0);T.saveToSlot(0);
+  t('importar sobre la partida que juegas: se sigue con la importada', T.getG().money===9999&&ranura(0).money===9999&&T.getG()._saveSlot===0);
+  ctx.document.getElementById=getEl;
+
+  const menu=o=>{juego({_saveSlot:null,sinNombre:true,...o});ctx.backToMainMenu();return preguntas;};
+  t('Club sin ranura: el menú avisa', menu({screen:'clubHub',gameMode:'club',clubModeData:{}})===1);
+  t('Ultratrail sin ranura: el menú avisa', menu({screen:'utHub',gameMode:'ultratrail',ut:{}})===1);
+  t('Backyard suelto se guarda solo: no avisa', menu({screen:'byCorral',gameMode:'backyard',by:{}})===0);
+  juego({screen:'clubHub',clubModeData:{},_saveSlot:0});ctx.backToMainMenu();
+  t('con ranura no se molesta', preguntas===0);
+
+  const vida=()=>{const x=juego({_saveSlot:0,gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachReputation:80,coachSeason:4,money:1000,coachAthlete:atleta()});return x;};
+  vida();ctx.confirmClubOffer();g=recarga();
+  t('recargar en la fundación no pierde la herencia', g.screen==='clubCreate'&&g._clubFromLife===true&&!!g._clubNameDraft);
+  ctx.doClubCreate();g=T.getG();const cap=g.clubModeData.plantilla[0];
+  t('y el club nace con fase, reputación y capitán', g.lifecyclePhase==='club'&&g.clubModeData.reputacion>=60&&cap.role==='capitan');
+  t('el capitán llega con edad y potencial', cap.age===24&&T.CLUB_POTENTIALS.includes(cap.potential)&&!!cap.bio, JSON.stringify([cap.age,cap.potential]));
+  delete cap.potential;delete cap.age;g=recarga();
+  t('un club ya fundado con el capitán sin potencial se arregla al cargar', T.CLUB_POTENTIALS.includes(g.clubModeData.plantilla[0].potential)&&g.clubModeData.plantilla[0].age>0);
+  t('el potencial no baja a quien ya corre por encima del techo', T.clubPotentialOf({age:40,stats:{subida:90}})==='alto'&&T.clubPotentialOf({age:40,stats:{subida:85}})==='medio'&&T.clubPotentialOf({age:40,stats:{subida:60}})==='bajo');
+  vida();ctx.rejectClubOffer();g=recarga();g.coachSeason=5;T.checkClubOffer();
+  t('rechazar la oferta y recargar: espera sus dos temporadas', g.screen!=='clubOffer');
+  g.coachSeason=6;T.checkClubOffer();
+  t('y entonces vuelve', g.screen==='clubOffer');
+
+  juego({_saveSlot:0,screen:'seasonStart',_seasonTrainingDone:true,_recoveryUsed:true,_raceInitialized:true});g=recarga();
+  t('entrenar, recuperarse y la precarrera constan al recargar', g._seasonTrainingDone&&g._recoveryUsed&&g._raceInitialized);
+
+  juego({_saveSlot:0,sinNombre:true});T.utNueva({nombre:'Ane',perfil:'veterano',edad:30});g=T.getG();g._saveSlot=0;g.runner.age=43;g.runner.stats.resistencia=50;T.utEnvejecer();g.runner.energy=71.3;g=recarga();
+  t('Ultratrail: cargar no devuelve lo que quita la edad', g.runner.stats.resistencia===48.5&&g.runner.energy===71.3, g.runner.stats.resistencia);
+  t('la energía de la nutrición profesional (110) sobrevive', T.sanitizeState({...T.serializableState(),runner:{...g.runner,energy:110}}).runner.energy===110);
+  t('y lo imposible se sigue acotando', T.sanitizeState({...T.serializableState(),runner:{...g.runner,energy:900,legs:null}}).runner.energy===110);
+
+  g=juego({gameMode:'canicross',canicrossMode:true,cnMoney:0});
+  Object.keys(T.CN_EQUIP).forEach(k=>T.CN_EQUIP[k].forEach(x=>ctx.cnBuyEquip(k,x.id)));T.CN_CONSUMABLES.forEach(x=>ctx.cnBuyConsumable(x.id));
+  t('Canicross: sin dinero no se compra nada', g.cnMoney===0);
+  const barato=T.CN_CONSUMABLES[0];g.cnMoney=barato.price;const antes=Number(g.cnConsumables[barato.id])||0;ctx.cnBuyConsumable(barato.id);
+  t('con el dinero justo, sí', g.cnMoney===0&&g.cnConsumables[barato.id]===antes+1);
+
+  g=juego({gameMode:'canicross',canicrossMode:true,cnMoney:500,_saveSlot:0,cnRev:T.CN_REV,_cnDislasiaEvent:true,followers:0});
+  const pd=T.cnAddDog(T.cnInitDog('Txuri','mestizo'));pd.age=5;ctx.cnResolveDislasia('treat');
+  t('Canicross: con la displasia tratada, el perro cumple años y se cobra el patrocinio', pd.age===6&&g.cnMoney===500-300+T.cnSponsorIncome()&&g.cnSeason===2, [pd.age,g.cnMoney,g.cnSeason].join());
+  t('y no vuelve a salir al recargar', recarga()._cnDislasiaEvent===true);
+
+  const zapas=T.COACH_BETWEEN_EVENTS.find(e=>e.id==='equipment_issue');
+  g=juego({gameMode:'coach',coachAthlete:atleta(),coachEarnings:500,money:40,coachPendingEvent:zapas});ctx.doCoachEventChoice(0);
+  t('Entrenador: las zapatillas salen de sus ganancias, no del corredor', g.coachEarnings===440&&g.money===40);
+  g.coachEarnings=30;g.coachPendingEvent=zapas;ctx.doCoachEventChoice(0);
+  t('si no llega, no se puede elegir', g.coachEarnings===30&&g.coachPendingEvent===zapas);
+  t('y la pantalla lo dice', /pz-bloqueado/.test(pinta(()=>T.renderCoachEvent())));
+  g.coachPendingEvent=T.COACH_BETWEEN_EVENTS.find(e=>e.id==='rival_obsession');
+  t('ningún evento enseña {{…}}', T.COACH_BETWEEN_EVENTS.every(e=>{g.coachPendingEvent=e;return !/\{\{/.test(pinta(()=>T.renderCoachEvent()));}));
+  g.coachGels=0;t('cero geles son cero, no tres', T.coachGelsN()===0);
+  const gana=n=>{const x=juego({gameMode:'coach',coachAthlete:atleta(),coachEarnings:0,coachGels:n,coachRaceResults:[]});x.coachRaceData={race:{name:'X',km:20,prize:0,tier:'local'},finalPos:30,segments:[]};ctx.doCoachRaceFinish();return x.coachEarnings;};
+  t('los geles se cobran al acabar la carrera', gana(0)-gana(6)===12, [gana(0),gana(6)].join());
+
+  let vivos=0;ctx.setInterval=()=>{vivos++;return 1;};ctx.clearInterval=()=>{vivos--;};
+  juego({gameMode:'backyard'});T.byStart({corredor:'metronomo',dificultad:'local',tenso:true});T.bySalir('medio');T.byEntrarCorral();T.getG().screen='byCorral';pinta(()=>T.screenRoutes().byCorral());
+  const encendido=vivos;ctx.byALaLinea();
+  t('Backyard tenso: salir del corral para su reloj', encendido===1&&vivos===0, encendido+'/'+vivos);
+  ctx.setInterval=viejo.si;ctx.clearInterval=viejo.ci;
+
+  T.LS.set('by_run',JSON.stringify(T.getG().by));
+  t('la tirada de Backyard se retoma', !!T.byTiradaGuardada());
+  T.LS.set('by_run',JSON.stringify({...T.getG().by,log:'x'}));
+  t('una tirada dañada no rompe la pantalla: no se ofrece', T.byTiradaGuardada()===null);
+  T.LS.set('ut_propias',JSON.stringify([{id:"a');alert(1)//",name:'<b>x</b>',bloques:[1]}]));
+  t('las claves sueltas se leen limpias de HTML', !/[<>'"]/.test(T.utPropias()[0].id+T.utPropias()[0].name));
+  t('nadie lee localStorage sin limpiar', Object.keys(src).filter(f=>f!=='save.js'&&f!=='devmode.js').every(f=>!/JSON\.parse\(LS\.get/.test(src[f])));
+  t('ningún nombre tecleado entra sin limpiar', Object.keys(src).every(f=>!/(runner\.name|runName|_cnDogName|_clubNameDraft|\.nombre)=(_?\w+|e\.target|this)\.value/.test(src[f])));
+  Object.assign(T.LS,real);ctx.alert=viejo.alert;ctx.confirm=viejo.confirm;
 }
 
 t.done('TODO OK');

@@ -58,7 +58,7 @@ function renderUtNueva(){
       <div class="pz-franja-sub">Quince temporadas de ultras con un trabajo de jornada completa.</div>
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Tu nombre</div>
-    <input type="text" id="ut-nombre" maxlength="30" placeholder="Nombre del corredor" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=this.value" style="width:100%">
+    <input type="text" id="ut-nombre" maxlength="30" placeholder="Nombre del corredor" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=cleanSavedText(this.value)" style="width:100%">
     <div class="pz-label" style="margin:14px 0 6px">Cómo corres</div>
     ${UT_PERFILES.map(p=>`<button class="pz-opcion${sel.perfil===p.id?' sel':''}" onclick="G._utNueva.perfil='${p.id}';render()"><b>${p.label}</b><div class="pz-efectos">${esc(p.desc)}</div></button>`).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Con cuántos años debutas</div>
@@ -576,7 +576,7 @@ function renderUtMontar(){
     <div class="pz-titulo">Tu carrera</div>
     <div class="pz-sub">Quince años de reconocimiento se convierten en materia prima. Elige los sectores, en orden.</div>
     <div class="pz-label" style="margin:14px 0 6px">Nombre</div>
-    <input type="text" id="ut-montar-nombre" maxlength="40" placeholder="Ultra ${esc(utDe(secs[0]?.sec||'tu valle'))}" value="${esc(d.nombre)}" oninput="G._utMontar.nombre=this.value" style="width:100%">
+    <input type="text" id="ut-montar-nombre" maxlength="40" placeholder="Ultra ${esc(utDe(secs[0]?.sec||'tu valle'))}" value="${esc(d.nombre)}" oninput="G._utMontar.nombre=cleanSavedText(this.value)" style="width:100%">
     <div class="pz-label" style="margin:14px 0 6px">El recorrido (${d.sectores.length} sectores)</div>
     <div class="pz-tarjeta ut-filas">${secs.map((x,i)=>{const k=x.id+'|'+x.sec,n=d.sectores.indexOf(k);
       return `<div class="pz-fila"><span class="pz-fila-txt"><b>${n>=0?`${n+1}. `:''}${esc(x.sec)}</b><div class="pz-efectos">${esc(x.race)} · ${x.bloques.reduce((a,b)=>a+b.km[1]-b.km[0],0)} km · ${fmtMiles(x.bloques.reduce((a,b)=>a+b.dplus,0))} m+</div></span>

@@ -242,7 +242,7 @@ function utCorrerPropia(r){
     conocido:vol?`${conocido}, a quien conociste sirviendo caldo en ${utDef(vol.id)?.name||'una carrera'}, se inscribe el primer día.`:null};
 }
 // Tu carrera entra en el calendario del juego: las próximas partidas de Ultratrail la traen.
-function utPropias(){try{const a=JSON.parse(LS.get('ut_propias')||'[]');return Array.isArray(a)?a.filter(r=>r&&Array.isArray(r.bloques)&&r.bloques.length).slice(-3):[];}catch(e){return [];}}
+function utPropias(){try{const a=LS.json('ut_propias',[]);return Array.isArray(a)?a.filter(r=>r&&Array.isArray(r.bloques)&&r.bloques.length).slice(-3):[];}catch(e){return [];}}
 function utMontarCarrera(diseno){
   const u=G.ut,r=utCarreraPropia(diseno);if(!r)return false;
   const res=utCorrerPropia(r);

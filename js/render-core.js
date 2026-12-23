@@ -30,8 +30,7 @@ function checkAndUnlockAchievements(){
     }
   });
   if(newUnlocks.length>0){
-    let globalAchs={};
-    try{globalAchs=JSON.parse(LS.get('globalAchs')||'{}');}catch(e){}
+    const globalAchs=LS.json('globalAchs',{});
     newUnlocks.forEach(ach=>{
       if(!globalAchs[ach.id])globalAchs[ach.id]={difficulty:diff,year:G.year||G.cnSeason||1};
       if(ach.rarity==='joke'){
@@ -49,8 +48,7 @@ function renderAchievements(){
   if(!G._achF)G._achF={mode:'all',rarity:'all',status:'all',tab:'all'};
   if(!G._achF.tab)G._achF.tab='all';
   const f=G._achF;
-  let globalAchs={};
-  try{globalAchs=JSON.parse(LS.get('globalAchs')||'{}');}catch(e){}
+  const globalAchs=LS.json('globalAchs',{});
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista (§ 2 Comunes): la rareza como escala
   // de grises (más rara, más oscura), no como colores; filtros como chips. Sin hex.
   const RARITY={easy:{l:'Fácil',st:'border:1px solid var(--line2);color:var(--ink2)'},medium:{l:'Medio',st:'background:var(--tier-regional);color:var(--ink)'},
@@ -433,11 +431,22 @@ function $main(){return document.getElementById('main');}
 // el autoSave ya ha escrito, así que volver al menú no pierde nada y no se
 // molesta al jugador. El confirm() nativo es provisional: T87 lo cambia por el
 // modal propio, junto con los otros seis.
+// v111: hayPartida() es la única que sabe si hay algo que perder. Club guarda lo suyo en
+// clubModeData y Ultratrail en G.ut, y al no mirarlos se iban sin avisar. El Backyard y la ultra
+// suelta no cuentan: se guardan solos en su propia clave.
+function hayPartida(){
+  if(['backyard','ultra'].includes(G.gameMode))return false;
+  const pant=G.screen==='saveScreen'?G._prevScreen:G.screen;
+  if(!pant||['intro','modeSelect','saveScreen'].includes(pant))return false;
+  return !!(G.runner?.name||G.coachAthlete||(G.dogs&&G.dogs.length)||(G.club&&G.club.id!=='none')||G.clubModeData||G.ut);
+}
+// true si se puede seguir: no hay nada que perder, está en una ranura o el jugador lo acepta
+function sueltaPartida(que){
+  return !hayPartida()||G._saveSlot!=null||
+    confirm(`Esta partida no está guardada en ninguna ranura: si ${que} se pierde. ¿Seguir igualmente?`);
+}
 window.backToMainMenu=()=>{
-  const enCurso=!['intro','modeSelect','saveScreen'].includes(G.screen)&&
-    !!(G.runner?.name||G.coachAthlete||(G.dogs&&G.dogs.length)||(G.club&&G.club.id!=='none'));
-  if(enCurso&&G._saveSlot==null&&
-     !confirm('Esta partida no está guardada en ninguna ranura: si vuelves al menú se pierde. ¿Volver igualmente?'))return;
+  if(!sueltaPartida('vuelves al menú'))return;
   G=freshState();render();
 };
 // T82 (v90): esconder la barra de pestañas era la misma pareja de líneas
@@ -461,6 +470,7 @@ function render(){
   // Defensive timer cleanup — prevent orphaned intervals from previous screens
   if(G._xpTimerInterval){clearInterval(G._xpTimerInterval);G._xpTimerInterval=null;}
   if(typeof _coachRaceTimer!=='undefined'&&_coachRaceTimer&&G.screen!=='coachRace'){clearInterval(_coachRaceTimer);_coachRaceTimer=null;}
+  if(G.screen!=='byCorral'&&typeof byPararTenso==='function')byPararTenso();   // v111: el reloj del modo tenso
   updateFinBar();
   updateTabNav();
   // Refresca el panel dev si está abierto, para que sus datos (carrera en
@@ -526,7 +536,7 @@ function renderSaveScreen(){
   // leían y recorrían una vez por ranura.
   let achNormal=0,achCn=0,achExpres=0,achUt=0;
   try{
-    const ga=JSON.parse(LS.get('globalAchs')||'{}');
+    const ga=LS.json('globalAchs',{});
     Object.keys(ga).forEach(id=>{
       const a=ACHIEVEMENTS.find(x=>x.id===id);
       if(!a)return;
@@ -567,13 +577,13 @@ function renderSaveScreen(){
         <span class="pz-efectos">Ranura ${slot+1} — vacía</span>${B('Nueva partida',`startNewInSlot(${slot})`,true)}
       </div>`;
       return `<div class="pz-tarjeta">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">${lbl.runName?`«${esc(lbl.runName)}»`:lbl.name}</b><span class="pz-efectos">Ranura ${slot+1}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">${lbl.runName?`«${esc(lbl.runName)}»`:lbl.name}</b><span class="pz-efectos">Ranura ${slot+1}${slot===G._saveSlot&&hayPartida()?' · jugando':''}</span></div>
         ${lbl.ended?`<div class="pz-diag menos">📉 Carrera terminada</div>`:''}
         <div class="pz-efectos">${lbl.runName?esc(lbl.name)+' · ':''}${lbl.linea||`Año ${lbl.year} · Global ${lbl.ranking} · ${lbl.spec} ${lbl.specRanking}`}</div>
         <div class="pz-efectos">${lbl.mode}${lbl.phase?' · '+lbl.phase:''}${lbl.totalKm?' · '+lbl.totalKm+' km':''} · ${lbl.date}</div>
         <div class="pz-efectos">🏆 ${achNormal} · 🐕 ${achCn} · ⚡ ${achExpres} · 🏔 ${achUt}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-          ${B('Cargar',`loadSlot(${slot})`,true)}${B('Sobreescribir',`saveCurrentToSlot(${slot})`)}${B('Exportar',`exportSlotToClipboard(${slot})`)}${B('Borrar',`confirmDeleteSlot(${slot})`)}
+          ${B('Cargar',`cargarRanura(${slot})`,true)}${hayPartida()?B(slot===G._saveSlot?'Guardar ahora':'Sobreescribir',`saveCurrentToSlot(${slot})`):''}${B('Exportar',`exportSlotToClipboard(${slot})`)}${B('Borrar',`confirmDeleteSlot(${slot})`)}
         </div>
       </div>`;
     }).join('')}
@@ -626,21 +636,32 @@ window.closeSaveScreen=()=>{
   G.screen=(back&&back!=='saveScreen')?back:'modeSelect';
   render();
 };
+// v111: «Sobreescribir» no guardaba nunca. Se pulsa desde la pantalla de partidas, y la guarda
+// miraba G.screen, que ahí siempre vale saveScreen: hay que mirar de dónde se viene. Se guarda
+// esa pantalla, no la de partidas. En otra ranura es una copia: se sigue jugando en la de siempre.
 window.saveCurrentToSlot=slot=>{
-  if(RACE_SCREENS.includes(G.screen)){alert('No puedes guardar durante una carrera. Termina o abandona primero.');return;}
-  if(G.screen==='modeSelect'||G.screen==='saveScreen'){alert('Inicia una partida primero.');return;}
-  if(saveToSlot(slot)){
-    alert(`✓ Partida guardada en ranura ${slot+1}.`);render();
-  }else alert('Error al guardar.');
+  const pant=G.screen==='saveScreen'?G._prevScreen:G.screen;
+  if(RACE_SCREENS.includes(pant)){alert('No puedes guardar durante una carrera. Termina o abandona primero.');return;}
+  if(!hayPartida()){alert('Inicia una partida primero.');return;}
+  if(slot!==G._saveSlot&&LS.get(SAVE_KEY+slot)&&!confirm(`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la que estás jugando?`))return;
+  const aqui=G.screen;let ok=false;
+  G.screen=pant;
+  try{if(G.gameMode==='coach')saveCoachSlot();ok=saveToSlot(slot);}catch(e){ok=false;}finally{G.screen=aqui;}
+  if(!ok){alert('Error al guardar.');return;}
+  if(G._saveSlot==null)G._saveSlot=slot;
+  alert(G._saveSlot===slot?`✓ Partida guardada en la ranura ${slot+1}.`:`✓ Copia guardada en la ranura ${slot+1}. Sigues jugando en la ${G._saveSlot+1}.`);
+  render();
 };
+window.cargarRanura=slot=>{if(sueltaPartida('cargas otra'))loadSlot(slot);};
 window.startNewInSlot=slot=>{
+  if(!sueltaPartida('empiezas otra'))return;
   Object.assign(G,freshState());
   G._saveSlot=slot;
   G.screen='modeSelect';
   render();
 };
 window.confirmDeleteSlot=slot=>{
-  if(confirm(`¿Borrar la partida de la ranura ${slot+1}? Esta acción no se puede deshacer.`)){
+  if(confirm(`¿Borrar la partida de la ranura ${slot+1}?${slot===G._saveSlot&&hayPartida()?' Es la que estás jugando: dejará de guardarse.':''} Esta acción no se puede deshacer.`)){
     deleteSlot(slot);render();
   }
 };
@@ -648,8 +669,15 @@ window.doImport=(slot)=>{
   const txt=document.getElementById('import-txt')?.value||'';
   if(!txt.trim()){alert('Pega primero el texto de la partida.');return;}
   // PUB-02 (v99): importar encima de una ranura ocupada la pisaba sin preguntar.
-  if(LS.get(SAVE_KEY+slot)&&!confirm(`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la importada?`))return;
+  // v111: si es la ranura que estás jugando, el siguiente autoguardado pisaba la importada con la
+  // partida abierta. Se carga la importada en el momento, así que ya no hay otra que la pise.
+  const jugando=slot===G._saveSlot&&hayPartida();
+  if(LS.get(SAVE_KEY+slot)&&!confirm(jugando
+    ?`La ranura ${slot+1} es la partida que estás jugando. ¿Sustituirla por la importada y seguir con esa?`
+    :`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la importada?`))return;
   if(importFromText(txt,slot)){
+    if(jugando){loadSlot(slot);showToast(`Partida importada en la ranura ${slot+1} ✓`);return;}
+    if(slot===G._saveSlot)G._saveSlot=null;
     alert(`✓ Partida importada en ranura ${slot+1}.`);
     document.getElementById('import-txt').value='';
     render();
@@ -680,7 +708,7 @@ function renderModeSelect(){
   ];
   // Leer desbloqueos del localStorage
   let unlocked={coach:false,club:false};
-  try{Object.assign(unlocked,JSON.parse(LS.get('unlocked')||'{}'));}catch(e){}
+  Object.assign(unlocked,LS.json('unlocked',{}));
   const sel=G.gameMode||'medio';
   const dif=DIFICULTADES[sel];
   const bars=n=>`<span class="dif-bars" aria-hidden="true">${[1,2,3,4].map(i=>`<i${i<=n?' class="on"':''}></i>`).join('')}</span>`;
@@ -778,7 +806,7 @@ window.confirmMode=()=>{
   if(G.gameMode==='ultratrail'){G.screen=G.ut?'utHub':'utNueva';render();return;}
   if(G.gameMode==='club'){
     // Guiño narrativo si el modo está desbloqueado vía arco narrativo
-    let unlocked={};try{unlocked=JSON.parse(LS.get('unlocked')||'{}');}catch(e){}
+    const unlocked=LS.json('unlocked',{});
     if(unlocked.club&&!G.carreraVida){
       G._clubUnlockedHint=true; // flag para mostrar texto en clubCreate
     }
@@ -788,7 +816,7 @@ window.confirmMode=()=>{
   if(G.gameMode==='coach'){
     G.coachReputation=G.coachReputation||0;
     // Guiño narrativo si el modo está desbloqueado vía arco narrativo
-    let unlocked={};try{unlocked=JSON.parse(LS.get('unlocked')||'{}');}catch(e){}
+    const unlocked=LS.json('unlocked',{});
     if(unlocked.coach&&!G.carreraVida){
       G.coachReputation=Math.max(G.coachReputation,5);
       G._coachUnlockedHint=true; // flag para mostrar el texto en coachSelect
@@ -827,8 +855,8 @@ function renderIntro(){
   const _prevSelStart=document.activeElement&&document.activeElement.selectionStart;
   const _prevSelEnd=document.activeElement&&document.activeElement.selectionEnd;
   // Persistir valores actuales del DOM en G antes de redibujar
-  const _rn=document.getElementById('runname');if(_rn)G.runName=_rn.value;
-  const _nm=document.getElementById('rname');if(_nm&&G.runner)G.runner.name=_nm.value;
+  const _rn=document.getElementById('runname');if(_rn)G.runName=cleanSavedText(_rn.value);   // v111: se limpian al entrar, no solo al cargar
+  const _nm=document.getElementById('rname');if(_nm&&G.runner)G.runner.name=cleanSavedText(_nm.value);
   const el=$main();
   const r=G.runner;
   // Paso 6 de la dirección visual (2026-10-30): tipo Formulario (decisión + campos): campos de
@@ -862,9 +890,9 @@ function renderIntro(){
   </div>`;
   setTimeout(()=>{
     const i=document.getElementById('rname');
-    if(i)i.oninput=e=>G.runner.name=e.target.value;
+    if(i)i.oninput=e=>G.runner.name=cleanSavedText(e.target.value);
     const rn=document.getElementById('runname');
-    if(rn)rn.oninput=e=>G.runName=e.target.value;
+    if(rn)rn.oninput=e=>G.runName=cleanSavedText(e.target.value);
     // Restaurar focus tras re-render
     if(_prevFocusId){
       const tgt=document.getElementById(_prevFocusId);

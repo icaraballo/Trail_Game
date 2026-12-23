@@ -144,6 +144,9 @@ function renderByCorral(){
 }
 // Modo tenso (§ 18, opcional): cada segundo, un minuto menos. A cero, a la línea.
 let _byTenso=null;
+// v111: el reloj solo se paraba en su siguiente tic; si llegabas al corral siguiente antes, seguía
+// vivo y te quitaba un minuto nada más entrar.
+function byPararTenso(){if(_byTenso){clearInterval(_byTenso);_byTenso=null;}}
 function byTensoTick(){
   const b=G.by;
   if(!b||G.screen!=='byCorral'||!b.tenso){clearInterval(_byTenso);_byTenso=null;return;}
@@ -164,7 +167,7 @@ function byAnimarCuenta(){
 }
 window.byBotonAccion=id=>{const r=byHacer(id);if(r==='silla'){byTerminar();G.screen='byEnd';}render();};
 window.byBotonPalanca=id=>{byPalanca(id);render();};
-window.byALaLinea=()=>{const b=G.by;b.aviso=null;b.bitacora=null;_byCuentaAntes=null;byALaLineaLogica();G.screen='byBell';render();window.scrollTo(0,0);};
+window.byALaLinea=()=>{byPararTenso();const b=G.by;b.aviso=null;b.bitacora=null;_byCuentaAntes=null;byALaLineaLogica();G.screen='byBell';render();window.scrollTo(0,0);};
 
 // El final: solo hay un ganador; la puntuación son las vueltas (§ 27).
 function renderByEnd(){
