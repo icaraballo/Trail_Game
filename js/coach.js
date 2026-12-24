@@ -169,10 +169,18 @@ function renderCoachSelect(){
           <span class="pz-num" style="width:24px;text-align:right">${v}</span></div>`).join('')}
       </button>`;
     }).join('')}
-    <button class="pz-btn sec" onclick="G.screen='modeSelect';render()">← Volver</button>
+    <button class="pz-btn sec" onclick="coachVolverDeElegir()">← Volver</button>
   </div>`;
 }
 
+// RC-107 (v114): este «Volver» abría la portada con la partida viva, y «Continuar» → «Empezar»
+// creaba otra encima. Con partida se vuelve a la agencia, con uno de los atletas que ya llevas.
+window.coachVolverDeElegir=()=>{
+  const i=(G.coachRoster||[]).findIndex(s=>s&&s.coachAthlete);
+  if(i<0&&!G.carreraVida){G.screen='modeSelect';render();return;}
+  if(i>=0)loadCoachSlot(i);
+  G.screen='coachHub';G.activeTab='game';render();
+};
 window.doCoachSelect=id=>{
   const a=(G.coachPool||[]).find(x=>x.id===id);
   if(!a)return;
@@ -1650,7 +1658,7 @@ window.doCoachDelegateRace=()=>{
   addCoachNotif(`${icon} ${race.name} — ${pos<=3?'¡Podio! ':''}#${pos} · ${dialogue}`,'race_result');
   generateCoachBetweenEvent();
   saveCoachSlot();autoSave();
-  showToast(`📡 ${esc(a.name)} ha terminado — #${pos}`);
+  showToast(`📡 ${a.name} ha terminado — #${pos}`);
   G.screen='coachHub';render();
 };
 

@@ -43,6 +43,12 @@ function checkAndUnlockAchievements(){
   }
   return newUnlocks;
 }
+// RC-101 (v114): una sola puerta a los logros, que apunta de dónde vienes. «Ver todos» no lo hacía, y su
+// «Volver» te dejaba en la portada con la partida viva debajo.
+window.abrirLogros=()=>{
+  if(G.screen!=='achievements'){G._achPrev=G.screen;G._achPrevTab=G.activeTab;}
+  G.screen='achievements';render();
+};
 function renderAchievements(){
   const el=$main();
   if(!G._achF)G._achF={mode:'all',rarity:'all',status:'all',tab:'all'};
@@ -210,7 +216,7 @@ function updateFinBar(){
   if(!bar)return;
   // paso 6: en carrera la sustituye la cabecera de carrera (TG-Direccion-Visual § 4)
   const screens=['intro','workSetup','canicrossAntigua','modeSelect','saveScreen','segment','aid','midRaceEvent',
-    'byMenu','byPre','byBell','byLoop','byCorral','byEnd','glosario'];   // Backyard no tiene dinero   // la mañana de carrera sí lleva la barra (el dinero importa)
+    'byMenu','byPre','byBell','byLoop','byCorral','byEnd','glosario','achievements'];   // Backyard no tiene dinero   // la mañana de carrera sí lleva la barra (el dinero importa)
   // Ultra y Ultratrail (ut*): la carrera no lleva barra y la carcasa pinta su dinero en el hub
   bar.style.display=screens.includes(G.screen)||(typeof G.screen==='string'&&/^ut[A-Z]/.test(G.screen))?'none':'block';
   aplicarModoChasis();
@@ -265,13 +271,13 @@ function updateFinBar(){
   const svc=document.getElementById('fb-save-cell');
   if(sv&&svc){
     const failed=!!G._saveFailed;
+    const suelta=!failed&&G._saveSlot==null&&hayPartida();   // RC-147 (v114): se juega sin ranura
     // v102: icono de línea; el ⚠ de guardado fallido sigue aquí, en rojo
-    const k=failed?'aviso':'guardar';
+    const k=failed||suelta?'aviso':'guardar';
     if(sv.dataset.k!==k){sv.dataset.k=k;sv.innerHTML=icono(k);}
-    svc.className='fin-save'+(failed?' red':'');
-    svc.title=failed?'No se pudo guardar: el almacenamiento del navegador está lleno. Exporta la partida a texto para no perderla.'
-                    :'Guardar partida';
-    svc.setAttribute('aria-label',failed?'Sin guardar: '+svc.title:'Guardar partida');
+    svc.className='fin-save'+(failed?' red':suelta?' ojo':'');
+    svc.title=failed?motivoNoGuarda()[1]:suelta?'Esta partida no se está guardando: elige una ranura':'Guardar partida';
+    svc.setAttribute('aria-label',failed?'Sin guardar: '+svc.title:svc.title);
   }
   // T10 (v82): durante la carrera la celda 💾 se oculta. Guardar ya estaba
   // bloqueado en saveCurrentToSlot(), pero el onclick cambiaba G.screen igual y
@@ -446,12 +452,32 @@ function hayPartida(){
   if(['backyard','ultra'].includes(G.gameMode))return false;
   const pant=G.screen==='saveScreen'?G._prevScreen:G.screen;
   if(!pant||['intro','modeSelect','saveScreen'].includes(pant))return false;
-  return !!(G.runner?.name||G.coachAthlete||(G.dogs&&G.dogs.length)||(G.club&&G.club.id!=='none')||G.clubModeData||G.ut);
+  return partidaViva();
+}
+// Lo mismo, sin mirar en qué pantalla estás
+function partidaViva(){
+  return !!(G.runner?.name||G.coachAthlete||(G.coachRoster||[]).some(s=>s&&s.coachAthlete)||(G.dogs&&G.dogs.length)||(G.club&&G.club.id!=='none')||G.clubModeData||G.ut||G.prote);
 }
 // true si se puede seguir: no hay nada que perder, está en una ranura o el jugador lo acepta
 function sueltaPartida(que){
   return !hayPartida()||G._saveSlot!=null||
     confirm(`Esta partida no está guardada en ninguna ranura: si ${que} se pierde. ¿Seguir igualmente?`);
+}
+// RC-43, 101, 107 y 147 (v114): empezar un modo pasa siempre por aquí. Si queda una partida viva debajo se
+// cierra (la suya está en su ranura) en vez de seguir encima de ella; y la nueva coge la primera ranura
+// libre si no tiene: sin ranura se jugaban temporadas enteras que no se guardaban en ningún sitio.
+function cierraPartidaViva(){
+  if(!partidaViva())return true;
+  if(G._saveSlot==null&&!confirm('Hay una partida abierta que no está guardada en ninguna ranura: si empiezas otra se pierde. ¿Seguir igualmente?'))return false;
+  const modo=G.gameMode;
+  Object.assign(G,freshState());G.gameMode=modo;G.screen='modeSelect';
+  return true;
+}
+function pideRanura(){
+  if(G._saveSlot!=null)return true;
+  for(let i=0;i<NUM_SLOTS;i++)if(!LS.get(SAVE_KEY+i)){G._saveSlot=i;return true;}
+  if(confirm(`Las ${NUM_SLOTS} ranuras están ocupadas: esta partida no se guardará hasta que elijas una. ¿Jugar igualmente?`))return true;
+  G.screen='saveScreen';render();return false;
 }
 window.backToMainMenu=()=>{
   if(!sueltaPartida('vuelves al menú'))return;
@@ -567,7 +593,7 @@ function renderSaveScreen(){
     <div class="pz-efectos" style="margin:2px 0 14px">v${GAME_BUILD} · <button class="enlace-priv" onclick="showPrivacy()">Privacidad</button></div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
       <span class="pz-label" style="flex:1">Partidas guardadas</span>
-      ${B('🏅 Logros',"G._achPrev='saveScreen';G.screen='achievements';render()")}
+      ${B('🏅 Logros','abrirLogros()')}
       ${B('📖 Tutorial','showTutorial()')}
       ${B('📚 Glosario',"G._glosPrev='saveScreen';G.screen='glosario';render()")}
     </div>
@@ -615,6 +641,8 @@ window.loadSlot=slot=>{
     const savedBuild=data.state._build||0;
     Object.assign(G,freshState(),data.state);
     G._saveSlot=slot;
+    SLOT_TS[slot]=Number(data.ts)||0;   // RC-148
+    sincronizaLogros();
     if(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete){
       // v96: si se guardó en el lado corredor, «Seguir corriendo» vuelve a esa pantalla
       // y no al arranque de temporada (ver overlapRunnerScreen en render-temporada.js)
@@ -655,11 +683,13 @@ window.saveCurrentToSlot=slot=>{
   if(RACE_SCREENS.includes(pant)){alert('No puedes guardar durante una carrera. Termina o abandona primero.');return;}
   if(!hayPartida()){alert('Inicia una partida primero.');return;}
   if(slot!==G._saveSlot&&LS.get(SAVE_KEY+slot)&&!confirm(`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la que estás jugando?`))return;
+  if(slot===G._saveSlot&&slotDeOtraPestana(slot)&&!confirm('Esta partida ha seguido en otra pestaña y lo de allí es más nuevo. ¿Sustituirlo por lo que tienes aquí?'))return;
   const aqui=G.screen;let ok=false;
   G.screen=pant;
-  try{if(G.gameMode==='coach')saveCoachSlot();ok=saveToSlot(slot);}catch(e){ok=false;}finally{G.screen=aqui;}
+  try{if(G.gameMode==='coach')saveCoachSlot();ok=saveToSlot(slot,true);}catch(e){ok=false;}finally{G.screen=aqui;}
   if(!ok){alert('Error al guardar.');return;}
   if(G._saveSlot==null)G._saveSlot=slot;
+  if(slot===G._saveSlot)G._saveFailed=false;
   alert(G._saveSlot===slot?`✓ Partida guardada en la ranura ${slot+1}.`:`✓ Copia guardada en la ranura ${slot+1}. Sigues jugando en la ${G._saveSlot+1}.`);
   render();
 };
@@ -694,6 +724,8 @@ window.doImport=(slot)=>{
     render();
   } else if(importFromText.lastError==='Otra versión'){
     alert('Esta partida es de otra versión del juego. Recarga la página y vuelve a probar.');
+  } else if(importFromText.lastError==='No cabe'){
+    alert('El texto está bien, pero no cabe: el almacenamiento del navegador está lleno o bloqueado. No lo tires. Borra una ranura y vuelve a probar.');
   } else alert('Texto no válido. Asegúrate de copiar el texto completo.');
 };
 
@@ -761,7 +793,7 @@ function renderModeSelect(){
       }).join('')}
     </div>
 
-    <button class="pz-btn sec" style="margin-top:12px" onclick="G.screen='achievements';render()">🏅 Ver todos los logros</button>
+    <button class="pz-btn sec" style="margin-top:12px" onclick="abrirLogros()">🏅 Ver todos los logros</button>
     <button class="pz-btn" style="margin-top:16px" onclick="confirmMode()">Continuar →</button>
     <button class="pz-btn sec" onclick="G.screen='saveScreen';render()">← Volver a partidas guardadas</button>
   </div>`;
@@ -775,6 +807,7 @@ window.toggleModeGroup=()=>{
 window.selectMode=id=>{G.gameMode=id;render();};
 window.selectAndConfirm=(id,path)=>{
   G.gameMode=id;
+  if(!cierraPartidaViva()||!pideRanura())return;
   if(path==='continuar'){
     if(id==='coach'){
       G.coachReputation=G.coachReputation||0;
@@ -809,6 +842,8 @@ window.selectAndConfirm=(id,path)=>{
   }
 };
 window.confirmMode=()=>{
+  if(!cierraPartidaViva())return;
+  if(!['backyard','ultra'].includes(G.gameMode)&&!pideRanura())return;
   if(G.gameMode==='canicross'){G.screen='intro';render();return;}
   // Trae a tu corredor de Canicross: no hay nada que crear
   if(G.gameMode==='protectora'){prDesdeMenu();return;}
@@ -929,7 +964,7 @@ function renderIntro(){
 function renderModeSwitcher(){
   const el=document.getElementById('mode-switch-tab');
   if(!el)return;
-  const show=!!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete);
+  const show=!!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete&&G.screen!=='achievements');   // v114: desde logros se saltaba el abandono
   el.style.display=show?'block':'none';
   if(!show)return;
   // Alineado en vivo con el centro vertical del fin-bar (cuando está visible)

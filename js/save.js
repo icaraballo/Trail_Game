@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=113; // incrementar con cada versión del juego
+const GAME_BUILD=114; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -67,6 +67,9 @@ const PERSISTENT_UNDERSCORE_KEYS=[
   '_seasonTrainingDone','_recoveryUsed','_raceInitialized','_pendingSponsors',
   '_cnDislasiaEvent',   // la displasia sale una vez por perro; al recargar podía repetirse
   '_taperUsedThisRace','_slot1Celebrated','_slot2Celebrated','_coachSlotNotifs',
+  // v114: RC-184, lo que cambiaba con solo recargar (los dos patrocinadores de Exprés, por dónde iba la
+  // simulación del Club y el resumen de la carrera en Entrenador), y a dónde vuelve «Elige tu club».
+  '_expressSponsorPool','_clubSimIdx','_lastRaceResult','_clubPrev','_clubPrevTab',
 ];
 
 // Devuelve una copia de G sin las claves transitorias (timers, flags de un solo
@@ -175,7 +178,9 @@ function renombrarNombresViejos(v){
   return v;
 }
 function migrateState(saved){
-  saved=renombrarNombresViejos(saved);
+  // RC-145 (v114): solo en partidas de antes de la v107, que son las que llevan los nombres viejos. En
+  // las demás le cambiaba el nombre a quien se llamara «Salomon».
+  if((Number(saved._build)||0)<107)saved=renombrarNombresViejos(saved);
   const base=freshState();
   const merged={...base,...saved};
   // Merge profundo en las estructuras anidadas críticas
@@ -298,7 +303,7 @@ function sanitizeState(raw){
   const clampF=(v,lo,hi,def)=>{const n=(v===null||v==='')?NaN:Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):def;};
   s.runner.name=String(s.runner.name||'').slice(0,30);
   s.runName=String(s.runName||'').slice(0,40);
-  s.year=clampI(s.year,1,50,1);
+  s.year=clampI(s.year,1,99,1);   // RC-181 (v114): estaba en 50 y en 80 años, y en Clásico se pasa de ahí
   s.money=clampI(s.money,0,9999999,0);
   // T29 (v86)
   s.debt=clampI(s.debt,0,9999999,0);
@@ -306,7 +311,11 @@ function sanitizeState(raw){
   s.forcedFullTime=!!s.forcedFullTime;
   s.careerEnded=(typeof s.careerEnded==='string')?s.careerEnded.slice(0,20):null;
   s.debtInterestTotal=clampI(s.debtInterestTotal,0,9999999,0);   // T29b (v87)
-  s.runner.age=clampI(s.runner.age,14,80,25);
+  s.runner.age=clampI(s.runner.age,14,120,25);
+  // v114: estos campos tienen que ser números
+  s.currentQuarter=clampI(s.currentQuarter,1,4,1);
+  ['raceResults','coachRaceResults','careerHistory'].forEach(k=>{if(Array.isArray(s[k]))s[k].forEach(r=>{
+    if(r&&typeof r==='object')['prize','coachCut'].forEach(c=>{if(c in r)r[c]=clampF(r[c],0,9999999,0);});});});
   s.runner.energy=clampF(s.runner.energy,0,110,100);   // 110: la nutrición profesional sale por encima de 100
   s.runner.hydration=clampF(s.runner.hydration,0,100,100);
   s.runner.legs=clampF(s.runner.legs,0,100,100);
@@ -364,6 +373,13 @@ function sanitizeState(raw){
     if(u.vispera!=null&&typeof u.vispera!=='object')u.vispera=null;
     if(u.vispera===undefined)u.vispera=null;
     if(!['completa','reducida','material','profesional'].includes(u.escalon))u.escalon='completa';
+    // RC-160 (v114): las carreras montadas viajan con la partida. Lo que el calendario nombre y no exista
+    // en ningún sitio se quita: con ello dentro, Ultratrail no podía ni abrirse.
+    u.propias=(Array.isArray(u.propias)?u.propias:[]).filter(r=>r&&typeof r.id==='string'&&Array.isArray(r.bloques)&&r.bloques.length);
+    const mias=utPropias().filter(r=>!u.propias.some(p=>p.id===r.id)&&u.calendario.some(c=>c&&c.id===r.id));
+    u.propias.push(...mias);
+    const existe=x=>!!x&&(x.id==='backyard'||ULTRA_RACES.some(r=>r.id===x.id)||u.propias.some(r=>r.id===x.id));
+    u.calendario=u.calendario.filter(existe);u.planes=u.planes.filter(existe);
     // Paso 7: veteranía, semanas de recuperación por año, el epílogo y la retirada
     u.veterania=Math.max(0,Math.min(100,Number(u.veterania)||0));
     if(!u.semanasRecupera||typeof u.semanasRecupera!=='object'||Array.isArray(u.semanasRecupera))u.semanasRecupera={};
@@ -395,9 +411,10 @@ function sanitizeState(raw){
 // equivalente tipográfico, que se lee igual. Ningún texto del juego usa marcado.
 // PUB-03: de paso se descartan __proto__, constructor y prototype, que con el
 // Object.assign(G,…) de loadSlot cambiaban el prototipo de G.
-const SAVE_TEXT_SWAP={'<':'‹','>':'›','"':'”',"'":'’','`':'’'};
+// v114: también la barra y el & que abre una entidad. «Elena & Nala» no se toca.
+const SAVE_TEXT_SWAP={'<':'‹','>':'›','"':'”',"'":'’','`':'’','&':'＆','\\':'/'};
 const SAVE_BAD_KEYS=['__proto__','constructor','prototype'];
-function cleanSavedText(v){return v.replace(/[<>"'`]/g,c=>SAVE_TEXT_SWAP[c]);}
+function cleanSavedText(v){return v.replace(/[<>"'`\\]|&(?=[#\w])/g,c=>SAVE_TEXT_SWAP[c]);}
 function cleanSavedTexts(v){
   if(typeof v==='string')return cleanSavedText(v);
   if(Array.isArray(v))return v.map(cleanSavedTexts);
@@ -410,15 +427,25 @@ function cleanSavedTexts(v){
   return out;
 }
 
-function saveToSlot(slot){
+// RC-148 (v114): dos pestañas con la misma partida se pisaban: guardaba la última que hacía algo, aunque
+// fuera temporadas por detrás. Cada pestaña recuerda la hora de lo último que leyó o escribió en cada
+// ranura; si en el disco hay algo más nuevo, lo puso otra y no se toca. `forzar`: quien juega ya ha dicho
+// que sí a sustituirla.
+const SLOT_TS={};
+function slotTs(slot){const m=/"ts":(\d+)/.exec((LS.get(SAVE_KEY+slot)||'').slice(0,120));return m?Number(m[1]):0;}
+function slotDeOtraPestana(slot){return slotTs(slot)>(SLOT_TS[slot]||0);}
+function saveToSlot(slot,forzar){
   try{
+    if(!forzar&&slotDeOtraPestana(slot)){LS.lastErr='OtraPestana';return false;}
     const state=serializableState();
     state._build=GAME_BUILD;
     const data={v:SAVE_VERSION,ts:Date.now(),state};
     // T05 (v82): antes se ignoraba el retorno de LS.set y se devolvía true
     // siempre. LS.set ya captura QuotaExceededError y devuelve false, así que
     // un guardado fallido se reportaba como correcto y nadie se enteraba.
-    return LS.set(SAVE_KEY+slot, JSON.stringify(data));
+    const ok=LS.set(SAVE_KEY+slot, JSON.stringify(data));
+    if(ok)SLOT_TS[slot]=data.ts;
+    return ok;
   }catch(e){return false;}
 }
 
@@ -555,7 +582,9 @@ function importFromText(txt, slot){
     const state=sanitizeState(migrated)||migrated;
     const data={v:SAVE_VERSION,ts:Date.now(),state};
     importFromText.lastError=null;
-    return LS.set(SAVE_KEY+slot, JSON.stringify(data));
+    // RC-180 (v114): si no cabe, el texto es bueno; decía «Texto no válido» y se podía tirar la copia
+    if(!LS.set(SAVE_KEY+slot, JSON.stringify(data)))throw new Error('No cabe');
+    return true;
   }catch(e){importFromText.lastError=e.message;return false;}
 }
 
@@ -565,12 +594,18 @@ function importFromText(txt, slot){
 // permanente en la barra superior: un toast solo no vale, porque se pisa con los
 // demás y el jugador puede seguir temporadas enteras creyendo que se guarda.
 // _saveFailed no está en PERSISTENT_UNDERSCORE_KEYS a propósito: es de sesión.
+// [aviso corto, explicación del icono]
+function motivoNoGuarda(){
+  const e=G._saveFailedWhy||LS.lastErr;
+  if(e==='OtraPestana')return ['No se guarda: esta partida está abierta en otra pestaña','Esta partida ha seguido en otra pestaña y aquí tienes una versión anterior. Recarga la página para continuar con la última.'];
+  if(e==='QuotaExceededError')return ['No se pudo guardar: almacenamiento lleno','No se pudo guardar: el almacenamiento del navegador está lleno. Exporta la partida a texto para no perderla.'];
+  return ['No se pudo guardar: este navegador no deja guardar datos','No se pudo guardar: este navegador no deja guardar datos. Exporta la partida a texto para no perderla.'];
+}
 function markSaveFailed(){
   const first=!G._saveFailed;
   G._saveFailed=true;
-  if(first&&typeof showToast==='function'){
-    showToast(LS.lastErr==='QuotaExceededError'?'⚠ No se pudo guardar: almacenamiento lleno':'⚠ No se pudo guardar: este navegador no deja guardar datos');
-  }
+  G._saveFailedWhy=LS.lastErr;
+  if(first&&typeof showToast==='function')showToast('⚠ '+motivoNoGuarda()[0]);
   if(typeof updateFinBar==='function')updateFinBar();
 }
 
@@ -584,6 +619,15 @@ function autoSave(){
   if(ok){
     if(G._saveFailed){G._saveFailed=false;if(typeof updateFinBar==='function')updateFinBar();}
   }else markSaveFailed();
+}
+
+// RC-172 (v114): la pantalla de logros pinta una lista del navegador que no viaja al exportar. En otro
+// móvil salía «0 de 240» y, como la partida ya los tenía, no se volvían a dar nunca.
+function sincronizaLogros(){
+  const mios=(G.unlockedAchievements||[]).filter(id=>ACHIEVEMENTS.some(a=>a.id===id));if(!mios.length)return;
+  const ga=LS.json('globalAchs',{}),faltan=mios.filter(id=>!ga[id]);if(!faltan.length)return;
+  faltan.forEach(id=>{ga[id]=(G.achievementMeta||{})[id]||{difficulty:G.gameMode||'medio',year:G.year||1};});
+  LS.set('globalAchs',JSON.stringify(ga));
 }
 
 function slotLabel(data){

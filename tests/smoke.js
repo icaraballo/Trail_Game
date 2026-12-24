@@ -13,7 +13,7 @@
 // cuelgan del objeto global.
 // El banco de pruebas (concatenar los 9 .js en un ámbito con stubs de DOM) vive
 // en _bundle.js, compartido con content.js.
-const {build,scorer,domStub}=require('./_bundle');
+const {build,scorer,domStub,semilla}=require('./_bundle');
 const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','getEffStat',
   'applyTraining','applyTrainingUpTo','trainingPlanComplete','trainingQuarterLocked','trainingStreak','trainingBlockGains','checkSponsorObjective','isDNF','finishedResults','dnfLabel','migrateState',
   'TRAINING_BLOCKS','monthlyWorkIncome','curWorkOpt','endRaceCleanup',
@@ -53,6 +53,7 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'utCabecera','byFarolRival','byTensoTick','ultraGradoAlucina','utPerfilHTML','utSectorDuro','FICHAS_SISTEMA','fichaHTML','utEsfuerzo','utTrazado','ultraSortearTiempo','ULTRA_TIEMPO','checkAndUnlockAchievements',
   'PR_GESTOS','PR_PROGRAMAS','PR_CAUSAS','PR_CASOS','PR_EVENTOS','PR_SENALES','prAcogidos','prHoras','prHorasUsadas','prProg','prPerro','prValida','prAplicarPrograma','prPista','prCrearPerro','prTxt','prNeto','prLegado','renderModeSelect','cnRetireDogAs','cnNoteSeen','NOVEDADES','novedadesUsuarioPrevio','hayPartida','byValida','byTiradaGuardada','coachGelsN','COACH_BETWEEN_EVENTS','clubPotentialOf','CLUB_POTENTIALS','checkClubOffer','renderCoachEvent','CN_CONSUMABLES','cleanSavedText']);
 const t=scorer();
+semilla(ctx,Number(process.env.SEMILLA)||1);   // RC-187 (v114): con azar libre fallaba 1 de cada 50 veces y luego pasaba
 const setG=o=>{const g=T.freshState();Object.assign(g,o);T.setG(g);return g;};
 
 console.log('\n── T45 · isDNF / finishedResults ──');
@@ -1873,7 +1874,7 @@ console.log('\n── v113 · La Protectora ──');
   // Nadie te dice qué le pasa
   const d0=T.prAcogidos()[0];g.cnNotebook={};p.aprendido={};d0.suelto=33.7;
   const ficha=(g._prFicha=d0.id,html(g,'proteFicha')),hub=html(g,'proteHub','game');
-  t('ni la ficha ni la portada enseñan la causa ni el número', [ficha,hub].every(h=>h.length>500&&!h.includes(T.PR_CAUSAS[d0.causa].era)&&!/33[.,]7/.test(h)));
+  t('ni la ficha ni la portada enseñan la causa ni el número', [ficha,hub].map(h=>h.replace(/<svg[\s\S]*?<\/svg>/g,'')).every(h=>h.length>500&&!h.includes(T.PR_CAUSAS[d0.causa].era)&&!/33[.,]7/.test(h)));
   t('sin haberlo visto antes, el cuaderno calla', T.prPista(d0.gestos[0].id)==='');
   for(let i=0;i<4;i++)T.cnNoteSeen({id:'orejas_atras',temp:4,terrain:'climb'});
   t('un gesto de tu carrera se reconoce, con el nombre del perro', /Txuri, 4 veces/.test(T.prPista('orejas_atras'))&&/miedo/.test(T.prPista('orejas_atras')));

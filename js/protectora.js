@@ -496,7 +496,7 @@ function prValida(p){
   if(p.parte!=null&&(typeof p.parte!=='object'||!Array.isArray(p.parte.perros)||!Array.isArray(p.parte.lineas)||!Array.isArray(p.parte.resultados)))p.parte=null;
   if(p.fin!=null&&typeof p.fin!=='object')p.fin=null;
   const perro=d=>{
-    if(!d||typeof d!=='object'||!PR_CAUSAS[d.causa])return null;
+    if(!d||typeof d!=='object'||!PR_CAUSAS[d.causa]||!Number.isFinite(d.id))return null;   // v114: sin id numérico, fuera
     if(d.causa2&&!PR_CAUSAS[d.causa2])d.causa2=null;
     d.suelto=num(d.suelto,0,100,20);d.edad=num(d.edad,0,40,3);d.fis=num(d.fis,0,100,0);d.grav=num(d.grav,1,3,1);d.meses=num(d.meses,0,999,0);
     d.name=String(d.name||'Perro').slice(0,30);

@@ -187,6 +187,8 @@ function generateClubObjective(){
   d.seasonObjectiveMet=null;
 }
 
+// RC-66 (v114): lo que no cuesta nada se puede hacer también en números rojos.
+function clubSinFondos(d,coste){return (coste||0)>0&&coste>(d.presupuesto||0);}
 function generateClubEvent(){
   const d=G.clubModeData;if(!d)return;
   if(d.pendingEvent)return;
@@ -610,7 +612,10 @@ window.doClubSimulateSeason=()=>{
   if(d.seasonObjective){
     const obj=d.seasonObjective;
     const lvl=clubLevelByRep();
-    try{d.seasonObjectiveMet=obj.check(d,lvl);}catch(e){d.seasonObjectiveMet=false;}
+    // RC-40 (v114): el objetivo se guarda entero y JSON se lleva su `check`; al recargar fallaba
+    // siempre. La función se busca en el catálogo por su id.
+    const def=CLUB_OBJECTIVES.find(o=>o.id===obj.id);
+    d.seasonObjectiveMet=!!(def&&def.check(d,lvl));
   }
 
   // v96 · Sponsors con objetivo: se cobra el 60 % del contrato de la temporada y el
@@ -628,9 +633,9 @@ window.doClubSimulateSeason=()=>{
   window.devTake?.('clubSponsorMet');
 
   checkAndUnlockAchievements(); // CR-38 (v76)
-  autoSave();
   G.screen='clubSimulate';
   G._clubSimIdx=0;
+  autoSave();   // v114: después de poner la pantalla, o se recargaba en el hub con los resultados sin ver
   render();
 };
 
@@ -806,12 +811,14 @@ function renderClubMonthly(){
       <div class="pz-label" style="margin:12px 0 6px">${dec.icon} ${dec.label}</div>
       ${dec.options.map(opt=>{
         const isSel=sel[dec.id]===opt.id;
-        const sinFondos=!isSel&&(opt.cost||0)>(d.presupuesto||0);   // BUG-15 (v96)
-        return`<button class="pz-opcion${isSel?' sel':''}${sinFondos?' pz-bloqueado':''}" ${sinFondos?'':`onclick="clubToggleMonthlySel('${dec.id}','${opt.id}')"`}>
+        const sinFondos=!isSel&&!d.monthlyDecisionDone&&clubSinFondos(d,opt.cost);   // BUG-15 (v96)
+        const cerrada=sinFondos||d.monthlyDecisionDone;   // v114: con la decisión tomada se podían seguir tocando, sin que hicieran nada
+        return`<button class="pz-opcion${isSel?' sel':''}${cerrada?' pz-bloqueado':''}" ${cerrada?'':`onclick="clubToggleMonthlySel('${dec.id}','${opt.id}')"`}>
           <b>${opt.emoji} ${opt.text}</b><div class="pz-efectos">${opt.desc}${opt.cost?` · −€${opt.cost}`:''}</div>${sinFondos?motivoHTML('Sin fondos'):''}
         </button>`;
       }).join('')}`).join('')}
-    <button class="pz-btn" style="margin-top:12px${(!allChosen||d.monthlyDecisionDone)?';opacity:0.4;pointer-events:none':''}" onclick="doClubApplyMonthlyFull()">Confirmar decisiones →</button>
+    ${d.monthlyDecisionDone?`<button class="pz-btn" style="margin-top:12px" onclick="G.screen='clubHub';render()">← Volver al hub</button>`
+      :`<button class="pz-btn" style="margin-top:12px${allChosen?'':';opacity:0.4;pointer-events:none'}" onclick="doClubApplyMonthlyFull()">Confirmar decisiones →</button>`}
   </div>`;
 }
 
@@ -822,7 +829,7 @@ window.doClubApplyMonthlyFull=()=>{
   const costs={invertir:200,evento:100};
   // BUG-15 (v96): sin presupuesto para la opción elegida se aplicaban igual las otras dos
   // áreas y se gastaba la decisión de la temporada. Se comprueba antes de aplicar nada.
-  if((costs[sel.budget]||0)>(d.presupuesto||0)){showToast(`Sin fondos para esa opción (€${costs[sel.budget]}): elige otra`);return;}
+  if(clubSinFondos(d,costs[sel.budget])){showToast(`Sin fondos para esa opción (€${costs[sel.budget]}): elige otra`);return;}
   const effects={
     training:{
       intensivo:  (d)=>d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>r.stats[k]=Math.min(95,(r.stats[k]||40)+3))),
@@ -1048,8 +1055,10 @@ window.doClubNextSeason=(socioGain,socioLoss,netBalance)=>{
     r.careerDnfs=(r.careerDnfs||0)+rDnfs;
     const isYouth=r.age<=22;
     const base=r.potential==='alto'?(isYouth?4:3):r.potential==='medio'?2:0;
-    const isCantera=r.role==='promesa';
-    const coef=(isCantera||isYouth)?CLUB_ROLES.promesa.growthBonus:1;
+    // RC-41 (v114): ser de la cantera es estar en ella. Se miraba el rol, y un «Promesa» de la
+    // plantilla «subía» otra vez cada año: un corredor repetido más por temporada.
+    const isCantera=(d.cantera||[]).includes(r);
+    const coef=(isCantera||isYouth||(r.role==='promesa'&&r.age<26))?CLUB_ROLES.promesa.growthBonus:1;
     // Foco «Formación» del hub: la cantera crece un 20 % más rápido. Lo prometía y nada lo leía.
     const focusCoef=d.monthlyFocus==='formacion'&&(d.cantera||[]).includes(r)?1.2:1;
     const staffCoef=hasEntrenador?CLUB_STAFF_TYPES.entrenador.growthBonus:1;
@@ -1132,10 +1141,10 @@ function renderClubEvent(){
     <span class="pz-etiqueta fam-gente">📣 Evento del club</span>
     <div class="pz-titulo">${esc(ev.title)}</div>
     ${ev.body?`<p class="pz-sub">${esc(ev.body)}</p>`:''}
-    ${ev.options.map((opt,i)=>`<button class="pz-opcion sin-check" onclick="doClubEvent(${i})">
+    ${ev.options.map((opt,i)=>{const sinFondos=clubSinFondos(d,opt.cost);return`<button class="pz-opcion sin-check${sinFondos?' pz-bloqueado':''}" ${sinFondos?'':`onclick="doClubEvent(${i})"`}>
       <b>${esc(opt.text)}</b>
-      <div class="pz-efectos">${[ef(opt.repDelta,'rep'),ef(opt.sociosDelta,'socios'),opt.cost?`<span class="pz-menos">−€${opt.cost}</span>`:'',opt.income?`<span class="pz-mas">+€${opt.income}</span>`:''].filter(Boolean).join(' · ')}</div>
-    </button>`).join('')}
+      <div class="pz-efectos">${[ef(opt.repDelta,'rep'),ef(opt.sociosDelta,'socios'),opt.cost?`<span class="pz-menos">−€${opt.cost}</span>`:'',opt.income?`<span class="pz-mas">+€${opt.income}</span>`:''].filter(Boolean).join(' · ')}</div>${sinFondos?motivoHTML('Sin fondos'):''}
+    </button>`;}).join('')}
   </div>`;
 }
 
@@ -1143,11 +1152,13 @@ window.doClubEvent=idx=>{
   const d=G.clubModeData;if(!d||!d.pendingEvent)return;
   const ev=d.pendingEvent;
   const opt=ev.options[idx];if(!opt)return;
+  if(clubSinFondos(d,opt.cost)){showToast('Sin fondos para esa opción');return;}
   if(opt.repDelta)d.reputacion=Math.max(0,Math.min(100,(d.reputacion||0)+opt.repDelta));
   if(opt.sociosDelta)d.socios=Math.max(3,(d.socios||8)+opt.sociosDelta);
   if(opt.cohesionDelta)d.cohesion=Math.max(0,Math.min(100,(d.cohesion||50)+opt.cohesionDelta));
-  if(opt.cost)d.presupuesto=Math.max(0,(d.presupuesto||0)-opt.cost);
-  if(opt.income)d.presupuesto=Math.max(0,(d.presupuesto||0)+opt.income);
+  // RC-42 (v114): sin suelo en 0. Con él, cualquier evento con dinero borraba la deuda entera.
+  if(opt.cost)d.presupuesto=(d.presupuesto||0)-Math.round(opt.cost);
+  if(opt.income)d.presupuesto=(d.presupuesto||0)+Math.round(opt.income);
   if(opt.addRunner){
     const inIds=d.plantilla.map(r=>r.id);
     const avail=CLUB_RUNNER_POOL.filter(r=>!inIds.includes(r.id));

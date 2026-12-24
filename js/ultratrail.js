@@ -418,7 +418,13 @@ const UT_INDICE_CORTESIA=720;   // vía del índice: dorsal de cortesía (§ 8.4
 MODE_STATE.ultratrail=()=>({_utNueva:null,_utVerPrep:false,_utFase:null,_utMatVuelta:null,_utReco:null,_utEscalon:null,_utEtapa:null,_utMontar:null});
 
 // Las carreras del juego y las que montaron otras partidas (utPropias, epílogo «montar»).
-function utDef(id){return id==='backyard'?UT_BACKYARD:ULTRA_RACES.find(r=>r.id===id)||utPropias().find(r=>r.id===id)||null;}
+function utDef(id){return id==='backyard'?UT_BACKYARD:ULTRA_RACES.find(r=>r.id===id)||(G.ut?.propias||[]).find(r=>r.id===id)||utPropias().find(r=>r.id===id)||null;}
+// RC-160 (v114): la partida lleva dentro las carreras montadas que salen en su calendario. Vivían solo
+// en una clave aparte: al exportar a otro móvil, o al montar una cuarta, el calendario apuntaba a nada.
+function utGuardarPropias(){
+  const u=G.ut,antes=u.propias||[],ids=new Set([...u.calendario,...u.historial,...u.visitas].map(x=>x.id));
+  u.propias=[...antes,...utPropias().filter(r=>!antes.some(a=>a.id===r.id))].filter(r=>ids.has(r.id));
+}
 function utCal(id){return (G.ut?.calendario||[]).find(x=>x.id===id)||null;}
 function utPlan(id){return (G.ut?.planes||[]).find(x=>x.id===id)||null;}
 function utMov(txt,v){const u=G.ut;u.dinero+=v;u.movimientos.push({t:u.temporada,s:u.semana,txt,v});if(u.movimientos.length>60)u.movimientos.splice(0,u.movimientos.length-60);}
@@ -431,7 +437,7 @@ function utNueva({nombre,perfil,edad,alucina,tenso}){
   G.runner={...freshState().runner,name:String(nombre||'').trim().slice(0,30)||'Corredor',age:UT_EDADES.includes(edad)?edad:30,stats:{...p.stats}};
   G.year=1;
   G.ut={rev:UT_REV,temporada:1,semana:1,perfil:p.id,dinero:UT_DINERO_INICIAL,escalon:'completa',
-    calendario:utCalendario(1),planes:[],historial:[],movimientos:[],diario:[],visitas:[],
+    calendario:utCalendario(1),propias:[],planes:[],historial:[],movimientos:[],diario:[],visitas:[],
     cicloDesde:1,recuperaHasta:1,carrera:null,
     prep:{...(UT_PREP_INICIAL[p.id]||UT_PREP_INICIAL.rodador)},carga:0,secuelas:[],
     piedras:{saldo:0,ultima:null},sorteo:null,sorteos:[],creditoVoluntario:[],
@@ -440,6 +446,7 @@ function utNueva({nombre,perfil,edad,alucina,tenso}){
     veterania:0,semanasRecupera:{},final:null,retirado:false,
     // Opciones de partida, por defecto apagadas: alucinaciones en pantalla (§ 14) y modo tenso (§ 18)
     opciones:{alucina:ULTRA_ALUCINA[alucina]?alucina:'pantalla',tenso:!!tenso}};
+  utGuardarPropias();
   G.runner.stats.nutricion=G.ut.prep.estomago;
   utDiario('Primera temporada. Tienes trabajo de jornada completa y ganas de saber cuánto aguantas.');
 }
@@ -811,7 +818,7 @@ function utNuevaTemporada(escalon){
   u.temporada++;G.year=u.temporada;
   G.runner={...G.runner,age:(G.runner.age||30)+1};
   utEnvejecer();
-  u.semana=1;u.planes=[];u.calendario=utCalendario(u.temporada);
+  u.semana=1;u.planes=[];u.calendario=utCalendario(u.temporada);utGuardarPropias();
   u.recuperaHasta=Math.max(1,u.recuperaHasta-UT_SEMANAS);u.cicloDesde=u.recuperaHasta;
   utDiario(`Temporada ${u.temporada}. Cumples ${G.runner.age}.`);
   utLogros();

@@ -259,6 +259,7 @@ function freshState(){
     _achPrevTab:null,            // pestaña a la que volver
     _prevScreen:null,            // pantalla previa a abrir el guardado
     _saveFailed:false,           // el último autoSave() no cupo en localStorage
+    _saveFailedWhy:null,         // por qué (LS.lastErr): lleno, bloqueado u otra pestaña
     // race — estado de la carrera en curso
     _lastRadioSeg:-99,           // último tramo con mensaje de radio (se lee con ??-99)
     _raceResult:null,            // T122 (paso 6 visual): datos de la pantalla de resultado; persiste (T88)
@@ -283,7 +284,8 @@ function freshState(){
     _clubArqDraft:null,_clubFromLife:false,
     _clubSimIdx:0,               // índice de la simulación de jornada
     _monthlySelections:null,     // {decisionId:opcionId} del consejo mensual
-    _clubFromBetween:false,      // se entró al club desde la pantalla de gestión
+    _clubPrev:null,              // pantalla desde la que se entró a elegir club
+    _clubPrevTab:null,           // pestaña a la que volver
     _clubUnlockedHint:false,
     _glosPrev:null,              // a qué pantalla vuelve el Glosario (render-core)
   };

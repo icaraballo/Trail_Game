@@ -5,7 +5,8 @@
 //   npm run bot -- 60 club,protectora 1,2,3      segundos · modos (- = todos) · semillas
 // Variables: RECARGA=0 no recarga cada poco · VISTA=1 mide contraste y altura de botones · TEMA=dark
 //            CHROME=<ruta> si no está en su sitio de siempre
-// Los avisos «ATASCO» de Club suelen ser falsos: el bot insiste en botones ya usados.
+// ATASCO: 60 pasos sin que cambie nada, con botones a la vista. SIN SALIDA: ni un botón que pulsar. Los dos
+// son fallos: el de Club que se dio por falso hasta la v113 era RC-66 (con €1 de deuda no se podía decidir).
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import os from 'node:os';import {fileURLToPath} from 'node:url';
 const aqui=path.dirname(fileURLToPath(import.meta.url));
 const raiz=path.resolve(aqui,'..','..');
@@ -51,5 +52,5 @@ await Promise.all([1,2,3,4].map(async()=>{while(cola.length){const [m,s]=cola.sh
 const j={};for(const r of res)for(const [k,f] of Object.entries(r.fallos||{})){if(/^(MEMORIA NO GUARDADA|RECARGA CAMBIA)/.test(k)&&!process.env.TODO)continue;const x=j[k]||(j[k]={n:0,modos:new Set(),det:f.det,traza:f.traza});x.n+=f.n;x.modos.add(r.modo);}
 console.log('\n=== AVISOS');for(const [k,x] of Object.entries(j).sort())console.log(`[${x.n}] ${k}  {${[...x.modos]}}\n      ${x.det.replace(/\n/g,' ⏎ ').slice(0,420)}\n      traza: ${x.traza.slice(-3).join('  ⇒  ')}`);
 cr.kill();srv.close();await espera(800);try{fs.rmSync(perfil,{recursive:true,force:true});}catch{}
-const grave=res.some(r=>r.error)||Object.keys(j).some(k=>/^(EXCEPCION|PROMESA|FATAL|TEXTO|VACIA|DESBORDA|ESTADO NaN|DINERO|PINTAR|GUARDAR|CARGAR|SE PIERDE)/.test(k));
+const grave=res.some(r=>r.error)||Object.keys(j).some(k=>/^(EXCEPCION|PROMESA|FATAL|TEXTO|VACIA|DESBORDA|ESTADO NaN|DINERO|PINTAR|GUARDAR|CARGAR|SE PIERDE|ATASCO|SIN SALIDA)/.test(k));
 console.log(grave?'❌ HAY FALLOS':'✅ BOT OK');process.exit(grave?1:0);

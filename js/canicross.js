@@ -243,7 +243,7 @@ function cnCheckBirthday(){
     G.cnBirthdayToastShown[key]=true;
     d.bond=Math.min(100,(d.bond||0)+3);
     d.peakBond=Math.max(d.peakBond||0,d.bond);
-    setTimeout(()=>showToast('🎂 ¡Cumpleaños de '+esc(d.name)+'! '+age+' año'+(age>1?'s':'')+' juntos · +3 vínculo'),350);
+    setTimeout(()=>showToast('🎂 ¡Cumpleaños de '+d.name+'! '+age+' año'+(age>1?'s':'')+' juntos · +3 vínculo'),350);
   }
 }
 
@@ -681,7 +681,7 @@ window.doCreateDog=()=>{
   G._cnDogBreed=null;G._cnDogName=null;G._cnAdoptionOrigin=null;
   G.activeTab='game';G.screen='canicrossPreseason';
   autoSave();
-  showToast('¡'+esc(cnActiveDog().name)+' se une a tu equipo! 🐕');
+  showToast('¡'+cnActiveDog().name+' se une a tu equipo! 🐕');
   render();
 };
 
@@ -736,7 +736,7 @@ function cnApplyMonthHours(){
   const lv=Math.min(3,cnCmdLevel(d.cmdHours[cmd]));
   if(!d.commands)d.commands={};
   d.commands[cmd]=Math.max(antes,lv);
-  if(d.commands[cmd]>antes)setTimeout(()=>showToast(antes===0?'¡'+esc(d.name)+' aprende «'+cnCommandLabel(cmd)+'»! ✅':esc(d.name)+' domina mejor «'+cnCommandLabel(cmd)+'» (nivel '+d.commands[cmd]+')'),60);
+  if(d.commands[cmd]>antes)setTimeout(()=>showToast(antes===0?'¡'+d.name+' aprende «'+cnCommandLabel(cmd)+'»! ✅':d.name+' domina mejor «'+cnCommandLabel(cmd)+'» (nivel '+d.commands[cmd]+')'),60);
   // Vínculo: lo quita entrenar solo y lo dan las horas juntos y el descanso
   let bond=h.solo*R.solo.bond+h.juntos*R.juntos.bond+h.descanso*R.descanso.bond;
   if(cnHasTrait(d,'pegajoso')&&bond>0)bond*=1.3;
@@ -840,7 +840,7 @@ window.cnStartRace=idx=>{
     const d=cnActiveDog();
     if(!d){showToast('Sin perro asignado');return;}
     if(d.bond<cnRaceThreshold()){showToast('Vínculo insuficiente — necesitas ≥'+cnRaceThreshold()+' para competir (actual: '+d.bond+')');return;}
-    if(d.injury&&d.injuryRaces>0){showToast(esc(d.name)+' está de baja ('+d.injuryRaces+' carreras)');return;}
+    if(d.injury&&d.injuryRaces>0){showToast(d.name+' está de baja ('+d.injuryRaces+' carreras)');return;}
     showToast('El perro no puede correr ahora');return;
   }
   const race=(G.cnSelectedRaces||[])[idx];
@@ -1029,7 +1029,7 @@ window.cnDecide=(intentId,cmd)=>{
   // Si el perro ya no puede más, se para: la carrera acaba ahí.
   if((Number(d.fatigue)||0)+rs.fatigueGained>=100){
     rs.retired=true;
-    setTimeout(()=>showToast(esc(d.name)+' se para y no quiere seguir'),50);
+    setTimeout(()=>showToast(d.name+' se para y no quiere seguir'),50);
   }
 
   const ev=cnPickEvent(rs.month||1);
@@ -1076,11 +1076,13 @@ window.cnToggleRace=id=>{
 };
 
 window.cnConfirmCalendar=()=>{
-  if(!(G.cnSelectedRaces||[]).length){showToast('Selecciona al menos una carrera');return;}
-  G.cnSelectedRaces=[...G.cnSelectedRaces].sort((a,b)=>a.month-b.month);
+  // RC-91 (v114): se exigía una carrera, y con menos de €15 no hay ninguna que se pueda pagar: la
+  // partida se quedaba aquí para siempre. Se puede empezar sin ninguna y apuntarse luego.
+  G.cnSelectedRaces=[...(G.cnSelectedRaces||[])].sort((a,b)=>a.month-b.month);
   G.activeTab='game';G.screen='canicrossHub';
   autoSave();
-  showToast('Calendario confirmado: '+G.cnSelectedRaces.length+' carrera(s)');
+  const n=G.cnSelectedRaces.length;
+  showToast(n?`Calendario confirmado: ${n} ${n===1?'carrera':'carreras'}`:'Empiezas sin carreras: puedes apuntarte en el calendario');
   render();
 };
 
@@ -1097,7 +1099,7 @@ window.cnCallVet=type=>{
     showToast('Revisión completada — baja reducida a '+d.injuryRaces+' carrera(s)');
   } else if(type==='complete'&&d.injury){
     d.injuryRaces=Math.max(0,(d.injuryRaces||0)-1);
-    if(d.injuryRaces===0){d.injury=null;showToast(esc(d.name)+' se recupera ✓');}
+    if(d.injuryRaces===0){d.injury=null;showToast(d.name+' se recupera ✓');}
     else showToast('Tratamiento en curso — '+d.injuryRaces+' carrera(s) de baja');
   } else {
     showToast('Revisión completada ✓');
@@ -1188,7 +1190,7 @@ window.cnResolveDislasia=opt=>{
   } else if(opt==='ignore'){
     d.health=Math.max(0,(d.health||100)-5);
     d.bond=Math.max(0,(d.bond||0)-5);
-    showToast(esc(d.name)+' nota que no le cuidas. -5 vínculo');
+    showToast(d.name+' nota que no le cuidas. -5 vínculo');
     cnEndSeason();
   }
 };
@@ -1276,7 +1278,7 @@ window.cnDoPreseasonAct=id=>{
   if(act.bondBonus&&d){d.bond=Math.min(100,(d.bond||0)+act.bondBonus);d.peakBond=Math.max(d.peakBond||0,d.bond);}
   if(act.healthBonus&&d)d.health=Math.min(100,(d.health||100)+act.healthBonus);
   if(act.mentalBonus&&G.runner?.stats)bumpStat(G.runner,'mental',act.mentalBonus);
-  if(act.teachFirst&&d){d.commands=d.commands||{};if(!(Number(d.commands.forward)||0)){d.commands.forward=1;d.cmdHours=d.cmdHours||{};d.cmdHours.forward=Math.max(d.cmdHours.forward||0,CN_CMD_LEVEL_HOURS[0]);showToast(esc(d.name)+' aprende "Adelante" en el entreno ✅');}}
+  if(act.teachFirst&&d){d.commands=d.commands||{};if(!(Number(d.commands.forward)||0)){d.commands.forward=1;d.cmdHours=d.cmdHours||{};d.cmdHours.forward=Math.max(d.cmdHours.forward||0,CN_CMD_LEVEL_HOURS[0]);showToast(d.name+' aprende "Adelante" en el entreno ✅');}}
   G.cnPreseasonDone.push(id);
   autoSave();render();
   setTimeout(()=>showToast(act.label+' completado ✓'),100);
@@ -1303,7 +1305,7 @@ window.cnMorningChoice=opt=>{
     else G.cnMoney=(G.cnMoney||0)-8;
     if(d.condition&&Math.random()<0.6){
       d.condition.severity-=1;
-      if(d.condition.severity<=0){d.condition=null;showToast('Funciona: '+esc(d.name)+' está mejor');}
+      if(d.condition.severity<=0){d.condition=null;showToast('Funciona: '+d.name+' está mejor');}
       else showToast('Algo mejor, no del todo');
     }else showToast('Hoy no ha bastado');
   }

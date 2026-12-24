@@ -21,7 +21,6 @@ function renderClubSetup(){
   const rep=G.clubReputation||0;
   const repInfo=clubRepLabel();
   const companion=G.clubCompanion;
-  const fromBetween=G._clubFromBetween||false;
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Decisión: el club actual como tarjeta de
   // estado (reputación con el umbral de la Copa) y los clubes como opciones. Sin hex.
@@ -49,9 +48,20 @@ function renderClubSetup(){
         ${bonuses?`<div class="pz-efectos" style="margin-top:4px">${bonuses}</div>`:''}
         ${perks.length?`<div class="pz-efectos">${perks.join(' · ')}</div>`:''}
       </div>`;}).join('')}
-    <button class="pz-btn sec" style="margin-top:4px" onclick="${fromBetween?`G._clubFromBetween=false;G.screen='betweenManage'`:`G.screen='seasonStart'`};render()">← Volver</button>
+    <button class="pz-btn sec" style="margin-top:4px" onclick="cerrarClub()">← Volver</button>
   </div>`;
 }
+// RC-49 (v114): «Unirse a un club» cambiaba la pantalla de debajo sin moverte de la pestaña, y su
+// «Volver» iba siempre al arranque de temporada: en carrera, la perdías. Se vuelve a donde estabas.
+window.abrirClub=()=>{
+  if(RACE_SCREENS.includes(G.screen)){showToast('En carrera no se cambia de club');return;}
+  if(G.screen!=='clubSetup'){G._clubPrev=G.screen;G._clubPrevTab=G.activeTab;}
+  G.screen='clubSetup';G.activeTab='game';render();
+};
+window.cerrarClub=()=>{
+  G.screen=G._clubPrev||'seasonStart';G.activeTab=G._clubPrevTab||'game';
+  G._clubPrev=null;G._clubPrevTab=null;render();
+};
 
 window.selectClub=id=>{
   const club=CLUBS.find(c=>c.id===id);
@@ -249,7 +259,7 @@ function renderRunnerTab(){
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span class="rank-badge rank-global">Global #${G.ranking<900?G.ranking:'—'}</span>
           <span class="rank-badge rank-spec">${specLabel[r.specialty]} #${G.specRanking<900?G.specRanking:'—'}</span>
-          <button class="btn-logros" onclick="G._achPrev=G.screen;G._achPrevTab=G.activeTab;G.screen='achievements';render()" title="Ver logros" aria-label="Ver logros">🏅</button>
+          <button class="btn-logros" onclick="abrirLogros()" title="Ver logros" aria-label="Ver logros">🏅</button>
         </div>
       </div>
     </div>
@@ -341,7 +351,7 @@ function renderRunnerTab(){
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${recent.length>0?'10px':'0'}">
         <div class="sec-title" style="margin-bottom:0">Logros (${unlockedNormal.length}/${normalAchs.length})</div>
-        <button class="secondary" style="font-size:11px;padding:3px 10px" onclick="G.screen='achievements';render()">Ver todos →</button>
+        <button class="secondary" style="font-size:11px;padding:3px 10px" onclick="abrirLogros()">Ver todos →</button>
       </div>
       ${recent.map(ach=>`<div style="padding:7px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px">
         <span style="font-size:15px">🏆</span>
@@ -406,10 +416,11 @@ function renderRunnerTab(){
       const repInfo=clubRepLabel();
       const companion=G.clubCompanion;
       const bonuses=Object.entries(G.club.statBonus).map(([k,v])=>`+${v} ${k.charAt(0).toUpperCase()+k.slice(1)}`).join(', ');
+      const enCarrera=RACE_SCREENS.includes(G.screen);
       return `<div class="card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
           <div style="font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px">Tu club</div>
-          <button class="enlace-toque" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Cambiar →</button>
+          ${enCarrera?'':'<button class="enlace-toque" onclick="abrirClub()">Cambiar →</button>'}
         </div>
         <div class="card-title">${G.club.name}</div>
         <div class="card-sub">${G.club.desc}</div>
@@ -428,7 +439,7 @@ function renderRunnerTab(){
       </div>`;
     })():`<div class="card" style="text-align:center;padding:16px">
       <div style="font-size:13px;color:var(--ink3);margin-bottom:8px">Sin club — corriendo como independiente</div>
-      <button class="enlace-toque" onclick="G._clubFromBetween=false;G.screen='clubSetup';render()">Unirse a un club →</button>
+      ${RACE_SCREENS.includes(G.screen)?'':'<button class="enlace-toque" onclick="abrirClub()">Unirse a un club →</button>'}
     </div>`}
 
     ${G.careerHistory.length>0?`<div class="card">
@@ -799,7 +810,7 @@ function renderSeasonStart(){
 
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${nav('🗓','Planificar jornada laboral','',"G.currentQuarter=1;G.screen='workSetup';render()")}
-      ${nav('🏃',G.club&&G.club.id!=='none'?'Club: '+esc(G.club.name):'Unirse a un club','',"G.screen='clubSetup';render()")}
+      ${nav('🏃',G.club&&G.club.id!=='none'?'Club: '+esc(G.club.name):'Unirse a un club','','abrirClub()')}
       ${nav('🏆','Circuitos y ligas','',"G.screen='circuits';render()")}
     </div>
     <button class="pz-btn" onclick="G.screen='calendar';autoSave();render()">Planificar calendario →</button>
@@ -1461,7 +1472,7 @@ function renderBetweenManage(){
     <div class="pz-label" style="margin:14px 0 6px">Otras opciones</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       <div class="pz-fila navega" onclick="G.screen='midSeasonCalendar';render()"><span>📅</span><span class="pz-fila-txt"><b>Modificar calendario pendiente</b><div class="pz-efectos">Añade o quita carreras que aún no has corrido</div></span></div>
-      <div class="pz-fila navega" onclick="G._clubFromBetween=true;G.screen='clubSetup';render()"><span>🏃</span><span class="pz-fila-txt"><b>${G.club&&G.club.id!=='none'?'Club: '+esc(G.club.name):'Unirse a un club'}</b><div class="pz-efectos">${G.club&&G.club.id!=='none'?'Ver reputación o cambiar de club':'Sin club actualmente — explorar opciones'}</div></span></div>
+      <div class="pz-fila navega" onclick="abrirClub()"><span>🏃</span><span class="pz-fila-txt"><b>${G.club&&G.club.id!=='none'?'Club: '+esc(G.club.name):'Unirse a un club'}</b><div class="pz-efectos">${G.club&&G.club.id!=='none'?'Ver reputación o cambiar de club':'Sin club actualmente — explorar opciones'}</div></span></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">
       ${G._raceResult?`<button class="pz-btn sec" onclick="G.screen='raceResult';render()">← Ver resumen</button>`:'<div></div>'}

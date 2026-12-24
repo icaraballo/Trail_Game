@@ -1,4 +1,4 @@
-// Patrón de carga de modos (paso 4 de TG-Orden-de-Ejecucion, 2026-10-30). Cada modo con
+// Patrón de carga de modos (2026-10-30). Cada modo con
 // fichero propio registra aquí sus rutas (MODE_ROUTES.<modo>={ruta:render}) y los campos de G
 // que estrena (MODE_STATE.<modo>=()=>({...})). screenRoutes() y freshState() los juntan.
 const MODE_ROUTES={};

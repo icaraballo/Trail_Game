@@ -87,9 +87,12 @@ function renderByBell(){
     ${byPanelEstado()}
   </div>`;
 }
-window.byBotonSalir=()=>{const b=G.by;b.aviso=null;b.bitacora=null;const r=bySalir(b.esfuerzo);G.screen=r==='end'?'byEnd':'byLoop';render();window.scrollTo(0,0);};
-window.byBotonNoSalgo=()=>{byNoSalgo();G.screen='byEnd';render();window.scrollTo(0,0);};
-window.byBotonRutina=()=>{const r=byEncadenar();G.screen=r==='end'?'byEnd':r==='bell'?'byBell':'byCorral';render();window.scrollTo(0,0);};
+// RC-156 (v114): dentro de Ultratrail la tirada se guarda con la partida, y se guardaba antes de
+// cambiar de pantalla: cerrar la app tras perder una vuelta te la devolvía. Ahora, siempre después.
+function byIr(pantalla){G.screen=pantalla;if(G.by&&G.by.ut)autoSave();render();window.scrollTo(0,0);}
+window.byBotonSalir=()=>{const b=G.by;b.aviso=null;b.bitacora=null;const r=bySalir(b.esfuerzo);byIr(r==='end'?'byEnd':'byLoop');};
+window.byBotonNoSalgo=()=>{byNoSalgo();byIr('byEnd');};
+window.byBotonRutina=()=>{const r=byEncadenar();byIr(r==='end'?'byEnd':r==='bell'?'byBell':'byCorral');};
 
 // La vuelta: la que menos hace. Ya decidiste al salir (§ 18).
 function renderByLoop(){
@@ -165,9 +168,9 @@ function byAnimarCuenta(){
   const paso=()=>{const k=Math.min(1,(Date.now()-t0)/dur),v=Math.round(de-(de-n)*k);elc.textContent=String(v);if(k<1)requestAnimationFrame(paso);};
   requestAnimationFrame(paso);
 }
-window.byBotonAccion=id=>{const r=byHacer(id);if(r==='silla'){byTerminar();G.screen='byEnd';}render();};
+window.byBotonAccion=id=>{const r=byHacer(id);if(r==='silla'){byTerminar();byIr('byEnd');return;}render();};
 window.byBotonPalanca=id=>{byPalanca(id);render();};
-window.byALaLinea=()=>{byPararTenso();const b=G.by;b.aviso=null;b.bitacora=null;_byCuentaAntes=null;byALaLineaLogica();G.screen='byBell';render();window.scrollTo(0,0);};
+window.byALaLinea=()=>{byPararTenso();const b=G.by;b.aviso=null;b.bitacora=null;_byCuentaAntes=null;byALaLineaLogica();byIr('byBell');};
 
 // El final: solo hay un ganador; la puntuación son las vueltas (§ 27).
 function renderByEnd(){

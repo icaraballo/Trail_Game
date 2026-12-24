@@ -940,7 +940,9 @@ window.doPace=p=>{
       G._raceResult={kind:'abandono',raceName:race2.name,km:Math.round(race2.km*(G.seg/segs.length)),
         inj:{label:injData.label,desc:injData.desc,seasons:injData.recoverySeasons}};
       void el;
+      endRaceCleanup();   // RC-78 (v114): el calentamiento seguía puesto hasta la siguiente salida
       G.screen='raceResult';
+      autoSave();         // RC-78: sin esto, recargar deshacía la lesión y el abandono
       updateFinBar();renderRaceResult();
       return;
     } else {
@@ -2243,7 +2245,7 @@ window.doAbandon=()=>{
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
       <button class="main" style="margin-top:0;border-color:var(--neg);color:var(--neg)" onclick="doAbandonConfirmed()">Sí, abandonar</button>
-      <button class="main" style="margin-top:0" onclick="G.screen='segment';render()">Seguir corriendo →</button>
+      <button class="main" style="margin-top:0" onclick="render()">Seguir corriendo →</button>
     </div>`;
 };
 
@@ -2265,20 +2267,13 @@ window.doAbandonConfirmed=()=>{
   if(G.club&&G.club.id!=='none')changeClubRep(-10);
   // Small body load reduction (stopped early)
   G.bodyLoad=Math.max(0,G.bodyLoad-8);
-  const el=$main();
-  el.innerHTML=`
-    <h2>Abandono</h2>
-    <p class="sub">${race.name}</p>
-    <div class="danger">Has decidido retirarte en el km ~${Math.round(race.km*(G.seg/curSegs().length))}. Es una decisión legítima — proteger el cuerpo es parte del trail.</div>
-    <div class="note">
-      <div style="font-weight:600;margin-bottom:4px">Consecuencias</div>
-      <div style="font-size:13px">· Sin puntos de ranking en esta carrera</div>
-      <div style="font-size:13px">· Sin premio</div>
-      <div style="font-size:13px">· Carga corporal reducida — llegas mejor a la siguiente</div>
-      ${inj?`<div style="font-size:13px;color:var(--neg)">· Te retiras con ${esc(inj.label)}: la baja${(G.injuryRacesLeft||0)>0?` de ${G.injuryRacesLeft} carrera${G.injuryRacesLeft!==1?'s':''}`:''} sigue en pie</div>`:''}
-      ${G.raceAbandonedCount>=2?`<div style="font-size:13px;color:var(--avi)">· Historial de abandonos — puede afectar negociaciones con sponsors</div>`:''}
-    </div>
-    <button class="main" style="margin-top:8px" onclick="afterRace()">Continuar →</button>`;
+  // RC-78 (v114): el abandono era un cartel escrito encima de la carrera. Con tocar una pestaña
+  // seguías corriendo, y la carrera salía dos veces: «No terminó» y tu puesto, con premio. Ahora es
+  // la pantalla de resultado, como el abandono forzado, y se guarda.
+  G._raceResult={kind:'retirada',raceName:race.name,km:Math.round(race.km*(G.seg/curSegs().length)),
+    inj:inj?{label:inj.label}:null,baja:G.injuryRacesLeft||0};
+  G.screen='raceResult';G.activeTab='game';
+  autoSave();render();
 };
 
 window.useDropbag=id=>{
@@ -2381,6 +2376,20 @@ function renderRaceResult(){
   const R=G._raceResult;
   if(!R){el.innerHTML='<div class="pz"><div class="pz-titulo">Resultado</div><p class="pz-sub">Sin datos disponibles</p><button class="pz-btn" onclick="afterRace()">Continuar →</button></div>';return;}
   const capStat=k=>k.charAt(0).toUpperCase()+k.slice(1);
+  if(R.kind==='retirada'){
+    el.innerHTML=`<div class="pz">
+      <div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(R.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminó</div>
+        <div class="pz-franja-sub">Te retiras en el km ~${R.km}</div></div>
+      <p class="pz-sub">Es una decisión legítima: proteger el cuerpo es parte del trail.</p>
+      <div class="pz-tarjeta pz-estado">
+        <div class="pz-linea"><span class="pz-diag menos">Sin premio ni puntos de ranking.</span></div>
+        <div class="pz-linea"><span class="pz-diag mas">Menos carga: llegas mejor a la siguiente.</span></div>
+        ${R.inj?`<div class="pz-linea"><span class="pz-diag menos">Te retiras con ${esc(R.inj.label)}: la baja${R.baja>0&&R.baja<INJURY_BLOCK_SEASON?` de ${R.baja} carrera${R.baja!==1?'s':''}`:''} sigue en pie.</span></div>`:''}
+      </div>
+      <button class="pz-btn" onclick="afterRace()">Continuar →</button>
+    </div>`;
+    return;
+  }
   if(R.kind==='abandono'||R.kind==='baja'){
     el.innerHTML=`<div class="pz">
       <div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(R.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminó</div>

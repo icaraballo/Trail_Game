@@ -955,7 +955,7 @@ function renderLifeRetirement(){
       <span><b>${esc(a.name)}</b><div class="pz-efectos">${a.age} años · ${a.spec} · ${LIFE_POTENTIAL_LABEL[a.potential]?.label||''}</div></span>
     </div>`:''}
     <button class="pz-btn" style="margin-top:8px;background:var(--acc-entrenador);border-color:var(--acc-entrenador)" onclick="confirmLifeCoachTransition()">${btnText}</button>
-    <button class="pz-btn sec" onclick="G=freshState();render()">Nueva partida desde cero</button>
+    <button class="pz-btn sec" onclick="backToMainMenu()">Nueva partida desde cero</button>
   </div>`;
 }
 

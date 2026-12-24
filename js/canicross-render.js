@@ -1,5 +1,5 @@
 // Modo Canicross — las pantallas. La lógica vive en canicross.js.
-// Patrón de carga de modos (paso 4 de TG-Orden-de-Ejecucion, 2026-10-30): cada modo son dos
+// Patrón de carga de modos (2026-10-30): cada modo son dos
 // ficheros —lógica y pantallas— y registra sus rutas en MODE_ROUTES (aquí, al final) y sus
 // campos de G en MODE_STATE (en el de lógica). screenRoutes() y freshState() los juntan, así
 // que un modo nuevo no toca la lista central de render-core.js ni el bloque de state.js.
@@ -58,7 +58,7 @@ function renderCnCreateDog(){
 
     <div class="note" style="margin-bottom:14px">Necesitas <strong>vínculo ≥20</strong> para correr en tu primera temporada. Habrá una pretemporada de septiembre para construirlo.</div>
     <button class="main" onclick="doCreateDog()" ${!breed||!origin?'disabled style="opacity:0.4"':''}>Continuar → Pretemporada</button>
-    <button class="main" style="margin-top:6px;opacity:0.5" onclick="G.screen='modeSelect';render()">← Volver al menú</button>`;
+    <button class="main" style="margin-top:6px;opacity:0.5" onclick="backToMainMenu()">← Volver al menú</button>`;
   setTimeout(()=>{
     const i=document.getElementById('dogname');
     if(i){i.oninput=e=>{G._cnDogName=cleanSavedText(e.target.value);};if(G._cnDogName)i.value=G._cnDogName;}
@@ -238,7 +238,7 @@ function renderCnCorredorTab(){
     <div class="card" style="margin-top:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${recent.length>0?'10px':'0'}">
         <div class="sec-title" style="margin-bottom:0">Logros canicross (${unlockedCn.length}/${cnAchs.length})</div>
-        <button class="secondary" style="font-size:11px;padding:3px 10px" onclick="G.screen='achievements';render()">Ver todos →</button>
+        <button class="secondary" style="font-size:11px;padding:3px 10px" onclick="abrirLogros()">Ver todos →</button>
       </div>
       ${recent.map(ach=>`<div style="padding:7px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px">
         <span style="font-size:15px">🏆</span>

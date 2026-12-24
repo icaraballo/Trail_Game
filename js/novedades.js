@@ -7,6 +7,15 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '114':[
+    '~ Tu partida ya no se pierde: mirar los logros, volver atrás al elegir atleta o entrar en La Protectora no empiezan otra encima.',
+    '+ Toda partida nueva coge una ranura libre y se guarda sola. Si no queda ninguna, te avisa.',
+    '+ Si abres el juego en dos pestañas, la que va por detrás ya no borra lo que hiciste en la otra.',
+    '~ Abandonar una carrera es abandonar: se guarda, y ya no se puede seguir corriendo.',
+    '~ Club: los objetivos se cumplen aunque cierres el juego, nadie sale repetido y las deudas hay que pagarlas.',
+    '~ Canicross: puedes empezar la temporada sin dinero para carreras.',
+    '~ Al pasar la partida a otro móvil, los logros van con ella.',
+  ],
   '113':[
     '+ La Protectora: cuando dejas de correr en Canicross te dan las llaves. Entran perros, nadie sabe qué les pasa y solo ves lo que hacen.',
     '+ También se abre en el menú, en cuanto retiras a tu primer perro.',

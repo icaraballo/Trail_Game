@@ -35,6 +35,7 @@
     if(tip&&getComputedStyle(tip).display!=='none')return [...tip.querySelectorAll('[onclick],button')].filter(e=>!e.disabled&&e.offsetParent!==null);
     for(const r of raices){if(!r||getComputedStyle(r).display==='none')continue;
       r.querySelectorAll('[onclick],button,input[type=checkbox],rect[data-seg]').forEach(e=>{
+        if(e.classList.contains('pz-bloqueado')&&!e.hasAttribute('onclick'))return;   // con candado: una persona no lo pulsaría 60 veces
         if(e.disabled)return;const b=e.getBoundingClientRect();if(b.width<1||b.height<1)return;L.push(e);});}
     return L;
   }
@@ -46,7 +47,7 @@
     if(e.closest('#tab-nav'))return 0.12;
     if(/^\s*←/.test(e.textContent||''))return 0.25;
     if(/ⓘ|showTip/.test(t))return 0.05;
-    if(/achievements|glosario|showTutorial/i.test(t)&&!/←/.test(t))return 0.01;
+    if(/achievements|abrirLogros|glosario|showTutorial/i.test(t)&&!/←/.test(t))return 0.01;
     if(/achievements|glosario/.test(G.screen))return /←|Volver/.test(t)?5:0.1;
     if(e.classList.contains('pz-btn')&&!e.classList.contains('sec'))return 5;
     if(e.classList.contains('btn-primary'))return 5;
@@ -133,7 +134,8 @@
     if(['modeSelect','saveScreen'].includes(G.screen)){arranca();await espera(0);continue;}
     document.querySelectorAll('#main input[type=text]').forEach(i=>{if(!i.value){i.value='Txispa';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));}});
     let L=visibles().map(e=>[e,peso(e)]).filter(x=>x[1]>0);
-    const firma=G.screen+(document.getElementById('main').innerText||'').slice(0,400);
+    const firma=G.screen+(document.getElementById('main').innerText||'').slice(0,400)
+      +[...document.querySelectorAll('#main .sel')].map(e=>e.textContent.trim().slice(0,30)).join('|');   // marcar otra opción también es avanzar
     if(firma===ultFirma)quieto++;else{quieto=0;ultFirma=firma;}
     if(!L.length){
       if(quieto>25){if(!/^(careerEnd|clubDissolved|proteFin|utFinal)$/.test(G.screen))fallo('SIN SALIDA',G.screen,(document.getElementById('main').innerText||'').slice(0,300));arranca();quieto=0;}

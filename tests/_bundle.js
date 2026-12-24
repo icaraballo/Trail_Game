@@ -13,7 +13,7 @@ const fs=require('fs'), vm=require('vm'), path=require('path');
 // que un test pase y el navegador reviente. Corregido con T53 (v92).
 const FILES=['constants.js','state.js','save.js','novedades.js','race.js','coach.js','club.js','canicross.js','canicross-render.js','protectora.js','protectora-render.js','backyard.js','backyard-render.js','ultra.js','ultra-render.js','ultratrail.js','ultratrail-render.js',
   'render-core.js','render-clasico.js','render-temporada.js','devmode.js'];
-const JS_DIR=path.join(__dirname,'..','js');
+const JS_DIR=process.env.TG_JS||path.join(__dirname,'..','js');
 
 // Fuente de cada fichero, por si un test quiere inspeccionar el texto (T47 lo
 // hace: busca `G.campo` dentro de los check() de los logros).
@@ -78,4 +78,11 @@ function scorer(){
   return t;
 }
 
-module.exports={build,sources,scorer,domStub,FILES};
+// Azar con semilla para el juego que corre dentro del banco (mulberry32): cada tanda sale igual.
+function semilla(ctx,n){
+  let a=(n*7919+13)|0;const M={};for(const k of Object.getOwnPropertyNames(Math))M[k]=Math[k];
+  M.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  ctx.Math=M;
+}
+
+module.exports={build,sources,scorer,domStub,semilla,FILES};
