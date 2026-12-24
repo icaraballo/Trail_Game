@@ -482,6 +482,7 @@ window.devSimulateCanicrossSeasons=(n)=>{
 // P15 (v98): el cierre se hacía con doClubNextSeason(0,0,0) y no cobraba cuotas ni pagaba
 // sueldos ni staff, ni crecían los socios. Ahora pasa las mismas cifras que la pantalla.
 function devClubClose(){
+  if(G.clubModeData.curso)doClubHastaElFinal();   // v128: una temporada a medias se termina antes de cerrarla
   const c=clubSeasonClosing(G.clubModeData);
   doClubNextSeason();   // v118: hace las mismas cuentas por dentro
   return c;
@@ -504,7 +505,7 @@ window.devSimulateClubSeasons=(n)=>{
       if(dd.pendingEvent)doClubEvent(Math.max(0,dd.pendingEvent.options.findIndex(o=>!clubSinFondos(dd,o.cost))));
       dd.calAssignments={};
       CLUB_RACES.forEach(race=>{if(clubAbierta(race,dd))dd.calAssignments[race.id]=dd.plantilla.slice(0,4).map(r=>r.id);});
-      if(!dd.seasonSimulated)doClubSimulateSeason();
+      if(!dd.seasonSimulated&&!dd.curso)doClubSimulateSeason();
       devClubClose();
     }
     showToast('DEV: '+n+' temporada(s) de Club simuladas');

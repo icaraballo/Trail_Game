@@ -105,7 +105,7 @@ console.log('\n── RC-40, 41, 42 y 66 · Club ──');
   const recarga=()=>{ctx.autoSave();ctx.loadSlot(0);return G().clubModeData;};
   const casos=T.CLUB_OBJECTIVES.map(o=>{
     const r=[];for(const re of [false,true]){semilla(ctx,7);const g=club({presupuesto:5000,socios:90,reputacion:40});g.clubModeData.seasonObjective=o;
-      if(re)recarga();const d=G().clubModeData;d.plantilla.forEach(x=>Object.keys(x.stats).forEach(k=>x.stats[k]=95));T.CLUB_RACES.forEach(c=>d.calAssignments[c.id]=d.plantilla.map(x=>x.id));semilla(ctx,8);try{ctx.doClubSimulateSeason();}catch(e){r.push(e.message);continue;}r.push(d.seasonObjectiveMet);}
+      if(re)recarga();const d=G().clubModeData;d.plantilla.forEach(x=>Object.keys(x.stats).forEach(k=>x.stats[k]=95));T.CLUB_RACES.forEach(c=>d.calAssignments[c.id]=d.plantilla.map(x=>x.id));semilla(ctx,8);try{ctx.doClubSimulateSeason();ctx.doClubHastaElFinal?.();}catch(e){r.push(e.message);continue;}r.push(d.seasonObjectiveMet);}
     return {id:o.id,r};});
   t('cada objetivo da lo mismo recargando que sin recargar', casos.every(c=>c.r[0]===c.r[1]), JSON.stringify(casos.filter(c=>c.r[0]!==c.r[1])));
   t('y se cumplen los que dependen de correr', ['ganar_circuito','tres_podios'].every(id=>casos.find(c=>c.id===id).r[1]===true), JSON.stringify(casos));

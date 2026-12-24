@@ -829,10 +829,10 @@ function applyLifeClubFounding(){
   // RC-108 (v115): entran todos los que llevas, con el de más confianza de capitán. Solo entraba el que
   // tuvieras abierto y los demás desaparecían sin una palabra.
   const tuyos=(G.coachRoster||[]).filter(s=>s&&s.coachAthlete).sort((a,b)=>(b.coachTrust||0)-(a.coachTrust||0)).map(s=>s.coachAthlete);
-  // Heredar trayectoria como entrenador como bonus de reputación de club (70% de coachReputation)
+  // Heredar trayectoria como entrenador como bonus de reputación de club (CLUB_HERENCIA_REP; RC-206, v128)
   const coachingYears=coachAnios();
   const coachRep=(G.coachReputation||0);
-  const repSeeding=Math.floor(coachRep*0.7);
+  const repSeeding=Math.floor(coachRep*CLUB_HERENCIA_REP);
   G.clubModeData.reputacion=Math.min(100,10+repSeeding);
   G.clubModeData._coachingHistory={years:coachingYears,coachReputation:coachRep};
   // Tus atletas pasan a la plantilla; capitán, uno solo (el arquetipo ya traía el suyo)
@@ -843,7 +843,7 @@ function applyLifeClubFounding(){
       name:a.name, flag:a.flag||'🇪🇸', spec:a.spec||'fondista',
       stats:{...((a.currentStats||a.baseStats)||{})},
       salary:a.monthlyFee||200, currentSalary:a.monthlyFee||200, role:i===0?'capitan':'normal',
-      age:a.age||26, potential:clubPotentialOf(a), bio:a.bio||'Te eligió para que le entrenaras. Ahora estrena tu club.',
+      age:a.age||26, potential:clubPotentialOf(a), personality:a.personality||'obediente', bio:a.bio||'Te eligió para que le entrenaras. Ahora estrena tu club.',
     })));
   }
   // Desbloquear modo club en localStorage

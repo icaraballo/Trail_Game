@@ -893,8 +893,9 @@ const FICHAS_SISTEMA={
   cn_horas:{modo:'Canicross',titulo:'Las horas del mes',frases:['Cada mes repartes las horas: para ti, para el perro, para los dos o para descansar juntos.','Las horas juntos hacen el vínculo; sin él, no podéis competir.','Las órdenes también se aprenden aquí, de una en una.']},
   co_confianza:{modo:'Entrenador',titulo:'La confianza',frases:['Con ella decide cada año si sigue contigo.','Sube con lo que le dices, con estar en sus carreras y con los resultados; baja si aprietas cuando no toca.','Por debajo de 40 al cerrar el año no renueva; si el desgaste es de cabeza, por debajo de 50.']},
   co_forma:{modo:'Entrenador',titulo:'Tu forma de entrenar',frases:['Lo que haces cada año te pone un nombre: hay quien protege, quien busca el podio, quien habla y quien aprieta.','Cada forma ayuda con unos atletas y choca con otros.','Cuentan las dos últimas temporadas, así que puede cambiar.']},
-  cm_anio:{modo:'Club',titulo:'El año del club',frases:['Primero el plan; luego, quién corre cada carrera; después, la temporada entera.','Sueldos, equipo técnico e inscripciones se pagan juntos, al cerrar el año.','Con cinco temporadas seguidas en números rojos, el club se disuelve.']},
-  cm_cohesion:{modo:'Club',titulo:'La cohesión',frases:['Mueve a todo el equipo: un 10 % menos en carrera con 0, un 10 % más con 100.','La suben las victorias, tener quien lleve el brazalete y parte del plan.','La bajan los abandonos y cerrar en números rojos.']},
+  cm_anio:{modo:'Club',titulo:'El año del club',frases:['Primero el plan y quién corre cada carrera. A mitad de año puedes cambiar lo que queda, y antes de las grandes decides cómo salen.','Sueldos, equipo técnico e inscripciones se pagan juntos, al cerrar el año.','Con cinco temporadas seguidas en números rojos, el club se disuelve.']},
+  cm_cohesion:{modo:'Club',titulo:'La cohesión',frases:['Mueve a todo el equipo: un 10 % menos en carrera con 0, un 10 % más con 100.','La suben las victorias, quien lleva el brazalete y parte del plan; cuanto más alta, más cuesta.','La bajan los abandonos y lo que decides: dejar a alguien sin correr, pagar a unos el doble que a otros o fichar a varios de golpe.']},
+  cm_caracter:{modo:'Club',titulo:'El carácter',frases:['Cada corredor tiene el suyo, y no cambia.','Decide cómo une al grupo si lleva el brazalete y cuánto cuida de los demás si es gregario.','También cuánto le duele quedarse un año sin correr.']},
   ut_fases:{modo:'Ultratrail',titulo:'El ciclo por fases',frases:['Cada objetivo abre un ciclo hacia él: base, específico y descarga.','Una decisión por fase: el plan y el volumen. Las semanas de en medio corren solas.','Sin objetivo, el tiempo pasa de cuatro en cuatro semanas.']},
   ut_preparaciones:{modo:'Ultratrail',titulo:'Las preparaciones',frases:['No se entrenan números: se entrena contra una forma concreta de romperse.','Son cinco, en semáforo contra lo que pide tu próximo objetivo; al tocarlas, el número.','Lo que te falta en carrera se paga en tiempo, energía, piernas y cabeza. La térmica, solo los días de calor.']},
   ut_carga:{modo:'Ultratrail',titulo:'La carga',frases:['Cada semana de entreno suma carga, y baja sola si no la alimentas.','Por encima de 70 el cuerpo deja de absorber lo que entrenas; al tope, te lesionas.','La descarga sirve para eso: llegar con piernas a la salida.']},
@@ -1065,6 +1066,7 @@ const RIVALS_POOL=[
 const EDAD_ULTIMA_TEMPORADA=60;
 // RC-36 (v115): lo que pones tú al fundar el club en la Carrera de Vida (Iñigo, 24-12-2026).
 const CLUB_INVERSION={parte:0.6,tope:5000};
+const CLUB_HERENCIA_REP=0.5;   // RC-206 (v128): parte de tu reputación de entrenador que llega al club. Con 0,7, Élite caía en la 3.ª
 // RC-59 (v115): nombres de los hijos de tus rivales, por la bandera del padre o de la madre: [chicos, chicas].
 const HIJOS_NOMBRES={
   '🇪🇸':[['Biel','Arnau','Unax'],['Aina','Berta','June']],
@@ -1796,50 +1798,49 @@ const FAME_THRESHOLDS=[
 //  MODO CLUB — CONSTANTES
 // ══════════════════════════════════════
 const CLUB_RUNNER_POOL=[
-  {id:'cr1', name:'Iker Garmendia',  flag:'🇪🇸', spec:'montanero',  age:24, stats:{resistencia:52,velocidad:44,subida:65,bajada:55}, salary:150, potential:'alto',   bio:'Joven del Pirineo. Sube como una cabra.'},
-  {id:'cr2', name:'Amaia Etxezarreta',flag:'🇪🇸', spec:'fondista',   age:29, stats:{resistencia:68,velocidad:54,subida:50,bajada:48}, salary:180, potential:'medio',  bio:'Fondo sólido. Gana en los tramos largos.'},
-  {id:'cr3', name:'Josu Markiegi',   flag:'🇪🇸', spec:'tecnico',    age:32, stats:{resistencia:55,velocidad:58,subida:52,bajada:70}, salary:200, potential:'bajo',   bio:'Veterano del circuito. Bajadas de manual.'},
-  {id:'cr4', name:'Nere Iturbe',     flag:'🇪🇸', spec:'todoterreno',age:26, stats:{resistencia:60,velocidad:56,subida:58,bajada:58}, salary:170, potential:'alto',   bio:'Polivalente. Se adapta a cualquier terreno.'},
-  {id:'cr5', name:'Unai Lazkano',    flag:'🇪🇸', spec:'montanero',  age:21, stats:{resistencia:44,velocidad:48,subida:60,bajada:50}, salary:100, potential:'alto',   bio:'Sub-23 con hambre. Poco rodaje, mucho talento.'},
-  {id:'cr6', name:'Miren Azpeitia',  flag:'🇪🇸', spec:'fondista',   age:34, stats:{resistencia:70,velocidad:50,subida:48,bajada:46}, salary:190, potential:'bajo',   bio:'Resistencia bruta. Mejor en ultras largas.'},
-  {id:'cr7', name:'Gorka Tellería',  flag:'🇪🇸', spec:'tecnico',    age:28, stats:{resistencia:56,velocidad:62,subida:54,bajada:66}, salary:210, potential:'medio',  bio:'Ex-ciclista reconvertido. Rápido en llano.'},
-  {id:'cr8', name:'Leire Ugarte',    flag:'🇪🇸', spec:'todoterreno',age:31, stats:{resistencia:62,velocidad:55,subida:60,bajada:58}, salary:175, potential:'medio',  bio:'No falla nunca. La gente la sigue sin que lo pida.'},
-  {id:'cr9', name:'Aritz Agirre',    flag:'🇪🇸', spec:'montanero',  age:27, stats:{resistencia:58,velocidad:50,subida:72,bajada:52}, salary:220, potential:'alto',   bio:'Cuanto más empinado, más se ríe.'},
-  {id:'cr10',name:'Ane Goikoetxea',  flag:'🇪🇸', spec:'fondista',   age:23, stats:{resistencia:50,velocidad:52,subida:46,bajada:50}, salary:120, potential:'alto',   bio:'Recién llegada al trail. Viene del atletismo de pista.'},
-  {id:'cr11',name:'Txomin Elosegi',  flag:'🇪🇸', spec:'tecnico',    age:36, stats:{resistencia:60,velocidad:55,subida:50,bajada:68}, salary:160, potential:'bajo',   bio:'Lleva media vida en esto y conoce a todo el mundo.'},
-  {id:'cr12',name:'Itziar Mendiburu',flag:'🇪🇸', spec:'todoterreno',age:25, stats:{resistencia:55,velocidad:58,subida:62,bajada:60}, salary:155, potential:'alto',   bio:'Talento sin pulir. Necesita disciplina de entreno.'},
+  {id:'cr1', name:'Iker Garmendia',  flag:'🇪🇸', spec:'montanero',  age:24, stats:{resistencia:52,velocidad:44,subida:65,bajada:55}, salary:150, potential:'alto', personality:'motivado', bio:'Joven del Pirineo. Sube como una cabra.'},
+  {id:'cr2', name:'Amaia Etxezarreta',flag:'🇪🇸', spec:'fondista',   age:29, stats:{resistencia:68,velocidad:54,subida:50,bajada:48}, salary:180, potential:'medio', personality:'obediente', bio:'Fondo sólido. Gana en los tramos largos.'},
+  {id:'cr3', name:'Josu Markiegi',   flag:'🇪🇸', spec:'tecnico',    age:32, stats:{resistencia:55,velocidad:58,subida:52,bajada:70}, salary:200, potential:'bajo', personality:'perfeccionista', bio:'Veterano del circuito. Bajadas de manual.'},
+  {id:'cr4', name:'Nere Iturbe',     flag:'🇪🇸', spec:'todoterreno',age:26, stats:{resistencia:60,velocidad:56,subida:58,bajada:58}, salary:170, potential:'alto', personality:'obediente', bio:'Polivalente. Se adapta a cualquier terreno.'},
+  {id:'cr5', name:'Unai Lazkano',    flag:'🇪🇸', spec:'montanero',  age:21, stats:{resistencia:44,velocidad:48,subida:60,bajada:50}, salary:100, potential:'alto', personality:'motivado', bio:'Sub-23 con hambre. Poco rodaje, mucho talento.'},
+  {id:'cr6', name:'Miren Azpeitia',  flag:'🇪🇸', spec:'fondista',   age:34, stats:{resistencia:70,velocidad:50,subida:48,bajada:46}, salary:190, potential:'bajo', personality:'quemado', bio:'Resistencia bruta. Mejor en ultras largas.'},
+  {id:'cr7', name:'Gorka Tellería',  flag:'🇪🇸', spec:'tecnico',    age:28, stats:{resistencia:56,velocidad:62,subida:54,bajada:66}, salary:210, potential:'medio', personality:'perfeccionista', bio:'Ex-ciclista reconvertido. Rápido en llano.'},
+  {id:'cr8', name:'Leire Ugarte',    flag:'🇪🇸', spec:'todoterreno',age:31, stats:{resistencia:62,velocidad:55,subida:60,bajada:58}, salary:175, potential:'medio', personality:'obediente', bio:'No falla nunca. La gente la sigue sin que lo pida.'},
+  {id:'cr9', name:'Aritz Agirre',    flag:'🇪🇸', spec:'montanero',  age:27, stats:{resistencia:58,velocidad:50,subida:72,bajada:52}, salary:220, potential:'alto', personality:'rebelde', bio:'Cuanto más empinado, más se ríe.'},
+  {id:'cr10',name:'Ane Goikoetxea',  flag:'🇪🇸', spec:'fondista',   age:23, stats:{resistencia:50,velocidad:52,subida:46,bajada:50}, salary:120, potential:'alto', personality:'motivado', bio:'Recién llegada al trail. Viene del atletismo de pista.'},
+  {id:'cr11',name:'Txomin Elosegi',  flag:'🇪🇸', spec:'tecnico',    age:36, stats:{resistencia:60,velocidad:55,subida:50,bajada:68}, salary:160, potential:'bajo', personality:'quemado', bio:'Lleva media vida en esto y conoce a todo el mundo.'},
+  {id:'cr12',name:'Itziar Mendiburu',flag:'🇪🇸', spec:'todoterreno',age:25, stats:{resistencia:55,velocidad:58,subida:62,bajada:60}, salary:155, potential:'alto', personality:'rebelde', bio:'Talento sin pulir. Necesita disciplina de entreno.'},
   // ── Ampliación T115 (v84): de 12 a 30 corredores ─────────────────────────
   // El pool de 12 dejaba sin candidatos el cruce especialidad × arquetipo.
   // Reparto buscado: por cada especialidad, al menos 3 jóvenes de potencial
   // alto (arquetipo Cantera) y 3 de 30+ con potencial bajo/medio (Veteranos).
   // cr1–cr12 se conservan intactos: hay saves con esos ids en plantilla/cantera.
-  {id:'cr13',name:'Haritz Zabaleta',   flag:'🇪🇸', spec:'montanero',  age:33, stats:{resistencia:64,velocidad:48,subida:68,bajada:54}, salary:210, potential:'bajo',   bio:'Quince años de cuestas en las piernas. Ya no sube igual, pero sabe cuándo apretar.'},
-  {id:'cr14',name:'Maialen Otxoa',     flag:'🇪🇸', spec:'montanero',  age:31, stats:{resistencia:61,velocidad:52,subida:64,bajada:57}, salary:185, potential:'medio',  bio:'Llegó tarde al trail desde el esquí de montaña. Nunca pasa frío.'},
-  {id:'cr15',name:'Beñat Sarasola',    flag:'🇪🇸', spec:'montanero',  age:35, stats:{resistencia:66,velocidad:45,subida:66,bajada:50}, salary:165, potential:'bajo',   bio:'Lleva toda la vida en el valle. Conoce cada senda de memoria.'},
-  {id:'cr16',name:'Oihana Barandiaran',flag:'🇪🇸', spec:'montanero',  age:22, stats:{resistencia:46,velocidad:47,subida:63,bajada:49}, salary:105, potential:'alto',   bio:'Sub-23. Ligera como el aire en las rampas, verde en todo lo demás.'},
-  {id:'cr17',name:'Julen Zubizarreta', flag:'🇪🇸', spec:'montanero',  age:28, stats:{resistencia:59,velocidad:53,subida:62,bajada:56}, salary:180, potential:'medio',  bio:'Sin alardes. Siempre está donde tiene que estar.'},
-  {id:'cr18',name:'Lide Arruabarrena', flag:'🇪🇸', spec:'fondista',   age:24, stats:{resistencia:57,velocidad:49,subida:47,bajada:48}, salary:130, potential:'alto',   bio:'Motor diésel. Cuanto más larga la carrera, mejor le va.'},
-  {id:'cr19',name:'Ekaitz Loiola',     flag:'🇪🇸', spec:'fondista',   age:22, stats:{resistencia:53,velocidad:51,subida:45,bajada:47}, salary:115, potential:'alto',   bio:'Viene del cross escolar. Aún no sabe lo que es una ultra.'},
-  {id:'cr20',name:'Garbiñe Alkorta',   flag:'🇪🇸', spec:'fondista',   age:33, stats:{resistencia:72,velocidad:48,subida:50,bajada:47}, salary:200, potential:'bajo',   bio:'Cuatro ultras al año durante una década. El cuerpo empieza a pasar factura.'},
-  {id:'cr21',name:'Asier Mendizabal',  flag:'🇪🇸', spec:'fondista',   age:30, stats:{resistencia:69,velocidad:51,subida:52,bajada:49}, salary:195, potential:'medio',  bio:'Estratega de carrera larga. Nunca sale rápido, nunca se hunde.'},
-  {id:'cr22',name:'Nahia Erauskin',    flag:'🇪🇸', spec:'fondista',   age:37, stats:{resistencia:71,velocidad:44,subida:48,bajada:45}, salary:150, potential:'bajo',   bio:'Referente del club en distancias imposibles. Última temporada, dice.'},
-  {id:'cr23',name:'Xabier Larrañaga',  flag:'🇪🇸', spec:'tecnico',    age:23, stats:{resistencia:50,velocidad:58,subida:48,bajada:64}, salary:135, potential:'alto',   bio:'Baja sin frenos y sin miedo. Habrá que enseñarle lo segundo.'},
-  {id:'cr24',name:'Irati Goñi',        flag:'🇪🇸', spec:'tecnico',    age:25, stats:{resistencia:54,velocidad:60,subida:50,bajada:63}, salary:150, potential:'alto',   bio:'Trialera reconvertida. Lee el terreno antes de pisarlo.'},
-  {id:'cr25',name:'Ander Uribarri',    flag:'🇪🇸', spec:'tecnico',    age:21, stats:{resistencia:45,velocidad:56,subida:46,bajada:60}, salary:100, potential:'alto',   bio:'Diez años en bici de montaña. Dos corriendo.'},
-  {id:'cr26',name:'Saioa Zelaia',      flag:'🇪🇸', spec:'tecnico',    age:34, stats:{resistencia:58,velocidad:57,subida:51,bajada:69}, salary:190, potential:'bajo',   bio:'Descensos de otra época. Las rodillas ya avisan.'},
-  {id:'cr27',name:'Peru Etxaniz',      flag:'🇪🇸', spec:'todoterreno',age:22, stats:{resistencia:49,velocidad:52,subida:53,bajada:54}, salary:110, potential:'alto',   bio:'Sirve para todo y no destaca en nada. Todavía.'},
-  {id:'cr28',name:'Amets Larrea',      flag:'🇪🇸', spec:'todoterreno',age:24, stats:{resistencia:54,velocidad:55,subida:56,bajada:55}, salary:145, potential:'alto',   bio:'Cabeza fría y piernas que obedecen.'},
-  {id:'cr29',name:'Ainhoa Berasategi', flag:'🇪🇸', spec:'todoterreno',age:32, stats:{resistencia:63,velocidad:56,subida:59,bajada:59}, salary:205, potential:'medio',  bio:'Diez temporadas y ni un abandono.'},
-  {id:'cr30',name:'Iñaki Olabarria',   flag:'🇪🇸', spec:'todoterreno',age:36, stats:{resistencia:61,velocidad:52,subida:57,bajada:56}, salary:170, potential:'bajo',   bio:'Ha llevado el brazalete en tres clubes distintos.'},
+  {id:'cr13',name:'Haritz Zabaleta',   flag:'🇪🇸', spec:'montanero',  age:33, stats:{resistencia:64,velocidad:48,subida:68,bajada:54}, salary:210, potential:'bajo', personality:'quemado', bio:'Quince años de cuestas en las piernas. Ya no sube igual, pero sabe cuándo apretar.'},
+  {id:'cr14',name:'Maialen Otxoa',     flag:'🇪🇸', spec:'montanero',  age:31, stats:{resistencia:61,velocidad:52,subida:64,bajada:57}, salary:185, potential:'medio', personality:'perfeccionista', bio:'Llegó tarde al trail desde el esquí de montaña. Nunca pasa frío.'},
+  {id:'cr15',name:'Beñat Sarasola',    flag:'🇪🇸', spec:'montanero',  age:35, stats:{resistencia:66,velocidad:45,subida:66,bajada:50}, salary:165, potential:'bajo', personality:'quemado', bio:'Lleva toda la vida en el valle. Conoce cada senda de memoria.'},
+  {id:'cr16',name:'Oihana Barandiaran',flag:'🇪🇸', spec:'montanero',  age:22, stats:{resistencia:46,velocidad:47,subida:63,bajada:49}, salary:105, potential:'alto', personality:'motivado', bio:'Sub-23. Ligera como el aire en las rampas, verde en todo lo demás.'},
+  {id:'cr17',name:'Julen Zubizarreta', flag:'🇪🇸', spec:'montanero',  age:28, stats:{resistencia:59,velocidad:53,subida:62,bajada:56}, salary:180, potential:'medio', personality:'obediente', bio:'Sin alardes. Siempre está donde tiene que estar.'},
+  {id:'cr18',name:'Lide Arruabarrena', flag:'🇪🇸', spec:'fondista',   age:24, stats:{resistencia:57,velocidad:49,subida:47,bajada:48}, salary:130, potential:'alto', personality:'obediente', bio:'Motor diésel. Cuanto más larga la carrera, mejor le va.'},
+  {id:'cr19',name:'Ekaitz Loiola',     flag:'🇪🇸', spec:'fondista',   age:22, stats:{resistencia:53,velocidad:51,subida:45,bajada:47}, salary:115, potential:'alto', personality:'motivado', bio:'Viene del cross escolar. Aún no sabe lo que es una ultra.'},
+  {id:'cr20',name:'Garbiñe Alkorta',   flag:'🇪🇸', spec:'fondista',   age:33, stats:{resistencia:72,velocidad:48,subida:50,bajada:47}, salary:200, potential:'bajo', personality:'quemado', bio:'Cuatro ultras al año durante una década. El cuerpo empieza a pasar factura.'},
+  {id:'cr21',name:'Asier Mendizabal',  flag:'🇪🇸', spec:'fondista',   age:30, stats:{resistencia:69,velocidad:51,subida:52,bajada:49}, salary:195, potential:'medio', personality:'perfeccionista', bio:'Estratega de carrera larga. Nunca sale rápido, nunca se hunde.'},
+  {id:'cr22',name:'Nahia Erauskin',    flag:'🇪🇸', spec:'fondista',   age:37, stats:{resistencia:71,velocidad:44,subida:48,bajada:45}, salary:150, potential:'bajo', personality:'quemado', bio:'Referente del club en distancias imposibles. Última temporada, dice.'},
+  {id:'cr23',name:'Xabier Larrañaga',  flag:'🇪🇸', spec:'tecnico',    age:23, stats:{resistencia:50,velocidad:58,subida:48,bajada:64}, salary:135, potential:'alto', personality:'rebelde', bio:'Baja sin frenos y sin miedo. Habrá que enseñarle lo segundo.'},
+  {id:'cr24',name:'Irati Goñi',        flag:'🇪🇸', spec:'tecnico',    age:25, stats:{resistencia:54,velocidad:60,subida:50,bajada:63}, salary:150, potential:'alto', personality:'perfeccionista', bio:'Trialera reconvertida. Lee el terreno antes de pisarlo.'},
+  {id:'cr25',name:'Ander Uribarri',    flag:'🇪🇸', spec:'tecnico',    age:21, stats:{resistencia:45,velocidad:56,subida:46,bajada:60}, salary:100, potential:'alto', personality:'rebelde', bio:'Diez años en bici de montaña. Dos corriendo.'},
+  {id:'cr26',name:'Saioa Zelaia',      flag:'🇪🇸', spec:'tecnico',    age:34, stats:{resistencia:58,velocidad:57,subida:51,bajada:69}, salary:190, potential:'bajo', personality:'rebelde', bio:'Descensos de otra época. Las rodillas ya avisan.'},
+  {id:'cr27',name:'Peru Etxaniz',      flag:'🇪🇸', spec:'todoterreno',age:22, stats:{resistencia:49,velocidad:52,subida:53,bajada:54}, salary:110, potential:'alto', personality:'motivado', bio:'Sirve para todo y no destaca en nada. Todavía.'},
+  {id:'cr28',name:'Amets Larrea',      flag:'🇪🇸', spec:'todoterreno',age:24, stats:{resistencia:54,velocidad:55,subida:56,bajada:55}, salary:145, potential:'alto', personality:'perfeccionista', bio:'Cabeza fría y piernas que obedecen.'},
+  {id:'cr29',name:'Ainhoa Berasategi', flag:'🇪🇸', spec:'todoterreno',age:32, stats:{resistencia:63,velocidad:56,subida:59,bajada:59}, salary:205, potential:'medio', personality:'obediente', bio:'Diez temporadas y ni un abandono.'},
+  {id:'cr30',name:'Iñaki Olabarria',   flag:'🇪🇸', spec:'todoterreno',age:36, stats:{resistencia:61,velocidad:52,subida:57,bajada:56}, salary:170, potential:'bajo', personality:'obediente', bio:'Ha llevado el brazalete en tres clubes distintos.'},
 ];
 
 // ── Roles de plantilla (C8) ────────────────────────────────────────────────
-// BUG-16 (v96): los textos dicen lo que hace clubCorre(). crewBonus y dnfShield no los lee
-// nadie (idea aparcada: roles con personalidad).
+// RC-203 (v128): lo que dan el brazalete y el Gregario depende del carácter de quien lo lleva (CLUB_CARACTER).
 const CLUB_ROLES={
   capitan:    {label:'Capit{án|ana}',
-    desc:'Rinde +4 en carrera y sube la cohesión +5 por temporada. Solo hay uno, y es de la plantilla.',
-    cohesionBonus:5, perfBonus:4, crewBonus:true},
+    desc:'Rinde +4 en carrera, y lo que une al grupo depende de su carácter. Solo hay uno, y es de la plantilla.',
+    perfBonus:4},
   promesa:    {label:'Promesa',
     desc:'Progresa un 50 % más rápido. Solo hasta los 25 años.',
     growthBonus:1.5, perfBonus:0},
@@ -1847,13 +1848,41 @@ const CLUB_ROLES={
     desc:'+10 en las carreras que le van (▲ en el calendario), y +6 más si su especialidad es la del club (+3 en un club mixto).',
     perfBonus:10, specBonus:true},
   gregario:   {label:'Gregari{o|a}',
-    desc:'Corredor de apoyo: rinde −3 en carrera.',
-    perfBonus:-3, dnfShield:true},
+    desc:'Cuida de los demás: los del club que corran a su lado abandonan menos. A cambio, rinde −3.',
+    perfBonus:-3},
   normal:     {label:'Corredor{|a}',
     desc:'Sin efecto especial.',
     perfBonus:0},
 };
 const CLUB_PROMESA_EDAD=26;   // desde esta edad ya no se es promesa
+// RC-203 (v128, decisión de Iñigo): los mismos cinco caracteres que en Entrenador (PERSONALITY_LABEL). El
+// texto de cada uno se escribe solo desde estas cifras (clubCapitanDice, clubCaracterHtml).
+//   capitan: cohesión al año. siempre · siGana y siNo (alguna victoria, o ninguna) · veterano (desde su tercera
+//   temporada en el club) · porAbandono (por cada uno) · grupo (lo que rinde de más todo el club)
+//   protege: parte del riesgo que quita a los demás, de Gregario · banquillo: cohesión que cuesta que no corra
+const CLUB_CARACTER={
+  obediente:     {capitan:{siempre:5},                 protege:0.5,  banquillo:3},
+  rebelde:       {capitan:{siGana:11,siNo:-5},         protege:0.2,  banquillo:9},
+  motivado:      {capitan:{siempre:2,grupo:2},         protege:0.35, banquillo:9},
+  quemado:       {capitan:{veterano:10},               protege:0.4,  banquillo:4},
+  perfeccionista:{capitan:{siempre:10,porAbandono:-4}, protege:0.35, banquillo:6},
+};
+const CLUB_VETERANO=2;   // temporadas cumplidas en el club para que se fíe quien es escéptico
+// RC-204 (v128): qué mueve la cohesión al acabar la temporada. Ganar une, pero hasta tres victorias, y cuanto
+// más unido está el grupo más cuesta subir (de `frena` a 100, cada vez menos). Lo que resta, resta entero.
+const CLUB_COHESION={victoria:4,victoriasMax:3,abandono:6,frena:50,
+  sueldoParte:0.5,sueldo:3,        // quien cobra menos de la mitad que quien más cobra
+  fichajesGratis:1,fichaje:4};     // el segundo fichaje del año, y los siguientes
+// RC-198 (v128): lo que decides mientras corren. Antes de cada carrera de estos niveles, cómo salen; y en
+// `mes`, una parada para cambiar quién corre lo que queda.
+const CLUB_TACTICAS={
+  asegurar: {text:'Que lleguen todos', desc:'Sin mirar el puesto.',              rinde:-4, riesgo:0.5, mas:0},
+  ritmo:    {text:'A su ritmo',        desc:'Cada cual sabe lo que hace.',        rinde:0,  riesgo:1,   mas:0},
+  arriesgar:{text:'A por todas',       desc:'Salir con los de delante y aguantar.',rinde:5,  riesgo:1,   mas:0.15},
+};
+const CLUB_PARADAS={niveles:['nacional','elite'],mes:8};
+// Cómo llega cada uno a la segunda mitad: tras un podio, en racha; tras un abandono, con molestias
+const CLUB_FORMA={racha:3,tocado:-8,riesgo:0.05};
 
 // ── Filosofía del club (C9) ────────────────────────────────────────────────
 // RC-123 (v118): cada una hace lo que dice, y la Estratégica tiene algo suyo (`aguante`).
@@ -1904,13 +1933,13 @@ const CLUB_STAFF_TYPES={
     desc:'+3 socios al mes. Menos cuanto más grande es el club.',
     sociosPerMonth:3},
   psicologo:  {label:'Psicólogo',    icon:'charla',costMonth:180,
-    desc:'+8 de cohesión por temporada, y la mitad de conflictos.',
-    cohesionBonus:8, menosConflictos:0.5},
+    desc:'+8 de cohesión por temporada, la mitad de conflictos, y lo que le duele al grupo resta la mitad.',
+    cohesionBonus:8, menosConflictos:0.5, alivio:0.5},
 };
 // Obras del club: una vez y para siempre
 const CLUB_OBRAS={
-  gimnasio:   {icon:'pesas',label:'Gimnasio',    cost:500, desc:'Todos rinden +2 en carrera', perfBonus:2},
-  clinica:    {icon:'cruz',label:'Clínica',     cost:800, desc:'Un 30 % menos de abandonos', injuryReduction:0.3},
+  gimnasio:   {icon:'pesas',label:'Gimnasio',    cost:500, desc:'Todos rinden +4 en carrera', perfBonus:4},   // RC-205 (v128): el doble
+  clinica:    {icon:'cruz',label:'Clínica',     cost:800, desc:'Un 60 % menos de abandonos, y quien no termina una carrera no arrastra molestias', injuryReduction:0.6, cura:true},
   residencia: {icon:'casa',label:'Residencia',  cost:1200,desc:'Sitio para 8 corredores en vez de 6'},
   marketingHQ:{icon:'megafono',label:'Oficina de prensa',cost:600, desc:'+3 socios al mes. Menos cuanto más grande es el club', sociosPerMonth:3},
 };
@@ -1969,11 +1998,11 @@ const CLUB_BIOS={
 
 // ── Cantera juvenil — pool de jóvenes fichables (C12) ────────────────────
 const CLUB_YOUTH_POOL=[
-  {id:'y1',name:'Mikel Iturbe',   flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:38,velocidad:40,subida:52,bajada:42},salary:60, potential:'alto', bio:'Primo de Nere Iturbe. Ganó el campeonato juvenil de Navarra con las zapatillas de ella.'},
-  {id:'y2',name:'June Garmendia', flag:'🇪🇸',spec:'fondista',   age:19,stats:{resistencia:45,velocidad:38,subida:40,bajada:38},salary:70, potential:'alto', bio:'La hermana pequeña de Iker Garmendia. Viene del cross, y le gana en llano desde los quince.'},
-  {id:'y3',name:'Ander Zubiaurre',flag:'🇪🇸',spec:'tecnico',    age:17,stats:{resistencia:35,velocidad:44,subida:38,bajada:55},salary:50, potential:'alto', bio:'Natural en la bajada. Nadie le enseñó.'},
-  {id:'y4',name:'Irati Aizpurua', flag:'🇪🇸',spec:'todoterreno',age:20,stats:{resistencia:42,velocidad:42,subida:44,bajada:44},salary:80, potential:'alto', bio:'Polivalente. Acabó tercera en su primera carrera senior.'},
-  {id:'y5',name:'Oier Etxabe',    flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:36,velocidad:38,subida:58,bajada:40},salary:55, potential:'alto', bio:'Escalador nato. Sube como un motor.'},
+  {id:'y1',name:'Mikel Iturbe',   flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:38,velocidad:40,subida:52,bajada:42},salary:60, potential:'alto', personality:'motivado', bio:'Primo de Nere Iturbe. Ganó el campeonato juvenil de Navarra con las zapatillas de ella.'},
+  {id:'y2',name:'June Garmendia', flag:'🇪🇸',spec:'fondista',   age:19,stats:{resistencia:45,velocidad:38,subida:40,bajada:38},salary:70, potential:'alto', personality:'motivado', bio:'La hermana pequeña de Iker Garmendia. Viene del cross, y le gana en llano desde los quince.'},
+  {id:'y3',name:'Ander Zubiaurre',flag:'🇪🇸',spec:'tecnico',    age:17,stats:{resistencia:35,velocidad:44,subida:38,bajada:55},salary:50, potential:'alto', personality:'rebelde', bio:'Natural en la bajada. Nadie le enseñó.'},
+  {id:'y4',name:'Irati Aizpurua', flag:'🇪🇸',spec:'todoterreno',age:20,stats:{resistencia:42,velocidad:42,subida:44,bajada:44},salary:80, potential:'alto', personality:'obediente', bio:'Polivalente. Acabó tercera en su primera carrera senior.'},
+  {id:'y5',name:'Oier Etxabe',    flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:36,velocidad:38,subida:58,bajada:40},salary:55, potential:'alto', personality:'perfeccionista', bio:'Escalador nato. Sube como un motor.'},
 ];
 
 // ── Objetivos de temporada del club (C18) ─────────────────────────────────

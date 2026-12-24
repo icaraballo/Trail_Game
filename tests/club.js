@@ -5,7 +5,8 @@
 // El equilibrio (dinero, reputación y cuándo se llega a Élite) se mide aparte: tests/simula-club.js
 const {build,scorer,domStub,semilla}=require('./_bundle');
 const {T,ctx}=build(['freshState','LS','CLUB_RACES','CLUB_EVENTS','CLUB_OBJECTIVES','CLUB_RUNNER_POOL','CLUB_YOUTH_POOL','CLUB_ROLES','CLUB_STAFF_TYPES','CLUB_SPONSORS_POOL','CLUB_FILOSOFIAS','CLUB_LEVELS','CLUB_TIER_FIELD',
-  'LIFE_ATHLETE_POOL','ACHIEVEMENTS','simClubRace','clubSeasonClosing','initClubModeData','generateClubEvent','generateClubObjective','slotLabel']);
+  'LIFE_ATHLETE_POOL','ACHIEVEMENTS','PERSONALITY_LABEL','simClubRace','clubSeasonClosing','initClubModeData','generateClubEvent','generateClubObjective','slotLabel',
+  ...['CLUB_CARACTER','CLUB_TACTICAS','CLUB_COHESION','CLUB_FORMA'].map(x=>`${x}:typeof ${x}==='undefined'?{}:${x}`)]);   // v128: con TG_JS, una copia de antes no los tiene
 const t=scorer();semilla(ctx,118);ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const pinta=domStub(ctx),G=()=>T.getG(),D=()=>G().clubModeData,copia=x=>JSON.parse(JSON.stringify(x));
@@ -21,8 +22,9 @@ const corredor=(id,v,o={})=>({id,name:o.name||'Corredor '+id,flag:'🇪🇸',spe
 const club=(o={},v=70)=>{for(const k in mem)delete mem[k];avisos.length=0;const g=T.freshState();Object.assign(g,{gameMode:'club',_saveSlot:0,screen:'clubHub'});T.setG(g);
   const d=g.clubModeData=T.initClubModeData('Mi club','montanero','comercial','equilibrado');
   Object.assign(d,{reputacion:85,socios:90,presupuesto:20000,plantilla:['a','b','c','d'].map(x=>corredor(x,v)),pendingEvent:null},o);return d;};
-const todas=(d,ids)=>T.CLUB_RACES.forEach(r=>d.calAssignments[r.id]=ids||d.plantilla.slice(0,4).map(x=>x.id));
-const corre=()=>{D().pendingEvent=null;ctx.doClubSimulateSeason();return D().seasonResults;};
+const todas=(d,ids)=>T.CLUB_RACES.forEach(r=>d.calAssignments[r.id]=[...(ids||d.plantilla.slice(0,4).map(x=>x.id))]);
+const entera=()=>{ctx.doClubSimulateSeason();ctx.doClubHastaElFinal?.();};   // v128: sin pararse a decidir
+const corre=()=>{D().pendingEvent=null;entera();return D().seasonResults;};
 const cierra=()=>{const d=D(),c=T.clubSeasonClosing(d);d.pendingEvent=null;ctx.doClubNextSeason(c.socioGain,c.socioLoss,c.closing);return D();};
 const recarga=()=>{ctx.autoSave();ctx.loadSlot(0);return D();};
 const evento=(id,d=D())=>{if(!ctx.clubPreparaEvento)return copia(T.CLUB_EVENTS.find(e=>e.id===id));for(let i=0;i<40;i++){const ev=ctx.clubPreparaEvento(T.CLUB_EVENTS.find(e=>e.id===id),d);if(ev)return ev;}return null;};
@@ -61,7 +63,7 @@ console.log('\n── RC-24 · Se abandona, y evitarlo sirve ──');
 
 console.log('\n── RC-25 y RC-124 · Socios y balance ──');
 {
-  const mkt=s=>{const d=club({socios:s,reputacion:10,instalaciones:{gimnasio:false,clinica:false,residencia:false,marketingHQ:true}});d.seasonObjective=null;ctx.doClubSimulateSeason();cierra();return D().socios-s;};
+  const mkt=s=>{const d=club({socios:s,reputacion:10,instalaciones:{gimnasio:false,clinica:false,residencia:false,marketingHQ:true}});d.seasonObjective=null;entera();cierra();return D().socios-s;};
   t('la prensa trae menos socios cuanto más grande es el club', mkt(20)>15&&mkt(200)<=0, `${mkt(20)} con 20, ${mkt(200)} con 200`);
   // lo que enseña el balance es lo que queda
   let bien=0,n=0,ej='';
@@ -75,7 +77,7 @@ console.log('\n── RC-32 · El 0 es 0 ──');
 {
   const p=c=>{let s=0;for(let i=1;i<=80;i++){semilla(ctx,i);const d=club({cohesion:c});s+=T.simClubRace(d.plantilla[0],T.CLUB_RACES[0],d).perf;}return s/80;};
   t('con cohesión 0 se rinde menos que con 25', p(0)<p(25)-2, `${p(0).toFixed(1)} y ${p(25).toFixed(1)}`);
-  caso('y no salta a 50 al correr', ()=>{const d=club({cohesion:0});d.plantilla.forEach(r=>r.role='normal');ctx.doClubSimulateSeason();return [D().cohesion<10,D().cohesion];});
+  caso('y no salta a 50 al correr', ()=>{const d=club({cohesion:0});d.plantilla.forEach(r=>r.role='normal');entera();return [D().cohesion<10,D().cohesion];});
   caso('los conflictos de cohesión baja salen también con 0', ()=>{let n=0;for(let i=0;i<400;i++){semilla(ctx,i);const d=club({cohesion:0,reputacion:10});T.generateClubEvent();if(/^cle_tension/.test(D().pendingEvent?.id||''))n++;}return [n>20,n];});
 }
 
@@ -85,7 +87,7 @@ console.log('\n── RC-64 · Con la temporada corrida, solo queda cerrar ─�
   d=recarga();ctx.doClubFireStaff('entrenador');ctx.doClubFireStaff('psicologo');ctx.doClubFireStaff('marketing');ctx.doClubRelease(0);
   t('despedir después no ahorra el año', T.clubSeasonClosing(D()).closing===antes&&D().plantilla.length===4&&Object.keys(D().staff).length===3);
   G().screen='clubHub';const x=texto();t('el hub solo lleva al balance', /Ver balance/.test(x)&&!/Plantilla \(/.test(x)&&!/Staff técnico/.test(x), x.slice(0,200));
-  const n=D().presupuesto;ctx.doClubSimulateSeason();ctx.doClubSign(T.CLUB_RUNNER_POOL[5].id);ctx.doClubBuyInstalacion('gimnasio',500);t('ni se corre ni se compra otra vez', D().presupuesto===n);
+  const n=D().presupuesto;entera();ctx.doClubSign(T.CLUB_RUNNER_POOL[5].id);ctx.doClubBuyInstalacion('gimnasio',500);t('ni se corre ni se compra otra vez', D().presupuesto===n);
 }
 
 console.log('\n── RC-65, 69 y 175 · Los eventos ──');
@@ -122,7 +124,7 @@ console.log('\n── RC-65, 69 y 175 · Los eventos ──');
 
 console.log('\n── RC-67 · Objetivos ──');
 {
-  const obj=(id,o,f)=>{const d=club(o);d.seasonObjective=copia(T.CLUB_OBJECTIVES.find(x=>x.id===id));f&&f(d);d.pendingEvent=null;ctx.doClubSimulateSeason();return D();};
+  const obj=(id,o,f)=>{const d=club(o);d.seasonObjective=copia(T.CLUB_OBJECTIVES.find(x=>x.id===id));f&&f(d);d.pendingEvent=null;entera();return D();};
   caso('«Cerrar en positivo» falla si cierras en rojo', ()=>{const d=obj('presupuesto',{presupuesto:500,socios:5});const m=d.seasonObjectiveMet;cierra();return [m===false&&D().presupuesto<0,m+' '+D().presupuesto];});
   caso('«30 socios» cuenta los que llegan este año', ()=>{semilla(ctx,5);const d=obj('socios_30',{socios:24,reputacion:60},x=>{x.plantilla.forEach(r=>STATS.forEach(k=>r.stats[k]=92));todas(x);});return d.seasonObjectiveMet===true;});
   let malos=[];for(let i=0;i<1200;i++){semilla(ctx,i);const d=club({reputacion:i%101,socios:3+i%200,presupuesto:(i%40)*500});T.generateClubObjective();const id=D().seasonObjective.id;
@@ -203,5 +205,73 @@ console.log('\n── RC-74 · El final ──');
   caso('seguir es seguir, y no se vuelve a ofrecer', ()=>{aElite();pulsa(/Seguir hasta/);const h=G().screen;D().plantilla.forEach(r=>r.age=25);corre();cierra();return h==='clubHub'&&!D().finOferta&&G().screen==='clubHub';});
   caso('en la Carrera de Vida cuenta quién fuiste', ()=>{aElite();Object.assign(G(),{carreraVida:true,lifecyclePhase:'club',careerHistory:[{pos:1,time:1},{pos:5,time:1}]});G().runner.name='Ane';G().runner.age=63;D()._coachingHistory={years:9,coachReputation:74};const x=texto();return [/Corriste\. 2 carreras terminadas, 1 victoria/.test(x)&&/Entrenaste\. 9 años/.test(x),x.slice(0,700)];});
   caso('Élite pide también socios: no basta la reputación heredada', ()=>{club({reputacion:95,socios:30});G().screen='clubHub';const x=texto();return [/Para ser Club Nacional: 60 socios/.test(x),x.slice(0,300)];});
+}
+
+// ══ Tanda 5b (v128) ══
+console.log('\n── RC-203 · El Gregario y el carácter ──');
+{
+  const race=T.CLUB_RACES.find(r=>r.id==='clr4'),riesgo=(rol,p,mio)=>{const d=club({});d.plantilla[1].role=rol;d.plantilla[1].personality=p;return ctx.clubRiesgo(d.plantilla[mio?1:0],race,d,0,d.plantilla.slice(0,3));};
+  caso('con un Gregario al lado se abandona menos', ()=>[riesgo('gregario','obediente')<riesgo('normal','obediente')*0.6,riesgo('gregario','obediente')+' y '+riesgo('normal','obediente')]);
+  caso('a él no le protege nadie', ()=>riesgo('gregario','obediente',true)===riesgo('normal','obediente',true));
+  caso('y cuánto, según su carácter', ()=>riesgo('gregario','obediente')<riesgo('gregario','motivado')&&riesgo('gregario','motivado')<riesgo('gregario','rebelde'));
+  caso('abandonan menos de verdad, corriendo', ()=>{const n=rol=>{let k=0;for(let i=1;i<=250;i++){semilla(ctx,i);const d=club({});d.plantilla[3].role=rol;d.plantilla[3].personality='obediente';todas(d);k+=corre().filter(r=>r.dnf&&r.runner.id!=='d').length;}return k;};const a=n('gregario'),b=n('normal');return [a<b*0.65,a+' y '+b];});
+  t('todos los corredores tienen carácter', [...T.CLUB_RUNNER_POOL,...T.CLUB_YOUTH_POOL].every(r=>T.CLUB_CARACTER?.[r.personality]&&T.PERSONALITY_LABEL[r.personality]));
+  t('son los mismos cinco que en Entrenador', Object.keys(T.CLUB_CARACTER||{}).sort().join()===Object.keys(T.PERSONALITY_LABEL).sort().join());
+  caso('los que llegan nuevos, también', ()=>{const d=club({});const s=new Set();for(let i=0;i<80;i++)s.add(ctx.clubGenera(d,{min:20,max:30}).personality);return [s.size===5,[...s].join()];});
+  const une=(p,wins,dnfs,anios)=>{const d=club({});Object.assign(d.plantilla[0],{role:'capitan',personality:p,seasonsInClub:anios||0});return ctx.clubCapitanUne(d,wins,dnfs);};
+  caso('cada capitán une a su manera', ()=>une('rebelde',1,0)>0&&une('rebelde',0,0)<0&&une('perfeccionista',0,3)<une('perfeccionista',0,0)&&une('quemado',1,0,0)===0&&une('quemado',1,0,2)>0&&une('obediente',0,3)===une('obediente',2,0));
+  caso('con un capitán motivado rinden todos más', ()=>{const p=x=>{const d=club({});Object.assign(d.plantilla[0],{role:'capitan',personality:x});return ctx.clubRendimiento(d.plantilla[2],race,d,0);};return p('motivado')>p('obediente')+1;});
+  caso('la ficha dice lo que hace cada carácter', ()=>Object.keys(T.CLUB_CARACTER).every(p=>{const d=club({});d.plantilla.forEach(r=>r.personality=p);G().screen='clubPlantilla';const x=texto(),c=T.CLUB_CARACTER[p];
+    return x.includes(ctx.gen(T.PERSONALITY_LABEL[p].label,d.plantilla[0]))&&Object.entries(c.capitan).every(([k,v])=>x.includes((v<0?'−':'+')+Math.abs(v)))&&x.includes(Math.round(c.protege*100)+' % menos de abandonos')&&x.includes('−'+c.banquillo);}));
+  caso('en la Carrera de Vida, tu atleta entra con el suyo', ()=>{const f=String(ctx.applyLifeClubFounding);return /personality:a\.personality/.test(f);});
+}
+
+console.log('\n── RC-204 · Lo que gasta la cohesión ──');
+{
+  // Una temporada sin azar: nadie gana ni abandona, y se mira lo que queda
+  const cierraCoh=(o,f)=>{const d=club({cohesion:60,filosofia:'comercial',...o});d.plantilla.forEach(r=>{r.personality='obediente';});todas(d,d.plantilla.map(r=>r.id));f&&f(d);return ctx.clubCohesionDelAnio(d,0,0);};
+  const nada=ctx.clubCohesionDelAnio?cierraCoh():{partes:[1]};
+  t('con todos corriendo y cobrando parecido, no duele nada', nada.partes.length===0&&nada.fin===60, JSON.stringify(nada));
+  caso('dejar a alguien sin correr, sí, y a unos más que a otros', ()=>{const deja=p=>cierraCoh({},d=>{d.plantilla[3].personality=p;todas(d,['a','b','c']);}).fin;return [deja('motivado')<deja('obediente')&&deja('obediente')<60,deja('motivado')+' y '+deja('obediente')];});
+  caso('que uno cobre menos de la mitad que otro, también', ()=>cierraCoh({},d=>{d.plantilla[0].currentSalary=300;}).fin===60-3*T.CLUB_COHESION.sueldo);
+  caso('y se arregla subiéndole el sueldo', ()=>{const d=club({});d.plantilla[0].currentSalary=310;G().screen='clubPlantilla';const n=()=>ctx.clubGrietas(d).filter(g=>g.tipo==='sueldo').length,a=n(),si=pulsa(/Subirle a €160\/mes/);return [a===3&&si&&n()===2,a+' '+n()];});
+  caso('fichar a uno no; a tres de golpe, sí', ()=>{const con=n=>cierraCoh({fichajes:n}).fin;return con(1)===60&&con(3)===60-2*T.CLUB_COHESION.fichaje;});
+  caso('y se cuentan al fichar, solo ese año', ()=>{semilla(ctx,3);const d=club({presupuesto:90000});ctx.clubAbreTemporada(d);d.pendingEvent=null;ctx.doClubSign(d.mercado[0].id);ctx.doClubSign(d.mercado[0].id);const n=d.fichajes;todas(d);corre();cierra();return [n===2&&D().fichajes===0,n+' '+D().fichajes];});
+  caso('el psicólogo lo deja en la mitad', ()=>{const v=s=>{const d=club({staff:s});d.plantilla[3].personality='motivado';todas(d,['a','b','c']);return ctx.clubGrietas(d)[0].v;};return [v({})===-9&&v({psicologo:true})>=-5,v({})+' '+v({psicologo:true})];});
+  caso('cuanto más alta, más cuesta subirla', ()=>{const s=c=>{const d=club({cohesion:c});todas(d);return ctx.clubCohesionDelAnio(d,3,0).fin-c;};return [s(40)===12&&s(75)===6&&s(98)<=1,[s(40),s(75),s(98)].join()];});
+  caso('se avisa antes de correr, en el hub y en el calendario', ()=>{const d=club({});d.plantilla[3].name='Uxue Lizaso';todas(d,['a','b','c']);const re=/Uxue, sin correr en todo el año/;const h=texto();G().screen='clubCalendar';return re.test(h)&&re.test(texto());});
+  caso('y el balance dice de dónde sale', ()=>{let ok=0;for(let i=1;i<=30;i++){semilla(ctx,i);const d=club({cohesion:60,seasonObjective:null});d.plantilla[3].name='Uxue Lizaso';todas(d,['a','b','c']);corre();G().screen='clubSeasonEnd';const x=texto(),c=D().cuentas.cohesion;
+    if(/· Uxue, sin correr/.test(x)&&x.includes('60 → '+D().cohesion+'/100')&&c.partes.every(p=>x.includes((p.v<0?'−':'+')+Math.abs(p.v)+' ')))ok++;}return [ok===30,ok];});
+}
+
+console.log('\n── RC-205 y RC-206 · Lo que se compra y lo que se hereda ──');
+{
+  const obra=o=>({instalaciones:{gimnasio:false,clinica:false,residencia:false,marketingHQ:false,...o}});
+  const perf=o=>{const d=club(o);return ctx.clubRendimiento(d.plantilla[0],T.CLUB_RACES[0],d,0);},ries=o=>{const d=club(o);return ctx.clubRiesgo(d.plantilla[0],T.CLUB_RACES[5],d,0);};
+  caso('el gimnasio, +4', ()=>Math.round(perf(obra({gimnasio:true}))-perf(obra({})))===4);
+  caso('la clínica, un 60 % menos de abandonos', ()=>Math.abs(ries(obra({clinica:true}))/ries(obra({}))-0.4)<0.01);
+  caso('y nadie arrastra molestias', ()=>{const R=[{runner:{id:'a'},dnf:true,pos:99},{runner:{id:'b'},dnf:false,pos:2}],sin=ctx.clubFormaDe(R,club(obra({}))),con=ctx.clubFormaDe(R,club(obra({clinica:true})));return sin.a<0&&sin.b>0&&!con.a&&con.b>0;});
+  caso('el club hereda la mitad de tu reputación', ()=>{const g=T.freshState();Object.assign(g,{gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachReputation:80,money:0,screen:'clubCreate',_clubFromLife:true,_saveSlot:0});T.setG(g);ctx.doClubCreate();return [D().reputacion===50,D().reputacion];});
+}
+
+console.log('\n── RC-198 · Decidir mientras corren ──');
+{
+  const parada=()=>D().curso&&D().curso.parada;
+  const hasta=tipo=>{let n=0;while(D().curso&&parada().tipo!==tipo&&n++<20){if(parada().tipo==='grande')ctx.doClubTactica('ritmo');else ctx.doClubSigueTemporada();}return parada();};
+  caso('para antes de cada carrera grande, y a mitad de año', ()=>{const d=club({});todas(d);ctx.doClubSimulateSeason();const v=[];let n=0;while(D().curso&&n++<20){const p=parada();v.push(p.tipo==='mitad'?'mitad':p.race);if(p.tipo==='mitad')ctx.doClubSigueTemporada();else ctx.doClubTactica('ritmo');}
+    return [v.join()==='clr10,clr9,clr4,mitad,clr7'&&D().seasonSimulated&&D().seasonResults.length===40,v.join()];});
+  caso('un club de pueblo no se para antes de las suyas', ()=>{const d=club({reputacion:10,socios:10});todas(d);ctx.doClubSimulateSeason();return [parada().tipo==='mitad',JSON.stringify(parada())];});
+  caso('se enseña lo corrido y luego se decide, pulsando', ()=>{const d=club({});todas(d);ctx.doClubSimulateSeason();const a=G().screen,x=texto(),si=pulsa(/Seguir →/),b=G().screen,y=texto();return [a==='clubSimulate'&&/Carrera 1 de 10/.test(x)&&si&&b==='clubParada'&&/Maratón de Harrigorri/.test(y)&&/A por todas/.test(y)&&pulsa(/A por todas/)&&D().seasonResults.filter(r=>r.race.id==='clr10').every(r=>r.tactica==='arriesgar'),a+' '+b+' '+y.slice(0,200)];});
+  const med2=(tac,k)=>{let s=0;for(let i=1;i<=120;i++){semilla(ctx,i);const d=club({}),R=ctx.clubCorre(T.CLUB_RACES.find(r=>r.id==='clr4'),d.plantilla,d,{},tac);s+=k(R);}return s;};
+  caso('arriesgar rinde más y rompe más; asegurar, al revés', ()=>{const p=t=>med2(t,R=>med(R.map(r=>r.perf))),c=t=>med2(t,R=>R.filter(r=>r.dnf).length);return [p('arriesgar')>p('ritmo')&&p('ritmo')>p('asegurar')&&c('arriesgar')>c('ritmo')*1.5&&c('asegurar')<c('ritmo'),[c('asegurar'),c('ritmo'),c('arriesgar')].join()];});
+  caso('el riesgo que enseña cada botón es el que se corre', ()=>{const d=club({});d.plantilla=d.plantilla.slice(0,2);todas(d);ctx.doClubSimulateSeason();hasta('grande');G().screen='clubParada';const b=botones().filter(x=>/doClubTactica/.test(x.on||'')),race=T.CLUB_RACES.find(r=>r.id===parada().race);
+    return b.length===3&&Object.keys(T.CLUB_TACTICAS).every((k,i)=>b[i].t.includes(Math.round(ctx.clubRiesgo(d.plantilla[0],race,d,d.curso.llevan.a||0,d.plantilla,k)*100)+' %'));});
+  caso('a mitad de año se cambia lo que queda, no lo corrido', ()=>{const d=club({});todas(d,['a','b']);ctx.doClubSimulateSeason();hasta('mitad');const e=D();ctx.doClubToggleAssign('clr1','c');ctx.doClubToggleAssign('clr8','c');ctx.doClubSign(T.CLUB_RUNNER_POOL[3].id);const ok=!e.calAssignments.clr1.includes('c')&&e.calAssignments.clr8.includes('c')&&e.plantilla.length===4;ctx.doClubHastaElFinal();return ok&&D().seasonResults.some(r=>r.race.id==='clr8'&&r.runner.id==='c');});
+  caso('y antes de una grande no se cambia a nadie', ()=>{const d=club({});todas(d,['a','b']);ctx.doClubSimulateSeason();hasta('grande');ctx.doClubToggleAssign('clr8','c');return !D().calAssignments.clr8.includes('c');});
+  caso('quien no terminó llega con molestias, y se ve', ()=>{let v=0,n=0;for(let i=1;i<=40;i++){semilla(ctx,i);const d=club({});todas(d);ctx.doClubSimulateSeason();hasta('mitad');G().screen='clubParada';const caen=new Set(D().seasonResults.filter(r=>r.dnf).map(r=>r.runner.id));if(!caen.size)continue;n++;if([...caen].every(id=>D().curso.forma[id]===T.CLUB_FORMA.tocado)&&/Con molestias \(−8\)/.test(texto()))v++;}return [n>10&&v===n,v+' de '+n];});
+  caso('recargar a mitad deja la temporada donde estaba', ()=>{const d=club({});todas(d);ctx.doClubSimulateSeason();hasta('mitad');G().screen='clubParada';const a=JSON.stringify([D().curso,D().seasonResults.length,D().presupuesto]);recarga();const b=JSON.stringify([D().curso,D().seasonResults.length,D().presupuesto]);return [a===b&&G().screen==='clubParada'&&pulsa(/Seguir la temporada/)&&!D().curso?.parada?.tipo?.includes('mitad'),a.slice(0,200)];});
+  caso('desde el hub se vuelve, y con la temporada en marcha no se toca nada', ()=>{const d=club({});todas(d);ctx.doClubSimulateSeason();G().screen='clubHub';const x=texto(),n=D().presupuesto;ctx.doClubBuyInstalacion('gimnasio');ctx.doClubSimulateSeason();ctx.doClubNextSeason();const quieto=D().presupuesto===n&&!!D().curso;G().screen='clubHub';return [quieto&&/Temporada en marcha/.test(x)&&!/Plantilla \(/.test(x)&&pulsa(/Seguir la temporada/)&&G().screen==='clubSimulate',x.slice(0,300)];});
+  caso('quien no quiera decidir, que sigan solos', ()=>{const d=club({});todas(d);ctx.doClubSimulateSeason();hasta('mitad');G().screen='clubParada';return pulsa(/Que sigan sin mí/)&&D().seasonSimulated&&!D().curso;});
+  caso('una temporada sin carreras acaba', ()=>{club({});ctx.doClubSimulateSeason();return D().seasonSimulated&&!D().curso;});
 }
 t.done('EL CLUB CUADRA');

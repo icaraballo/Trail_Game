@@ -22,7 +22,7 @@ const PENDIENTE={
     vacDaysTotal:'bien: es un tope fijo',cnHoursTotal:'bien: es un tope fijo',
   },
   claves:{
-    'CLUB_ROLES.crewBonus':'idea: roles con personalidad','CLUB_ROLES.dnfShield':'idea: roles con personalidad',
+    
     'AID_OPTIONS.col':'resto',
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',
   },

@@ -742,8 +742,7 @@ console.log('\n── Activos del playtest v96, segunda tanda ──');
   setG({clubModeData:{filosofia:'montanero'}});
   const tip=ctx.clubCohesionTipHtml();
   t('el ⓘ de la cohesión dice lo que hace la simulación',
-    tip.includes('+4 por cada victoria')&&tip.includes('−6 por cada abandono')&&tip.includes('+8 con psicólogo')&&tip.includes('+2 por tu filosofía')
-    &&/wins\*4-dnfs\*6/.test(src['club.js']));
+    tip.includes('+4 por victoria, hasta 3')&&tip.includes('−6 por cada abandono')&&tip.includes('+8 con psicólogo')&&tip.includes('+2 por tu filosofía'));   // que lo haga, en tests/club.js (RC-204)
 
   // Ficha 8 · números rojos
   t('el aviso de números rojos sale en todas las temporadas', !/if\(d\.redSeasons<3\)showToast/.test(src['club.js']));
@@ -852,7 +851,7 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     const d=T.initClubModeData('Cierre','mixto','montanero','equilibrado');
     d.socios=40;d.reputacion=30;T.getG().clubModeData=d;
     d.calAssignments={};T.CLUB_RACES.forEach(r=>{d.calAssignments[r.id]=d.plantilla.map(x=>x.id);});
-    ctx.doClubSimulateSeason();
+    ctx.doClubSimulateSeason();ctx.doClubHastaElFinal();
     const c=T.clubSeasonClosing(d);
     const h=pinta(()=>ctx.renderClubSeasonEnd());
     t('el balance enseña las cifras de clubSeasonClosing', h.includes('→ <b>'+c.fin.socios+'</b>')&&h.includes('→ <b>'+c.fin.reputacion+'</b>'), JSON.stringify(c.fin));
@@ -874,7 +873,7 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     ctx.devArm('clubSponsorMet',false);
     t('clubSponsorMet manda sobre el objetivo', ctx.clubSponsorObjectiveMet({objKey:'part5'},[1,2,3,4,5,6],d)===false);
     d.clubSponsors=[];d.calAssignments={};
-    ctx.doClubSimulateSeason();
+    ctx.doClubSimulateSeason();ctx.doClubHastaElFinal();
     t('y se consume al final de la simulación', ctx.devPeek('clubSponsorMet')===undefined);
   }
 
@@ -1802,7 +1801,7 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   vida();ctx.confirmClubOffer();g=recarga();
   t('recargar en la fundación no pierde la herencia', g.screen==='clubCreate'&&g._clubFromLife===true&&!!g._clubNameDraft);
   ctx.doClubCreate();g=T.getG();const cap=g.clubModeData.plantilla[0];
-  t('y el club nace con fase, reputación y capitán', g.lifecyclePhase==='club'&&g.clubModeData.reputacion>=60&&cap.role==='capitan');
+  t('y el club nace con fase, reputación y capitán', g.lifecyclePhase==='club'&&g.clubModeData.reputacion===50&&cap.role==='capitan');
   t('el capitán llega con edad y potencial', cap.age===24&&T.CLUB_POTENTIALS.includes(cap.potential)&&!!cap.bio, JSON.stringify([cap.age,cap.potential]));
   delete cap.potential;delete cap.age;g=recarga();
   t('un club ya fundado con el capitán sin potencial se arregla al cargar', T.CLUB_POTENTIALS.includes(g.clubModeData.plantilla[0].potential)&&g.clubModeData.plantilla[0].age>0);

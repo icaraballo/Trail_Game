@@ -472,7 +472,7 @@ function screenRoutes(){
     clubStaff:renderClubStaff,clubSponsors:renderClubSponsors,clubMonthly:renderClubMonthly,
     clubRivals:renderClubRivals,
     clubPlantilla:renderClubPlantilla,clubCalendar:renderClubCalendar,
-    clubSimulate:renderClubSimulate,clubSeasonEnd:renderClubSeasonEnd,clubDissolved:renderClubDissolved,
+    clubSimulate:renderClubSimulate,clubParada:renderClubParada,clubSeasonEnd:renderClubSeasonEnd,clubDissolved:renderClubDissolved,
     clubDespedida:renderClubDespedida,clubFinal:renderClubFinal,
     clubEvent:renderClubEvent,
     lifeAthleteOffer:renderLifeAthleteOffer,

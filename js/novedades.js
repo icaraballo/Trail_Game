@@ -7,6 +7,15 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '128':[
+    '+ Club: la temporada ya no se corre sola. Antes de cada carrera grande decides si salen a llegar o a por todas, y a mitad de año puedes cambiar quién corre lo que queda.',
+    '+ Cada corredor del club tiene su carácter. Un rebelde y un perfeccionista no llevan igual el brazalete.',
+    '~ El Gregario sirve: quien corre a su lado abandona menos.',
+    '~ La cohesión depende de ti: le duele dejar a alguien sin correr, pagar a unos el doble que a otros y fichar a varios de golpe. El club te avisa antes.',
+    '+ Puedes subirle el sueldo a quien cobra mucho menos que el resto.',
+    '~ El gimnasio y la clínica hacen el doble. Con clínica, además, un abandono no deja molestias.',
+    '~ Carrera de Vida: tu nombre ayuda al club, pero llegar a Élite cuesta alguna temporada más.',
+  ],
   '127':[
     '~ El juego se cuenta con una sola voz: frases cortas, en castellano y sin dibujitos. Clásico, Exprés, Entrenador y Club suenan ya como los modos nuevos.',
     '~ Cada decisión en dos líneas: lo que haces y, debajo, lo que cuesta.',
