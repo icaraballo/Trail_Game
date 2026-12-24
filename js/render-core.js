@@ -331,7 +331,7 @@ function updateTabNav(){
   const isExpres=G.gameMode==='expres';
   const isCoach=coachViewActive();   // H15-bis (v95) · BUG-08: también el lado Entrenador del solapamiento
   const isCanicross=G.gameMode==='canicross';
-  if(isExpres&&G.activeTab==='fame')G.activeTab='game';
+  if(isExpres&&(G.activeTab==='fame'||G.activeTab==='finances'))G.activeTab='game';
   aplicarModoChasis();
   // v102: sin Finanzas en carrera (TG-Direccion-Visual § 4). Si ya estaba abierta al
   // entrar, se deja a la vista para no esconder la pestaña en la que estás.
@@ -347,7 +347,8 @@ function updateTabNav(){
     const btn=document.getElementById('tab-'+t);
     if(!btn)return;
     btn.className='tab-btn'+(G.activeTab===t?' active':'');
-    const oculta=(t==='fame'&&isExpres&&!isCanicross)||(t==='finances'&&enCarrera&&G.activeTab!=='finances');
+    const oculta=((t==='fame'||t==='finances')&&isExpres)||   // RC-105 (v119): Exprés no tiene trabajo ni alquiler
+      (t==='finances'&&enCarrera&&G.activeTab!=='finances');
     btn.style.display=oculta?'none':'';
     const [ico,label]=TABS[t];
     const iconEl=btn.querySelector('.tab-icon');
@@ -1167,7 +1168,7 @@ const TUTORIAL_CARDS=[
     text:`<div style="text-align:left;line-height:2">
       <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">Cada temporada repites este ciclo:</div>
       <div>📋 <strong>Planificar</strong> — elige carreras, sponsors y jornada laboral</div>
-      <div>💪 <strong>Entrenar</strong> — un bloque antes de cada carrera</div>
+      <div>💪 <strong>Entrenar</strong> — un bloque por trimestre</div>
       <div>🏃 <strong>Correr</strong> — da lo mejor en cada tramo</div>
       <div>📊 <strong>Balance</strong> — revisas cuentas y empiezas más fuerte</div>
     </div>`
@@ -1175,7 +1176,7 @@ const TUTORIAL_CARDS=[
   {
     icon:'💪',
     title:'Entrenamiento y carga corporal',
-    text:`Entrenar sube tus stats pero acumula <strong>Carga corporal</strong>. Por encima del 70% el rendimiento baja. Si llegas al 100% aparece una lesión. La carga se reduce parcialmente entre temporadas.
+    text:`Entrenar sube tus stats pero acumula <strong>Carga corporal</strong>, y cada carrera también. Por encima del 70 % el riesgo de lesionarte en carrera se dispara. Baja con los bloques suaves y con la recuperación entre carreras: el invierno solo no la quita.
     <div style="margin-top:12px;padding:8px 12px;background:var(--avi-t);border-left:3px solid var(--avi-bar);border-radius:4px;font-size:13px;color:var(--ink)">
       💡 <strong>Tip:</strong> Nunca vayas a tope todo el rato — el cuerpo necesita recuperarse.
     </div>`
@@ -1191,7 +1192,7 @@ const TUTORIAL_CARDS=[
   {
     icon:'💰',
     title:'Economía',
-    text:'Tienes gastos fijos de <strong>€95/mes</strong>. El trabajo da ingresos pero recorta horas de entrenamiento. Los <strong>sponsors</strong> pagan si cumples sus objetivos — incumplirlos genera penalización económica y daña tu reputación.'
+    text:'Tienes gastos fijos de <strong>€95/mes</strong>. El trabajo da ingresos pero recorta horas de entrenamiento. Los <strong>sponsors</strong> pagan cada año y te piden un objetivo: si no lo cumples, hay penalización. Los premios se cobran en la meta; el sueldo y los gastos, al cerrar el año.'
   },
   {
     icon:'🩹',
@@ -1213,7 +1214,7 @@ const TUTORIAL_CARDS=[
       <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">Tu presencia en redes te abre puertas:</div>
       <div>📱 Publica posts, da charlas o aparece en medios para ganar <strong>seguidores</strong></div>
       <div>🏆 Más seguidores = mejor salario de <strong>sponsors</strong> e invitaciones a carreras</div>
-      <div>⏱ Cada acción cuesta <strong>horas</strong> que no dedicarás a entrenar — elige bien</div>
+      <div>⏱ Cada acción cuesta <strong>horas</strong> de las que te dejan libres el trabajo y el entreno</div>
       <div>💸 Algunas acciones requieren <strong>sponsor activo</strong> para ejecutarse</div>
     </div>`
   },

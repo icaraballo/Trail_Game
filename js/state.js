@@ -20,7 +20,7 @@ function freshState(){
     // bug de C2). Ahora getEffStat() los suma al vuelo y endRaceCleanup() los
     // pone a cero. Se persisten a propósito —son estado de la carrera en curso,
     // como G.seg o G.time— pero nunca tocan el stat base.
-    raceModifiers:{mental:0,velocidad:0,subida:0},
+    raceModifiers:{mental:0,velocidad:0,subida:0,bajada:0},
     // Entreno trimestral (2026-11-01): un bloque por trimestre, elegidos en la pretemporada.
     trainingPlan:{1:null,2:null,3:null,4:null},       // id de TRAINING_BLOCKS por trimestre
     trainingApplied:{1:false,2:false,3:false,4:false}, // trimestres ya sumados esta temporada
@@ -108,7 +108,13 @@ function freshState(){
     _xpTimerInterval:null,       // handle del timer de Express mode
     dayConditionGenerated:false, // flag: condición del día ya generada esta carrera
     paceLog:[],                  // registro de pace por segmento
-    workChangePenalties:{},      // penalizaciones por cambio de jornada por trimestre
+    seasonPhase:0,               // v119: 0 planificando, 1 corriendo, 2 con todas las carreras hechas
+    porTrimestre:{club:{},marca:{}}, // v119: lo que ya se debe o se ha ganado de cada trimestre pasado (€/mes)
+    yearStartMoney:0,            // v119: ahorros menos deuda al empezar el año (objetivo «Ahorrar»)
+    copaInvitedYear:null,        // v119: año en que el club te guarda plaza en la Copa de Clubes
+    jornadaAvisada:false,        // v119: ya se te dijo que podías vivir con el 80 % de jornada
+    extremeForecast:false,       // v119: la próxima carrera tiene previsión de mal tiempo
+    specialPrep:false,           // v119: entrenamiento especial pagado para la próxima carrera
     yearObjective:null,          // objetivo de temporada activo
     _yearObjectiveRewardPaid:false, // T03 (v81): ya estaba en PERSISTENT_UNDERSCORE_KEYS
                                  // pero sin declarar aquí. Sin valor por defecto tras
@@ -351,13 +357,85 @@ function setWorkPct(pct,quarter){
   G.workByQuarter[q]=pct;
   G.workPct=currentWorkPct();
 }
-function monthlyWorkIncome(){
-  const base=WORK_OPTIONS.find(o=>o.pct===currentWorkPct())?.income||0;
-  // T22 (v89): esto multiplicaba el sueldo por modeCfg().sponsorMult — el
-  // salario de tu turno no depende de tus patrocinadores. Se saca un
-  // workIncomeMult propio con los MISMOS valores, así que el balance no cambia:
-  // era la escala por dificultad que queremos, metida en el sitio equivocado.
-  return Math.round((base+(G.workBonus||0))*(modeCfg().workIncomeMult||1));
+// T22 (v89): workIncomeMult es la escala por dificultad del sueldo. RC-84 (v119): lo que se enseña y lo que
+// se cobra salen de aquí. El ascenso solo se paga si trabajas.
+function sueldoDe(pct){
+  const base=WORK_OPTIONS.find(o=>o.pct===pct)?.income||0;
+  return base>0?Math.round((base+(G.workBonus||0))*(modeCfg().workIncomeMult||1)):0;
+}
+function monthlyWorkIncome(quarter){return sueldoDe(currentWorkPct(quarter));}
+
+// ── EL AÑO DE CLÁSICO POR TRIMESTRES (v119: RC-05, RC-50, RC-99, RC-106) ──
+// El sueldo, el club y la marca se cobraban doce veces según lo que hubiera el último día.
+function temporadaEmpezada(){return (G.seasonPhase||0)>0||(G.raceResults||[]).length>0||(G.currentRaceIdx||0)>0;}
+// 0 antes de empezar, 1 a 4 el de la carrera en curso, 5 con todas corridas
+function trimestreAhora(){
+  if(G.seasonPhase===2)return 5;
+  if(!temporadaEmpezada())return 0;
+  return G.selectedRaces[G.currentRaceIdx]?.quarter||5;
+}
+// Antes de cambiar de club o de marca: los trimestres pasados se quedan como estaban, y el que está en
+// curso, con `enCurso`.
+function congelaTrimestres(clave,antes,enCurso){
+  const q=trimestreAhora();if(!q)return;
+  if(!G.porTrimestre)G.porTrimestre={club:{},marca:{}};
+  const c=G.porTrimestre[clave]||(G.porTrimestre[clave]={});
+  for(let i=1;i<=4&&i<q;i++)if(c[i]==null)c[i]=antes;
+  if(q<=4)c[q]=Math.max(c[q]??antes,enCurso);
+}
+const sumaTrimestres=f=>[1,2,3,4].reduce((a,q)=>a+3*f(q),0);
+function clubAnual(){return sumaTrimestres(q=>G.porTrimestre?.club?.[q]??monthlyClubCost());}
+function marcaAnual(){return sumaTrimestres(q=>G.porTrimestre?.marca?.[q]??monthlyBrandIncome());}
+// Lo que cuesta cambiar de jornada de un trimestre al siguiente. Se comparaba con lo último que habías
+// tocado, y ni se cobraba ni quitaba entreno (RC-05, A-37).
+function cambioJornada(q,pct){
+  if(q<2||G.gameMode==='expres')return null;
+  const antes=currentWorkPct(q-1),dif=Math.abs((pct??currentWorkPct(q))-antes);
+  return dif>=40?{amount:sueldoDe(antes),trainingEff:0.65}:dif>=20?{amount:0,trainingEff:0.80}:null;
+}
+// La cuenta del año, línea a línea: la pinta el balance y la liquida el cierre. `cierre` es lo que falta
+// por entrar o salir; los premios ya se cobraron en cada meta (RC-04), así que solo cuentan en `resultado`.
+// Quien se retira no paga el staff de una temporada que no va a correr.
+function cuentaAnual(retiro){
+  const premios=(G.raceResults||[]).reduce((a,r)=>a+(r.prize||0),0);
+  const L=G.gameMode==='expres'?{patrocinio:sponsorAnnual()}:{
+    trabajo:sumaTrimestres(monthlyWorkIncome),patrocinio:sponsorAnnual(),marca:marcaAnual(),
+    fijos:-FIXED_COSTS.total*12,club:-clubAnual(),
+    inscripciones:-(G.selectedRaces||[]).reduce((a,r)=>a+(r.cost||0),0),
+    staff:retiro||esUltimaTemporada()?0:-monthlyStaffCost()*12,
+    jornada:-[2,3,4].reduce((a,q)=>a+(cambioJornada(q)?.amount||0),0)};
+  const cierre=Object.values(L).reduce((a,b)=>a+b,0);
+  return {...L,premios,cierre,resultado:cierre+premios};
+}
+function circuitosGanados(){
+  return (G.joinedCircuits||[]).map(id=>CIRCUITS_DB.find(c=>c.id===id)).filter(c=>c&&(G.circuitPoints?.[c.id]||0)>=c.pointsForPrize&&!(G.circuitCompleted||[]).includes(c.id));
+}
+// Cómo quedas al cerrar el año, sin tocar nada. La enseña el balance y la aplica cierraCuentasDelAnio():
+// antes la pantalla prometía €2.140 y quedaban €1.605 (RC-106).
+// Deuda (T29b): el cierre paga el 25 % de tu saldo y el resto crece con intereses; con la vuelta forzosa va
+// todo a la deuda y sin intereses. Y si el staff de la temporada que viene es lo que te lleva a la crisis,
+// no se contrata ni se cobra.
+function cuentasDelCierre(yearNet,retiro){
+  const cfg=modeCfg().bankruptcy||{soft:500,hard:null,interest:0.12,minPay:0.25};
+  let m=G.money||0,d=G.debt||0;
+  const mete=x=>{m+=x;if(m<0){d-=m;m=0;}};
+  const circuitos=circuitosGanados().reduce((a,c)=>a+c.reward.money,0);
+  mete(yearNet+circuitos);
+  const ob=G._yearObjectiveRewardPaid?null:checkYearObjectiveMet(m-d-(G.yearStartMoney||0));
+  const objetivo=ob?.met?ob.reward:0;mete(objetivo);
+  const vencidas=(G.sponsorPenalties||[]).filter(p=>p.year!=null&&p.year<G.year).reduce((a,p)=>a+p.amount,0);mete(-vencidas);
+  let pago=0,interes=0,staffFuera=0;
+  if(!retiro&&d>0){
+    if(G.forcedFullTime)pago=Math.min(d,m);
+    else{
+      const cuota=()=>{pago=Math.min(d,Math.floor(m*(cfg.minPay??0.25)));interes=Math.round((d-pago)*(cfg.interest??0.12));};
+      cuota();
+      const staff=G.gameMode==='expres'?0:monthlyStaffCost()*12;
+      if(staff>0&&d-pago+interes>=cfg.soft){staffFuera=staff;d-=staff;if(d<0){m-=d;d=0;}cuota();}
+    }
+    m-=pago;d=Math.min(9999999,d-pago+interes);
+  }
+  return {dinero:m,deuda:d,circuitos,objetivo,vencidas,pago,interes,staffFuera};
 }
 // quarter: el de un bloque de entreno concreto; sin él, el trimestre en curso.
 function curWorkOpt(quarter){
@@ -375,6 +453,9 @@ function followersSponsorMult(){
   if(f>=1000)  return 1.10;
   return 1.0;
 }
+// RC-84 (v119): lo que paga de verdad cada marca, con tu dificultad y tus seguidores
+function sponsorPaga(sp){return Math.round((sp?.salary||0)*(modeCfg().sponsorMult||1)*followersSponsorMult());}
+function premioMax(r){return Math.round((r?.prize||0)*PRIZE_TABLE[0]*(modeCfg().sponsorMult||1));}
 function monthlySponsorIncome(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)/12*(modeCfg().sponsorMult||1)*(followersSponsorMult()));}
 function followersFromRaceResult(pos,tier,dnf){
   if(dnf)return 0;
@@ -521,22 +602,19 @@ function monthlyStaffCost(){
   const sp=G.spending||{};
   return Object.keys(STAFF_COSTS).reduce((a,k)=>a+(sp[k]?STAFF_COSTS[k]:0),0);
 }
+function netoConJornada(pct){
+  return sueldoDe(pct)+monthlySponsorIncome()+monthlyBrandIncome()-FIXED_COSTS.total-monthlyClubCost()-monthlyStaffCost();
+}
 function monthlyNet(){
   if(G.gameMode==='expres')return monthlySponsorIncome();
-  return monthlyWorkIncome()+monthlySponsorIncome()+monthlyBrandIncome()-FIXED_COSTS.total-monthlyClubCost()-monthlyStaffCost();
+  return netoConJornada(currentWorkPct());
 }
 // H19 (v95): el resultado del año que doNextYear() liquida. Vivía escrito dentro
 // de renderSeasonBalance(), así que los atajos del modo dev no podían calcularlo
 // y cerraban temporada con doNextYear(0): la economía no se movía nunca y la
 // sesión 3 del playtest no podía llegar a la deuda. Y le faltaba la marca propia,
 // que Finanzas pintaba como ingreso y el cierre no cobraba.
-function seasonYearNet(){
-  const raceIncome=(G.raceResults||[]).reduce((a,r)=>a+(r.prize||0),0);
-  if(G.gameMode==='expres')return sponsorAnnual()+raceIncome;
-  const raceCosts=(G.selectedRaces||[]).reduce((a,r)=>a+(r.cost||0),0);
-  return monthlyWorkIncome()*12+sponsorAnnual()+monthlyBrandIncome()*12+raceIncome
-    -FIXED_COSTS.total*12-monthlyClubCost()*12-monthlyStaffCost()*12-raceCosts;
-}
+function seasonYearNet(retiro){return cuentaAnual(retiro).cierre;}
 // T27 (v88): el anual ignoraba followersSponsorMult(), que el mensual sí aplica.
 // Con 100.000 seguidores el desfase era del 65 % a favor del mensual.
 function sponsorAnnual(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)*(modeCfg().sponsorMult||1)*followersSponsorMult());}
@@ -580,6 +658,34 @@ function checkSponsorObjective(sp){
   }
 }
 function getSpecRaces(){return SPEC_RACES[G.runner.specialty]||[];}
+// RC-100 (v119): la Copa de Clubes se corre. Con 75 de reputación en tu club, o si el presidente te la pide.
+function copaAbierta(){
+  return G.copaInvitedYear===G.year||(!!G.club&&G.club.id!=='none'&&(G.clubReputation||0)>=75)||(G.selectedRaces||[]).some(r=>r.id===EXCLUSIVE_CLUB_RACE.id);
+}
+// Todas las que puedes ver este año. Una carrera se busca siempre aquí.
+function carrerasDelAnio(){return [...RACES_DB,...(copaAbierta()?[EXCLUSIVE_CLUB_RACE]:[]),...getSpecRaces()];}
+// Una sola puerta para apuntarse (RC-46, RC-47, RC-129): el calendario, a mitad de año, las invitaciones y la
+// plaza gratis. Devuelve el motivo si no se puede. Lo ya corrido no se mueve y el orden es siempre el del año.
+function carreraPorDelante(r){
+  if(G.seasonPhase===2)return false;
+  if(!temporadaEmpezada())return true;
+  const cur=G.selectedRaces[G.currentRaceIdx];
+  return !!cur&&r.month>cur.month;
+}
+function apuntaCarrera(race){
+  if(G.selectedRaces.some(r=>r.id===race.id))return 'Ya la tienes en el calendario';
+  if(!carreraPorDelante(race))return 'Esa carrera ya ha pasado';
+  if(G.selectedRaces.reduce((a,r)=>a+(r.cost||0),0)+(race.cost||0)>(G.money||0)&&race.cost>0)return 'Sin presupuesto para esta inscripción';
+  let i=temporadaEmpezada()?G.currentRaceIdx+1:0;
+  while(i<G.selectedRaces.length&&G.selectedRaces[i].month<=race.month)i++;
+  G.selectedRaces.splice(i,0,{...race});
+  return null;
+}
+function quitaCarrera(id){
+  const i=G.selectedRaces.findIndex(r=>r.id===id);
+  if(i<0||temporadaEmpezada()&&i<=G.currentRaceIdx)return false;
+  G.selectedRaces.splice(i,1);return true;
+}
 function isInCircuit(raceId){return G.joinedCircuits.some(cid=>CIRCUITS_DB.find(c=>c.id===cid)?.raceIds.includes(raceId));}
 function fameLevel(){
   const f=G.followers||0;
@@ -662,53 +768,12 @@ function _buildModeCfg(m){
 // temporada y penalizaciones vencidas). Las compras voluntarias siguen
 // clampadas con Math.max(0,…) en sus propios sitios: no puedes endeudarte
 // comprando, solo por no llegar a fin de temporada.
-// T29b (v87): applyYearBalance solo reparte entre saldo y deuda. La amortización
-// y los intereses se resuelven una sola vez por temporada en settleDebtSeason(),
-// porque doNextYear() llama aquí dos veces (balance anual y penalizaciones
-// vencidas) y los intereses no pueden cobrarse dos veces.
+// v119: también lo que se debe sí o sí a mitad de año (el hospital, la multa de un patrocinador). La
+// amortización y los intereses van una sola vez por temporada, en cuentasDelCierre().
 function applyYearBalance(delta){
   const net=(G.money||0)+delta;
   if(net<0){ G.debt=Math.min(9999999,(G.debt||0)+Math.abs(net)); G.money=0; }
   else G.money=net;
-}
-
-// T29b (v87): se llama UNA vez por temporada, al final de doNextYear(), después
-// de que applyYearBalance() haya repartido todo lo que entra y sale.
-//   · En escalón 2 (forcedFullTime): todo el saldo a la deuda y SIN intereses.
-//     Es el trato: pierdes la libertad de elegir jornada, pero deja de crecer.
-//   · Fuera del escalón 2: pago mínimo del 25% del saldo, e interés sobre lo
-//     que quede pendiente. Lo que no amortices voluntariamente durante la
-//     temporada, lo pagas más caro al cerrarla.
-function settleDebtSeason(){
-  const cfg=modeCfg().bankruptcy||{soft:500,hard:null,interest:0.12,minPay:0.25};
-  if((G.debt||0)<=0){ checkDebtEscalation(); return; }
-
-  if(G.forcedFullTime){
-    const pay=Math.min(G.debt,G.money||0);
-    G.debt-=pay; G.money-=pay;
-    if(pay>0&&typeof showToast==='function')
-      setTimeout(()=>showToast(`Deuda amortizada: −€${pay}`),800);
-    checkDebtEscalation();
-    return;
-  }
-
-  // Pago mínimo obligatorio
-  const minPay=Math.min(G.debt,Math.floor((G.money||0)*(cfg.minPay??0.25)));
-  if(minPay>0){ G.debt-=minPay; G.money-=minPay; }
-
-  // Interés sobre el pendiente
-  let interest=0;
-  if(G.debt>0){
-    interest=Math.round(G.debt*(cfg.interest??0.12));
-    G.debt=Math.min(9999999,G.debt+interest);
-    G.debtInterestTotal=(G.debtInterestTotal||0)+interest;
-  }
-
-  if((minPay>0||interest>0)&&typeof showToast==='function'){
-    setTimeout(()=>showToast(
-      `Deuda: −€${minPay} amortizado · +€${interest} de intereses`),800);
-  }
-  checkDebtEscalation();
 }
 
 // T29b: amortización voluntaria. Disponible en Finanzas y entre carreras, para
@@ -775,13 +840,11 @@ function checkDebtEscalation(){
   }
 }
 
-function availableFameHours(){
-  const wo=curWorkOpt();
-  const blockH=trainingHoursOf(G.currentQuarter||1);
-  const totalH=(wo?.trainingH||5)+vacTrainingHBonus(G.currentQuarter||1);
-  const repH=Math.max(0,totalH-blockH);
-  return Math.max(0,repH-(G.fameHoursUsed||0));
+// RC-132 (v119): las horas libres de todo el año salían del trimestre que tuvieras abierto. Es la media de los cuatro.
+function fameHoursYear(){
+  return Math.round([1,2,3,4].reduce((a,q)=>a+Math.max(0,(curWorkOpt(q)?.trainingH||5)+vacTrainingHBonus(q)-trainingHoursOf(q)),0)/4);
 }
+function availableFameHours(){return Math.max(0,fameHoursYear()-(G.fameHoursUsed||0));}
 function getExpressSponsors(){
   // Returns 2 sponsor candidates appropriate to current year
   const year=G.year||1;
@@ -1141,12 +1204,11 @@ function generateMonthlyEvents(){
   const pending=(G.monthlyEvents||[]).filter(e=>e&&!e.resolved);
   G.monthlyEvents=pending;
   const hasClub=G.club&&G.club.id!=='none';
-  const hasWork=!!(WORK_OPTIONS.find(o=>o.pct===currentWorkPct())?.income); // T22 (v89)
-  const pool=MONTHLY_EVENTS_POOL.filter(e=>(!e.requiresClub||hasClub)&&(!e.requiresWork||hasWork));
+  const curPct=currentWorkPct(4),hasWork=sueldoDe(curPct)>0;   // se cierra el año: el último trimestre (v119)
+  const pool=MONTHLY_EVENTS_POOL.filter(e=>(!e.requiresClub||hasClub)&&(!e.requiresWork||hasWork)&&(!e.requiresFisio||hasFisio()));
   if(Math.random()<0.6)G.monthlyEvents.push({...pool[Math.floor(Math.random()*pool.length)],resolved:false});
   // 2a: Evento de ascenso laboral si lleva 3+ temporadas en la misma jornada
   if(hasWork&&G.gameMode!=='expres'){
-    const curPct=currentWorkPct(); // T22 (v89): era workByQuarter[1], no el trimestre en curso
     if(!G.workSeasonCount)G.workSeasonCount={pct:curPct,seasons:0};
     if(G.workSeasonCount.pct===curPct&&G.workSeasonCount.seasons>=3){
       if(!(G.workPromotionsUsed||[]).includes(curPct)&&!pending.some(e=>e._isPromotion)){ // T26 (v88): sin duplicar el pendiente
@@ -1154,7 +1216,7 @@ function generateMonthlyEvents(){
           id:'work_promotion',
           title:'Tu empresa te ofrece un ascenso',
           options:[
-            {text:'Aceptar (+€20/mes, -2h/sem de entreno)',effect:'work_promotion_accept',value:0},
+            {text:`Aceptar (+€${Math.round(20*(modeCfg().workIncomeMult||1))}/mes, −2 h/sem de entreno)`,effect:'work_promotion_accept',value:0},
             {text:'Rechazar — el entreno es tu prioridad',effect:'nothing',value:0},
           ],
           resolved:false,
@@ -1177,22 +1239,21 @@ function getNutritionCost(id){
 
 function isNutritionAvailable(n){
   if(G.year<n.reqYear)return {ok:false,reason:`Disponible desde año ${n.reqYear}`};
-  if(n.id==='pro'){
-    // T28 (v88): yearReqs solo define 4, 5 y 6 — del año 7 en adelante devolvía
-    // undefined y la nutrición más potente quedaba libre. Se mantiene el último
-    // año definido, igual que ya hacía nutritionCost() con yearCosts.
-    const _reqYears=Object.keys(n.yearReqs||{}).map(Number);
-    const req=_reqYears.length?n.yearReqs[Math.min(G.year,Math.max(..._reqYears))]:undefined;
-    if(req==='nutSponsor'&&!G.sponsors.nutricion)
-      return {ok:false,reason:'Requiere sponsor de nutrición activo'};
-    if(req==='nutSponsorTop10'&&(!G.sponsors.nutricion||G.ranking>10))
-      return {ok:false,reason:'Requiere sponsor nutrición + top 10 ranking'};
-    if(req==='nutSponsorRanking50'&&(!G.sponsors.nutricion||G.ranking>50))
-      return {ok:false,reason:'Requiere sponsor nutrición + ranking < 50'};
-  }
+  // RC-176 (v119): pedía una cosa distinta cada año, y se abría en el 4, se cerraba en el 5 y volvía en el 6
+  if(n.reqNutSponsor&&!G.sponsors?.nutricion)return {ok:false,reason:'Requiere un patrocinador de nutrición'};
   return {ok:true,reason:''};
 }
-function checkYearObjectiveMet(){
+// RC-98 (v119): con €0 no se cena ni se compran geles
+function puedePagar(x){return x<=0||(G.money||0)>=x;}
+function cenaPosible(){
+  const n=PRE_RACE_NUTRITION.find(x=>x.id===(G.preRaceNutrition||'pasta'));
+  return n&&isNutritionAvailable(n).ok&&puedePagar(getNutritionCost(n.id))?n.id:'nada';
+}
+function gelesPosibles(){return Math.max(0,Math.min(G.gelsCarried||0,Math.floor(((G.money||0)-getNutritionCost(cenaPosible()))/2)));}
+// Lo que llevas ahorrado este año si todo sigue igual hasta el cierre
+function ahorroDelAnio(){return (G.money||0)+seasonYearNet()-(G.debt||0)-(G.yearStartMoney||0);}
+function objetivoYaHecho(o){return o.target==='ranking'&&G.ranking<=o.value;}
+function checkYearObjectiveMet(ahorro){
   if(!G.yearObjective)return null;
   const obj=SEASON_OBJECTIVES.find(o=>o.id===G.yearObjective);
   if(!obj)return null;
@@ -1204,10 +1265,10 @@ function checkYearObjectiveMet(){
       return {met,label:obj.label,actual:myWins,target:obj.value,reward:obj.reward};
     case'ranking':
       met=G.ranking<=obj.value;
-      return {met,label:obj.label,actual:G.ranking,target:obj.value,reward:obj.reward};
-    case'money':
-      met=G.money>=obj.value;
-      return {met,label:obj.label,actual:G.money,target:obj.value,reward:obj.reward};
+      return {met,label:obj.label,actual:G.ranking,target:obj.value,reward:obj.reward,alReves:true};   // RC-133: cuanto más bajo, mejor
+    case'money':{
+      const a=Math.round(ahorro??ahorroDelAnio());
+      return {met:a>=obj.value,label:obj.label,actual:a,target:obj.value,reward:obj.reward};}
     default:
       return null;
   }
@@ -1234,7 +1295,7 @@ function getRankingHistory(){
 // representarlo. Ahora devuelve el número real; el suelo de cero se quita
 // también en renderSavingsChart(), que lo repetía en su eje.
 function getSavingsProjection(){
-  const monthly=monthlyNet();
+  const c=cuentaAnual(),monthly=Math.round((c.cierre-(c.inscripciones||0))/12);   // v119: la media del año, no la del trimestre abierto
   const months=12;
   const projection=[];
   let current=G.money;

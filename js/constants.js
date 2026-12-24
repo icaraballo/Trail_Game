@@ -38,7 +38,7 @@ const SEASON_OBJECTIVES=[
   {
     id:'top10',
     label:'📈 Top 10 global',
-    desc:'Escala en el ranking nacional',
+    desc:'Acabar el año entre los diez primeros del ranking',
     target:'ranking',
     value:10,
     reward:400
@@ -46,7 +46,7 @@ const SEASON_OBJECTIVES=[
   {
     id:'savings1000',
     label:'💰 Ahorrar €1.000',
-    desc:'Gestión financiera a largo plazo',
+    desc:'Acabar el año con €1.000 más de los que empezaste',
     target:'money',
     value:1000,
     reward:200
@@ -586,9 +586,9 @@ const BETWEEN_EVENTS=[
    choices:[{text:'Descansar y recuperar (saltas la próxima carrera)',effect:'skip'},{text:'Correr igualmente (llegas con piernas al 80%)',effect:'legs_penalty'}]},
   {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te han dejado completar el bloque.',
    choices:[{text:'Entrenamiento de emergencia (bloque al 80%)',effect:'train_emergency'},{text:'Asumir que llegas más justo (bloque al 65%)',effect:'train_penalty'}]},
-  {id:'extreme_weather',title:'Condiciones extremas anunciadas',desc:'La próxima carrera tiene previsión de calor extremo o tormenta.',
-   choices:[{text:'Mantener el plan (penalización en carrera)',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenamiento especial desplazándote (€150 extra)',effect:'special_train'}]},
-  {id:'invite',title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera fuera del calendario.',
+  {id:'extreme_weather',title:'Condiciones extremas anunciadas',desc:'La próxima carrera tiene previsión de calor extremo o tormenta. Esta vez la previsión no falla.',
+   choices:[{text:'Mantener el plan: habrá mal tiempo y beberás mucho más',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenar una semana en el terreno (€150 · +5 Velocidad, Subida y Bajada en esa carrera)',effect:'special_train',cost:150}]},
+  {id:'invite',title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera que no tenías en el calendario.',
    choices:[{text:'Aceptar — correr una prueba extra',effect:'add_race'},{text:'Declinar — mantener el plan',effect:'nothing'}]},
 ];
 
@@ -2091,7 +2091,6 @@ const EXCLUSIVE_CLUB_RACE=(()=>{
     desc:'Carrera exclusiva para miembros con alta reputación en su club. Rivales top, sin inscripción.',
     month:9,monthName:'Septiembre',quarter:3,
     cost:0,prize:300,reqRanking:999,
-    isExclusive:true,
   };
 })();
 const TRAINING_EVENTS_POOL=[
@@ -2143,14 +2142,14 @@ const TRAINING_EVENTS_POOL=[
 const MONTHLY_EVENTS_POOL=[
   {id:'surplus',  title:'Te han sobrado €50 este mes',  options:[
     {text:'Ahorrar',                effect:'save',     value:50},
-    {text:'Calcetines técnicos',    effect:'gear',     value:-30, statBonus:{bajada:1}},
-    {text:'Sesión de masajista',    effect:'massage',  value:-40, loadRedux:8},
-    {text:'Caja de geles extra',    effect:'gels',     value:-25, statBonus:{nutricion:1}},
+    {text:'Calcetines técnicos (€30)', effect:'gear',    value:20, statBonus:{bajada:1}},
+    {text:'Sesión de masajista (€40)', effect:'massage', value:10, loadRedux:8},
+    {text:'Caja de geles extra (€25)', effect:'gels',    value:25, statBonus:{nutricion:1}},
   ]},
   {id:'bonus',    title:'Premio inesperado de una carrera antigua (+€80)', options:[
     {text:'Ahorrar',                effect:'save',     value:80},
-    {text:'Inscripción extra',      effect:'race',     value:-60, unlockRace:true},
-    {text:'Semana de entrenamiento en altitud', effect:'altitude', value:-80, statBonus:{subida:2,resistencia:1}},
+    {text:'Estudio de la pisada (€60)', effect:'gait', value:20, statBonus:{velocidad:1}},
+    {text:'Semana de entrenamiento en altitud (€80)', effect:'altitude', value:0, statBonus:{subida:2,resistencia:1}},
   ]},
   {id:'expense',  title:'Rotura de material — tienes que reponer', options:[
     {text:'Material básico (€30)',   effect:'basic',   value:-30},
@@ -2169,7 +2168,7 @@ const MONTHLY_EVENTS_POOL=[
     {text:'Salir bajo la lluvia (resistencia, pero pierdes motivación)', value:0, statBonus:{resistencia:2,mental:-2}},
   ]},
   {id:'local_media', title:'Un medio local quiere entrevistarte sobre el trail', options:[
-    {text:'Dar la entrevista (+mental, +visibilidad)', value:0, statBonus:{mental:3}},
+    {text:'Dar la entrevista (+mental, +visibilidad)', value:0, statBonus:{mental:3}, followers:150},
     {text:'Declinar — te quedas entrenando',           value:0, statBonus:{velocidad:1}},
   ]},
   {id:'friend_race', title:'Un amigo te arrastra a una popular del pueblo el domingo', options:[
@@ -2177,7 +2176,7 @@ const MONTHLY_EVENTS_POOL=[
     {text:'Solo como espectador y a animar',                    value:0,   statBonus:{mental:2}},
     {text:'Paso — respeto el plan',                             value:0},
   ]},
-  {id:'volunteer',  title:'El club necesita voluntarios para una carrera local', options:[
+  {id:'volunteer',  title:'El club necesita voluntarios para una carrera local', requiresClub:true, options:[
     {text:'Echar una mano — gran ambiente (+mental)',  value:0, statBonus:{mental:4}},
     {text:'No puedo este fin de semana',               value:0},
   ]},
@@ -2198,7 +2197,7 @@ const MONTHLY_EVENTS_POOL=[
     {text:'Reposo inmediato — vale la pena (carga -10)',           value:0, loadRedux:10},
     {text:'Seguir entrenando con precaución (+carga, +riesgo)',    value:0, loadAdd:8},
   ]},
-  {id:'podium_party', title:'Celebración en el club — un compañero subió al podio', options:[
+  {id:'podium_party', title:'Celebración en el club — un compañero subió al podio', requiresClub:true, options:[
     {text:'¡A celebrar! (+mental, algo más de carga)',  value:0, statBonus:{mental:3}, loadAdd:5},
     {text:'Me quedo en casa descansando (carga -5)',    value:0, loadRedux:5},
   ]},
@@ -2208,18 +2207,18 @@ const MONTHLY_EVENTS_POOL=[
     {text:'Tomar algo y ponerse al día (+mental sin carga extra)',   value:0, statBonus:{mental:4}},
   ]},
   {id:'local_win', title:'Ganas la popular del pueblo sin ni haberla planificado', options:[
-    {text:'Aceptar el trofeo y la camiseta (+mental, +fama)',  value:10, statBonus:{mental:3}},
+    {text:'Aceptar el trofeo y la camiseta (+mental, +fama)',  value:10, statBonus:{mental:3}, followers:100},
     {text:'Cederlo al segundo — gesto bonito (+mental extra)', value:0,  statBonus:{mental:5}},
   ]},
   {id:'trail_doc', title:'Un canal de trail quiere grabarte en tu entrenamiento', options:[
-    {text:'Aceptar — buena visibilidad (+fama)',   value:0, statBonus:{mental:2}},
+    {text:'Aceptar — buena visibilidad (+fama)',   value:0, statBonus:{mental:2}, followers:250},
     {text:'Pasar — no quieres distracciones',      value:0},
   ]},
   {id:'good_sleep', title:'Una semana de descanso activo — el cuerpo responde bien', options:[
     {text:'Aprovechar la recuperación (carga -12)',       value:0, loadRedux:12},
     {text:'Meter una sesión extra (+velocidad, +carga)',  value:0, statBonus:{velocidad:2}, loadAdd:8},
   ]},
-  {id:'club_sponsor', title:'El club consigue un pequeño patrocinador y hay dinero extra', options:[
+  {id:'club_sponsor', title:'El club consigue un pequeño patrocinador y hay dinero extra', requiresClub:true, options:[
     {text:'Recibir tu parte: +€40',             value:40},
     {text:'Donarlo al fondo de material (+mental)', value:0, statBonus:{mental:3}},
   ]},
@@ -2227,17 +2226,17 @@ const MONTHLY_EVENTS_POOL=[
     {text:'Desconectar del todo (+mental, carga -8)',            value:0, statBonus:{mental:5}, loadRedux:8},
     {text:'Aprovechar para reconocer un tramo de próxima carrera', value:0, statBonus:{bajada:1,subida:1}},
   ]},
-  {id:'physio_advice', title:'Tu fisio te da un consejo específico esta semana', options:[
+  {id:'physio_advice', title:'Tu fisio te da un consejo específico esta semana', requiresFisio:true, options:[
     {text:'Aplicarlo al entrenamiento (carga -10, +resistencia)', value:0, statBonus:{resistencia:1}, loadRedux:10},
     {text:'Pedirle que te haga una sesión completa (€35, carga -18)', value:-35, loadRedux:18},
   ]},
   {id:'challenge_accepted', title:'Un seguidor te desafía a batir un récord de segmento', options:[
-    {text:'Aceptar el reto (+velocidad, +carga, +seguidores)',   value:0, statBonus:{velocidad:2}, loadAdd:10},
+    {text:'Aceptar el reto (+velocidad, +carga, +seguidores)',   value:0, statBonus:{velocidad:2}, loadAdd:10, followers:150},
     {text:'Ignorarlo — no merece la pena cargar extra',          value:0},
   ]},
   // ── Eventos de club con reputación ──
-  {id:'club_president',  title:'El presidente del club quiere que corras el campeonato regional', requiresClub:true, options:[
-    {text:'Aceptar — el club lo necesita (+reputación, carrera extra)',  value:0, statBonus:{mental:2}, clubRepDelta:12, addChampionship:true},
+  {id:'club_president',  title:'El presidente del club quiere que corras la Copa de Clubes el año que viene', requiresClub:true, options:[
+    {text:'Aceptar — te guardan plaza: septiembre, sin inscripción (+reputación)',  value:0, statBonus:{mental:2}, clubRepDelta:12, addChampionship:true},
     {text:'Declinar — no encaja en mi plan (-reputación)',               value:0, clubRepDelta:-8},
   ]},
   {id:'companion_advice', title:'Tu compañero de club te pide consejo antes de su primera ultra', requiresClub:true, options:[
@@ -2285,11 +2284,10 @@ const PRE_RACE_NUTRITION=[
    desc:'Sin desayuno. Energía inicial baja (−5) pero el cuerpo activa la quema de grasas — el gasto de energía en carrera se reduce un 10%. Atención: correr en ayunas aumenta la sed un 8%.'},
   {id:'nada',     label:'Sin planificar',          energyBonus:0,  reqYear:1, cost:0,
    desc:'Sin preparación específica. Sin bonus ni penalización.'},
-  {id:'pro',      label:'Protocolo pro',           energyBonus:15, reqYear:3, cost:0,
+  {id:'pro',      label:'Protocolo pro',           energyBonus:15, reqYear:3, cost:0,   // RC-176 (v119): año 3 y patrocinador de nutrición, siempre
    desc:'Cena + desayuno específico. Máxima energía inicial. El exceso sobre 100% sube hasta 110%.',
-   reqNutSponsor:false,
-   yearCosts:{3:15, 4:20, 5:25, 6:30},
-   yearReqs:{4:'nutSponsor', 5:'nutSponsorTop10', 6:'nutSponsorRanking50'}},
+   reqNutSponsor:true,
+   yearCosts:{3:15, 4:20, 5:25, 6:30}},
 ];
 
 const DROPBAG_OPTIONS=[

@@ -198,15 +198,16 @@ function racePreviewCard(race, mode, raceProgress){
   </div>`;
 }
 // quarter: el trimestre de un bloque de entreno (cada uno con su jornada y vacaciones).
-function effForWork(quarter){
+// pct: para enseñar cómo quedaría con otra jornada (v119).
+function effForWork(quarter,pct){
   const q=quarter||G.currentQuarter||1;
-  const wo=curWorkOpt(q);
+  const wo=pct==null?curWorkOpt(q):WORK_OPTIONS.find(o=>o.pct===pct);
   const vacBonus=vacTrainingHBonus(q);
   const brandH=brandHoursPerWeek(); // 6h/sem si marca activa sin empleado
   const promotionPenalty=G.trainingHPenalty||0; // 2h/sem por ascenso laboral aceptado
   const h=Math.max(0,(wo?.trainingH||5)+vacBonus-brandH-promotionPenalty);
   const overlapMult=(G.carreraVida&&G.lifecyclePhase==='overlap')?lifeAthleteEffMult(G.lifeAthleteHours||0):1.0;
-  return trainingEffFromH(h)*(G.spending.entrenador?1.2:1.0)*G.trainingEff*overlapMult*restWeeksEffMult();   // secuelas de zona roja (v95)
+  return trainingEffFromH(h)*(G.spending.entrenador?1.2:1.0)*G.trainingEff*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
 }
 // DS09 (v95): solo devuelve nieve, barro, seco o bueno. Tres eventos preguntaban
 // además por 'tecnico', que no existe: esas ramas nunca se cumplían y se quitaron.
@@ -263,7 +264,7 @@ function getSpecificInjury(paceLog,load){
 // lo suma y endRaceCleanup() lo vacía. Los gestos de deportividad (ayudar a otro
 // corredor, no devolver un sabotaje, arreglar una señal) dejan además +1 permanente.
 function raceMental(n){
-  if(!G.raceModifiers)G.raceModifiers={mental:0,velocidad:0,subida:0};
+  if(!G.raceModifiers)G.raceModifiers={mental:0,velocidad:0,subida:0,bajada:0};
   G.raceModifiers.mental=(G.raceModifiers.mental||0)+n;
 }
 function fairPlayMental(n){bumpStat(G.runner,'mental',1);if(n>1)raceMental(n-1);}
@@ -292,9 +293,11 @@ function initRace(){
   // salir, y la previa enseña lo que han dado (G.trainingNews).
   G.trainingNews=[];
   applyTrainingUpTo(race.quarter||1);
+  G.currentQuarter=race.quarter||1;   // v119: el sueldo de la barra es el del trimestre que corres
 
   const fw=window.devTake?.('weather');   // DEV: clima armado desde el panel
-  G.weather=fw||(Math.random()<race.weather_risk?'extremo':Math.random()>0.5?'soleado':'nublado');
+  G.weather=fw||(G.extremeForecast?'extremo':Math.random()<race.weather_risk?'extremo':Math.random()>0.5?'soleado':'nublado');
+  G.extremeForecast=false;
   G.runner.energy=100;G.runner.hydration=100;
   G.time=0;G.seg=0;G.raceEvent='';G.aidSelected=[];
   // ── Condición del día (genera solo una vez por carrera) ───────────
@@ -315,7 +318,7 @@ function initRace(){
 
   // Generar 14 rivales del pool según tier de carrera y ranking actual del jugador (5c)
   const rankingForcesHighTier=G.ranking<=10; // top 10 mundial: siempre hay élite
-  const maxTier=rankingForcesHighTier?3:(race.reqRanking===999?1:race.reqRanking<=15?3:race.tier==='nacional'?2:race.tier==='elite'?3:2);
+  const maxTier=rankingForcesHighTier||race.id===EXCLUSIVE_CLUB_RACE.id?3:(race.reqRanking===999?1:race.reqRanking<=15?3:race.tier==='nacional'?2:race.tier==='elite'?3:2);
   const minTier=rankingForcesHighTier?2:1; // al menos tier 2 si el jugador está en top 10
   const pool=[...RIVALS_POOL.filter(r=>r.tier<=maxTier&&r.tier>=minTier)];
   const shuffled=shuffle(pool).slice(0,14);
@@ -377,12 +380,13 @@ function initRace(){
   }
   G.mentalMomentum=mentalMom;
   // Apply pre-race nutrition
-  const nutr=PRE_RACE_NUTRITION.find(n=>n.id===(G.preRaceNutrition||'pasta'))||PRE_RACE_NUTRITION[0];
+  G.gelsCarried=gelesPosibles();G.preRaceNutrition=cenaPosible();   // RC-98 (v119): sin dinero no se regalan
+  const nutr=PRE_RACE_NUTRITION.find(n=>n.id===G.preRaceNutrition)||PRE_RACE_NUTRITION[0];
   const nutrCost=getNutritionCost(nutr.id);
-  if(nutrCost>0)G.money=Math.max(0,G.money-nutrCost);
+  if(nutrCost>0)G.money-=nutrCost;
   G.fatBurning=(nutr.id==='ayuno');
   // Coste de geles en bolsillo
-  if((G.gelsCarried||0)>0){const gelCost=(G.gelsCarried||0)*2;G.money=Math.max(0,G.money-gelCost);G.gelsUsed=0;}
+  if((G.gelsCarried||0)>0){G.money-=G.gelsCarried*2;G.gelsUsed=0;}
   const injStart=G.injuryType?INJURY_TYPES[G.injuryType]?.nextRaceStats:null;
   const energyCap=nutr.id==='pro'?110:100;
 
@@ -409,7 +413,7 @@ function initRace(){
   // vive aparte, así que no pueden interferir.
   // H14 (v95): desde entonces el mental de los eventos tampoco toca el stat base:
   // también vive aquí, solo para esa carrera (raceMental).
-  G.raceModifiers={mental:0,velocidad:0,subida:0};
+  G.raceModifiers={mental:0,velocidad:0,subida:0,bajada:0};
   if(!injStart&&G.mentalMomentum!==0){
     G.raceModifiers.mental=G.mentalMomentum;
   }
@@ -423,6 +427,8 @@ function initRace(){
     G.raceModifiers.velocidad=4;
     G.raceModifiers.subida=3;
   }
+  // RC-20 (v119): el entrenamiento especial cobraba €150 y no hacía nada
+  if(G.specialPrep){['velocidad','subida','bajada'].forEach(k=>{G.raceModifiers[k]=(G.raceModifiers[k]||0)+5;});G.specialPrep=false;}
   G.nextRaceEnergyStart=null;G.nextRaceLegsStart=null;G.nextRaceHydrationStart=null;
   G.postRaceConsequence=null;
   G.preDegradMult=1.0;
@@ -431,6 +437,7 @@ function initRace(){
 // cuatro veces, una de ellas dentro de renderPreRace(). Ahora es una función con
 // nombre y el efecto secundario deja de vivir en el cuerpo de un render.
 function endSeasonRaces(balanceScreen){
+  G.seasonPhase=2;   // v119: el año ya no se puede tocar
   applyTraining();
   G.screen=balanceScreen||(G.gameMode==='expres'?'expresSeasonBalance':'seasonBalance');
 }
@@ -487,6 +494,7 @@ function renderPreRace(){
     nutr.id!=='pasta'?L('+',`Nutrición previa: ${nutr.label} — energía inicial +${nutr.energyBonus}`):'',
     (G.dropbagItems||[]).length>0?L('+',`Dropbag preparada: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' + ')}`):'',
     (G.gelsCarried||0)>0?L('+',`🧃 Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · €${G.gelsCarried*2}`):'',
+    G.raceModifiers?.bajada>0?L('+','⛰ Semana en el terreno · +5 Velocidad · +5 Subida · +5 Bajada'):'',
     G.warmedUp?L('±','🏃 Calentamiento hecho · −5 energía inicial · +4 Velocidad · +3 Subida'):'',
     pbHtml?L('±',pbHtml):'',
   ].filter(Boolean);
@@ -2327,7 +2335,7 @@ function resolveRedZoneConsequence(zeroCount, redZoneMax, stormActive){
       {id:'hospitalizacion', label:'Hospitalización',
        desc:'El cuerpo dijo basta. Semana en urgencias, rehidratación IV. Pierdes €150 y un mes completo de competición.',
        icon:'🏥', color:'var(--neg)',
-       apply:(G)=>{G.money=Math.max(0,G.money-150);G.injuryRacesLeft=(G.injuryRacesLeft||0)+2;G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+3;addFollowers(1200);},fameBonus:1200},
+       apply:(G)=>{applyYearBalance(-150);G.injuryRacesLeft=(G.injuryRacesLeft||0)+2;G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+3;addFollowers(1200);},fameBonus:1200},
       {id:'colapso_muscular', label:'Colapso muscular',
        desc:'Rotura de fibras múltiples. El fisio dice que no corras en 6 semanas. Las piernas tardarán en volver.',
        icon:'💢', color:'var(--neg)',
@@ -2482,7 +2490,7 @@ function endRaceCleanup(){
   // dependía de que _warmupApplied/_mentalMomentumApplied sobrevivieran — no lo
   // hacían a una recarga, y ahí es donde el bonus se volvía permanente. Ahora
   // basta con vaciar los modificadores: el stat base nunca se tocó.
-  G.raceModifiers={mental:0,velocidad:0,subida:0};
+  G.raceModifiers={mental:0,velocidad:0,subida:0,bajada:0};
   G.mentalMomentum=0;
   G.rivalIncidents=[];G.rivalRadio=null;G._lastRadioSeg=-99;   // T32
 }

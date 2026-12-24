@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '119':[
+    '~ Clásico: los premios se cobran una vez, en la meta. El sueldo, el club y tu marca van por trimestres.',
+    '~ El balance dice lo que te va a quedar de verdad, con ligas, objetivo, multas y deuda. Y cada pantalla, lo que se cobra en tu dificultad.',
+    '~ Sin dinero no se compra nada, y lo que debes no se borra.',
+    '~ Cambiar mucho de jornada de un trimestre a otro cuesta lo que avisa. Puedes elegir la misma para todo el año.',
+    '~ El objetivo del año sale siempre, y se elige cada temporada.',
+    '~ El calendario va por meses: la próxima es la que viene, nada se corre dos veces y las invitaciones se pueden quitar.',
+    '+ La Copa de Clubes se corre: con 75 de reputación en tu club, o si te la pide el presidente.',
+    '+ El entrenamiento especial se nota en la carrera, la plaza gratis es gratis y los eventos dan los seguidores que prometen.',
+    '~ Exprés: tu patrocinador suma una vez, y las carreras van en el orden del año.',
+  ],
   '118':[
     '~ Club: cada carrera la gana uno solo y paga un premio. Los primeros años se pierde dinero, y luego se vive de ello.',
     '+ Correr cansa y se puede abandonar. El fisio, la clínica y repartir las carreras sirven para algo.',

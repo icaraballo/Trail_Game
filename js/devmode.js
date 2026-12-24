@@ -2095,14 +2095,9 @@ function devBreakdownBody(){
       else if(last)h+=`<div class="dev-note"><b>Última carrera</b>: ${esc(last.name||'')} · ${last.dnf?'DNF ('+esc(last.dnfReason||'')+')':last.pos+'.º'}</div>`;
       else h+='<div class="dev-note">Aún no hay carreras esta temporada.</div>';
     }
-    const exp=G.gameMode==='expres';
-    const raceIncome=(G.raceResults||[]).reduce((a,r)=>a+(r.prize||0),0);
-    const rows=exp?[['Sponsors (sponsorAnnual)',sponsorAnnual()],['Premios',raceIncome]]:[
-      ['Trabajo (monthlyWorkIncome × 12)',monthlyWorkIncome()*12],['Sponsors (sponsorAnnual)',sponsorAnnual()],
-      ['Marca (monthlyBrandIncome × 12)',monthlyBrandIncome()*12],['Premios',raceIncome],
-      ['Gastos fijos (FIXED_COSTS × 12)',-FIXED_COSTS.total*12],['Club (monthlyClubCost × 12)',-monthlyClubCost()*12],
-      ['Staff (monthlyStaffCost × 12)',-monthlyStaffCost()*12],['Inscripciones',-(G.selectedRaces||[]).reduce((a,r)=>a+(r.cost||0),0)]];
-    h+=`<div class="dev-note" style="margin-top:8px"><b>Cuenta del año</b> (seasonYearNet${exp?', Exprés: solo sponsors y premios':''})</div><table class="dev-tbl">${rows.map(([k,v])=>`<tr><td>${k}</td><td class="r">${v>=0?'+':''}€${v}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>€${seasonYearNet()}</b></td></tr></table>`;
+    const {premios,cierre,resultado,...lineas}=cuentaAnual();
+    const rows=[...Object.entries(lineas),['premios (ya cobrados)',premios],['resultado',resultado]];
+    h+=`<div class="dev-note" style="margin-top:8px"><b>Cuenta del año</b> (cuentaAnual; el cierre liquida seasonYearNet)</div><table class="dev-tbl">${rows.map(([k,v])=>`<tr><td>${k}</td><td class="r">${v>=0?'+':''}€${v}</td></tr>`).join('')}<tr><td><b>Se liquida al cerrar</b></td><td class="r"><b>€${cierre}</b></td></tr></table>`;
   }
   if(G.clubModeData){
     const d=G.clubModeData;const c=clubSeasonClosing(d);
@@ -2662,7 +2657,7 @@ const DEV_RECIPES=[
       const soft=modeCfg().bankruptcy.soft;
       G.forcedFullTime=false;G.debtSeasons=0;
       G.spending={fisio:false,entrenador:false,suplementos:false};
-      // settleDebtSeason amortiza el 25 % del dinero que quede tras el año. Para que la deuda
+      // cuentasDelCierre amortiza el 25 % del dinero que quede tras el año. Para que la deuda
       // siga viva y por debajo del umbral, se cuenta con el resultado del año: si es negativo
       // el dinero lo cubre justo; si es positivo la deuda lleva de más lo que se va a amortizar.
       const yn=seasonYearNet();
@@ -2674,7 +2669,7 @@ const DEV_RECIPES=[
     pasos:()=>{
       devRecipeClassic('dificil');
       const soft=modeCfg().bankruptcy.soft;
-      // settleDebtSeason paga primero el 25 % del dinero y luego mira el escalón: con dinero a 0
+      // cuentasDelCierre paga primero el 25 % del dinero y luego mira el escalón: con dinero a 0
       // no amortiza nada y la deuda sigue por encima del umbral cuando checkDebtEscalation la mira.
       G.debt=Math.round(soft*1.5);G.money=0;G.forcedFullTime=false;
       G.screen='seasonBalance';

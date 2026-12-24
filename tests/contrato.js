@@ -24,9 +24,8 @@ const PENDIENTE={
   },
   claves:{
     'CIRCUITS_DB.unlockElite':'RC-35','CIRCUITS_DB.followerBonus':'RC-35',
-    'MONTHLY_EVENTS_POOL.unlockRace':'RC-85',
     'CLUB_ROLES.crewBonus':'idea: roles con personalidad','CLUB_ROLES.dnfShield':'idea: roles con personalidad',
-    'PRE_RACE_NUTRITION.reqNutSponsor':'resto','AID_OPTIONS.col':'resto',
+    'AID_OPTIONS.col':'resto',
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',
   },
 };

@@ -56,27 +56,26 @@ console.log('\n── Clásico · una temporada entera ──');
   ctx.doNextYear(ctx.seasonYearNet());
   const esperado=ini+extras+premios+sueldo(60)*12+patrocinio-T.FIXED_COSTS.total*12-T.STAFF_COSTS.fisio*12-inscripciones;
   const dif=g.money-g.debt-esperado;
-  t('quitando los premios, cada euro entra o sale una sola vez', dif===0||dif===premios, `descuadre €${dif}, premios €${premios}`);
-  pend('RC-04','el premio se cobra una sola vez',dif===0,`€${premios} de más`);
+  t('cada euro entra o sale una sola vez, también los premios (RC-04)', dif===0, `descuadre €${dif}, premios €${premios}`);
 }
 
 console.log('\n── Clásico · sueldo y club por trimestres ──');
 {
   const neto=q=>{const g=clasico();g.workByQuarter={1:100,2:0,3:0,4:0};g.currentQuarter=q;return ctx.seasonYearNet();};
-  pend('RC-05','el sueldo del año no depende del trimestre abierto',neto(1)===neto(4),`€${neto(1)} o €${neto(4)}`);
-  const elite=T.CLUBS.find(c=>c.id==='elite');let g=clasico({club:elite});const con=ctx.seasonYearNet();ctx.selectClub('none');
-  pend('RC-99','darse de baja del club el último día no devuelve el año',ctx.seasonYearNet()<con+elite.cost*12,`+€${ctx.seasonYearNet()-con}`);
+  t('el sueldo del año no depende del trimestre abierto (RC-05)', neto(1)===neto(4), `€${neto(1)} o €${neto(4)}`);
+  const elite=T.CLUBS.find(c=>c.id==='elite');let g=clasico({club:elite,seasonPhase:2});const con=ctx.seasonYearNet();ctx.selectClub('none');
+  t('darse de baja del club el último día no devuelve el año (RC-99)', ctx.seasonYearNet()===con, `+€${ctx.seasonYearNet()-con}`);
 }
 
 console.log('\n── Clásico · con €0 nada de pago sale gratis ──');
 {
   let g=clasico({money:0,sponsorPenalties:[{id:'x',name:'X',amount:100,year:2}]});ctx.payPenalty('x');
-  pend('RC-98','una penalización de €100 no se borra sin pagarla',g.sponsorPenalties.length===1||g.debt===100);
+  t('una penalización de €100 no se borra sin pagarla (RC-98)', g.sponsorPenalties.length===1||g.debt===100);
   g=clasico({money:0,selectedRaces:[{...T.RACES_DB[0]}],gelsCarried:5,preRaceNutrition:'pasta'});ctx.initRace();
-  pend('RC-98','los geles de la salida no se regalan',g.gelsCarried===0);
+  t('los geles de la salida no se regalan (RC-98)', g.gelsCarried===0);
   const gratis=T.MONTHLY_EVENTS_POOL.flatMap(e=>e.options.map((o,i)=>({e,o,i}))).filter(x=>x.o.value<0).filter(({e,i})=>{
     const g=clasico({money:0,monthlyEvents:[JSON.parse(JSON.stringify(e))]});ctx.resolveMonthlyEvent(0,i);return g.money===0&&g.debt===0&&g.monthlyEvents[0].resolved;});
-  pend('RC-98','los eventos del mes de pago se bloquean',gratis.length===0,gratis.length+' opciones gratis');
+  t('los eventos del mes de pago se bloquean (RC-98)', gratis.length===0,gratis.length+' opciones gratis');
   g=clasico({money:200,debt:0});ctx.applyYearBalance(-500);
   t('lo que falta al cerrar el año pasa a deuda, sin perderse nada', g.money===0&&g.debt===300);
   ctx.applyYearBalance(1000);ctx.doPayDebt('all');
