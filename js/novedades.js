@@ -7,6 +7,10 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '130':[
+    '~ Canicross se ve como los demás modos: crear perro, calendario, las pestañas, la carrera, la meta y el cierre del año. Letra más grande y un botón principal en cada pantalla.',
+    '~ En Canicross cada carrera se corre en su mes: ya no se puede adelantar la de noviembre a octubre.',
+  ],
   '129':[
     '~ A tus rivales también les pesan los años: desde los 42 van algo más lentos, y los jóvenes aprietan.',
     '~ Carrera de Vida: los rivales se retiran por edad, no por sorteo. El diario dice con cuántos años.',

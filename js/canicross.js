@@ -937,6 +937,8 @@ window.cnStartRace=idx=>{
     showToast('El perro no puede correr ahora');return;
   }
   if(!race){showToast('Carrera no disponible');return;}
+  // RC-214 (v130): abriendo noviembre en octubre se podía correr ya, y después la de diciembre
+  if(race.month!==cnMonth()){showToast('Se corre en '+CN_MONTH_NAMES[race.month].toLowerCase());return;}
   G.cnCurrentRaceIdx=idx;
   // Achievement tracking
   if(cnActiveDog()&&cnActiveDog().bond<35)G._cnLowBondRaced=(G._cnLowBondRaced||0)+1;

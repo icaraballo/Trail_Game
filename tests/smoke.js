@@ -1154,7 +1154,7 @@ console.log('\n── Canicross, rediseño paso 4 · conducta, sincronía y diá
   d.bond=50;d.temperament=['estoico'];
   const race=T.CANICROSS_RACES.find(r=>r.id==='cn_guadarrama');
   g.cnSelectedRaces=[{...race}];
-  ctx.cnStartRace(0);
+  T.getG().cnMonthIdx=[10,11,12,1,2,3].indexOf(T.getG().cnSelectedRaces[0].month);ctx.cnStartRace(0);
   const rs=g.cnRaceState;rs.morning=null;d.condition=null;   // la mañana de carrera (paso 5) es azar: fuera
   t('la carrera empieza con sincronía 40 + vínculo/2 y una conducta', rs.sync===65&&rs.behaviour&&rs.preBehaviour, rs.sync);
   // Coincidir sube la sincronía; no coincidir la baja
@@ -1177,7 +1177,7 @@ console.log('\n── Canicross, rediseño paso 4 · conducta, sincronía y diá
   setG({gameMode:'canicross',canicrossMode:true,cnMoney:500,cnSeason:1});
   const d2=T.cnAddDog(T.cnInitDog('Beltza','malinois'));d2.bond=60;
   T.getG().cnSelectedRaces=[{...race}];
-  ctx.cnStartRace(0);
+  T.getG().cnMonthIdx=[10,11,12,1,2,3].indexOf(T.getG().cnSelectedRaces[0].month);ctx.cnStartRace(0);
   let k=0;while(T.getG().cnRaceState&&!T.getG().cnRaceState.done&&k<30){k++;const r2=T.getG().cnRaceState;
     if(r2.morning){ctx.cnMorningChoice(r2.morning.type==='condicion'?'salir':'volver');continue;}
     if(r2.pendingEvent){ctx.cnMakeDecision(0);continue;} ctx.cnDecide('apretar','');}
@@ -1200,7 +1200,7 @@ console.log('\n── Canicross, rediseño paso 5 · temperatura, clima y salud 
   const otono=T.CANICROSS_RACES.find(r=>r.id==='cn_otono');
   g.cnSelectedRaces=[{...otono}];
   ctx.Math=Object.assign(Object.create(Math),{random:()=>0.99});
-  ctx.cnStartRace(0);
+  T.getG().cnMonthIdx=[10,11,12,1,2,3].indexOf(T.getG().cnSelectedRaces[0].month);ctx.cnStartRace(0);
   ctx.Math=_M;
   t('§10.7 con más de 16 °C la prueba se suspende', g.cnRaceState.tempReal>T.CN_HEAT_CANCEL&&g.cnRaceState.morning.type==='calor', g.cnRaceState.tempReal);
   t('…cuenta como resuelta, se pierde la inscripción y no se puede iniciar', T.cnDoneIds().includes('cn_otono')&&g.cnMoney===500-otono.cost);
@@ -1213,13 +1213,13 @@ console.log('\n── Canicross, rediseño paso 5 · temperatura, clima y salud 
   const d2=T.cnAddDog(T.cnInitDog('Beltza','malinois'));d2.bond=22;d2.mood=0;d2.condition={id:'gastro',daysLeft:5,severity:2};
   T.getG().cnSelectedRaces=[{...T.CANICROSS_RACES.find(r=>r.id==='cn_guadarrama')}];
   ctx.Math=Object.assign(Object.create(Math),{random:()=>0.5});
-  ctx.cnStartRace(0);ctx.Math=_M;
+  T.getG().cnMonthIdx=[10,11,12,1,2,3].indexOf(T.getG().cnSelectedRaces[0].month);ctx.cnStartRace(0);ctx.Math=_M;
   t('con descuido acumulado el perro no se levanta', T.getG().cnRaceState&&T.getG().cnRaceState.morning&&T.getG().cnRaceState.morning.type==='negativa', JSON.stringify(T.getG().cnRaceState&&{m:T.getG().cnRaceState.morning,mood:T.getG().cnRaceState.mood,s:T.getG().screen}));
   // Forzar: −8 de vínculo siempre
   setG({gameMode:'canicross',canicrossMode:true,cnMoney:500,cnSeason:1,cnSeasonWinter:'normal'});
   const d3=T.cnAddDog(T.cnInitDog('Kala','mestizo'));d3.bond=60;d3.condition={id:'tos',daysLeft:8,severity:1};
   T.getG().cnSelectedRaces=[{...T.CANICROSS_RACES.find(r=>r.id==='cn_guadarrama')}];
-  ctx.cnStartRace(0);
+  T.getG().cnMonthIdx=[10,11,12,1,2,3].indexOf(T.getG().cnSelectedRaces[0].month);ctx.cnStartRace(0);
   const m=T.getG().cnRaceState.morning;
   t('con una condición toca decidir en la mañana de la carrera', m&&m.type==='condicion');
   ctx.cnMorningChoice('forzar');

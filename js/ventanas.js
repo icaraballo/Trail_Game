@@ -96,7 +96,7 @@ function pliega(id){
 // ── Lo que se toca, también con teclado ─
 // Hay más de cien zonas que son <div onclick>. En vez de tocar cada plantilla, se convierten al pintar.
 const SE_PULSA=/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/;
-const ABRE_LISTA=/\b(toggle(Q|QTab|QMid|TrainingQ)|cnToggleMonth)\(/;
+const ABRE_LISTA=/\b(toggle(Q|QTab|QMid|TrainingQ)|cnToggle(Season)?Month)\(/;
 function haceAccesible(el){
   el.querySelectorAll('[onclick]').forEach(e=>{
     const hace=e.getAttribute('onclick');

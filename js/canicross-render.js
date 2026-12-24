@@ -4,61 +4,51 @@
 // campos de G en MODE_STATE (en el de lógica). screenRoutes() y freshState() los juntan, así
 // que un modo nuevo no toca la lista central de render-core.js ni el bloque de state.js.
 
+// ── Piezas del modo ───────────────────────────────────
+// Una barra con su nombre y su cifra, y una cifra suelta con su nombre debajo (v130)
+function cnBarra(l,v,color){const n=Math.round(v);return `<div class="cn-barra"><span>${l}</span><div class="pz-barra"><div class="pz-relleno" style="width:${n}%;background:var(--${color||'acc'})"></div></div><span class="pz-num">${n}</span></div>`;}
+function cnDato(l,v,clase){return `<div><div class="pz-num${clase?' '+clase:''}">${v}</div><div class="pz-label">${l}</div></div>`;}
+
 function renderCnCreateDog(){
   const el=$main();
   const breed=G._cnDogBreed;
   const origin=G._cnAdoptionOrigin;
   const originData=CN_ADOPTION_ORIGINS.find(o=>o.id===origin);
   const bondPreview=originData?originData.bondStart:0;
+  const cambia=m=>[['Velocidad',m.speed],['Resistencia',m.stamina]].filter(x=>x[1]).map(([l,n])=>`${l} <span class="${n>0?'pz-mas':'pz-menos'}">${masMenos(n)}</span>`).join(' · ')||'Ni gana ni pierde';
 
-  el.innerHTML=`
-    <h2>Tu compañero</h2>
-    <p class="sub">Elige el perro con el que competirás toda la temporada</p>
+  el.innerHTML=`<div class="pz">
+    <div class="pz-etiqueta acento">${icono('perro')}Canicross · tu compañero</div>
+    <div class="pz-titulo">¿Con quién vas a correr?</div>
+    <p class="pz-sub">Un nombre, de dónde viene y su raza.</p>
 
-    <label class="field-label">Nombre del perro</label>
-    <input id="dogname" type="text" aria-label="Nombre de tu perro" placeholder="Ej: Txuri, Luna, Thor..." maxlength="20" value="${esc(G._cnDogName||'')}" style="margin-bottom:18px"/>
+    <label class="pz-label" for="dogname" style="display:block;margin-bottom:6px">Nombre del perro</label>
+    <input id="dogname" type="text" aria-label="Nombre de tu perro" placeholder="Txuri, Luna, Thor…" maxlength="20" value="${esc(G._cnDogName||'')}" style="margin-bottom:16px"/>
 
-    <label class="field-label">¿Cómo llegó a ti?</label>
-    <div style="display:grid;gap:8px;margin-bottom:18px">
-      ${CN_ADOPTION_ORIGINS.map(o=>`
-        <div class="card ${origin===o.id?'sel':''}" style="cursor:pointer;${origin===o.id?'border-color:var(--ink)':'border-color:var(--line)'}" onclick="cnSelectOrigin('${o.id}')">
-          <div style="display:flex;align-items:flex-start;gap:10px">
-            <span style="font-size:24px;flex-shrink:0">${icono(o.icon)}</span>
-            <div style="flex:1">
-              <div style="font-size:14px;font-weight:700;margin-bottom:2px">${o.label} ${origin===o.id?'<span style="color:var(--pos)">✓</span>':''}</div>
-              <div style="font-size:12px;color:var(--ink2);margin-bottom:4px">${o.desc}</div>
-              <div style="font-size:12px;color:var(--avi);font-weight:600">${o.note}</div>
-            </div>
-          </div>
-        </div>`).join('')}
+    <div class="pz-label" style="margin-bottom:6px">Cómo llegó a ti</div>
+    <div style="margin-bottom:16px">
+      ${CN_ADOPTION_ORIGINS.map(o=>`<button class="pz-opcion cn-icono${origin===o.id?' sel':''}" onclick="cnSelectOrigin('${o.id}')">${icono(o.icon)}<span><b>${o.label}</b><div class="pz-efectos">${o.desc}</div><div class="pz-efectos"><b>${o.note}</b></div></span></button>`).join('')}
     </div>
 
-    <label class="field-label">Raza</label>
-    <div class="grid2" style="margin-bottom:18px">
-      ${Object.entries(CN_BREED_MODS).map(([id,m])=>`
-        <div class="spec ${breed===id?'sel':''}" onclick="cnSelectBreed('${id}')">
-          <div class="spec-label">${m.label}</div>
-          <div class="spec-desc" style="margin-bottom:4px">${m.desc}</div>
-          <div style="font-size:11px;color:var(--pos)">${m.speed>0?'+'+m.speed+' vel':m.speed<0?m.speed+' vel':'vel base'} · ${m.stamina>0?'+'+m.stamina+' res':m.stamina<0?m.stamina+' res':'res base'}</div>
-          ${m.sinEntreno?`<div style="font-size:11px;color:var(--neg);margin-top:2px">Un mes con menos de ${CN_ENTRENO_MIN} h de entreno: −${m.sinEntreno} de vínculo</div>`:''}
-        </div>`).join('')}
+    <div class="pz-label" style="margin-bottom:6px">Raza</div>
+    <div class="cn-razas">
+      ${Object.entries(CN_BREED_MODS).map(([id,m])=>`<button class="pz-opcion sin-check${breed===id?' sel':''}" onclick="cnSelectBreed('${id}')"><b>${m.label}</b><div class="pz-efectos">${m.desc}</div><div class="pz-efectos">${cambia(m)}</div>${m.sinEntreno?`<div class="pz-efectos">Un mes con menos de ${CN_ENTRENO_MIN} h de entreno: <span class="pz-menos">−${m.sinEntreno}</span> de vínculo</div>`:''}</button>`).join('')}
     </div>
 
     ${breed&&origin?(()=>{
       const m=CN_BREED_MODS[breed];
       const spd=50+(m.speed||0)+(originData.speed||0);const sta=50+(m.stamina||0)+(originData.stamina||0),ed=originData.edad||1;
-      return`<div class="card" style="margin-bottom:16px">
-        <div class="sec-title-sm">Cómo empieza · ${ed===1?'1 año':ed+' años'}</div>
-        <div class="bar-row"><span class="bar-label">Velocidad</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${spd}%;background:var(--acc)"></div></div><span class="bar-pct">${spd}</span></div>
-        <div class="bar-row"><span class="bar-label">Resistencia</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${sta}%;background:var(--acc)"></div></div><span class="bar-pct">${sta}</span></div>
-        <div class="bar-row"><span class="bar-label">Vínculo inicial</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${bondPreview}%;background:var(--gente)"></div></div><span class="bar-pct">${bondPreview}</span></div>
-        ${origin==='retirado'?`<div style="font-size:12px;color:var(--pos);margin-top:6px">Ya conoce la orden «Adelante»</div>`:''}
+      return`<div class="pz-tarjeta">
+        <div class="pz-label" style="margin-bottom:6px">Cómo empieza · ${ed===1?'1 año':ed+' años'}</div>
+        ${cnBarra('Velocidad',spd)}${cnBarra('Resistencia',sta)}${cnBarra('Vínculo',bondPreview,'gente')}
+        ${origin==='retirado'?`<div class="pz-diag mas" style="margin-top:6px">Ya conoce la orden «Adelante»</div>`:''}
       </div>`;
-    })():`<div class="hint" style="margin-bottom:16px">Elige de dónde viene y su raza, y verás cómo empieza</div>`}
+    })():`<div class="pz-diag" style="margin-bottom:12px">Elige de dónde viene y su raza, y verás cómo empieza.</div>`}
 
-    <div class="note" style="margin-bottom:14px">Necesitas <strong>${cnRaceThreshold()} de vínculo</strong> para correr esta temporada. ${G.cnEmpezada?`Ya es ${CN_MONTH_NAMES[cnMonth()].toLowerCase()}: tendréis unos días para conoceros.`:'Habrá una pretemporada de septiembre para construirlo.'}</div>
-    <button class="main" onclick="doCreateDog()" ${!breed||!origin?'disabled style="opacity:0.4"':''}>Continuar →</button>
-    <button class="main" style="margin-top:6px;opacity:0.5" onclick="backToMainMenu()">← Volver al menú</button>`;
+    <div class="pz-diag" style="margin-bottom:14px">Necesitas <b>${cnRaceThreshold()} de vínculo</b> para correr esta temporada. ${G.cnEmpezada?`Ya es ${CN_MONTH_NAMES[cnMonth()].toLowerCase()}: tendréis unos días para conoceros.`:'Habrá una pretemporada de septiembre para construirlo.'}</div>
+    <button class="pz-btn" onclick="doCreateDog()" ${!breed||!origin?'disabled':''}>Continuar →</button>
+    <button class="pz-btn sec" onclick="backToMainMenu()">← Volver al menú</button>
+  </div>`;
   setTimeout(()=>{
     const i=document.getElementById('dogname');
     if(i){i.oninput=e=>{G._cnDogName=cleanSavedText(e.target.value);};if(G._cnDogName)i.value=G._cnDogName;}
@@ -72,61 +62,37 @@ function renderCanicrossPreseason(){
   if(!d){G.screen='canicrossHub';render();return;}
   const done=G.cnPreseasonDone||[];
   const allDone=CN_PRESEASON_ACTS.every(a=>done.includes(a.id));
-  const bondThreshold=cnRaceThreshold();
+  const pide=cnRaceThreshold(),llega=d.bond>=pide;
   // RC-44: quien llega con la temporada empezada no vuelve a septiembre
   const tarde=!!G.cnEmpezada,mes=CN_MONTH_NAMES[cnMonth()];
+  const viene={cachorro:'Cachorro propio',rescate:'De protectora',retirado:'De corredor retirado'}[d.adoptionOrigin]||'';
 
-  el.innerHTML=`
-    <h2>${tarde?`Los primeros días · ${mes}`:'Pretemporada · Septiembre'}</h2>
-    <p class="sub">${tarde?`La temporada ya está en marcha. Tenéis unos días para conoceros antes de correr.`:`Se corre de octubre a marzo. Tienes un mes para preparar a ${esc(d.name)}`}</p>
-    ${!tarde&&(G.cnNoticias||[]).length?`<div class="pz" style="margin-bottom:12px">${G.cnNoticias.map(n=>`<div class="pz-diag">${esc(n)}</div>`).join('')}</div>`:''}
+  el.innerHTML=`<div class="pz">
+    <div class="pz-etiqueta acento">${icono('calendario')}Canicross · ${tarde?mes.toLowerCase():'septiembre'}</div>
+    <div class="pz-titulo">${tarde?`Los primeros días · ${mes}`:'Pretemporada · Septiembre'}</div>
+    <p class="pz-sub">${tarde?`La temporada ya está en marcha. Tenéis unos días para conoceros antes de correr.`:`Se corre de octubre a marzo. Tienes un mes para preparar a ${esc(d.name)}.`}</p>
+    ${!tarde&&(G.cnNoticias||[]).length?`<div style="margin-bottom:12px">${G.cnNoticias.map(n=>`<div class="pz-diag">${esc(n)}</div>`).join('')}</div>`:''}
 
-    ${d?`<div class="card" style="margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:14px;font-weight:700">${esc(d.name)}</span>
-        <span style="font-size:12px;color:var(--ink3)">${d.adoptionOrigin==='cachorro'?'Cachorro propio':d.adoptionOrigin==='rescate'?'De protectora':d.adoptionOrigin==='retirado'?'De corredor retirado':''}</span>
-      </div>
-      <div class="bar-row">
-        <span class="bar-label">Vínculo</span>
-        <div class="bar-track" style="flex:1">
-          <div class="bar-fill" style="width:${d.bond}%;background:var(--gente)"></div>
-        </div>
-        <span class="bar-pct" style="color:${d.bond>=bondThreshold?'var(--pos)':'var(--neg)'}">${d.bond}</span>
-      </div>
-      <div style="font-size:12px;color:${d.bond>=bondThreshold?'var(--pos)':'var(--avi)'};margin-top:4px">
-        ${d.bond>=bondThreshold?`✓ Os conocéis lo bastante para competir`:`Para competir hacen falta ${bondThreshold} de vínculo · os faltan ${bondThreshold-d.bond}`}
-      </div>
-    </div>`:''}
-
-    <div style="font-size:13px;font-weight:600;color:var(--ink3);margin-bottom:10px">${tarde?'Para empezar con buen pie':'Actividades de pretemporada'}</div>
-    <div style="display:grid;gap:8px;margin-bottom:20px">
-      ${CN_PRESEASON_ACTS.map(a=>{
-        const isDone=done.includes(a.id);
-        return`<div class="card" style="${isDone?'opacity:0.7;background:var(--soft);border-color:var(--line2)':'cursor:pointer'}" ${!isDone?`onclick="cnDoPreseasonAct('${a.id}')"`:''}">
-          <div style="display:flex;align-items:flex-start;gap:10px">
-            <span style="font-size:22px;flex-shrink:0">${icono(a.icon)}</span>
-            <div style="flex:1">
-              <div style="font-size:14px;font-weight:700;margin-bottom:2px">${a.label} ${isDone?'<span style="color:var(--pos)">✓</span>':''}</div>
-              <div style="font-size:12px;color:var(--ink2);margin-bottom:4px">${a.desc}</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
-                ${a.bondBonus?`<span style="color:var(--avi)">Vínculo +${a.bondBonus}</span>`:''}
-                ${a.healthBonus?`<span style="color:var(--neg)">Salud +${a.healthBonus}</span>`:''}
-                ${a.mentalBonus?`<span style="color:var(--cuerpo)">Tu Mental sube: te hará más caso</span>`:''}
-                ${a.teachFirst?`<span style="color:var(--pos)">Enseña «Adelante»</span>`:''}
-              </div>
-            </div>
-          </div>
-        </div>`;
-      }).join('')}
+    <div class="pz-tarjeta">
+      <div class="cn-cab"><b>${esc(d.name)}</b><span class="pz-efectos">${viene}</span></div>
+      <div class="cn-barra"><span>Vínculo</span><div class="pz-barra"><div class="pz-relleno" style="width:${d.bond}%;background:var(--gente)"></div><div class="pz-umbral" style="left:${pide}%"></div></div><span class="pz-num">${d.bond}</span></div>
+      <div class="pz-diag ${llega?'mas':'ojo'}" style="margin-top:4px">${llega?'Os conocéis lo bastante para competir':`Para competir hacen falta ${pide} de vínculo · os faltan ${pide-d.bond}`}</div>
     </div>
 
-    ${done.length>0&&!allDone?`<div class="hint" style="margin-bottom:12px">${done.length}/${CN_PRESEASON_ACTS.length} actividades completadas. Puedes continuar cuando quieras.</div>`:''}
-    ${allDone?`<div class="note" style="margin-bottom:12px;background:var(--soft);border-color:var(--line2)">✓ Todo hecho. Ya podéis empezar.</div>`:''}
+    <div class="pz-label" style="margin-bottom:6px">${tarde?'Para empezar con buen pie':'Qué hacéis este mes'}</div>
+    ${CN_PRESEASON_ACTS.map(a=>{
+      const isDone=done.includes(a.id);
+      const da=[a.bondBonus?`Vínculo <span class="pz-mas">+${a.bondBonus}</span>`:'',a.healthBonus?`Salud <span class="pz-mas">+${a.healthBonus}</span>`:'',a.mentalBonus?'Tu Mental sube: te hará más caso':'',a.teachFirst?'Enseña «Adelante»':''].filter(Boolean).join(' · ');
+      return`<button class="pz-opcion cn-icono${isDone?' sel':''}" ${isDone?'disabled':`onclick="cnDoPreseasonAct('${a.id}')"`}>${icono(a.icon)}<span><b>${a.label}</b><div class="pz-efectos">${a.desc}</div>${da?`<div class="pz-efectos">${da}</div>`:''}</span></button>`;
+    }).join('')}
 
-    <button class="main" style="background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="G.screen='canicrossTrainingSetup';render()">
+    ${done.length>0&&!allDone?`<div class="pz-diag" style="margin:4px 0 12px">${done.length} de ${CN_PRESEASON_ACTS.length} hechas. Puedes seguir cuando quieras.</div>`:''}
+    ${allDone?`<div class="pz-diag mas" style="margin:4px 0 12px">Todo hecho. Ya podéis empezar.</div>`:''}
+
+    <button class="pz-btn" onclick="G.screen='canicrossTrainingSetup';render()">
       ${tarde?`Seguir en ${mes.toLowerCase()} →`:allDone?'Empezar temporada →':'Saltar pretemporada y empezar →'}
     </button>
-  `;
+  </div>`;
 }
 
 // ── TAB: CORREDOR ─────────────────────────────────────
@@ -149,178 +115,139 @@ function renderCnCorredorTab(){
   const pendingRaces=races.filter(r=>!doneIds.includes(r.id)&&!isPastMonth(r.month)&&!marchDone);
   const allRaceDone=marchDone||(races.length>0&&pendingRaces.length===0);
 
-  el.innerHTML=`
-    <div class="flex-between-center" style="margin-bottom:4px">
-      <h2>${esc(G.runner.name||'Corredor')}</h2>
-      <span style="font-size:12px;color:var(--ink3)">Temporada ${G.cnSeason||1}</span>
-    </div>
-    <div class="stat-grid" style="margin-bottom:14px">
-      <div class="stat"><div class="stat-label">Presupuesto</div><div class="stat-val" style="color:var(--${(G.cnMoney||0)<0?'neg':'pos'})">${fmtEur(G.cnMoney||0)}</div></div>
-      <div class="stat"><div class="stat-label">Mes</div><div class="stat-val">${marchDone?'Terminada':MONTH_NAMES[curMonth]}</div></div>
-      <div class="stat"><div class="stat-label">Carreras</div><div class="stat-val">${races.length}</div></div>
-    </div>
-
-    <div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Tus habilidades</div>
-      ${Object.entries(G.runner.stats||{}).filter(([k])=>k!=='nutricion').map(([k,v])=>`<div class="bar-row"><span class="bar-label">${statTxt(k)}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--acc)"></div></div><span class="bar-pct">${v}</span></div>`).join('')}
-      <div class="text-hint" style="margin-top:6px">Mental no te hace más rápido: ayuda a que te haga caso cuando le das una orden.</div>
-    </div>
-
-    ${(()=>{
-      // Paso 6: el mes es un reparto de horas
-      const p=G.cnHoursPlan||{},used=cnHoursUsed(),total=Number(G.cnHoursTotal)||CN_HOURS_TOTAL;
-      if(marchDone)return'';
-      return`<div class="pz-tarjeta pz" style="margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="pz-label">Horas de ${MONTH_NAMES[curMonth].toLowerCase()}</span><span class="pz-num">${used} / ${total} h</span></div>
-        <div class="pz-efectos" style="margin:6px 0 8px">${used?['solo','perro','juntos','descanso'].filter(k=>p[k]).map(k=>cnReparto(k)+' '+p[k]+' h').join(' · ')+' · orden: '+cnCommandLabel(G.cnHoursCmd):'Sin repartir'}</div>
-        <button class="pz-btn sec" onclick="G.screen='canicrossTrainingSetup';render()">${used?'Cambiar el reparto':'Repartir las horas'}</button>
-      </div>`;
-    })()}
-    ${(G.cnMoney||0)<CN_BROKE_LINE?`<div class="pz-tarjeta pz"><span class="pz-diag menos">Vas en números rojos: <span class="pz-num">${fmtEur(G.cnMoney||0)}</span></span><button class="pz-btn sec" style="margin-top:8px" onclick="G.screen='canicrossQuiebra';render()">Ver qué hacer</button></div>`:''}
-
-    ${(()=>{
-      const raceThisMonth=pendingRaces.find(r=>r.month===curMonth);
-      if(raceThisMonth&&canRace){
-        const idx=races.indexOf(raceThisMonth);
-        return`<button class="main" style="margin-top:4px;margin-bottom:8px;background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="cnStartRace(${idx})">Correr ${esc(raceThisMonth.name)} →</button>
-        <button class="main" style="margin-top:0;margin-bottom:14px;opacity:0.5;font-size:13px" onclick="cnAdvanceWeek()">Saltar este mes sin correr · pierdes los ${fmtEur(raceThisMonth.cost)} →</button>`;
-      }
-      // RC-139: si no podéis correr la de este mes, se dice lo que cuesta
-      const perdida=raceThisMonth&&!marchDone?`<div class="note" style="margin-top:4px">${esc(raceThisMonth.name)}: no podéis correr${d&&d.injury?', '+esc(d.name)+' está de baja':d&&d.bond<cnRaceThreshold()?`, falta vínculo (${d.bond} de ${cnRaceThreshold()})`:''}. Al cerrar el mes se pierde la inscripción (${fmtEur(raceThisMonth.cost)}).</div>`:'';
-      const nextM=CN_MONTHS[(Number(G.cnMonthIdx)||0)+1];
-      if(marchDone)return'';   // v96: marzo terminado, abajo sale «Cerrar temporada»
-      return perdida+`<button class="main" style="margin-top:4px;margin-bottom:14px" onclick="cnAdvanceWeek()">${nextM?'Avanzar a '+MONTH_NAMES[nextM]:'Terminar marzo'} →</button>`;
-    })()}
-
-    <div class="section-label" style="margin-top:18px">Carreras de temporada</div>
-    ${races.length>0?MONTHS.map(m=>{
-      const mName=MONTH_NAMES[m];
-      const race=races.find(r=>r.month===m);
-      const isCurrent=m===curMonth;
-      const isPast=mIdx(m)<mIdx(curMonth);
-      const isOpen=(G.cnOpenMonths||[]).includes(m);
-      const done=race&&doneIds.includes(race.id);
-      const result=done?(G.cnRaceResults||[]).find(res=>res.raceId===race.id&&res.season===G.cnSeason):null;
-      const overdue=isPast&&race&&!done;
-      const idx=race?races.indexOf(race):-1;
-      return `<div style="border:1px solid ${isCurrent?'var(--acc)':'var(--line)'};border-radius:10px;margin-bottom:6px;overflow:hidden;${isCurrent?'background:var(--soft)':'background:var(--card)'}">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;cursor:${race?'pointer':'default'}" ${race?`onclick="cnToggleMonth(${m})"`:''}">
-          <div style="flex:1;min-width:0">
-            <span style="font-size:14px;font-weight:600;color:${isCurrent?'var(--pos)':isPast?'var(--ink3)':'var(--ink)'}">${mName}</span>
-            ${race?`<span style="font-size:12px;color:${isPast&&!done?'var(--ink3)':'var(--ink3)'};margin-left:6px">· ${esc(race.name)} · ${race.km} km · ${TIER_LABEL_SPONSOR[race.tier]}</span>`
-                  :`<span style="font-size:12px;color:var(--ink3);margin-left:6px">· Sin carrera</span>`}
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:8px">
-            ${done&&!result?`<span class="pz-efectos">${(cnCancelled(race.id)||{}).why==='calor'?'Suspendida':'No corrió'}</span>`
-                  :done?`<span style="font-size:13px;font-weight:600;color:${result?.dnf?'var(--neg)':'var(--pos)'}">${result?.dnf?'No terminó':(result?.pos||'?')+'.º'}</span>`
-                  :overdue?`<span style="font-size:12px;color:var(--ink3)">Pasó</span>`
-                  :isCurrent&&race?`<span style="font-size:12px;color:var(--pos);font-weight:600">← Ahora</span>`:''}
-            ${race?`<span style="font-size:11px;color:var(--ink3);display:inline-block;transition:transform .2s;transform:${isOpen?'rotate(90deg)':'rotate(0)'}">▶</span>`:''}
-          </div>
-        </div>
-        ${race&&isOpen?`<div style="padding:0 14px 14px;border-top:1px solid var(--line)">
-          <div style="font-size:12px;color:var(--ink3);margin:8px 0 6px">${esc(race.location)} · ${fmtEur(race.cost)} inscr. · ${fmtEur(race.prize)} premio 1.º${done?'':' · '+cnTempTxt(race)}</div>
-          ${done&&!result?`<div class="pz-efectos">${(cnCancelled(race.id)||{}).why==='calor'?'Suspendida por calor: se perdió la inscripción.':'No corristeis: se perdió la inscripción.'}</div>`
-                :done?`<div style="font-size:13px;font-weight:600;color:${result?.dnf?'var(--neg)':'var(--pos)'}">${result?.dnf?'No terminasteis':(result?.pos||'?')+'.º'}${(result?.prize||0)>0?' · +€'+result.prize:''}</div>`
-                :overdue?`<div style="font-size:13px;color:var(--ink3)">Ya pasó: no se puede correr</div>`
-                :canRace?`<button class="main" style="margin-top:6px;background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="cnStartRace(${idx})">Correr ahora →</button>`
-                :d&&d.bond<cnRaceThreshold()?`<div class="note" style="margin-top:6px">Aún no os conocéis lo bastante (${d.bond} de ${cnRaceThreshold()} de vínculo)</div>`
-                :`<div class="note" style="margin-top:6px">El perro no puede correr ahora</div>`}
-        </div>`:''}
-      </div>`;
-    }).join('')
-    :`<div class="hint">Ve a <strong>Calendario</strong> para seleccionar tus carreras de temporada (oct–mar).</div>`}
-
-    ${allRaceDone?`<button class="main" style="margin-top:12px;border-color:var(--acc);color:var(--acc)" onclick="G.screen='canicrossSeasonBalance';render()">Cerrar temporada ${G.cnSeason} →</button>`:''}
-
-    ${(()=>{
-      const RARITY={easy:{c:'var(--ink2)',bg:'var(--soft)',l:'Fácil'},medium:{c:'var(--ink)',bg:'var(--tier-regional)',l:'Medio'},hard:{c:'var(--card)',bg:'var(--tier-nacional)',l:'Difícil'},legendary:{c:'var(--card)',bg:'var(--tier-elite)',l:'Legendario'}};   // los niveles de logro con la escala de grises de los tiers
-      const rb=a=>{const r=RARITY[a.rarity]||{c:'var(--ink3)',bg:'var(--soft)',l:''};return`<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:${r.bg};color:${r.c}">${r.l}</span>`;};
-      const unlocked=G.unlockedAchievements||[];
-      const cnAchs=ACHIEVEMENTS.filter(a=>a.mode==='cn');
-      const unlockedCn=cnAchs.filter(a=>unlocked.includes(a.id));
-      const pendingCn=cnAchs.filter(a=>!unlocked.includes(a.id));
-      const recent=unlockedCn.slice(-3).reverse();
-      return`
-    <div class="card" style="margin-top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${recent.length>0?'10px':'0'}">
-        <div class="sec-title" style="margin-bottom:0">Logros canicross (${unlockedCn.length}/${cnAchs.length})</div>
-        <button class="secondary" style="font-size:11px;padding:3px 10px" onclick="abrirLogros()">Ver todos →</button>
+  // El año, mes a mes: una fila por mes y, abierta, lo de esa carrera
+  const filaMes=m=>{
+    const race=races.find(r=>r.month===m),isCurrent=m===curMonth&&!marchDone,isPast=marchDone||mIdx(m)<mIdx(curMonth);
+    const isOpen=(G.cnOpenMonths||[]).includes(m),done=race&&doneIds.includes(race.id);
+    const result=done?(G.cnRaceResults||[]).find(res=>res.raceId===race.id&&res.season===G.cnSeason):null;
+    const overdue=isPast&&race&&!done,calor=race&&(cnCancelled(race.id)||{}).why==='calor';
+    const dato=done&&!result?`<span class="pz-efectos">${calor?'Suspendida':'No corrió'}</span>`
+      :done?`<span class="pz-fila-dato${result?.dnf?' pz-menos':''}">${result?.dnf?'No terminó':(result?.pos||'?')+'.º'}</span>`
+      :overdue?'<span class="pz-efectos">Pasó</span>':isCurrent&&race?'<span class="pz-chip mas" style="margin:0">Ahora</span>':'';
+    return `<div class="pz-tarjeta cn-mes${isCurrent?' ahora':''}">
+      <div class="pz-fila${race?' navega':''}" ${race?`onclick="cnToggleMonth(${m})"`:''}>
+        <span class="pz-fila-txt"><b>${MONTH_NAMES[m]}</b> <span class="pz-efectos">· ${race?`${esc(race.name)} · ${race.km} km`:'Sin carrera'}</span></span>${dato}
       </div>
-      ${recent.map(ach=>`<div style="padding:7px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px">
-        <span style="font-size:17px">${icono('trofeo')}</span>
-        <div style="flex:1">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:1px"><span style="font-size:13px;font-weight:600">${esc(ach.label)}</span>${rb(ach)}</div>
-          <div style="font-size:12px;color:var(--ink3)">${esc(ach.desc)}</div>
-        </div>
-      </div>`).join('')}
-      ${pendingCn.length>0?`<div style="padding:7px 0;opacity:0.5;display:flex;align-items:center;gap:8px">
-        <span style="font-size:17px;opacity:0.5">${icono('candado')}</span>
-        <div style="font-size:12px;color:var(--ink3)">Siguiente: <strong>${esc(pendingCn[0].label)}</strong> — ${esc(pendingCn[0].desc)}</div>
+      ${race&&isOpen?`<div class="cn-mes-det">
+        <div class="pz-efectos">${nivelTag(race.tier,TIER_LABEL_SPONSOR[race.tier])} ${esc(race.location)}${done?'':' · '+cnTempTxt(race)}</div>
+        <div class="pz-efectos">Inscripción ${fmtEur(race.cost)} · premio al ganador ${fmtEur(race.prize)}</div>
+        ${done&&!result?`<div class="pz-diag">${calor?'Suspendida por calor: se perdió la inscripción.':'No corristeis: se perdió la inscripción.'}</div>`
+          :done?`<div class="pz-diag ${result?.dnf?'menos':'mas'}">${result?.dnf?'No terminasteis':(result?.pos||'?')+'.º'}${(result?.prize||0)>0?` · <span class="pz-mas">${fmtEur(result.prize,true)}</span>`:''}</div>`
+          :overdue?`<div class="pz-diag">Ya pasó: no se puede correr</div>`
+          :!isCurrent?`<div class="pz-diag">Se corre en ${MONTH_NAMES[m].toLowerCase()}. La inscripción se paga ese mes.</div>`
+          :canRace?''
+          :d&&d.bond<cnRaceThreshold()?`<div class="pz-diag ojo">Aún no os conocéis lo bastante (${d.bond} de ${cnRaceThreshold()} de vínculo)</div>`
+          :`<div class="pz-diag ojo">El perro no puede correr ahora</div>`}
       </div>`:''}
     </div>`;
-    })()}
-  `;
+  };
+
+  // Un solo botón principal: correr, cerrar la temporada o avanzar, lo que toque
+  const botones=(()=>{
+    const raceThisMonth=pendingRaces.find(r=>r.month===curMonth),cerrar=allRaceDone?`<button class="pz-btn" onclick="G.screen='canicrossSeasonBalance';render()">Cerrar temporada ${G.cnSeason} →</button>`:'';
+    if(raceThisMonth&&canRace)return`<button class="pz-btn" onclick="cnStartRace(${races.indexOf(raceThisMonth)})">Correr ${esc(raceThisMonth.name)} →</button>
+      <button class="pz-btn sec" onclick="cnAdvanceWeek()">Saltar este mes sin correr · pierdes los ${fmtEur(raceThisMonth.cost)}</button>`;
+    if(marchDone)return cerrar;   // v96: marzo terminado
+    // RC-139: si no podéis correr la de este mes, se dice lo que cuesta
+    const perdida=raceThisMonth?`<div class="pz-diag ojo" style="margin-bottom:8px">${esc(raceThisMonth.name)}: no podéis correr${d&&d.injury?', '+esc(d.name)+' está de baja':d&&d.bond<cnRaceThreshold()?`, falta vínculo (${d.bond} de ${cnRaceThreshold()})`:''}. Al cerrar el mes se pierde la inscripción (${fmtEur(raceThisMonth.cost)}).</div>`:'';
+    const nextM=CN_MONTHS[(Number(G.cnMonthIdx)||0)+1];
+    return perdida+cerrar+`<button class="pz-btn${cerrar?' sec':''}" onclick="cnAdvanceWeek()">${nextM?'Avanzar a '+MONTH_NAMES[nextM].toLowerCase():'Terminar marzo'} →</button>`;
+  })();
+
+  const horas=(()=>{
+    // Paso 6: el mes es un reparto de horas
+    const p=G.cnHoursPlan||{},used=cnHoursUsed(),total=Number(G.cnHoursTotal)||CN_HOURS_TOTAL;
+    if(marchDone)return'';
+    return`<div class="pz-tarjeta">
+      <div class="cn-cab"><span class="pz-label">Horas de ${MONTH_NAMES[curMonth].toLowerCase()}</span><span class="pz-num">${used} / ${total} h</span></div>
+      <div class="pz-efectos" style="margin:6px 0 8px">${used?['solo','perro','juntos','descanso'].filter(k=>p[k]).map(k=>cnReparto(k)+' '+p[k]+' h').join(' · ')+' · orden: '+cnCommandLabel(G.cnHoursCmd):'Sin repartir'}</div>
+      <button class="pz-btn sec" onclick="G.screen='canicrossTrainingSetup';render()">${used?'Cambiar el reparto':'Repartir las horas'}</button>
+    </div>`;
+  })();
+
+  const logros=(()=>{
+    const unlocked=G.unlockedAchievements||[],cnAchs=ACHIEVEMENTS.filter(a=>a.mode==='cn');
+    const hechos=cnAchs.filter(a=>unlocked.includes(a.id)),pend=cnAchs.find(a=>!unlocked.includes(a.id));
+    const nivel={easy:['local','Fácil'],medium:['regional','Medio'],hard:['nacional','Difícil'],legendary:['elite','Legendario']};   // la escala de grises de los niveles
+    return`<div class="pz-tarjeta" style="margin-top:12px">
+      <div class="cn-cab"><span class="pz-label">Logros de Canicross · ${hechos.length} de ${cnAchs.length}</span><button class="enlace-toque" onclick="abrirLogros()">Ver todos →</button></div>
+      ${hechos.slice(-3).reverse().map(a=>`<div class="pz-fila">${icono('trofeo')}<span class="pz-fila-txt"><b>${esc(a.label)}</b> ${nivel[a.rarity]?nivelTag(...nivel[a.rarity]):''}<div class="pz-efectos">${esc(a.desc)}</div></span></div>`).join('')}
+      ${pend?`<div class="pz-fila">${icono('candado')}<span class="pz-fila-txt pz-efectos">Siguiente: <b>${esc(pend.label)}</b>. ${esc(pend.desc)}</span></div>`:''}
+    </div>`;
+  })();
+
+  el.innerHTML=`<div class="pz">
+    <div class="cn-cab" style="margin-bottom:8px"><div class="pz-titulo">${esc(G.runner.name||'Corredor')}</div><span class="pz-efectos">Temporada ${G.cnSeason||1}</span></div>
+    <div class="pz-tarjeta cn-datos">${cnDato('Presupuesto',fmtEur(G.cnMoney||0),(G.cnMoney||0)<0?'pz-menos':'')}${cnDato('Mes',marchDone?'Terminada':MONTH_NAMES[curMonth])}${cnDato('Carreras',races.length)}</div>
+    ${(G.cnMoney||0)<CN_BROKE_LINE?`<div class="pz-tarjeta"><span class="pz-diag menos">Vas en números rojos: <span class="pz-num">${fmtEur(G.cnMoney||0)}</span></span><button class="pz-btn sec" style="margin-top:8px" onclick="G.screen='canicrossQuiebra';render()">Ver qué hacer</button></div>`:''}
+    ${horas}
+    ${botones}
+
+    <div class="pz-label" style="margin:18px 0 6px">La temporada, mes a mes</div>
+    ${races.length>0?MONTHS.map(filaMes).join(''):`<div class="pz-tarjeta" style="padding:2px 14px"><div class="pz-fila navega" onclick="switchTab('calendar')">${icono('calendario')}<span class="pz-fila-txt"><b>Elegir carreras</b><div class="pz-efectos">Aún no tienes ninguna. Se corre de octubre a marzo.</div></span></div></div>`}
+
+    <div class="pz-tarjeta" style="margin-top:12px">
+      <div class="pz-label" style="margin-bottom:6px">Tus habilidades</div>
+      ${Object.entries(G.runner.stats||{}).filter(([k])=>k!=='nutricion').map(([k,v])=>cnBarra(statTxt(k),v)).join('')}
+      <div class="pz-efectos" style="margin-top:6px">Mental no te hace más rápido: ayuda a que te haga caso cuando le das una orden.</div>
+    </div>
+    ${logros}
+  </div>`;
 }
 
 // ── TAB: PERRO ────────────────────────────────────────
 function renderCnPerroTab(){
   const el=$main();
   const d=cnActiveDog();
-  if(!d){el.innerHTML=`<div class="hint">Sin perro. Algo fue mal.</div>`;return;}
+  if(!d){el.innerHTML=`<div class="pz"><div class="pz-diag">Ahora mismo no tienes perro.</div></div>`;return;}
 
   const isOld=d.age>=6;
   const fin=cnFinDeCarrera(d),quedan=d.displasia?d.displasia.hasta-(G.cnSeason||1):null;
   const cmds=cnCommandsList();
   const breedInfo=CN_BREED_MODS[d.breed]||CN_BREED_MODS.mestizo;
+  const s=cnComputeDogStats();
+  // Lo que hay que saber de él hoy, en líneas y en una sola tarjeta
+  const avisos=[
+    d.retired?'':fin?`<div class="pz-diag ojo">${fin==='edad'?`Es su última temporada: con ${CN_EDAD_TOPE} años ya no se compite.`:'La cadera no da para más: es su última temporada.'}</div>`
+      :isOld?`<div class="pz-diag ojo">${esc(d.name)} ya nota el paso del tiempo (${d.age} años). Cada año rinde algo menos, y con ${CN_EDAD_TOPE} ya no se compite.</div>`:'',
+    d.displasia&&!d.retired?`<div class="pz-diag ojo">Displasia de cadera, ${d.displasia.tratada?'en tratamiento':'sin tratar: −5 de salud cada mes'}.${quedan>0?` Podrá correr ${quedan===1?'una temporada más':quedan+' temporadas más'} después de esta.`:''}</div>`:'',
+    d.injury?`<div class="pz-diag menos">Lesión: <b>${(CN_LESIONES[d.injury]||{}).label||d.injury}</b> · ${cnMesesTxt(d.injuryRaces)}${d.injuryMes===(Number(G.cnMonthIdx)||0)&&!cnSeasonOver()?', a partir del que viene':''}<div class="pz-efectos">Se cura con el tiempo; el veterinario lo acorta. De abril a septiembre se cura todo.</div></div>`:'',
+    !d.injury&&d.bond<cnRaceThreshold()?`<div class="pz-diag ojo">Para competir hacen falta ${cnRaceThreshold()} de vínculo, y tenéis <b>${d.bond}</b>. Pasad horas juntos.</div>`:'',
+  ].join('');
+  const vet=(id,txt,da)=>`<button class="pz-btn sec cn-dos-lineas" onclick="cnCallVet('${id}')" ${!d.injury?'disabled':''}>${txt}<span class="pz-efectos">${fmtEur(CN_VET[id].coste)} · ${da}</span></button>`;
 
-  el.innerHTML=`
-    <h2>${esc(d.name)}</h2>
-    <p class="sub">${breedInfo.label} · ${cnDogAgeLabel()} · ${d.retired?'<span style="color:var(--ink3)">Retirado</span>':'<span style="color:var(--pos)">Activo</span>'}</p>
+  el.innerHTML=`<div class="pz">
+    <div class="pz-titulo">${esc(d.name)}</div>
+    <p class="pz-sub">${breedInfo.label} · ${cnDogAgeLabel()} · ${d.retired?gen('Retirad{o|a}',d):'En activo'}</p>
 
-    ${d.condition?`<div class="pz-tarjeta pz"><div class="pz-label">Estos días</div><div style="font-size:15px">${cnReplaceVars((cnConditionDef(d)||{}).text||'')}</div></div>`:''}
-    ${d.retired?'':fin?`<div class="warn">${fin==='edad'?`Es su última temporada: con ${CN_EDAD_TOPE} años ya no se compite.`:'La cadera no da para más: es su última temporada.'}</div>`
-      :isOld?`<div class="warn">${esc(d.name)} ya nota el paso del tiempo (${d.age} años). Cada año rinde algo menos, y con ${CN_EDAD_TOPE} ya no se compite.</div>`:''}
-    ${d.displasia&&!d.retired?`<div class="note">Displasia de cadera, ${d.displasia.tratada?'en tratamiento':'sin tratar: −5 de salud cada mes'}.${quedan>0?` Podrá correr ${quedan===1?'una temporada más':quedan+' temporadas más'} después de esta.`:''}</div>`:''}
-    ${d.injury?`<div class="danger">Lesión: <strong>${(CN_LESIONES[d.injury]||{}).label||d.injury}</strong> · ${cnMesesTxt(d.injuryRaces)}${d.injuryMes===(Number(G.cnMonthIdx)||0)&&!cnSeasonOver()?', a partir del que viene':''}<br><span style="font-size:12px;color:var(--neg)">Se cura con el tiempo; el veterinario lo acorta. De abril a septiembre se cura todo.</span></div>`:''}
-    ${!d.injury&&d.bond<cnRaceThreshold()?`<div class="note">Para competir hacen falta ${cnRaceThreshold()} de vínculo, y tenéis <strong>${d.bond}</strong>. Pasad horas juntos.</div>`:''}
+    ${d.condition?`<div class="pz-tarjeta"><div class="pz-label">Estos días</div><div style="font-size:15px">${cnReplaceVars((cnConditionDef(d)||{}).text||'')}</div></div>`:''}
+    ${avisos?`<div class="pz-tarjeta">${avisos}</div>`:''}
 
     <button class="pz-btn sec" style="margin-bottom:12px" onclick="G.screen='canicrossNotebook';render()">Abrir el cuaderno · ${Object.keys(G.cnNotebook||{}).length} conductas</button>
-    <div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Cómo está</div>
-      ${[['Velocidad',d.speed,'var(--acc)'],['Resistencia',d.stamina,'var(--acc)'],['Vínculo',d.bond,'var(--gente)'],['Salud',d.health,'var(--cuerpo)']].map(([l,v,c])=>`<div class="bar-row"><span class="bar-label">${l}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${Math.round(v)}%;background:${c}"></div></div><span class="bar-pct">${Math.round(v)}</span></div>`).join('')}
+    <div class="pz-tarjeta">
+      <div class="pz-label" style="margin-bottom:6px">Cómo está</div>
+      ${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Salud',d.health,'cuerpo')}
     </div>
 
-    <div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Órdenes que conoce</div>
-      ${cmds.map(c=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px"><span>${c.label}</span><span>${c.learned?'Aprendido':'Pendiente'}</span></div>`).join('')}
-      <div class="text-hint" style="margin-top:6px">${cmds.every(c=>c.learned)?esc(d.name)+' las conoce todas.':`Cada orden se aprende con ${CN_CMD_LEVEL_HOURS[0]} horas de entreno: elígela en el reparto del mes.`}</div>
+    <div class="pz-tarjeta">
+      <div class="pz-label">Órdenes que conoce</div>
+      ${cmds.map(c=>`<div class="pz-fila"><span class="pz-fila-txt">${c.label}</span><span class="${c.learned?'pz-fila-dato':'pz-efectos'}">${c.learned?'Aprendida':'Pendiente'}</span></div>`).join('')}
+      <div class="pz-efectos" style="margin-top:8px">${cmds.every(c=>c.learned)?esc(d.name)+' las conoce todas.':`Cada orden se aprende con ${CN_CMD_LEVEL_HOURS[0]} horas de entreno: elígela en el reparto del mes.`}</div>
     </div>
 
-    <div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Historial juntos</div>
-      <div class="stat-grid">
-        <div class="stat"><div class="stat-label">Carreras</div><div class="stat-val">${d.races||0}</div></div>
-        <div class="stat"><div class="stat-label">Km juntos</div><div class="stat-val">${d.kmTogether||0}</div></div>
-        <div class="stat"><div class="stat-label">Vínculo máx.</div><div class="stat-val">${d.peakBond||0}</div></div>
-        ${(()=>{const s=cnComputeDogStats();return`
-        <div class="stat"><div class="stat-label">Victorias</div><div class="stat-val" style="color:var(--avi)">${s.victories}</div></div>
-        <div class="stat"><div class="stat-label">Podios</div><div class="stat-val">${s.podiums}</div></div>
-        <div class="stat"><div class="stat-label">Temporada</div><div class="stat-val">${G.cnSeason||1}</div></div>`;})()}
-      </div>
-      ${(()=>{const s=cnComputeDogStats();return s.bestTime?`<div style="font-size:12px;color:var(--ink3);margin-top:8px;text-align:center">Mejor tiempo juntos: ${fmt(s.bestTime)}</div>`:'';})()}
+    <div class="pz-tarjeta">
+      <div class="pz-label" style="margin-bottom:8px">Lo que habéis hecho juntos</div>
+      <div class="cn-datos">${cnDato('Carreras',d.races||0)}${cnDato('Victorias',s.victories)}${cnDato('Podios',s.podiums)}${cnDato('Kilómetros',fmtMiles(d.kmTogether||0))}${cnDato('Vínculo máximo',d.peakBond||0)}${cnDato('Mejor tiempo',s.bestTime?fmt(s.bestTime):'—')}</div>
     </div>
 
     ${!d.retired?`
-    <div class="section-label">Veterinario</div>
-    <div class="grid-2" style="margin-bottom:12px">
-      <button class="main" style="margin-top:0;font-size:13px;padding:10px 8px" onclick="cnCallVet('basic')" ${!d.injury?'disabled':''}>Revisión básica<br><span style="font-size:11px;color:var(--ink3)">${fmtEur(CN_VET.basic.coste)} · un mes menos de baja</span></button>
-      <button class="main" style="margin-top:0;font-size:13px;padding:10px 8px" onclick="cnCallVet('complete')" ${!d.injury?'disabled':''}>Tratamiento completo<br><span style="font-size:11px;color:var(--ink3)">${fmtEur(CN_VET.complete.coste)} · cura ya, +${CN_VET.complete.salud} de salud</span></button>
-    </div>
+    <div class="pz-label" style="margin:4px 0 6px">Veterinario</div>
+    <div class="ut-dos" style="margin-bottom:8px">${vet('basic','Revisión básica','un mes menos de baja')}${vet('complete','Tratamiento completo',`cura ya, +${CN_VET.complete.salud} de salud`)}</div>
+    ${d.injury?'':`<div class="pz-efectos" style="margin-bottom:12px">Trata lesiones, y ahora no tiene ninguna.</div>`}
     ${((d.age||1)>=8||(d.health==null?100:d.health)<35)?`<div class="pz-diag ojo" style="margin:8px 0">${esc(d.name)} tiene ${d.age} años y salud ${Math.round(cnSalud(d))}: quizá sea el momento de dejarlo.</div>`:''}
-    ${(G.cnSeason||1)>1?`<button class="main" style="background:var(--soft);border-color:var(--line2);color:var(--avi)" onclick="cnPideRetiro()">Retirar a ${esc(d.name)}</button>`:''}
-    `:`<div class="note" style="margin-top:8px">${esc(d.name)} ya no compite. <button class="secondary" onclick="cnNewDogAfterRetirement()">Adoptar nuevo perro →</button></div>`}
-  `;
+    ${(G.cnSeason||1)>1?`<button class="pz-btn sec" onclick="cnPideRetiro()">Retirar a ${esc(d.name)}</button>`:''}
+    `:`<div class="pz-diag" style="margin-bottom:8px">${esc(d.name)} ya no compite.</div><button class="pz-btn" onclick="cnNewDogAfterRetirement()">Adoptar otro perro →</button>`}
+  </div>`;
 }
 
 // ── TAB: EQUIPO ───────────────────────────────────────
@@ -377,202 +304,80 @@ function renderCanicrossTrainingSetup(){
 }
 
 // ── SETUP: CALENDARIO DE TEMPORADA ────────────────────
-function renderCanicrossCalendarSetup(){
-  // Reutiliza renderCnCalendarioTab pero con navegación diferente
-  const el=$main();
-  const sel=G.cnSelectedRaces||[];
-  const selIds=sel.map(r=>r.id);
-  const MONTHS=[10,11,12,1,2,3];
-  const MONTH_NAMES={10:'Octubre',11:'Noviembre',12:'Diciembre',1:'Enero',2:'Febrero',3:'Marzo'};
+// El calendario es uno: al empezar la temporada (inicio) lleva a la primera pantalla del año; en su pestaña, solo se confirma.
+function cnCalendarioHTML(inicio){
+  const sel=G.cnSelectedRaces||[],selIds=sel.map(r=>r.id);
   const doneIds=cnDoneIds();   // paso 5: también las suspendidas o no corridas
   const spent=cnInscripciones().pendiente;   // RC-139: lo ya pagado no se cuenta otra vez
   const budget=G.cnMoney||0;
   const pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
-  const openMonths=G.cnOpenSeasonMonths||[];   // §0.4 del diseño: ya no se rellena al pintar (lo pone el arranque)
-  const tierLabel=TIER_LABEL_SPONSOR;
-  const byMonth={};
-  CANICROSS_RACES.forEach(r=>{if(!byMonth[r.month])byMonth[r.month]=[];byMonth[r.month].push(r);});
-  const raceCard=r=>{
-    const isSel=selIds.includes(r.id);const isDone=doneIds.includes(r.id);
+  const openMonths=G.cnOpenSeasonMonths||[];   // §0.4 del diseño: no se rellena al pintar (lo pone el arranque)
+
+  const fila=r=>{
+    const isSel=selIds.includes(r.id),isDone=doneIds.includes(r.id);
     const noMoney=!isSel&&(spent+(r.cost||0)>budget);
     const otro=!isSel&&sel.find(x=>x.month===r.month);   // B4: una por mes
     const maxed=!isSel&&!otro&&selIds.length>=6;
-    const clickable=!isDone&&!maxed&&!otro&&!(noMoney&&!isSel);
-    return`<div class="race-card ${isSel?'sel':''}" style="${isDone?'opacity:0.55;cursor:default':''}" ${clickable?`onclick="cnToggleRace('${r.id}')"`:''}">
-      <div class="flex-between">
-        <div style="flex:1">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:2px">
-            <span class="card-title">${esc(r.name)}</span>
-            ${nivelTag(r.tier,tierLabel[r.tier]||'')}
-          </div>
-          <div style="font-size:12px;color:var(--ink3)">${r.monthName} · ${r.km} km · ${esc(r.location)} · ${cnTempTxt(r)}</div>
-          ${G.cnFirme===r.id?`<div style="font-size:12px;color:var(--ink3);margin-top:2px">Inscripción cerrada: si no corréis, se pierde</div>`:''}
-          ${otro?`<div style="font-size:12px;color:var(--ink3);margin-top:2px">Ya tienes «${esc(otro.name)}» este mes</div>`:noMoney&&!isSel&&!maxed?`<div style="font-size:12px;color:var(--neg);margin-top:2px">Sin presupuesto</div>`:maxed&&!isSel?`<div style="font-size:12px;color:var(--avi);margin-top:2px">Máx. 6 carreras</div>`:''}
-        </div>
-        <div class="right-col">
-          <div style="font-size:13px;font-weight:600;color:var(--pos)">${fmtEur(r.prize)}</div>
-          <div style="font-size:12px;color:var(--ink3)">${fmtEur(r.cost)} inscr.</div>
-          ${isSel?`<div style="font-size:12px;color:var(--pos);font-weight:600;margin-top:2px">✓</div>`:''}
-        </div>
-      </div>
+    const clic=!isDone&&!maxed&&!otro&&!noMoney;
+    const motivo=isDone?'Ya ha pasado esta temporada':G.cnFirme===r.id?'Inscripción cerrada: si no corréis, se pierde':otro?`Ya tienes «${esc(otro.name)}» este mes`:maxed?'Ya tienes seis':noMoney?'No te llega':'';
+    return `<div class="pz-fila" style="align-items:flex-start;border:none;border-top:1px solid var(--line);${clic?'cursor:pointer':''}" ${clic?`onclick="cnToggleRace('${r.id}')"`:''}>
+      <input type="checkbox" class="pz-casilla" style="pointer-events:none;margin-top:2px" ${isSel?'checked':''} ${clic?'':'disabled'} tabindex="-1" aria-hidden="true">
+      <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${nivelTag(r.tier,TIER_LABEL_SPONSOR[r.tier]||'')}</span>
+        <div class="pz-efectos">${esc(r.location)} · ${r.km} km${isDone?'':' · '+cnTempTxt(r)}</div>
+        ${motivo?motivoHTML(motivo):''}</span>
+      <span style="text-align:right"><div class="pz-num">${fmtEur(r.prize)}</div><div class="pz-efectos">${fmtEur(r.cost)} inscr.</div></span>
     </div>`;
   };
 
-  el.innerHTML=`
-    <h2>Calendario de temporada</h2>
-    <p class="sub">Oct–Mar · una carrera al mes · ${sel.length} de 6</p>
-    <div style="margin-bottom:16px">
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink3);margin-bottom:4px">
-        <span>Presupuesto de inscripciones</span>
-        <span style="font-weight:600;color:${pct>85?'var(--neg)':pct>50?'var(--avi)':'var(--ink3)'}">${pct} % (${fmtEur(spent)} / ${fmtEur(budget)})</span>
-      </div>
-      <div style="height:4px;background:var(--trk);border-radius:2px;overflow:hidden">
-        <div style="height:100%;width:${pct}%;background:${pct>85?'var(--neg)':'var(--acc)'};border-radius:2px;transition:width .3s"></div>
-      </div>
+  return `<div class="pz">
+    <div class="pz-etiqueta fam-carrera">${icono('calendario')}Carrera · temporada ${G.cnSeason||1}</div>
+    <div class="pz-titulo">Calendario de temporada</div>
+    <p class="pz-sub">De octubre a marzo, una carrera al mes. Llevas ${sel.length} de 6.</p>
+    <div class="pz-tarjeta">
+      <div class="cn-cab" style="margin-bottom:6px"><span class="pz-label">Inscripciones</span>
+        <span><span class="pz-num" style="font-size:18px;color:var(--dinero)">${fmtEur(spent)}</span> <span class="pz-efectos">de ${fmtEur(budget)} · ${pct} %</span></span></div>
+      <div class="pz-barra"><div class="pz-relleno${pct>85?' menos':''}" style="width:${pct}%;${pct>85?'':'background:var(--dinero)'}"></div><div class="pz-umbral" style="left:85%"></div></div>
     </div>
-    ${MONTHS.map(m=>{
-      const races=byMonth[m]||[];if(!races.length)return'';
-      const mName=MONTH_NAMES[m];
-      const mSel=races.filter(r=>selIds.includes(r.id)).length;
-      const isOpen=openMonths.includes(m);
-      return`<div class="quarter-wrap">
-        <div class="quarter-toggle ${mSel>0?'has-sel':''}" onclick="cnToggleSeasonMonth(${m})">
-          <span style="font-size:14px;font-weight:600;flex:1">${mName} <span style="font-size:12px;font-weight:400;color:var(--ink3)">· ${races.length} carrera${races.length>1?'s':''}</span></span>
-          ${mSel>0?`<span style="font-size:12px;color:var(--pos);font-weight:600">${mSel} ✓</span>`:''}
-          <span style="font-size:12px;color:var(--ink3);display:inline-block;transform:${isOpen?'rotate(90deg)':''};transition:transform .2s">▶</span>
-        </div>
-        ${isOpen?`<div style="padding:4px 0 8px">${races.map(r=>raceCard(r)).join('')}</div>`:''}
-      </div>`;
-    }).join('')}
-    ${sel.length===0?`<div class="hint" style="margin-top:4px">Sin carreras. Puedes empezar igual y apuntarte más tarde.</div>`:''}
-    <div class="grid-2" style="margin-top:16px">
-      <button class="main" style="margin-top:0;opacity:0.6" onclick="G.screen='canicrossTrainingSetup';render()">← Entreno</button>
-      <button class="main" style="margin-top:0;background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="cnConfirmCalendar()">Empezar la temporada →</button>
+    ${CN_MONTHS.map(m=>{
+      const races=CANICROSS_RACES.filter(r=>r.month===m);if(!races.length)return'';
+      const mia=races.find(r=>selIds.includes(r.id));
+      return `<div class="pz-tarjeta cn-mes${mia?' ahora':''}">
+        <div class="pz-fila navega" onclick="cnToggleSeasonMonth(${m})"><span class="pz-fila-txt"><b>${CN_MONTH_NAMES[m]}</b> <span class="pz-efectos">· ${mia?esc(mia.name):plural(races.length,'carrera','carreras')}</span></span>${mia?'<span class="pz-fila-dato">✓</span>':''}</div>
+        ${openMonths.includes(m)?`<div class="cn-mes-det">${races.map(fila).join('')}</div>`:''}
+      </div>`;}).join('')}
+    ${sel.length===0?`<div class="pz-efectos" style="margin:8px 0 12px">Sin carreras. Puedes ${inicio?'empezar':'seguir'} igual y apuntarte más tarde.</div>`:''}
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px">
+      ${inicio?`<button class="pz-btn sec" onclick="G.screen='canicrossTrainingSetup';render()">← Entreno</button><button class="pz-btn" onclick="cnConfirmCalendar()">Empezar la temporada →</button>`
+        :`<button class="pz-btn sec" onclick="G.activeTab='game';render()">← Volver</button><button class="pz-btn" onclick="cnConfirmCalendar()">Confirmar →</button>`}
     </div>
-  `;
+  </div>`;
 }
+function renderCanicrossCalendarSetup(){$main().innerHTML=cnCalendarioHTML(true);}
 
 // ── TAB: CALENDARIO ───────────────────────────────────
-function renderCnCalendarioTab(){
-  const el=$main();
-  const sel=G.cnSelectedRaces||[];
-  const selIds=sel.map(r=>r.id);
-  const MONTHS=[10,11,12,1,2,3];
-  const MONTH_NAMES={10:'Octubre',11:'Noviembre',12:'Diciembre',1:'Enero',2:'Febrero',3:'Marzo'};
-  const MONTH_SHORT={10:'Oct',11:'Nov',12:'Dic',1:'Ene',2:'Feb',3:'Mar'};
-  const doneIds=cnDoneIds();   // paso 5: también las suspendidas o no corridas
-  const spent=cnInscripciones().pendiente;   // RC-139: lo ya pagado no se cuenta otra vez
-  const budget=G.cnMoney||0;
-  const pct=budget>0?Math.min(100,Math.round(spent/budget*100)):0;
-  const openMonths=G.cnOpenSeasonMonths||[];   // §0.4 del diseño: ya no se rellena al pintar (lo pone el arranque)
-  const tierLabel=TIER_LABEL_SPONSOR;
-
-  const byMonth={};
-  CANICROSS_RACES.forEach(r=>{if(!byMonth[r.month])byMonth[r.month]=[];byMonth[r.month].push(r);});
-
-  const raceCard=r=>{
-    const isSel=selIds.includes(r.id);
-    const isDone=doneIds.includes(r.id);
-    const noMoney=!isSel&&(spent+(r.cost||0)>budget);
-    const otro=!isSel&&sel.find(x=>x.month===r.month);   // B4: una por mes
-    const maxed=!isSel&&!otro&&selIds.length>=6;
-    const clickable=!isDone&&!maxed&&!otro&&!(noMoney&&!isSel);
-    return`<div class="race-card ${isSel?'sel':''}" style="${isDone?'opacity:0.55;cursor:default':''}" ${clickable?`onclick="cnToggleRace('${r.id}')"`:''}">
-      <div class="flex-between">
-        <div style="flex:1">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:2px">
-            <span class="card-title">${esc(r.name)}</span>
-            ${nivelTag(r.tier,tierLabel[r.tier]||'')}
-          </div>
-          <div style="font-size:12px;color:var(--ink3)">${r.monthName} · ${r.km} km · ${esc(r.location)}${isDone?'':' · '+cnTempTxt(r)}</div>
-          ${isDone?`<div style="font-size:12px;color:var(--pos);margin-top:2px">✓ Ya pasada esta temporada</div>`:G.cnFirme===r.id?`<div style="font-size:12px;color:var(--ink3);margin-top:2px">Inscripción cerrada: si no corréis, se pierde</div>`:''}
-          ${otro?`<div style="font-size:12px;color:var(--ink3);margin-top:2px">Ya tienes «${esc(otro.name)}» este mes</div>`:''}
-          ${maxed&&!isSel?`<div style="font-size:12px;color:var(--avi);margin-top:2px">Ya tienes seis</div>`:''}
-          ${noMoney&&!isSel&&!maxed?`<div style="font-size:12px;color:var(--neg);margin-top:2px">Sin presupuesto</div>`:''}
-        </div>
-        <div class="right-col">
-          <div style="font-size:13px;font-weight:600;color:var(--pos)">${fmtEur(r.prize)}</div>
-          <div style="font-size:12px;color:var(--ink3)">${fmtEur(r.cost)} inscr.</div>
-          ${isSel?`<div style="font-size:12px;color:var(--pos);font-weight:600;margin-top:2px">✓</div>`:''}
-        </div>
-      </div>
-    </div>`;
-  };
-
-  el.innerHTML=`
-    <h2>Calendario de temporada</h2>
-    <p class="sub">Oct–Mar · una carrera al mes · ${sel.length} de 6</p>
-    <div style="margin-bottom:16px">
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink3);margin-bottom:4px">
-        <span>Presupuesto de inscripciones</span>
-        <span style="font-weight:600;color:${pct>85?'var(--neg)':pct>50?'var(--avi)':'var(--ink3)'}">${pct} % (${fmtEur(spent)} / ${fmtEur(budget)})</span>
-      </div>
-      <div style="height:4px;background:var(--trk);border-radius:2px;overflow:hidden">
-        <div style="height:100%;width:${pct}%;background:${pct>85?'var(--neg)':'var(--acc)'};border-radius:2px;transition:width .3s"></div>
-      </div>
-    </div>
-    ${MONTHS.map(m=>{
-      const races=byMonth[m]||[];
-      if(!races.length)return'';
-      const mName=MONTH_NAMES[m];
-      const mShort=MONTH_SHORT[m];
-      const mSel=races.filter(r=>selIds.includes(r.id)).length;
-      const isOpen=openMonths.includes(m);
-      return`<div class="quarter-wrap">
-        <div class="quarter-toggle ${mSel>0?'has-sel':''}" onclick="cnToggleSeasonMonth(${m})">
-          <span style="font-size:14px;font-weight:600;flex:1">${mName} <span style="font-size:12px;font-weight:400;color:var(--ink3)">· ${mShort}</span></span>
-          ${mSel>0?`<span style="font-size:12px;color:var(--pos);font-weight:600">${mSel} ✓</span>`:''}
-          <span style="font-size:12px;color:var(--ink3);display:inline-block;transform:${isOpen?'rotate(90deg)':''};transition:transform .2s">▶</span>
-        </div>
-        ${isOpen?`<div style="padding:4px 0 8px">${races.map(r=>raceCard(r)).join('')}</div>`:''}
-      </div>`;}).join('')}
-    ${sel.length===0?`<div class="hint" style="margin-top:4px">Sin carreras. Puedes seguir igual.</div>`:''}
-    <div class="grid-2" style="margin-top:16px">
-      <button class="main" style="margin-top:0" onclick="G.activeTab='game';render()">← Volver</button>
-      <button class="main" style="margin-top:0" onclick="cnConfirmCalendar()">Confirmar →</button>
-    </div>
-  `;
-}
+function renderCnCalendarioTab(){$main().innerHTML=cnCalendarioHTML(false);}
 
 // ── TAB: FINANZAS ─────────────────────────────────────
 function renderCnFinanzasTab(){
   const el=$main();
-  const prizeTotal=(G.cnRaceResults||[]).filter(r=>r.season===G.cnSeason).reduce((a,r)=>a+(r.prize||0),0);
-  const insc=cnInscripciones();
-  const dogMonthly=cnMonthlyDogCost();
   const seasonResults=(G.cnRaceResults||[]).filter(r=>r.season===G.cnSeason);
+  const prizeTotal=seasonResults.reduce((a,r)=>a+(r.prize||0),0);
+  const insc=cnInscripciones();
+  const F=(txt,v,clase)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${clase||''}">${v}</span></div>`;
+  const sec=(t,filas)=>filas?`<div class="pz-label" style="margin:12px 0 6px">${t}</div><div class="pz-tarjeta" style="padding:2px 14px">${filas}</div>`:'';
 
-  el.innerHTML=`
-    <h2>Finanzas</h2>
-    <p class="sub">Temporada ${G.cnSeason||1}</p>
-
-    <div class="fin-section">
-      <div class="fin-title">Balance</div>
-      <div class="fin-row"><span>Lo que tienes</span><span class="${(G.cnMoney||0)<0?'minus':'plus'}">${fmtEur(G.cnMoney||0)}</span></div>
-      <div class="fin-row"><span>Premios cobrados</span><span class="${prizeTotal>0?'plus':'neutral'}">${fmtEur(prizeTotal)}</span></div>
-      <div class="fin-row"><span>Inscripciones pagadas</span><span class="${insc.pagado?'minus':'neutral'}">${fmtEur(-insc.pagado)}</span></div>
-      ${insc.pendiente?`<div class="fin-row"><span>Por pagar, cuando llegue su mes</span><span class="neutral">${fmtEur(insc.pendiente)}</span></div>`:''}
-      <div class="fin-row"><span>Patrocinio al cerrar la temporada</span><span class="plus">+${fmtEur(cnSponsorIncome())}</span></div>
-    </div>
-
-    <div class="fin-section">
-      <div class="fin-title">Gastos del perro (mensual)</div>
-      <div class="fin-row"><span>Manutención${G.cnMinCare?' mínima':''}</span><span class="minus">−${fmtEur(cnMonthlyDogCost())}/mes</span></div>
-      <div class="fin-row tot"><span>Total/mes perro</span><span class="minus">−${fmtEur(dogMonthly)}/mes</span></div>
-    </div>
-
-    ${(G.cnVetHistory||[]).length>0?`
-    <div class="fin-section">
-      <div class="fin-title">Historial veterinario</div>
-      ${G.cnVetHistory.map(v=>`<div class="fin-row"><span>${v.type==='revision'?'Revisión de pretemporada':(CN_VET[v.type]||{}).label||esc(String(v.type))} · temporada ${v.season||1}</span><span class="minus">−${fmtEur(v.cost)}</span></div>`).join('')}
-    </div>`:''}
-
-    ${seasonResults.length>0?`
-    <div class="fin-section">
-      <div class="fin-title">Resultados de la temporada</div>
-      ${seasonResults.map(r=>`<div class="fin-row"><span>${esc(r.raceName||'')}</span><span class="${(r.prize||0)>0?'plus':'neutral'}">${r.dnf?'No terminó':(r.pos||'—')+'.º'}${(r.prize||0)>0?' · +€'+r.prize:''}</span></div>`).join('')}
-    </div>`:''}
-  `;
+  el.innerHTML=`<div class="pz">
+    <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · temporada ${G.cnSeason||1}</div>
+    <div class="pz-titulo" style="margin-bottom:12px">Finanzas</div>
+    <div class="pz-tarjeta"><div class="pz-label">Lo que tienes</div><div class="pz-num ${(G.cnMoney||0)<0?'pz-menos':''}" style="font-size:30px">${fmtEur(G.cnMoney||0)}</div></div>
+    ${sec('Esta temporada',F('Premios cobrados',fmtEur(prizeTotal,true),prizeTotal>0?'pz-mas':'')
+      +F('Inscripciones pagadas',fmtEur(-insc.pagado),insc.pagado?'pz-menos':'')
+      +(insc.pendiente?F('Por pagar, cuando llegue su mes',fmtEur(insc.pendiente)):'')
+      +F('Patrocinio al cerrar la temporada',fmtEur(cnSponsorIncome(),true),'pz-mas'))}
+    ${sec('Cada mes',F('Manutención'+(G.cnMinCare?' mínima':'')+' del perro',fmtEur(-cnMonthlyDogCost()),'pz-menos'))}
+    ${sec('Veterinario',(G.cnVetHistory||[]).map(v=>F(`${v.type==='revision'?'Revisión de pretemporada':(CN_VET[v.type]||{}).label||esc(String(v.type))} · temporada ${v.season||1}`,fmtEur(-v.cost),'pz-menos')).join(''))}
+    ${sec('Resultados',seasonResults.map(r=>F(esc(r.raceName||''),`${r.dnf?'No terminó':(r.pos||'—')+'.º'}${(r.prize||0)>0?` · <span class="pz-mas">${fmtEur(r.prize,true)}</span>`:''}`)).join(''))}
+  </div>`;
 }
 
 function cnLiveClassPanel(rs){
@@ -634,9 +439,10 @@ function renderCanicrossPreRace(){
   const d=cnActiveDog();
 
   const pre=G.cnRaceState&&G.cnRaceState.preBehaviour;   // paso 4: lo que hace el perro en la salida
-  el.innerHTML=`
-    <h2>Antes de salir</h2>
-    <p class="sub">${esc(race.name)} · ${race.km} km · ${esc(race.location)}</p>
+  el.innerHTML=`<div class="pz">
+    <div class="pz-etiqueta fam-carrera">${icono('perro')}Carrera · ${CN_MONTH_NAMES[race.month].toLowerCase()}</div>
+    <div class="pz-titulo">Antes de salir</div>
+    <p class="pz-sub">${esc(race.name)} · ${race.km} km · ${esc(race.location)}</p>
     ${G.cnRaceState&&G.cnRaceState.tempReal!=null?(()=>{
       // Paso 5: el día, en una tarjeta de estado
       const rs=G.cnRaceState,tl=rs.weatherTimeline||[],cambio=tl.findIndex(w=>w!=='seco');
@@ -644,23 +450,13 @@ function renderCanicrossPreRace(){
       return`<div class="pz-tarjeta pz pz-estado">
         <div class="pz-linea"><span class="pz-num" style="font-size:20px">${rs.tempReal} °C</span><span class="pz-efectos">${CN_WINTER_LABEL[G.cnSeasonWinter]||''}</span></div>
         <div class="pz-linea"><span class="pz-efectos">${cambio<0?'Seco toda la carrera':CN_WEATHER_LABEL[tl[cambio]]+' desde el tramo '+(cambio+1)}</span></div>
-        ${d&&dev>0?`<div class="pz-linea"><span class="pz-diag ojo">Fuera de lo que mejor lleva ${esc(d.name)} (${cnComfort(d).min} a ${cnComfort(d).max} °C)</span></div>`:''}
+        ${d&&dev>0?`<div class="pz-linea"><span class="pz-diag ojo">Fuera de lo que mejor lleva ${esc(d.name)} (${String(cnComfort(d).min).replace('-','−')} a ${cnComfort(d).max} °C)</span></div>`:''}
         ${G.cnRaceState.forced?`<div class="pz-linea"><span class="pz-diag menos">Hoy corre con un antiinflamatorio</span></div>`:''}
       </div>`;
     })():''}
     ${pre?`${fichaHTML('cn_gestos')}<div class="pz-tarjeta pz" style="border-color:var(--acc)"><div class="pz-etiqueta acento">${icono('perro')}En la salida</div><div style="font-size:16px;line-height:1.45">${cnBehaviourText(pre.id)}</div></div>`:''}
 
-    <div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Estado del equipo</div>
-      <div class="flex-between-center" style="margin-bottom:6px">
-        <span style="font-size:14px">${esc(G.runner.name||'Corredor')}</span>
-        <span style="color:var(--pos);font-size:13px">Listo ✓</span>
-      </div>
-      ${d?`<div class="flex-between-center">
-        <span style="font-size:14px">${esc(d.name)}</span>
-        <span style="color:${d.bond>=cnRaceThreshold()?'var(--pos)':'var(--neg)'};font-size:13px">Vínculo ${d.bond}/100</span>
-      </div>`:''}
-    </div>
+    ${d?`<div class="pz-tarjeta">${cnBarra('Vínculo',d.bond,'gente')}</div>`:''}
 
     ${(()=>{
       // Paso 6: la equipación se elige para esta carrera y los consumibles se gastan al salir
@@ -677,32 +473,24 @@ function renderCanicrossPreRace(){
       </div>`;
     })()}
 
-    <div class="card" style="margin-bottom:16px">
-      <div class="sec-title-sm">La carrera</div>
-      <div style="font-size:13px;color:var(--ink2)">Distancia: ${race.km} km · ${TIER_LABEL_SPONSOR[race.tier]}</div>
-      <div style="font-size:13px;color:var(--ink2)">Inscripción: ${fmtEur(race.cost)} · Premio 1.º: ${fmtEur(race.prize)}</div>
-      ${(rs=>{const h=rs?rs.segs.map((_,i)=>cnSegSurface(rs,i)):[],n=h.filter(x=>x==='nieve').length,b=h.filter(x=>x==='barro').length;
-        return n||b?`<div style="font-size:12px;color:var(--cuerpo);margin-top:3px">${n?`${n} ${n===1?'tramo':'tramos'} con nieve`:''}${n&&b?' · ':''}${b?`${b} con barro`:''}</div>`:'';})(G.cnRaceState)}
-      ${G.cnRaceState&&(G.cnRaceState.segs||[]).some(s=>s.aid)?`<div style="font-size:12px;color:var(--ink2);margin-top:3px">Hay un avituallamiento: ahí vale la orden «Agua»</div>`:''}
-    </div>
-
     ${(()=>{
-      const rs=G.cnRaceState;
-      if(!rs?.segs?.length)return'';
-      const cnRaceObj={id:'cn_pre',km:rs.km,segs:rs.segs};
-      return`<div class="card" style="margin-bottom:16px">
-        <div style="font-size:14px;font-weight:600;margin-bottom:2px">${esc(race.name)}</div>
-        <div style="font-size:12px;color:var(--ink3);margin-bottom:10px">${race.km} km · ${TIER_LABEL_SPONSOR[race.tier]} · ${esc(race.location)}</div>
-        <div id="prof-wrap-cn-pre">${profSvg(cnRaceObj,-1,'preview',0,'cn-pre')}</div>
-        <div id="prof-info-cn-pre" data-sel="-1" style="min-height:20px">${profSegInfo(cnRaceObj,null,'preview',0)}</div>
-        ${profLeyenda(false)}
-        <div style="font-size:12px;color:var(--ink3);margin-top:8px">${rs.rivals?.length||0} equipos rivales en carrera</div>
+      const rs=G.cnRaceState,ojo=[];
+      const h=rs?(rs.segs||[]).map((_,i)=>cnSegSurface(rs,i)):[],n=h.filter(x=>x==='nieve').length,b=h.filter(x=>x==='barro').length;
+      if(n)ojo.push(`${n} ${n===1?'tramo':'tramos'} con nieve`);if(b)ojo.push(`${b} con barro`);
+      const obj=rs?.segs?.length?{id:'cn_pre',km:rs.km,segs:rs.segs}:null;
+      return`<div class="pz-tarjeta">
+        <div class="cn-cab"><span class="pz-label">La carrera</span>${nivelTag(race.tier,TIER_LABEL_SPONSOR[race.tier])}</div>
+        ${obj?`<div id="prof-wrap-cn-pre" style="margin-top:8px">${profSvg(obj,-1,'preview',0,'cn-pre')}</div>
+        <div id="prof-info-cn-pre" data-sel="-1" style="min-height:20px">${profSegInfo(obj,null,'preview',0)}</div>
+        ${profLeyenda(false)}`:''}
+        <div class="pz-efectos" style="margin-top:8px">Inscripción ${fmtEur(race.cost)} · premio al ganador ${fmtEur(race.prize)} · ${plural(rs?.rivals?.length||0,'equipo rival','equipos rivales')}</div>
+        ${ojo.length?`<div class="pz-diag ojo">${ojo.join(' · ')}</div>`:''}
+        ${rs&&(rs.segs||[]).some(s=>s.aid)?`<div class="pz-diag">Hay un avituallamiento: ahí vale la orden «Agua»</div>`:''}
       </div>`;
     })()}
 
-
-    <button class="main" style="background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="cnGoToRace()">A la salida →</button>
-    <button class="main" style="margin-top:6px;opacity:0.5" onclick="G.screen='canicrossHub';G.activeTab='game';render()">← Volver</button>`;
+    <button class="pz-btn" onclick="cnGoToRace()">A la salida →</button>
+    <button class="pz-btn sec" onclick="G.screen='canicrossHub';G.activeTab='game';render()">← Volver</button></div>`;
   const rs=G.cnRaceState;
   if(rs?.segs?.length){
     const cnRaceObj={id:'cn_pre',km:rs.km,segs:rs.segs};
@@ -725,8 +513,9 @@ function renderCanicrossSegment(){
   const ev=rs.pendingEvent;
   const curBond=Math.max(0,Math.min(100,(rs.dogBond||0)+(rs.bondDelta||0)));
 
-  const evBg={pos:'var(--pos-t)',neg:'var(--neg-t)',special:'var(--avi-t)',rare:'var(--acc-t)'}[ev?.eventType]||'var(--soft)';
-  const evBorder={pos:'var(--pos)',neg:'var(--neg)',special:'var(--avi-bar)',rare:'var(--acc)'}[ev?.eventType]||'var(--line)';
+  // Un suceso: tarjeta con el borde de su color y qué es, en una etiqueta
+  const cnSuceso=(e,dentro)=>{const [clase,color,que]={pos:['mas','pos','A favor'],neg:['menos','neg','En contra'],special:['ojo','avi-bar','Algo pasa'],rare:['','acc','No se ve todos los días']}[e.eventType]||['','line2','Algo pasa'];
+    return `<div class="pz-tarjeta" style="border-color:var(--${color})"><span class="pz-chip ${clase}" style="${clase?'':'background:var(--acc-t);'}margin:0 0 6px">${que}</span><div style="font-size:15px;line-height:1.45">${cnReplaceVars(e.text||'',e.km)}</div>${dentro||''}</div>`;};
 
   // (aquí se calculaban segTypeLabel/Col/Bg — la etiqueta y los colores del tipo
   //  de tramo — y no se pintaban. Borrados en v92: profSegInfo() ya los muestra
@@ -741,15 +530,12 @@ function renderCanicrossSegment(){
     difiere:'No ibais a lo mismo. La línea da tirones.',ordenAcertada:esc(d?.name||'El perro')+' hace caso a «'+cnCommandLabel(lc.cmd)+'».',
     ordenFallida:esc(d?.name||'El perro')+' no hace caso a «'+cnCommandLabel(lc.cmd)+'». Lo has forzado.'})[lc.caso]:'';
 
-  el.innerHTML=`
-    <div class="flex-between-center" style="margin-bottom:10px">
-      <span style="font-size:12px;color:var(--ink3)">${esc(race.name)} · Tramo ${rs.currentSeg+1}/${rs.numSegs}${isLastSeg?' · <strong style="color:var(--avi)">último</strong>':''}${rs.tempReal!=null?` · ${cnSegTemp(rs,rs.currentSeg)} °C · ${CN_WEATHER_LABEL[(rs.weatherTimeline||[])[rs.currentSeg]]||''}`:''}</span>
-      <span style="font-size:13px;font-weight:600">${fmt((rs.time||0)+(rs.timePenalty||0))}</span>
-    </div>
-
-    <div class="prog-wrap" style="margin-bottom:10px">
-      <div class="prog-meta"><span>${kmDone} km hechos</span><span>${kmLeft} km restantes</span></div>
-      <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+  el.innerHTML=`<div class="pz">
+    <div class="pz-cab-carrera">
+      <div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race.name)}</span><span class="pz-cab-nombre">${rs.tempReal!=null?`${cnSegTemp(rs,rs.currentSeg)} °C · ${CN_WEATHER_LABEL[(rs.weatherTimeline||[])[rs.currentSeg]]||''}`:''}</span></div>
+      <div class="pz-cab-fila" style="margin:4px 0 8px"><span class="pz-cab-dato">Tramo ${rs.currentSeg+1} de ${rs.numSegs}${isLastSeg?' · <span class="pz-ojo">el último</span>':''}</span><span class="pz-cab-dato">${fmt((rs.time||0)+(rs.timePenalty||0))}</span></div>
+      <div class="pz-barra"><div class="pz-relleno" style="width:${pct}%;background:var(--acc)"></div></div>
+      <div class="pz-cab-fila" style="margin-top:4px"><span class="pz-cab-nombre">${String(kmDone).replace('.',',')} km hechos</span><span class="pz-cab-nombre">quedan ${String(kmLeft).replace('.',',')} km</span></div>
     </div>
 
     ${(()=>{
@@ -776,24 +562,14 @@ function renderCanicrossSegment(){
     ${(()=>{
       if(!rs.segs?.length)return'';
       const cnRaceObj={id:'cn_race',km:rs.km,segs:rs.segs};
-      return`<div class="card" style="margin-bottom:10px;padding:10px 10px 6px">
+      return`<div class="pz-tarjeta" style="margin-bottom:10px;padding:10px 10px 6px">
         <div id="prof-wrap-cn-race">${profSvg(cnRaceObj,rs.currentSeg,'race',rs.currentSeg,'cn-race')}</div>
         <div id="prof-info-cn-race" data-sel="${rs.currentSeg}" style="min-height:20px">${profSegInfo(cnRaceObj,rs.currentSeg,'race',rs.currentSeg)}</div>
       </div>`;
     })()}
 
-    ${lastLogEntry?(()=>{
-      const lev=lastLogEntry.event||{};
-      const bg={pos:'var(--pos-t)',neg:'var(--neg-t)',special:'var(--avi-t)',rare:'var(--acc-t)'}[lev.eventType]||'var(--soft)';
-      const border={pos:'var(--pos)',neg:'var(--neg)',special:'var(--avi-bar)',rare:'var(--acc)'}[lev.eventType]||'var(--line)';
-      const label={pos:'Evento positivo',neg:'Evento',special:'Especial',rare:'Raro'}[lev.eventType]||'Evento';
-      return`<div style="background:${bg};border:1px solid ${border};border-radius:10px;padding:12px;margin-bottom:10px"><div style="font-size:12px;color:var(--ink3);margin-bottom:3px">${label}</div><div style="font-size:14px;font-weight:600">${cnReplaceVars(lev.text||'',lev.km)}</div></div>`;
-    })():''}
-
-    ${ev?`<div style="background:${evBg};border:1px solid ${evBorder};border-radius:10px;padding:14px;margin-bottom:14px">
-      <div style="font-size:14px;font-weight:600;margin-bottom:10px">${cnReplaceVars(ev.text||'',ev.km)}</div>
-      ${(ev.options||[]).map((opt,i)=>`<button class="main" style="margin-top:6px;font-size:13px" onclick="cnMakeDecision(${i})">${esc(opt.label)}</button>`).join('')}
-    </div>`:''}
+    ${lastLogEntry?cnSuceso(lastLogEntry.event||{}):''}
+    ${ev?cnSuceso(ev,`<div style="margin-top:10px">${(ev.options||[]).map((opt,i)=>`<button class="pz-opcion" onclick="cnMakeDecision(${i})">${opcionHTML(esc(opt.label))}</button>`).join('')}</div>`):''}
 
     ${!rs.paceChosen&&!ev?(()=>{
       // Paso 4: intención (obligatoria) y orden (opcional). La orden se lee al pulsar la intención.
@@ -816,8 +592,8 @@ function renderCanicrossSegment(){
     })():''}
 
 
-    ${(rs.bondDelta||0)!==0?`<div style="font-size:12px;color:var(--ink3);text-align:center;margin-top:10px">Vínculo acumulado: <span style="color:${(rs.bondDelta||0)>=0?'var(--pos)':'var(--neg)'};font-weight:600">${(rs.bondDelta||0)>=0?'+':''}${rs.bondDelta||0}</span></div>`:''}
-  `;
+    ${(rs.bondDelta||0)!==0?`<div class="pz-efectos" style="text-align:center;margin-top:10px">Vínculo en esta carrera: <span class="${rs.bondDelta>=0?'pz-mas':'pz-menos'}">${masMenos(rs.bondDelta)}</span></div>`:''}
+  </div>`;
   if(rs.segs?.length){
     const cnRaceObj={id:'cn_race',km:rs.km,segs:rs.segs};
     attachProfHandlers(cnRaceObj,'cn-race','race',rs.currentSeg);
@@ -829,28 +605,14 @@ function renderCanicrossPostRace(){
   const rs=G.cnRaceState;
   if(!rs||!rs.done){G.screen='canicrossHub';G.activeTab='game';render();return;}
   const d=cnActiveDog();
-  const races=G.cnSelectedRaces||[];
   const doneIds=cnDoneIds();   // paso 5: también las suspendidas o no corridas
-  const remaining=races.filter(r=>!doneIds.includes(r.id));
-  const seasonDone=remaining.length===0;
+  const seasonDone=!(G.cnSelectedRaces||[]).some(r=>!doneIds.includes(r.id));
+  const podio=rs.finalPos&&rs.finalPos<=3;
 
-  el.innerHTML=`
-    <h2>En la meta</h2>
-    <p class="sub">${esc(rs.raceName||'')}</p>
-
-    <div class="finish-time" style="margin-bottom:14px">
-      <div class="label">${rs.retired?'Tiempo al retiro':'Tiempo final'}</div>
-      <div class="val">${rs.retired?'No terminasteis':fmt(rs.finalTime||0)}</div>
-    </div>
-
-    ${!rs.retired?`<div class="card" style="margin-bottom:12px">
-      <div class="stat-grid">
-        <div class="stat"><div class="stat-label">General</div><div class="stat-val">${rs.finalPos?rs.finalPos+'.º':'—'}</div></div>
-        <div class="stat"><div class="stat-label">${rs.finalCat||'Categoría'}</div><div class="stat-val" style="color:var(--cuerpo)">${rs.finalCatPos?rs.finalCatPos+'.º':'—'}<span style="font-size:11px;color:var(--ink3)"> / ${rs.finalCatTotal||'—'}</span></div></div>
-        <div class="stat"><div class="stat-label">Premio</div><div class="stat-val" style="color:${(rs.finalPrize||0)>0?'var(--pos)':'var(--ink)'}">${fmtEur(rs.finalPrize||0)}</div></div>
-        <div class="stat"><div class="stat-label">Vínculo</div><div class="stat-val" style="color:${(rs.bondDelta||0)>=0?'var(--pos)':'var(--neg)'}">${(rs.bondDelta||0)>=0?'+':'−'}${Math.abs(rs.bondDelta||0)}</div></div>
-      </div>
-    </div>`:''}
+  el.innerHTML=`<div class="pz">
+    ${rs.retired?`<div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(rs.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminasteis</div></div>`
+      :`<div class="pz-franja ${podio?'podio':'fuera'}"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(rs.raceName||'')}</div><div class="pz-franja-num">${rs.finalPos?rs.finalPos+'.º':'—'}</div><div class="pz-franja-sub">de ${(rs.rivals||[]).length+1} · ${fmt(rs.finalTime||0)}</div></div>
+    <div class="pz-tarjeta cn-datos">${cnDato(rs.finalCat||'Categoría',(rs.finalCatPos?rs.finalCatPos+'.º':'—')+` <span class="pz-efectos">de ${rs.finalCatTotal||'—'}</span>`)}${cnDato('Premio',fmtEur(rs.finalPrize||0,true),(rs.finalPrize||0)>0?'pz-mas':'')}${cnDato('Vínculo',rs.bondDelta?masMenos(rs.bondDelta):'0',!rs.bondDelta?'':rs.bondDelta>0?'pz-mas':'pz-menos')}</div>`}
 
     ${(()=>{
       // Paso 3 (§ 4.7): el némesis tiene línea propia. Pieza nueva: tokens, sin hex.
@@ -858,24 +620,25 @@ function renderCanicrossPostRace(){
       if(!nr||rs.retired)return'';
       const t=cnRivalTime(nr);
       const txt=!Number.isFinite(t)?'abandonó':t<(rs.finalTime||0)?'llegó '+fmt((rs.finalTime||0)-t)+' antes que tú':'llegó '+fmt(t-(rs.finalTime||0))+' después que tú';
-      return`<div class="pz-tarjeta pz" style="margin-bottom:12px"><div class="pz-label">Tu némesis</div><div class="pz-efectos"><b>${esc(nr.name)}</b> ${txt}.</div></div>`;
+      return`<div class="pz-tarjeta"><div class="pz-label">Tu némesis</div><div class="pz-efectos"><b>${esc(nr.name)}</b> ${txt}.</div></div>`;
     })()}
 
-    ${d?`<div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Estado de ${esc(d.name)} tras la carrera</div>
-      ${[['Vínculo',d.bond,'var(--gente)'],['Salud',d.health,'var(--cuerpo)']].map(([l,v,c])=>`<div class="bar-row"><span class="bar-label">${l}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${Math.round(v)}%;background:${c}"></div></div><span class="bar-pct">${Math.round(v)}</span></div>`).join('')}
-      ${rs.empeora?`<div class="warn" style="margin-top:8px">Lo que tenía ha ido a peor: −10 de salud.</div>`:''}
-      ${d.injury?`<div class="danger" style="margin-top:8px">Lesión: ${(CN_LESIONES[d.injury]||{}).label||d.injury} · ${cnMesesTxt(d.injuryRaces)}</div>`:''}
+    ${d?`<div class="pz-tarjeta">
+      <div class="pz-label" style="margin-bottom:6px">Cómo queda ${esc(d.name)}</div>
+      ${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Salud',d.health,'cuerpo')}
+      ${rs.empeora?`<div class="pz-diag ojo" style="margin-top:6px">Lo que tenía ha ido a peor: −10 de salud.</div>`:''}
+      ${d.injury?`<div class="pz-diag menos" style="margin-top:6px">Lesión: ${(CN_LESIONES[d.injury]||{}).label||d.injury} · ${cnMesesTxt(d.injuryRaces)}</div>`:''}
     </div>`:''}
 
-    ${rs.eventLog&&rs.eventLog.length>0?`<div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">Eventos de la carrera</div>
-      ${rs.eventLog.slice(-4).map(e=>`<div class="event-box" style="margin-bottom:6px">${cnReplaceVars((e.event||{}).text||'',(e.event||{}).km)}</div>`).join('')}
+    ${rs.eventLog&&rs.eventLog.length>0?`<div class="pz-tarjeta">
+      <div class="pz-label" style="margin-bottom:4px">Lo que pasó</div>
+      ${rs.eventLog.slice(-4).map(e=>`<div class="pz-diag ${{pos:'mas',neg:'menos'}[(e.event||{}).eventType]||''}">${cnReplaceVars((e.event||{}).text||'',(e.event||{}).km)}</div>`).join('')}
     </div>`:''}
 
     ${seasonDone?
-      `<button class="main" style="border-color:var(--acc);color:var(--acc)" onclick="G.screen='canicrossSeasonBalance';render()">Cerrar temporada ${G.cnSeason} →</button>`:
-      `<button class="main" onclick="G.screen='canicrossHub';G.activeTab='game';render()">Continuar temporada →</button>`}`;
+      `<button class="pz-btn" onclick="G.screen='canicrossSeasonBalance';render()">Cerrar temporada ${G.cnSeason} →</button>`:
+      `<button class="pz-btn" onclick="G.screen='canicrossHub';G.activeTab='game';render()">Continuar temporada →</button>`}
+  </div>`;
 }
 
 function renderCnSeasonBalance(){
@@ -887,44 +650,36 @@ function renderCnSeasonBalance(){
   const podiums=results.filter(r=>r.pos&&r.pos<=3).length;
   const bondGain=results.reduce((a,r)=>a+(r.bondDelta||0),0);
 
-  el.innerHTML=`
-    <h2>Fin de temporada ${G.cnSeason||1}</h2>
-    <p class="sub">${esc(G.runner.name||'Corredor')} &amp; ${d?esc(d.name):'—'}</p>
+  el.innerHTML=`<div class="pz">
+    <div class="pz-franja cierre"><div class="pz-franja-num" style="font-size:44px">Temporada ${G.cnSeason||1}</div><div class="pz-franja-sub">${esc(G.runner.name||'Corredor')}${d?' y '+esc(d.name):''}</div></div>
+    <div class="pz-tarjeta cn-datos">${cnDato('Carreras',results.length)}${cnDato('Victorias',wins)}${cnDato('Podios',podiums)}</div>
 
-    <div class="card" style="margin-bottom:12px">
-      <div class="stat-grid">
-        <div class="stat"><div class="stat-label">Carreras</div><div class="stat-val">${results.length}</div></div>
-        <div class="stat"><div class="stat-label">Victorias</div><div class="stat-val">${wins}</div></div>
-        <div class="stat"><div class="stat-label">Podios</div><div class="stat-val">${podiums}</div></div>
-      </div>
-    </div>
-
-    <div class="fin-section">
-      <div class="fin-title">Economía</div>
-      <div class="fin-row"><span>Premios cobrados</span><span class="plus">+${fmtEur(totalPrize)}</span></div>
-      <div class="fin-row"><span>Patrocinio (al empezar la siguiente)</span><span class="plus">+${fmtEur(cnSponsorIncome())}</span></div>
-      <div class="fin-row"><span>Presupuesto final</span><span class="${(G.cnMoney||0)>=0?'plus':'minus'}">${fmtEur(G.cnMoney||0)}</span></div>
+    <div class="pz-tarjeta" style="padding:2px 14px">
+      <div class="pz-fila"><span class="pz-fila-txt">Premios cobrados</span><span class="pz-fila-dato pz-mas">${fmtEur(totalPrize,true)}</span></div>
+      <div class="pz-fila"><span class="pz-fila-txt">Patrocinio, al empezar la siguiente</span><span class="pz-fila-dato pz-mas">${fmtEur(cnSponsorIncome(),true)}</span></div>
+      <div class="pz-fila"><span class="pz-fila-txt"><b>Lo que tienes</b></span><span class="pz-fila-dato ${(G.cnMoney||0)>=0?'':'pz-menos'}">${fmtEur(G.cnMoney||0)}</span></div>
     </div>
 
     ${(()=>{
       // Paso 7: el circuito de la temporada
       const st=cnCircuitStanding();if(!(G.cnCircuitPoints||0)&&st.length<2)return'';
       const yo=st.findIndex(x=>x.me);
-      return`<div class="pz-tarjeta pz"><div class="pz-label">Circuito</div>
+      return`<div class="pz-tarjeta"><div class="pz-label">Circuito</div>
         ${st.slice(0,3).map((x,i)=>`<div class="pz-fila"><span class="pz-num">${i+1}.º</span><span class="pz-fila-txt">${x.me?'<b>Tú</b>':esc(x.name)}</span><span class="pz-fila-dato">${x.pts} pts</span></div>`).join('')}
         ${yo>2?`<div class="pz-fila"><span class="pz-num">${yo+1}.º</span><span class="pz-fila-txt"><b>Tú</b></span><span class="pz-fila-dato">${st[yo].pts} pts</span></div>`:''}
       </div>`;
     })()}
-    ${d?`<div class="card" style="margin-bottom:12px">
-      <div class="sec-title-sm">${esc(d.name)} · Temporada ${G.cnSeason}</div>
-      ${[['Vínculo',d.bond,'var(--gente)'],['Velocidad',d.speed,'var(--acc)'],['Resistencia',d.stamina,'var(--acc)'],['Salud',d.health,'var(--cuerpo)']].map(([l,v,c])=>`<div class="bar-row"><span class="bar-label">${l}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${Math.round(v)}%;background:${c}"></div></div><span class="bar-pct">${Math.round(v)}</span></div>`).join('')}
-      <div style="font-size:12px;color:var(--ink3);margin-top:8px">Vínculo máximo: ${d.peakBond||0} · Km juntos: ${d.kmTogether||0} · Vínculo ganado esta temporada: ${bondGain>=0?'+':''}${bondGain}</div>
-      ${d.retired?'':cnFinDeCarrera(d)?`<div class="warn" style="margin-top:8px">${cnFinDeCarrera(d)==='edad'?`Cumple ${CN_EDAD_TOPE} años: ya no se compite. Al cerrar, se retira.`:'La cadera no da para más. Al cerrar, se retira.'}</div>`
-        :(d.age||1)>=5?`<div class="warn" style="margin-top:8px">${esc(d.name)} tendrá ${(d.age||1)+1} años la próxima temporada. Considera su bienestar.</div>`:''}
+    ${d?`<div class="pz-tarjeta">
+      <div class="pz-label" style="margin-bottom:6px">Cómo acaba ${esc(d.name)}</div>
+      ${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}${cnBarra('Salud',d.health,'cuerpo')}
+      <div class="pz-efectos" style="margin-top:8px">Vínculo en las carreras de este año: ${bondGain?masMenos(bondGain):0}. El más alto que habéis tenido, ${d.peakBond||0}. Kilómetros juntos, ${fmtMiles(d.kmTogether||0)}.</div>
+      ${d.retired?'':cnFinDeCarrera(d)?`<div class="pz-diag ojo" style="margin-top:6px">${cnFinDeCarrera(d)==='edad'?`Cumple ${CN_EDAD_TOPE} años: ya no se compite. Al cerrar, se retira.`:'La cadera no da para más. Al cerrar, se retira.'}</div>`
+        :(d.age||1)>=5?`<div class="pz-diag ojo" style="margin-top:6px">${esc(d.name)} tendrá ${(d.age||1)+1} años la próxima temporada.</div>`:''}
     </div>`:''}
-    <div class="text-hint" style="margin-bottom:12px">De abril a septiembre no hay carreras ni cuentas que hacer. Se descansa, y se cura lo que haya.</div>
+    <p class="pz-sub">De abril a septiembre no hay carreras ni cuentas que hacer. Se descansa, y se cura lo que haya.</p>
 
-    <button class="main" style="background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="cnEndSeason()">Comenzar temporada ${(G.cnSeason||1)+1} →</button>`;
+    <button class="pz-btn" onclick="cnEndSeason()">Comenzar temporada ${(G.cnSeason||1)+1} →</button>
+  </div>`;
 }
 
 function renderCnDogRetirement(){
@@ -948,22 +703,14 @@ function renderCnDogRetirement(){
 function renderCnDisplasia(){
   const el=$main();
   const d=cnActiveDog();if(!d)return;
-  el.innerHTML=`
-    <h2>Diagnóstico veterinario</h2>
-    <p class="sub">${esc(d.name)}</p>
-    <div class="danger" style="margin-bottom:14px">Pone la radiografía contra la luz y tarda en hablar. <strong>Displasia de cadera.</strong></div>
-    <div class="card work-card" style="cursor:pointer;margin-bottom:8px" onclick="cnResolveDislasia('treat')">
-      <div class="card-title">Tratarle · €300</div>
-      <div class="card-sub">Podrá correr dos temporadas más, pero pierde un 15 % de velocidad y de resistencia.</div>
-    </div>
-    <div class="card work-card" style="cursor:pointer;margin-bottom:8px" onclick="cnResolveDislasia('retire')">
-      <div class="card-title">Que deje de correr</div>
-      <div class="card-sub">Deja de competir hoy. La temporada se cierra y buscas compañero para la siguiente.</div>
-    </div>
-    <div class="card work-card" style="cursor:pointer;border-color:var(--line2)" onclick="cnResolveDislasia('ignore')">
-      <div class="card-title" style="color:var(--neg)">Seguir como si nada</div>
-      <div class="card-sub">Una temporada más, a pleno rendimiento. Pierde 5 de salud cada mes y nota que no le cuidas (−5 de vínculo).</div>
-    </div>`;
+  el.innerHTML=`<div class="pz">
+    <div class="pz-etiqueta fam-cuerpo">${icono('perro')}Cuerpo · veterinario</div>
+    <div class="pz-titulo">Displasia de cadera</div>
+    <p class="pz-sub">Pone la radiografía de ${esc(d.name)} contra la luz y tarda en hablar.</p>
+    <button class="pz-opcion" onclick="cnResolveDislasia('treat')"><b>Tratarle</b><div class="pz-efectos">€300. Podrá correr dos temporadas más, pero pierde un <span class="pz-menos">15 %</span> de velocidad y de resistencia.</div></button>
+    <button class="pz-opcion" onclick="cnResolveDislasia('retire')"><b>Que deje de correr</b><div class="pz-efectos">Deja de competir hoy. La temporada se cierra y buscas compañero para la siguiente.</div></button>
+    <button class="pz-opcion" onclick="cnResolveDislasia('ignore')"><b>Seguir como si nada</b><div class="pz-efectos">Una temporada más, a pleno rendimiento. Pierde <span class="pz-menos">5</span> de salud cada mes y nota que no le cuidas (<span class="pz-menos">−5</span> de vínculo).</div></button>
+  </div>`;
 }
 
 // ── PARTIDA DE ANTES DEL REDISEÑO ─────────────────────────────────────────

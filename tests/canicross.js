@@ -119,6 +119,7 @@ caso('nadie corre con más de 65 años: le releva alguien de casa', ()=>{const g
 
 console.log('\n── RC-138 y RC-139 · La mañana y la inscripción ──');
 {
+  caso('en octubre no se corre la de noviembre (RC-214)', ()=>{const g=partida({cnMonthIdx:0,cnOpenMonths:[11]});apunta('cn_otono','cn_forestal');const x=texto();ctx.cnStartRace(1);const a=g.screen;ctx.cnStartRace(0);return [a==='canicrossHub'&&/Se corre en noviembre/.test(x)&&g.screen!=='canicrossHub',a+' '+g.screen];});
   caso('volver de la precarrera no cambia el día ni los rivales', ()=>{const g=partida({cnMonthIdx:3});apunta('cn_guadarrama');ctx.cnStartRace(0);g.cnRaceState.morning=null;const f=()=>JSON.stringify([g.cnRaceState.tempReal,g.cnRaceState.rivals,g.cnRaceState.weatherTimeline]),a=f(),n=JSON.stringify(g.cnNotebook);g.screen='canicrossHub';ctx.cnStartRace(0);return [f()===a&&JSON.stringify(g.cnNotebook)===n&&g.screen==='canicrossPreRace',''];});
   caso('el cinturón que te pones cuenta en esa carrera', ()=>{const f=b=>{const g=partida({cnMonthIdx:3});apunta('cn_guadarrama');conAzar(0.5,()=>ctx.cnStartRace(0));g.cnRaceState.morning=null;g.cnOwned.belt=['b_basic','b_hip'];ctx.cnSelectEquip('belt',b);ctx.cnGoToRace();return g.cnRaceState.sync;};return [f('b_hip')-f('b_basic')===3,''];});
   caso('no presentarse cuesta la inscripción, y se dice', ()=>{const g=partida({cnMonthIdx:3}),h=partida({cnMonthIdx:3});mes();const sin=h.cnMoney;T.setG(g);apunta('cn_guadarrama');avisos.length=0;mes();return [sin-g.cnMoney===25&&avisos.some(a=>/Sierra Fría.*€25/.test(a)),sin+' '+g.cnMoney];});
@@ -182,6 +183,7 @@ console.log('\n── RC-140, RC-141 y RC-190 · Entrar, arreglar y las cuentas 
 }
 
 console.log('\n── Y lo de siempre ──');
+caso('ninguna pantalla lleva piezas de antes (v130)', ()=>{const f=require('./_bundle').sources()['canicross-render.js'],m=f.match(/<h2|class="(card|bar-row|stat-grid|stat|hint|note|warn|danger|main|secondary|spec|sub|race-card|quarter-[a-z]+|fin-[a-z]+|sec-title[a-z-]*|event-box|finish-time)[ "]/g)||[];return [!m.length,[...new Set(m)].join(' ')];});
 caso('pintar no cambia la partida', ()=>{const mal=[];[['canicrossHub','game'],['canicrossHub','runner'],['canicrossHub','calendar'],['canicrossHub','finances'],['canicrossPreseason'],['canicrossTrainingSetup'],['canicrossSeasonBalance'],['canicrossCalendarSetup']].forEach(([s,tab])=>{const g=partida({cnMonthIdx:1,screen:s,activeTab:tab||'game',cnNoticias:['Argi ya no corre.']},{displasia:{tratada:false,hasta:3},injury:'luxacion',injuryRaces:2,injuryMes:1});apunta('cn_forestal');const a=JSON.stringify(g);const x=texto();if(JSON.stringify(g)!==a||/undefined|NaN|null/.test(x))mal.push(s+' '+tab);});return [!mal.length,mal.join()];});
 caso('una carrera a medias se guarda y sigue igual', ()=>{const rs=enCarrera('cn_copa',2);rs.behaviour={id:'clavado',wants:'mantener'};const v=T.sanitizeState(T.migrateState(copia(T.serializableState())));return JSON.stringify(v.cnRaceState)===JSON.stringify(copia(rs));});
 t.done('CANICROSS Y LA PROTECTORA CUMPLEN');

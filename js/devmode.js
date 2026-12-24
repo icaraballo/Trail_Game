@@ -460,7 +460,7 @@ window.devSimulateCanicrossSeasons=(n)=>{
       }
       G.cnSelectedRaces.forEach((race,idx)=>{
         if(!cnCanRace())return; // vínculo insuficiente / perro lesionado — se salta el resto
-        cnStartRace(idx);
+        G.cnMonthIdx=CN_MONTHS.indexOf(race.month);cnStartRace(idx);
         const rs=G.cnRaceState;
         if(!rs||rs.raceId!==race.id)return;
         const totalBase=(rs.basePace||390)*(race.km||8);
