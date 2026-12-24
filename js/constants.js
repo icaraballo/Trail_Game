@@ -392,12 +392,15 @@ const ACHIEVEMENTS=[
   {id:'by_silla',     rarity:'joke',     mode:'ut',label:'La silla',             desc:'Sentarte en el corral y no levantarte',                        check:()=>/Te sentaste/.test(G.by?.result?.why||'')},
 ];
 
+// RC-191 (v125): iba a escalones, y un solo día de vacaciones por trimestre (1,5 h) subía el escalón entero. Ahora cada hora
+// cuenta lo suyo. Y por debajo de 5 también: con la jornada completa, la marca y el ascenso no quitaban nada.
+const ENTRENO_POR_HORAS=[[0,0.35],[5,0.50],[10,0.65],[16,0.80],[22,0.90],[32,1.00]];
 function trainingEffFromH(h){
-  if(h<=5) return 0.50;
-  if(h<=10)return 0.65;
-  if(h<=16)return 0.80;
-  if(h<=22)return 0.90;
-  return 1.00;
+  const T=ENTRENO_POR_HORAS,i=T.findIndex(([x])=>h<=x);
+  if(i<0)return T[T.length-1][1];
+  if(i===0)return T[0][1];
+  const [x0,y0]=T[i-1],[x1,y1]=T[i];
+  return y0+(y1-y0)*(h-x0)/(x1-x0);
 }
 
 // ── T52 (v92) · Un solo esquema de carrera ────────────────────────────────
@@ -471,7 +474,7 @@ const TRAINING_BLOCKS=[
    effects:{resistencia:0,velocidad:-1,subida:1,bajada:10,nutricion:0,mental:2},
    flavor:['Tres horas bajando el barranco. Las rodillas lo saben. Los pies también.','Piedras, raíces, barro. El terreno enseña más que cualquier entrenador.','Bajas rápido, te caes una vez, te levantas, bajas más rápido.']},
   {id:'recuperacion',name:'Recuperación activa',desc:'Sin forzar, consolidas lo aprendido.',detail:'Bueno tras lesión o temporada dura.',hours:6,
-   effects:{resistencia:3,velocidad:2,subida:2,bajada:2,nutricion:3,mental:5},
+   effects:{resistencia:1,velocidad:1,subida:1,bajada:1,nutricion:2,mental:3},   // RC-202 (v125): sumaba 17, más que un bloque duro
    flavor:['Sin forzar, sin cronómetro. El cuerpo absorbe lo que lleva meses aprendiendo.','Rodajes suaves al atardecer. La mente se despeja. El cuerpo consolida.','Ritmo conversacional, piernas sueltas. A veces lo mejor que puedes hacer es no hacer nada.']},
   {id:'taper',name:'Descarga / Tapering',desc:'Bajas el volumen, dejas que el cuerpo se active.',detail:'Solo sube algo la cabeza — llegas fresco y con las piernas listas.',hours:4,
    effects:{resistencia:0,velocidad:0,subida:0,bajada:0,nutricion:0,mental:2},
@@ -677,7 +680,7 @@ const EXPRESS_TIMED_EVENTS=[
    desc:'Los dos cuádriceps avisan a la vez. Carga corporal muy alta. Ahora.',
    choices:[
      {text:'Estirar (+25 s, +6 piernas)',id:'stretch_double'},
-     {text:'Forzar (con más de 70 de carga: −20 piernas y riesgo de tendinitis)',id:'push_double'},
+     {text:'Forzar (si vas muy cargado: −20 piernas y riesgo de tendinitis)',id:'push_double'},
    ]},
 ];
 
@@ -949,11 +952,24 @@ const SPEC_TIME_MULT_RIVAL=0.97;
 // Harrigorri por debajo de esto (4h20, en segundos) y tienes plaza el año que viene
 const HARRIGORRI_CORTE=4*3600+20*60;
 const RESISTANCE_SCALE_PER_KM=0.004;
+// RC-12 (v125): el barro, la nieve y el polvo frenan a todos; la altitud, a los rivales la mitad que a ti sin entrenarla
+const ALTITUD_RIVALES=0.05;
 // Puntos de ranking por posición de carrera
 // T130 (v91): tenía una 11ª entrada (un 4) que getRankPts no podía leer nunca
 // — corta en pos<=10, o sea índice máximo 9. Fuera; el >10 son 2, como decía.
-const RANKING_PTS=[38,27,18,18,18,10,10,10,10,6]; // idx 0=1º, 1=2º... >10=2pts
-function getRankPts(pos){return pos<=10?(RANKING_PTS[pos-1]||2):2;}
+const RANKING_PTS=[38,27,18,18,18,10,10,10,10,6]; // idx 0=1º, 1=2º... >10=nada
+function getRankPts(pos){return RANKING_PTS[pos-1]||0;}
+// RC-06 (v125): solo subía, y acabando siempre último eras n.º 1 del mundo en cinco años. Ahora hay que defenderlo:
+//   tramos: hasta qué puesto subes, hasta cuál te quedas y cuántos pierdes por detrás. Cuanto más arriba, más cuesta
+//   suelo: a dónde puedes llegar con carreras de cada nivel (las nacionales piden estar entre los 30; las de élite, entre los 20)
+//   entrada: de dónde se parte en la primera carrera (en Exprés solo hay tres temporadas)
+const RANKING={entrada:500,entradaExpres:350,entradaEsp:450,especialidad:1.3,suelo:{local:100,regional:25,nacional:8,elite:1},
+  tramos:[{desde:10,entre:10,sube:3,aguanta:5,baja:4,azar:2},{desde:50,entre:3,sube:5,aguanta:10,baja:8,azar:2},{desde:999,entre:1,sube:10,aguanta:10,baja:10,azar:4}]};
+function rankingTras(r,tier,pos,entrada,peso){
+  const de=r===999?entrada:r,T=RANKING.tramos.find(t=>de<=t.desde),suelo=RANKING.suelo[tier]||1;
+  if(pos<=T.sube)return Math.max(Math.min(de,suelo),de-Math.max(1,Math.round(getRankPts(pos)*peso/T.entre)));
+  return Math.max(1,Math.min(899,de+(pos>T.aguanta?T.baja:0)+Math.floor(Math.random()*T.azar)));
+}
 // Tabla de reparto de premios por posición
 const PRIZE_TABLE=[1.0,0.5,0.25,0.12,0.07,0.04,0.02,0.01]; // idx 0=1º... >8=0
 
@@ -980,6 +996,19 @@ const RIVALS_POOL=[
   {name:'Wout Declercq',flag:'🇧🇪',country:'Bélgica',       spec:'montanero',  base:1.02, tier:1},
   {name:'Hugo Ferrand', flag:'🇫🇷',country:'Francia',       spec:'fondista',   base:1.03, tier:1},
   {name:'Shannon Pryor',  flag:'🇺🇸',country:'Estados Unidos',spec:'fondista',   base:1.01, tier:1},
+  // RC-03 (v125): solo había cuatro de este nivel, y las carreras abiertas eran de cinco corredores (el juego dice 15)
+  {name:'Ismael Corrales', flag:'🇪🇸',country:'España',       spec:'fondista',   base:1.00, tier:1},
+  {name:'Olalla Freijido', flag:'🇪🇸',country:'España',       spec:'montanero',  base:1.015,tier:1},
+  {name:'Telmo Barrutia',  flag:'🇪🇸',country:'España',       spec:'tecnico',    base:1.03, tier:1},
+  {name:'Rocío Villaescusa',flag:'🇪🇸',country:'España',      spec:'todoterreno',base:1.045,tier:1},
+  {name:'Fermín Ostolaza', flag:'🇪🇸',country:'España',       spec:'fondista',   base:1.06, tier:1},
+  {name:'Gaël Perrault',   flag:'🇫🇷',country:'Francia',      spec:'montanero',  base:1.00, tier:1},
+  {name:'Sabrina Monticelli',flag:'🇮🇹',country:'Italia',     spec:'tecnico',    base:1.015,tier:1},
+  {name:'Rhys Callow',     flag:'🇬🇧',country:'Reino Unido',  spec:'todoterreno',base:1.03, tier:1},
+  {name:'Eneko Zaldua',    flag:'🇪🇸',country:'España',       spec:'fondista',   base:1.045,tier:1},
+  {name:'Blanca Urrutia',  flag:'🇪🇸',country:'España',       spec:'montanero',  base:1.06, tier:1},
+  {name:'Damián Cifuentes',flag:'🇪🇸',country:'España',       spec:'tecnico',    base:1.00, tier:1},
+  {name:'Lena Aebischer',  flag:'🇨🇭',country:'Suiza',        spec:'todoterreno',base:1.015,tier:1},
 ];
 
 // ══════════════════════════════════════
@@ -1609,7 +1638,8 @@ const SPEC_RACES={
     {id:'sf2',name:'Ultra Trail del Sur',  type:'42K fondista',km:42,cost:85, prize:300, reqRanking:999,weather_risk:0.15,month:7,monthName:'Julio',    quarter:3,tier:'regional',spec:'fondista',
      segs:[{name:'Salida Almería',km:5,type:'flat',gain:0,base:1200},{name:'Subida Sierra',km:9,type:'climb',gain:700,base:2400,aid:true},{name:'Collado',km:3,type:'flat',gain:0,base:1500},{name:'Bajada',km:7,type:'descent',gain:-700,base:2000},{name:'Valle Almanzora',km:4,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:7,type:'climb',gain:800,base:2200},{name:'Descenso Meta',km:5,type:'descent',gain:-700,base:1800},{name:'Meta',km:2,type:'flat',gain:0,base:1100}]},
     {id:'sf3',name:'Ultra del Gran Glaciar',    type:'100K ultra',  km:100,cost:200,prize:1200,reqRanking:15,weather_risk:0.25,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'fondista',
-     segs:[{name:'Salida del valle',km:8,type:'flat',gain:0,base:1500},{name:'Subida al glaciar 1',km:14,type:'climb',gain:1300,base:3100,aid:true},{name:'Collado 1',km:6,type:'flat',gain:0,base:2000},{name:'Bajada 1',km:10,type:'descent',gain:-1200,base:2200},{name:'Valle Central',km:8,type:'flat',gain:0,base:1500,aid:true},{name:'Subida al glaciar 2',km:14,type:'climb',gain:1700,base:3300},{name:'Collado 2',km:4,type:'flat',gain:0,base:2000,aid:true},{name:'Subida Final',km:10,type:'climb',gain:1500,base:3200,aid:true},{name:'Gran Descenso',km:14,type:'descent',gain:-1400,base:2800},{name:'Meta en el valle',km:12,type:'flat',gain:0,base:1500}]},
+     // RC-23 (v125): salía en 5h40, más rápido que el récord de 100 km en llano. Ahora, unas 10 h
+     segs:[{name:'Salida del valle',km:8,type:'flat',gain:0,base:2700},{name:'Subida al glaciar 1',km:14,type:'climb',gain:1300,base:5600,aid:true},{name:'Collado 1',km:6,type:'flat',gain:0,base:3600},{name:'Bajada 1',km:10,type:'descent',gain:-1200,base:3950},{name:'Valle Central',km:8,type:'flat',gain:0,base:2700,aid:true},{name:'Subida al glaciar 2',km:14,type:'climb',gain:1700,base:5950},{name:'Collado 2',km:4,type:'flat',gain:0,base:3600,aid:true},{name:'Subida Final',km:10,type:'climb',gain:1500,base:5750,aid:true},{name:'Gran Descenso',km:14,type:'descent',gain:-1400,base:5050},{name:'Meta en el valle',km:12,type:'flat',gain:0,base:2700}]},
   ],
   montanero:[
     {id:'sm1',name:'Skyrace de Harrigorri',          type:'25K vertical',km:25,cost:80, prize:280, reqRanking:999,weather_risk:0.35,month:3,monthName:'Marzo',    quarter:1,tier:'regional',spec:'montanero',
@@ -1667,7 +1697,7 @@ const CIRCUITS_DB=[
    desc:'3 pruebas de montaña exigentes. Solo para los mejores.',
    prize:'€800 y, la temporada siguiente, plaza sin inscripción en el Trail del Monte Olvidado',
    raceIds:['agosto','sierra','monteperdido'],   // sm2 y sm3 solo existen para montañeros
-   pointsForPrize:90,
+   pointsForPrize:100,   // v125: eran 90. Con los rivales nuevos salía casi siempre
    reqRanking:25,
    reward:{money:800,plaza:'monteperdido'}},
   {id:'liga_local',name:'Liga Local Trail',
@@ -2289,15 +2319,19 @@ const MONTHLY_EVENTS_POOL=[
   ]},
 ];
 
+// RC-10 (v125): costaba €2.500 y daba €300 al mes (600 con empleado): se pagaba en nueve meses y desde ahí sobraba el dinero.
+// `bruto` es lo que da con empleado, antes de pagarle.
+const MARCA={coste:2500,solo:90,bruto:840,empleado:700};
 const PRE_RACE_NUTRITION=[
-  {id:'pasta',    label:'Pasta / arroz',          energyBonus:8,  reqYear:1, cost:5,
+  // RC-11 (v125): legsBonus. La energía sobra casi siempre; lo que decide son las piernas
+  {id:'pasta',    label:'Pasta / arroz',          energyBonus:8,  legsBonus:3, reqYear:1, cost:5,
    desc:'Clásico de corredor. Buena base de carbohidratos. €5 en el restaurante del hotel.'},
   {id:'ayuno',    label:'Ayuno pre-carrera',       energyBonus:-5, reqYear:1, cost:0,
    desc:'Sin desayuno. Sales con 5 menos de energía, pero gastas un 10 % menos en carrera (a ritmo Conservar no se nota). A cambio, un 8 % más de sed.'},
   {id:'nada',     label:'Sin planificar',          energyBonus:0,  reqYear:1, cost:0,
    desc:'Sin preparación específica. Sin bonus ni penalización.'},
-  {id:'pro',      label:'Protocolo pro',           energyBonus:15, reqYear:3, cost:0,   // RC-176 (v119): año 3 y patrocinador de nutrición, siempre
-   desc:'Cena + desayuno específico. Máxima energía inicial. El exceso sobre 100% sube hasta 110%.',
+  {id:'pro',      label:'Protocolo pro',           energyBonus:15, legsBonus:6, reqYear:3, cost:0,   // RC-176 (v119): año 3 y patrocinador de nutrición, siempre
+   desc:'Cena + desayuno específico. Sales por encima de lo normal (el tope es 110).',
    reqNutSponsor:true,
    yearCosts:{3:15, 4:20, 5:25, 6:30}},
 ];
@@ -2307,7 +2341,7 @@ const DROPBAG_OPTIONS=[
   {id:'agua',    label:'Bidón extra',         desc:'+30 hidratación en el avituallamiento',        effect:'hydration', value:30, cost:0},
   {id:'ropa',    label:'Chaqueta/ropa abrigo',desc:'Con ella puesta, una tormenta no te obliga a parar para protegerte, y el frío no te frena', effect:'weather', value:0, cost:0},
   {id:'zapatillas',label:'Zapatillas de cambio',desc:'+10 piernas en el avituallamiento',            effect:'legs', value:10, cost:0},
-  {id:'comida',  label:'Comida real sólida',  desc:'+40 energía pero +60 seg en el avituallamiento',effect:'energy_slow', value:40, cost:0},
+  {id:'comida',  label:'Comida real sólida',  desc:'+40 energía y algo de piernas (según tu Nutrición), pero +60 seg en el avituallamiento',effect:'energy_slow', value:40, cost:0},
 ];
 // T46 (v88): 999 era un centinela sin nombre — "resto de temporada", no 999
 // carreras. Se lee en race.js (aplicación de lesión y descuento de fisio) y en
@@ -2329,7 +2363,7 @@ const INJURY_TYPES={
     statPenalty:{velocidad:-6,resistencia:-4,mental:-2},
     canRace:false,
     racesBlocked:2,
-    nextRaceStats:{energy:55,legs:45,hydration:70},
+    nextRaceStats:{energy:70,legs:58,hydration:80},   // RC-80 (v125): eran 55/45/70 y no se usaban. Ya te has perdido dos carreras
     fisioDiscount:0.4,
   },
   fractura:{
@@ -2338,7 +2372,7 @@ const INJURY_TYPES={
     statPenalty:{resistencia:-9,subida:-5,mental:-4,velocidad:-3},
     canRace:false,
     racesBlocked:INJURY_BLOCK_SEASON, // T46 (v88): centinela = resto de temporada, no 999 carreras
-    nextRaceStats:{energy:40,legs:30,hydration:60},
+    nextRaceStats:{energy:60,legs:50,hydration:75},
     fisioDiscount:0.3,
   },
 };

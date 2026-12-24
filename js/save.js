@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=124; // incrementar con cada versión del juego
+const GAME_BUILD=125; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -324,7 +324,7 @@ function sanitizeState(raw){
     if(r&&typeof r==='object')['prize','coachCut'].forEach(c=>{if(c in r)r[c]=clampF(r[c],0,9999999,0);});});});
   s.runner.energy=clampF(s.runner.energy,0,110,100);   // 110: la nutrición profesional sale por encima de 100
   s.runner.hydration=clampF(s.runner.hydration,0,100,100);
-  s.runner.legs=clampF(s.runner.legs,0,100,100);
+  s.runner.legs=clampF(s.runner.legs,0,110,100);     // y desde la v125, las piernas (cena, descarga, un buen día)
   ['resistencia','velocidad','subida','bajada','nutricion','mental'].forEach(k=>{
     s.runner.stats[k]=clampF(s.runner.stats[k],0,100,50);
   });

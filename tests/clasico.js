@@ -42,7 +42,7 @@ console.log('\n── RC-04, 05, 99 · Cada euro, una vez y cuando toca ──')
   caso('RC-99 · con el año cerrado, el club nuevo empieza a contar al siguiente', ()=>{cerrado({});const a=ctx.seasonYearNet();ctx.selectClub('montana');const b=ctx.seasonYearNet();cierra();return [a===b&&ctx.clubAnual()===720,[a,b,ctx.clubAnual()].join()];});
   caso('RC-99 · antes de empezar, cambiar de club es gratis', ()=>{corredor({club:club('elite')});ctx.selectClub('none');return ctx.clubAnual()===0;});
   caso('RC-106 · la marca lanzada en el balance no paga ese año', ()=>{cerrado({money:4000});const a=ctx.seasonYearNet();ctx.doLaunchBrand();return [ctx.seasonYearNet()===a&&G().money===1500,ctx.seasonYearNet()-a];});
-  caso('RC-106 · y lanzada en abril paga desde julio', ()=>{aMitad(['pinar','abril','octubre'],2,{money:4000,year:3});const a=ctx.seasonYearNet();ctx.doLaunchBrand();return [ctx.seasonYearNet()-a===1800,ctx.seasonYearNet()-a];});
+  caso('RC-106 · y lanzada en abril paga desde julio', ()=>{aMitad(['pinar','abril','octubre'],2,{money:4000,year:3});const a=ctx.seasonYearNet();ctx.doLaunchBrand();return [ctx.seasonYearNet()-a===540,ctx.seasonYearNet()-a];});
 }
 
 console.log('\n── RC-84 · Las cifras que se enseñan son las que se cobran ──');
@@ -53,7 +53,7 @@ console.log('\n── RC-84 · Las cifras que se enseñan son las que se cobran 
   }
   caso('patrocinadores, con tu dificultad y tus seguidores', ()=>{corredor({gameMode:'hardcore',followers:3000,screen:'sponsors'});const s=T.SPONSORS_DB[0],v=Math.round(s.salary*.7*1.15);const x=texto();return [new RegExp('€'+v+' /año '+s.name).test(x),v+' '+x.slice(300,600)];});
   caso('el ascenso no se paga si no trabajas', ()=>{corredor({workBonus:60,workByQuarter:{1:0,2:0,3:0,4:0}});return [ctx.monthlyWorkIncome()===0,ctx.monthlyWorkIncome()];});
-  caso('el neto de cada jornada cuenta marca, club y staff', ()=>{corredor({screen:'workSetup',ownBrand:{launched:1,hasEmployee:false},club:club('montana'),spending:{fisio:true}});const n=190+300-95-60-60;return [texto().includes(`+€${n}/mes`),n];});
+  caso('el neto de cada jornada cuenta marca, club y staff', ()=>{corredor({screen:'workSetup',ownBrand:{launched:1,hasEmployee:false},club:club('montana'),spending:{fisio:true}});const n=190+90-95-60-60;return [texto().includes(`+€${n}/mes`),n];});
   caso('RC-106 · con €600 al mes de tu marca puedes dejar el trabajo', ()=>{corredor({screen:'workSetup',ownBrand:{launched:1,hasEmployee:true}});return pulsa(/Profesional/)&&G().workByQuarter[1]===0;});
   caso('RC-106 · y sin ingresos, no; te dice cuánto falta', ()=>{corredor({screen:'workSetup'});return [!pulsa(/Profesional/)&&/te faltan €95\/mes/.test(texto()),'']; });
 }

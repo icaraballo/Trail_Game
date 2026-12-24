@@ -92,10 +92,15 @@ function renderSeasonBalance(){
 
 // Lo que se liquida aparte al cerrar el año: ligas, objetivo, multas vencidas y deuda (v119)
 function alCerrarHTML(cc){
+  // RC-09 y RC-104 (v125): lo que no es dinero también se dice
+  const sigue=!esUltimaTemporada()&&G.year<modeCfg().maxYears,carga=getBodyLoad(),rec=sigue?recorteSeguidores():null;
+  const N=(txt,sub,v,cls)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}<div class="pz-efectos">${sub}</div></span><span class="pz-fila-dato ${cls}">${v}</span></div>`;
+  const resto=(sigue&&carga>0?N('Carga corporal','El invierno descansa','−'+(carga-cargaTrasInvierno()),'pz-mas'):'')
+    +(rec&&rec.pierde>0?N('Seguidores',rec.causa==='no_races'?`No has acabado ninguna carrera: se va el ${rec.pct} %`:`Sin ninguna acción de fama en el año se va el ${rec.pct} %`,'−'+fmtMiles(rec.pierde),'pz-menos'):'');
   const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
   const x=[cc.circuitos?F('Premio de liga',cc.circuitos):'',cc.objetivo?F('Objetivo de temporada',cc.objetivo):'',cc.vencidas?F('Penalizaciones vencidas',-cc.vencidas):'',
     cc.staffFuera?F('No te llega para el staff: se cancela',cc.staffFuera):'',cc.pago?F('Va a pagar deuda',-cc.pago):'',cc.interes?F('Intereses de la deuda',-cc.interes):'',
-    cc.deuda>0&&!esUltimaTemporada()&&G.year<modeCfg().maxYears?`<div class="pz-fila"><span class="pz-fila-txt">El estrés de cerrar con deuda</span><span class="pz-fila-dato pz-menos">Mental −${DEUDA_MENTAL}</span></div>`:''].join('');
+    cc.deuda>0&&!esUltimaTemporada()&&G.year<modeCfg().maxYears?`<div class="pz-fila"><span class="pz-fila-txt">El estrés de cerrar con deuda</span><span class="pz-fila-dato pz-menos">Mental −${DEUDA_MENTAL}</span></div>`:'',resto].join('');
   return x?`<div class="pz-label" style="margin:14px 0 6px">Al cerrar el año</div><div class="pz-tarjeta" style="padding:2px 14px">${x}</div>`:'';
 }
 // RC-85 (v119): el primero sin contestar (si había otro delante, no salía), con todo lo que hace cada opción
@@ -225,21 +230,21 @@ window.resolveMonthlyEvent=(evIdx,optIdx)=>{
 //  TIENDA PROPIA
 // ══════════════════════════════════════
 window.doLaunchBrand=()=>{
-  if(G.money<2500){showToast('Necesitas €2.500 para lanzar tu marca');return;}
-  if(!permiso('marca',{titulo:'¿Lanzar tu propia marca de ropa?',texto:'Cuesta €2.500.\nDa €300 al mes desde el trimestre siguiente, y te quita 6 h de entreno a la semana.\nA los 2 años podrás contratar un empleado para recuperar esas horas.',boton:'Lanzarla'},doLaunchBrand))return;
-  G.money-=2500;
+  if(G.money<MARCA.coste){showToast(`Necesitas ${fmtEur(MARCA.coste)} para lanzar tu marca`);return;}
+  if(!permiso('marca',{titulo:'¿Lanzar tu propia marca de ropa?',texto:'Cuesta '+fmtEur(MARCA.coste)+'.\nDa €'+MARCA.solo+' al mes desde el trimestre siguiente, y te quita 6 h de entreno a la semana.\nA los 2 años podrás contratar un empleado para recuperar esas horas.',boton:'Lanzarla'},doLaunchBrand))return;
+  G.money-=MARCA.coste;
   congelaTrimestres('marca',0,0);   // RC-106 (v119): pagaba el año entero el día que la lanzabas
   G.ownBrand={launched:G.year,hasEmployee:false,employeeYear:null};
-  showToast('¡Marca lanzada! 👟 +€300/mes · −6h entrenamiento/semana');
+  showToast(`¡Marca lanzada! 👟 +€${MARCA.solo}/mes · −6h entrenamiento/semana`);
   autoSave();render();
 };
 window.doHireEmployee=()=>{
   if(!G.ownBrand||G.ownBrand.hasEmployee)return;
-  if(!permiso('empleado',{titulo:'¿Contratar un empleado?',texto:'Cuesta €700 al mes, que salen de lo que da la marca: te quedan €600 al mes.\nRecuperas 6 h de entreno a la semana.',boton:'Contratar'},doHireEmployee))return;
+  if(!permiso('empleado',{titulo:'¿Contratar un empleado?',texto:'Cuesta €'+MARCA.empleado+' al mes, que salen de lo que da la marca: te quedan €'+(MARCA.bruto-MARCA.empleado)+' al mes.\nRecuperas 6 h de entreno a la semana.',boton:'Contratar'},doHireEmployee))return;
   congelaTrimestres('marca',monthlyBrandIncome(),0);
   G.ownBrand.hasEmployee=true;
   G.ownBrand.employeeYear=G.year;
-  showToast('Empleado contratado 👟 — ingresos netos €600/mes · sin coste de horas');
+  showToast(`Empleado contratado 👟 — ingresos netos €${MARCA.bruto-MARCA.empleado}/mes · sin coste de horas`);
   autoSave();render();
 };
 
@@ -270,7 +275,9 @@ function cierraCuentasDelAnio(yearNet,retiro){
       if(!G._distinctPenaltySponsorIds)G._distinctPenaltySponsorIds=[];
       if(!G._distinctPenaltySponsorIds.includes(sp.id))G._distinctPenaltySponsorIds.push(sp.id);
     }
-    sp.duration=(sp.duration||1)-1;if(sp.duration<=0)G.sponsors[cat]=null;
+    const seVa=apuntaFalloSponsor(sp,!!multa);   // RC-103 (v125)
+    if(seVa)setTimeout(()=>showToast(`${sp.name} se va: dos años sin cumplir`),1000);
+    sp.duration=(sp.duration||1)-1;if(sp.duration<=0||seVa)G.sponsors[cat]=null;
   });
   // v119: todo el dinero del cierre, de una vez y con la cuenta que enseña el balance
   if(!G.circuitCompleted)G.circuitCompleted=[];
@@ -295,22 +302,22 @@ function cierraCuentasDelAnio(yearNet,retiro){
   if(!G._clubAscent&&curClubId==='elite')G._clubAscent=true;}
   // Envejecer
   // ── Decaimiento de reputación al fin de temporada ──
-  const _finishedRaces=finishedResults(G.raceResults).length; // T45 (v89): los abandonos no contaban como lesión y sí como terminadas
-  const _fameActCount=Object.values(G.fameActionsThisSeason||{}).reduce((a,v)=>a+v,0);
-  if(_finishedRaces===0)applyRepDecay('no_races');
-  else if(_fameActCount===0)applyRepDecay('season_inactive');
+  const conSeguidores=G.followers||0,recorte=recorteSeguidores();
+  if(recorte)applyRepDecay(recorte.causa);
   if((G.injuryRacesLeft||0)>=4)applyRepDecay('injury_long');
   // RC-35 (v121): lo demás que prometen las ligas. Los seguidores, ahora; la marca y la plaza, la temporada que viene
   const suma=ligas.reduce((a,c)=>a+(c.reward.seguidores||0),0);
   if(suma){addFollowers(suma);checkFollowerThresholds();}
   const patrocinio=ligas.map(c=>c.reward.patrocinio).find(Boolean)||null,plaza=ligas.map(c=>c.reward.plaza).find(Boolean)||null;
   G.premiosLiga=patrocinio||plaza?{year:G.year+1,patrocinio,plaza}:null;
+  return Math.max(conSeguidores,G.followers||0);   // con los que se reparten las invitaciones (RC-104, v125)
 }
 window.doNextYear=yearNet=>{
   if(esUltimaTemporada()){doRetire();return;}
   if(!confirmaRezagados(G.year+1,false,()=>doNextYear(yearNet)))return;   // RC-56 (v115)
-  cierraCuentasDelAnio(yearNet);
+  const seguidores=cierraCuentasDelAnio(yearNet);
 
+  G.bodyLoad=cargaTrasInvierno();   // RC-09 (v125)
   G.runner.age=(G.runner.age||25)+1;
   applyAgingPenalties();
 
@@ -337,7 +344,7 @@ window.doNextYear=yearNet=>{
   G.yearStartMoney=G.money-(G.debt||0);
   G.currentQuarter=1;G.fameActionsThisSeason={};G.fameHoursUsed=0;
   // Calcular invitaciones por reputación para la nueva temporada (tras resetear selectedRaces)
-  calcRepInvitations();
+  calcRepInvitations(seguidores);
   G.circuitPoints={};G.circuitCompleted=[];G.vacByQuarter={1:0,2:0,3:0,4:0};
   G.seasonKm=0;
   G.postRaceRestWeeks=0;G.seasonLegsPenalty=0;   // secuelas de zona roja: duran la temporada (v95)
@@ -388,7 +395,7 @@ function pasaAnioAtletas(anio,edad){
   if(!(G.carreraVida&&G.lifecyclePhase==='overlap'))return;
   // C-19 (v116): la media de las horas de cada trimestre. Contaban solo las del último momento.
   const hq=Object.values(G.trainingLog||{}).map(l=>l&&l.horasAtleta).filter(Number.isFinite);
-  const a=atletaVida(),h=hq.length?Math.round(hq.reduce((x,y)=>x+y,0)/hq.length):G.lifeAthleteHours||0;
+  const a=atletaVida(),h=hq.length?Math.round(hq.reduce((x,y)=>x+y,0)/hq.length):horasAtleta();
   if(a&&h>0){
     const gain=lifeAthleteSeasonGain(h);
     const sube=x=>{const st=x.currentStats||(x.currentStats={...x.baseStats});picks.forEach(k=>{st[k]=Math.min(100,(st[k]||50)+1);});};
@@ -554,7 +561,7 @@ function renderOverlapHub(){
       ${lado('onclick="goToRunnerFromOverlap()"','--acc-clasico','🏃','Seguir corriendo',`Temporada ${G.year} · ${esc(G.runner?.specialty||'')}<br>${G.selectedRaces?.length?G.selectedRaces.length+' carrera'+(G.selectedRaces.length!==1?'s':'')+' en calendario':'Sin carreras aún'}`)}
       ${lado('onclick="goToCoachFromOverlap()"','--acc-entrenador','📋','Entrenador',`${athleteName}<br>${a?`${a.age} años · ${esc(a.spec)}`:'Pendiente de asignar'}`)}
     </div>
-    ${G.lifeAthleteHours>0?`<div class="pz-diag mas">Esta temporada dedicas <b>${G.lifeAthleteHours} h a la semana</b> a ${athleteFirst}: tu entrenamiento rinde al ${Math.round(lifeAthleteEffMult(G.lifeAthleteHours)*100)} % y, al cerrar la temporada, ${athleteFirst} ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}.</div>`:`<div class="pz-diag">Aún no has dedicado horas a ${athleteFirst} esta temporada. Puedes hacerlo desde el bloque de entrenamiento.</div>`}
+    ${horasAtleta()>0?`<div class="pz-diag mas">Esta temporada dedicas <b>${horasAtleta()} h a la semana</b> a ${athleteFirst}: tu entrenamiento rinde al ${Math.round(lifeAthleteEffMult(horasAtleta())*100)} % y, al cerrar la temporada, ${athleteFirst} ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}.</div>`:`<div class="pz-diag">Aún no has dedicado horas a ${athleteFirst} esta temporada. Puedes hacerlo desde el bloque de entrenamiento.</div>`}
     <div class="pz-diag">🏁 Cuando cierres esta temporada, en el balance podrás <b>dejar la competición</b> y entrenar a ${athleteFirst} a tiempo completo.</div>
   </div>`;
 }
@@ -1214,7 +1221,7 @@ function renderRetirement(){
 // Continuar desde pantalla de resultado: en modo normal va a gestión, en exprés avanza directamente
 window.postRaceContinue=()=>{
   if(G.gameMode==='expres'){afterRace();return;}
-  G._recoveryUsed=false; // reset para la gestión entre carreras
+  // RC-51 (v125): aquí se rearmaba la recuperación: yendo a «← Ver resumen» y volviendo, descansabas gratis sin fin
   G.screen='betweenManage';render();
 };
 // ══════════════════════════════════════

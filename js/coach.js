@@ -579,7 +579,7 @@ function coachTiron(){const u=(G.coachRaceResults||[]).slice(-1)[0];return u&&!u
 // C-19 (v116): en el solapamiento, las horas que le dedicas son lo que rinden sus entrenos
 function coachHorasEff(){
   if(!(G.carreraVida&&G.lifecyclePhase==='overlap'))return 1;
-  const h=G.lifeAthleteHours||0;return h>=10?1:h>=5?0.85:h>=2?0.7:0.5;
+  const h=horasAtleta();return h>=10?1:h>=5?0.85:h>=2?0.7:0.5;
 }
 function renderCoachTraining(){
   const el=$main();
@@ -989,7 +989,7 @@ function coachBuildRaceData(race,extraEnergyBonus=0){
 }
 function coachRecalcula(data){
   const C=COACH_CARRERA,st=data.st,segs=data.segments;
-  const cuida=v=>1.3-0.006*(v??50),alivio=cuida(st.mental);
+  const cuida=cuidaStat,alivio=cuida(st.mental);
   const gasto=(q,peso,f)=>{const [fijo,porKm]=C.gasto[q],w=s=>s.km*(peso?peso[s.type]:1),T=(fijo+porKm*data.race.km)*f/segs.reduce((t,s)=>t+w(s),0);return s=>T*w(s);};
   const gE=gasto('energia',C.peso.energia,cuida(st.nutricion)),gL=gasto('piernas',C.peso.piernas,cuida(st.resistencia)),gH=gasto('agua',null,data.calor);
   const flojo=(v,q)=>v<C.flojo[q].tope?1+(C.flojo[q].tope-v)/C.flojo[q].tope*C.flojo[q].castigo*alivio:1;

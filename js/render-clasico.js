@@ -180,18 +180,18 @@ function renderFinancesTab(){
     const yearsActive=G.year-G.ownBrand.launched;
     brandSection=`<div class="pz-label" style="margin:14px 0 6px">👟 Tu marca — ${G.ownBrand.hasEmployee?'consolidada':'activa'}</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${G.ownBrand.hasEmployee?F('Ingresos brutos de la marca',1300)+F('Coste del empleado',-700)+T('Neto de la marca',600)
-        :F('Ingresos de la marca',300)}
+      ${G.ownBrand.hasEmployee?F('Ingresos brutos de la marca',MARCA.bruto)+F('Coste del empleado',-MARCA.empleado)+T('Neto de la marca',MARCA.bruto-MARCA.empleado)
+        :F('Ingresos de la marca',MARCA.solo)}
       <div class="pz-fila"><span class="pz-diag ${G.ownBrand.hasEmployee?'mas':'ojo'}">${G.ownBrand.hasEmployee?'Empleado contratado — sin coste de horas de entrenamiento':'Consume 6 h/semana de tu tiempo de entrenamiento'}</span></div>
-      ${!G.ownBrand.hasEmployee?(canHireEmployee?`<div style="padding:8px 0"><button class="pz-btn sec" onclick="doHireEmployee()">Contratar empleado — €700/mes · recuperas 6 h de entreno</button></div>`:`<div class="pz-fila">${motivoHTML('Podrás contratar empleado a partir del año '+(G.ownBrand.launched+2))}</div>`):''}
+      ${!G.ownBrand.hasEmployee?(canHireEmployee?`<div style="padding:8px 0"><button class="pz-btn sec" onclick="doHireEmployee()">Contratar empleado — €${MARCA.empleado}/mes · recuperas 6 h de entreno</button></div>`:`<div class="pz-fila">${motivoHTML('Podrás contratar empleado a partir del año '+(G.ownBrand.launched+2))}</div>`):''}
       <div class="pz-efectos" style="padding:6px 0 10px">Marca lanzada el año ${G.ownBrand.launched} · ${yearsActive} temporada${yearsActive!==1?'s':''} activa${yearsActive!==1?'s':''}</div>
     </div>`;
   } else if(brandEligible){
-    brandSection=`<div class="pz-opcion${G.money>=2500?'':' pz-bloqueado'}" style="margin-top:14px" ${G.money>=2500?'onclick="doLaunchBrand()"':''}>
+    brandSection=`<div class="pz-opcion${G.money>=MARCA.coste?'':' pz-bloqueado'}" style="margin-top:14px" ${G.money>=MARCA.coste?'onclick="doLaunchBrand()"':''}>
       <b>👟 Lanzar tu propia marca</b>
-      <div class="pz-efectos">Inversión inicial de <span class="pz-num">€2.500</span> — genera <span class="pz-mas">+€300/mes</span> desde el trimestre siguiente, aunque consume 6 h/semana de entrenamiento.</div>
-      <div class="pz-efectos">A los 2 años puedes contratar un empleado (€700/mes) y recuperar las horas de entrenamiento.</div>
-      ${G.money>=2500?'':motivoHTML('Te faltan €'+(2500-G.money))}
+      <div class="pz-efectos">Inversión inicial de <span class="pz-num">${fmtEur(MARCA.coste)}</span> — genera <span class="pz-mas">+€${MARCA.solo}/mes</span> desde el trimestre siguiente, aunque consume 6 h/semana de entrenamiento.</div>
+      <div class="pz-efectos">A los 2 años puedes contratar un empleado (€${MARCA.empleado}/mes: te quedan €${MARCA.bruto-MARCA.empleado}) y recuperar las horas de entrenamiento.</div>
+      ${G.money>=MARCA.coste?'':motivoHTML('Te faltan €'+(MARCA.coste-G.money))}
     </div>`;
   }
   el.innerHTML=`<div class="pz">
@@ -270,7 +270,7 @@ function renderRunnerTab(){
       </div>
       <div class="load-bar-track"><div class="bar-fill" style="width:${load}%;background:${load>=lt.warningLevel2?'var(--neg)':load>=lt.warningLevel1?'var(--avi-bar)':'var(--cuerpo)'}"></div></div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:4px">
-        <span>0%</span><span style="color:var(--avi)">${lt.warningLevel1}% riesgo</span><span style="color:var(--neg)">100% lesión</span>
+        <span>0%</span><span style="color:var(--avi)">riesgo desde el ${lt.warningLevel2}%</span><span style="color:var(--neg)">el doble desde el ${lt.criticalLevel}%</span>
       </div>
       ${(()=>{const w=getLoadWarningMsg(load);return w.msg?`<div style="font-size:12px;color:${w.color};margin-top:6px">${w.msg}</div>`:`<div style="font-size:12px;color:var(--pos);margin-top:6px">✓ Carga bajo control</div>`;})()}
     </div>
@@ -293,7 +293,7 @@ function renderRunnerTab(){
           </div>
           <span class="bar-pct">${Math.round(v)}${bonus>0?'<span style="font-size:12px;color:var(--pos)"> +'+Math.round(bonus)+'</span>':''}</span>
         </div>`;}).join('')}
-      <div style="font-size:12px;color:var(--ink3);margin-top:8px">El número en verde es el bonus de sponsors y club activos.</div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:8px">El número en verde es el bonus de sponsors y club activos.<br><b>Velocidad</b>, <b>Subida</b> y <b>Bajada</b>: tu ritmo en cada terreno. <b>Resistencia</b>: gastas menos piernas. <b>Nutrición</b>: la comida sólida te devuelve más piernas. <b>Mental</b>: aguantas más antes de frenar cuando vas vacío.</div>
     </div>
 
     <div class="card">
@@ -329,6 +329,7 @@ function renderRunnerTab(){
     ${getRankingHistory().length>0?`<div class="card">
       <div class="sec-title">Evolución ranking</div>
       ${renderRankingChart()}
+      <div style="font-size:12px;color:var(--ink3);margin-top:8px">Subes quedando entre los diez primeros, y bajas desde el 11.º. Cuanto más arriba, más cuesta: entre los 50 hay que quedar entre los cinco, y entre los 10, en el podio. Con carreras locales no pasas del #${RANKING.suelo.local}; con regionales, del #${RANKING.suelo.regional}; con nacionales, del #${RANKING.suelo.nacional}.</div>
     </div>`:''}
 
     <div class="card">
@@ -592,14 +593,14 @@ function renderExpresPrep(){
     <div class="pz-tarjeta pz-estado">
       <div class="pz-linea" style="display:block">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="pz-label">Carga corporal</span><span class="pz-num ${load>=lt.warningLevel2?'pz-menos':load>=lt.warningLevel1?'pz-ojo':''}" style="font-size:18px">${load} %</span></div>
-        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:70%"></div></div>
+        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:${lt.warningLevel2}%"></div></div>
       </div>
       ${hint?`<div class="pz-linea"><span class="pz-diag ${dc[hint.type]||''}">${hint.msg}</span></div>`:''}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">¿Cómo preparas la carrera?</div>
     ${op('train','🏃','Entrenamiento intenso','Subes el bloque al máximo. El cuerpo lo nota pero llegas más fuerte.',`Stat principal <span class="pz-mas">+${entrenoExpres()}</span>${entrenoExpres()<6?' (la mitad: vienes tocado)':''} · carga <span class="pz-menos">+12</span>${load>=lt.warningLevel2?' ⚠':''}`)}
-    ${op('rest','🛌','Descanso activo','Rodaje suave, estiramientos, recuperación completa.','Mental <span class="pz-mas">+3</span> · carga <span class="pz-mas">−14</span>')}
-    ${op('focus','🎯','Foco mental','Visualización de ruta, trabajo táctico, análisis de rivales.','Mental <span class="pz-mas">+5</span> · carga <span class="pz-mas">−4</span>')}
+    ${op('rest','🛌','Descanso activo','Rodaje suave, estiramientos. Sales fresco.',`Mental <span class="pz-mas">+${EXPRES_PREP.rest.mental}</span> · carga <span class="pz-mas">−14</span> · en esta carrera, energía <span class="pz-mas">+${TAPER_BONUS.energy}</span> y piernas <span class="pz-mas">+${TAPER_BONUS.legs}</span>`)}
+    ${op('focus','🎯','Foco mental','Te aprendes la ruta: cada subida y cada bajada.',`Mental <span class="pz-mas">+${EXPRES_PREP.focus.mental}</span> · carga <span class="pz-mas">−4</span> · en esta carrera, Subida y Bajada <span class="pz-mas">+${EXPRES_PREP.focus.carrera.subida}</span>`)}
   </div>`;
 }
 
@@ -614,15 +615,15 @@ window.doExpresPrep=choice=>{
     const mainStat={fondista:'resistencia',montanero:'subida',tecnico:'bajada',todoterreno:'resistencia'}[spec]||'resistencia';
     const gana=entrenoExpres();
     stat[mainStat]=Math.min(100,(stat[mainStat]||50)+gana);
-    G.bodyLoad=Math.min(100,(G.bodyLoad||0)+12);
+    G.bodyLoad=Math.min(100,(G.bodyLoad||0)+EXPRES_PREP.train.carga);
     showToast('🏃 Entrenado — +'+gana+' '+mainStat.charAt(0).toUpperCase()+mainStat.slice(1));
   } else if(choice==='rest'){
-    stat.mental=Math.min(100,(stat.mental||50)+3);
-    G.bodyLoad=Math.max(0,(G.bodyLoad||0)-14);
+    stat.mental=Math.min(100,(stat.mental||50)+EXPRES_PREP.rest.mental);
+    G.bodyLoad=Math.max(0,(G.bodyLoad||0)+EXPRES_PREP.rest.carga);G.taperBonus=true;
     showToast('🛌 Descansado — +3 Mental · Carga -14');
   } else {
-    stat.mental=Math.min(100,(stat.mental||50)+5);
-    G.bodyLoad=Math.max(0,(G.bodyLoad||0)-4);
+    stat.mental=Math.min(100,(stat.mental||50)+EXPRES_PREP.focus.mental);
+    G.bodyLoad=Math.max(0,(G.bodyLoad||0)+EXPRES_PREP.focus.carga);G.rutaVista=true;
     showToast('🎯 Foco mental — +5 Mental · Carga -4');
   }
   G.postRaceRestWeeks=0;G.zeroedOutThisRace=false;
@@ -651,7 +652,7 @@ function renderExpresPreRacePrep(){
     <div class="pz-label" style="margin:14px 0 6px">Cena previa</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       ${PRE_RACE_NUTRITION.slice(0,2).map(n=>{const isSel=sel===n.id;const cost=getNutritionCost(n.id),av=isNutritionAvailable(n),caro=!av.ok||!puedePagar(cost);
-        return `<button class="pz-opcion${isSel?' sel':''}${caro?' pz-bloqueado':''}" ${caro?'disabled':''} onclick="setPreNutrition('${n.id}')"><b>${n.label}</b><div class="pz-efectos">${n.desc}</div><div class="pz-efectos">Energía <span class="${n.energyBonus>0?'pz-mas':'pz-menos'}">${n.energyBonus>0?'+':''}${n.energyBonus}</span>${cost>0?' · €'+cost:''}</div>${caro?motivoHTML(av.ok?'Sin presupuesto':av.reason):''}</button>`;}).join('')}
+        return `<button class="pz-opcion${isSel?' sel':''}${caro?' pz-bloqueado':''}" ${caro?'disabled':''} onclick="setPreNutrition('${n.id}')"><b>${n.label}</b><div class="pz-efectos">${n.desc}</div><div class="pz-efectos">Energía <span class="${n.energyBonus>0?'pz-mas':'pz-menos'}">${n.energyBonus>0?'+':''}${n.energyBonus}</span>${n.legsBonus?` · Piernas <span class="pz-mas">+${n.legsBonus}</span>`:''}${cost>0?' · €'+cost:''}</div>${caro?motivoHTML(av.ok?'Sin presupuesto':av.reason):''}</button>`;}).join('')}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Estrategia de salida</div>
     ${RACE_STRATEGIES.map(x=>`<button class="pz-opcion${(G.startStrategy||'equilibrado')===x.id?' sel':''}" onclick="G.startStrategy='${x.id}';render()"><b>${x.label} ${x.icon}</b><div class="pz-efectos">${x.detail}</div></button>`).join('')}
@@ -935,7 +936,7 @@ function renderSponsors(){
   const locked=SPONSORS_DB.filter(s=>!avail.includes(s));
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · año ${G.year}</div>
-    <div class="pz-titulo">Patrocinios <button class="tip-btn" onclick="showTip('Patrocinios','Cada sponsor tiene un <strong>objetivo</strong> que se mira al cerrar cada temporada (puestos o carreras terminadas). Si no lo cumples pagas una <strong>penalización</strong> del porcentaje indicado sobre tu salario anual.<br><br>Romper el contrato antes de tiempo cuesta el <strong>40% del valor restante</strong>. Los contratos de varios años pagan más pero el compromiso es mayor.')">ⓘ</button></div>
+    <div class="pz-titulo">Patrocinios <button class="tip-btn" onclick="showTip('Patrocinios','Cada sponsor tiene un <strong>objetivo</strong> que se mira al cerrar cada temporada (puestos o carreras terminadas). Si no lo cumples pagas una <strong>penalización</strong> del porcentaje indicado sobre tu salario anual. Si fallas dos años seguidos, la marca se va y no vuelve en tres temporadas.<br><br>Romper el contrato antes de tiempo cuesta el <strong>40% del valor restante</strong>. Los contratos de varios años pagan más pero el compromiso es mayor.')">ⓘ</button></div>
     <p class="pz-sub">Ingresos actuales <span class="pz-mas">+€${sponsorAnnual()}/año</span></p>
     ${premioLiga('patrocinio')?'<div class="pz-diag mas" style="margin-bottom:10px">🏆 Ganaste la Copa Trail España: esta temporada las marcas nacionales te fichan aunque te falte año o ranking.</div>':''}
     ${sponsorsMultHTML()}
@@ -960,6 +961,7 @@ function renderSponsors(){
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(cur.name)}</b>${nivelTag(cur.tier,tierLabel[cur.tier]||'?')}</div>
               <div class="pz-diag ${objMet?'mas':'ojo'}">${objMet?'Objetivo cumplido':'Objetivo pendiente'}: ${cur.objective}</div>
               <div class="pz-efectos">${cur.duration} temporada${cur.duration!==1?'s':''} restante${cur.duration!==1?'s':''}${!objMet?` · si no cumples, <span class="pz-menos">−€${Math.round(cur.salary*cur.penaltyPct)}</span>`:''}</div>
+              ${!objMet&&sponsorAviso(cur)?`<div class="pz-diag menos">${sponsorAviso(cur)}</div>`:''}
               <div class="pz-efectos">${statsSponsorHTML(cur)}</div>
             </div>
             <button class="pz-btn sec" style="width:auto;padding:6px 10px;line-height:1.3" onclick="breakSponsorContract('${cat}')">Romper<br><span class="pz-menos" style="font-size:12px">−€${Math.round(cur.salary*cur.duration*0.4)}</span></button>
@@ -974,6 +976,7 @@ function renderSponsors(){
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${x.name}</b>${nivelTag(x.tier,tierLabel[x.tier])}</div>
             <div class="pz-efectos">${x.bonus} · ${statsSponsorHTML(x)}</div>
             <div class="pz-efectos">Objetivo: ${x.objective}${x.duration>1?` · contrato de ${x.duration} temporadas`:''} · si fallas, <span class="pz-menos">−€${Math.round(x.salary*x.penaltyPct)}</span></div>
+            ${sponsorAviso(x)?`<div class="pz-diag menos">${sponsorAviso(x)}</div>`:''}
           </button>`;}).join(''):''}
         ${lockedOffers.slice(0,1).map(x=>`<div class="pz-opcion pz-bloqueado"><b>${x.name}</b> ${nivelTag(x.tier,tierLabel[x.tier])}${motivoHTML(sponsorNo(x))}</div>`).join('')}
         ${offers.length===0&&lockedOffers.length===0?`<div class="pz-efectos">Sin ofertas esta temporada.</div>`:''}`;}).join('')}
@@ -1104,10 +1107,10 @@ function renderTraining(){
     <div class="pz-tarjeta pz-estado">
       <div class="pz-linea" style="display:block">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
-          <span class="pz-label">Carga corporal <button class="tip-btn" onclick="showTip('Carga corporal','Refleja el desgaste acumulado de entrenar y de correr. Por encima del <strong>70 %</strong>, el riesgo de lesionarte en carrera se dispara, y el fisio deja de dar abasto.<br><br>Baja con los bloques suaves (descarga, recuperación) y con la recuperación entre carreras. De un año a otro no baja sola.')">ⓘ</button></span>
+          <span class="pz-label">Carga corporal <button class="tip-btn" onclick="showTip('Carga corporal','Refleja el desgaste acumulado de entrenar y de correr. Por encima del <strong>${lt.warningLevel2} %</strong> puedes lesionarte al acabar cualquier carrera, y desde el <strong>${lt.criticalLevel} %</strong> el riesgo es el doble y el fisio deja de dar abasto. Cuanto más difícil es el modo, antes llega.<br><br>Baja con los bloques suaves (descarga, recuperación), con la recuperación entre carreras y en invierno, que quita cuatro de cada diez puntos.')">ⓘ</button></span>
           <span class="pz-num ${load>=lt.warningLevel2?'pz-menos':load>=lt.warningLevel1?'pz-ojo':''}" style="font-size:18px">${load} %</span>
         </div>
-        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:70%"></div><div class="pz-umbral" style="left:calc(100% - 1.5px)"></div></div>
+        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:${lt.warningLevel2}%"></div><div class="pz-umbral" style="left:${lt.criticalLevel}%"></div></div>
       </div>
       ${G.zeroedOutThisRace&&G.postRaceConsequence?`<div class="pz-linea"><span class="pz-diag menos">Secuelas de la última carrera — <b>${G.postRaceConsequence.label}</b>. ${G.postRaceConsequence.id==='descanso_forzado'?`Los bloques de esta temporada rinden un ${Math.round((1-restWeeksEffMult())*100)} % menos, y el próximo, la mitad.`:G.postRaceConsequence.id==='sobrecarga'?'Subida, bajada y velocidad entrenan al 80 % esta temporada, y el próximo bloque rinde la mitad.':'Recuperación en curso.'}</span></div>`:''}
       ${hint?`<div class="pz-linea"><span class="pz-diag ${diagCls[hint.type]||''}">${hint.msg}</span></div>`:''}
@@ -1140,7 +1143,7 @@ function renderAthleteHoursBlock(){
   const a=atletaVida();   // RC-108 (v115)
   if(!a)return '';
   const first=esc(a.name.split(' ')[0]);
-  const h=G.lifeAthleteHours||0;
+  const libres=horasEntreno(),h=horasAtleta();   // RC-207 (v125)
   const effPct=Math.round(lifeAthleteEffMult(h)*100);
   const opts=[0,2,5,10];
   return `
@@ -1149,11 +1152,11 @@ function renderAthleteHoursBlock(){
       <div style="display:flex;gap:8px;margin-bottom:10px">
         ${opts.map(v=>{
           const sel=h===v;
-          return `<button type="button" aria-pressed="${sel}" onclick="setAthleteHours(${v})" style="font-family:inherit;min-height:40px;flex:1;text-align:center;padding:8px 4px;border-radius:8px;border:1.5px solid ${sel?'var(--acc-entrenador)':'var(--line)'};background:${sel?'var(--acc-entrenador-t)':'var(--card)'};cursor:pointer;font-size:13px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc-entrenador)':'var(--ink2)'};transition:all .15s">${v}h</button>`;
+          return `<button type="button" aria-pressed="${sel}" ${v>libres?`disabled title="Solo tienes ${Math.floor(libres)} h"`:''} onclick="setAthleteHours(${v})" style="${v>libres?'opacity:.45;':''}font-family:inherit;min-height:40px;flex:1;text-align:center;padding:8px 4px;border-radius:8px;border:1.5px solid ${sel?'var(--acc-entrenador)':'var(--line)'};background:${sel?'var(--acc-entrenador-t)':'var(--card)'};cursor:pointer;font-size:13px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc-entrenador)':'var(--ink2)'};transition:all .15s">${v}h</button>`;
         }).join('')}
       </div>
       ${h>0?`<div style="font-size:12px;color:var(--avi)">–${h}h para ti · +${h}h para ${first} · tu entrenamiento al <strong>${effPct}%</strong> · sus entrenos rinden al ${Math.round(coachHorasEff()*100)}% · al cerrar la temporada, +1 en ${lifeAthleteSeasonGain(h)} stat${lifeAthleteSeasonGain(h)>1?'s':''} (cuenta la media del año)</div>`
-           :`<div style="font-size:12px;color:var(--ink3)">Sin horas: entrenas al 100% y los entrenos de ${first} rinden la mitad</div>`}
+           :`<div style="font-size:12px;color:var(--ink3)">${libres<10?`Tienes ${Math.floor(libres)} h a la semana en total. `:''}Sin horas: entrenas al 100% y los entrenos de ${first} rinden la mitad</div>`}
     </div>`;
 }
 // Mejora del atleta al cerrar la temporada según las horas semanales: +1 en 1, 2 o 3 stats.
@@ -1166,6 +1169,7 @@ function lifeAthleteEffMult(h){
   return 0.60;
 }
 window.setAthleteHours=h=>{
+  if(h>horasEntreno()){showToast(`Solo tienes ${Math.floor(horasEntreno())} h a la semana para entrenar`);return;}
   G.lifeAthleteHours=h;
   const at=atletaVida(),first=at?esc(at.name.split(' ')[0]):'el atleta';
   if(h>0)showToast(`–${h}h para ti · +${h}h para ${first}`);
@@ -1204,11 +1208,14 @@ function renderPreRacePrep(){
     </div>`:''}
     ${G.injuryType?`<div class="pz-tarjeta">
       <div class="injury-type" style="font-size:15px">${INJURY_TYPES[G.injuryType]?.label||'Lesión'} — llegas tocado <button class="tip-btn" onclick="showTip('Tipos de lesión','${['tendinitis','rotura','fractura'].map(k=>`<strong>${INJURY_TYPES[k].label}</strong> — ${injuryBlockText(k)}.`).join('<br>')}<br><br>Los stats perdidos se recuperan poco a poco. El <strong>fisioterapeuta</strong> acorta las bajas y acelera esa recuperación. La carga corporal alta es la principal causa.')">ⓘ</button></div>
-      <div class="pz-efectos" style="margin-top:4px">Energía inicial <span class="pz-num">${INJURY_TYPES[G.injuryType]?.nextRaceStats?.energy||80} %</span> · Piernas <span class="pz-num">${INJURY_TYPES[G.injuryType]?.nextRaceStats?.legs||70} %</span> · Hidratación <span class="pz-num">${INJURY_TYPES[G.injuryType]?.nextRaceStats?.hydration||80} %</span></div>
+      <div class="pz-efectos" style="margin-top:4px">Energía inicial <span class="pz-num">${saleTocado()?.energy} %</span> · Piernas <span class="pz-num">${saleTocado()?.legs} %</span> · Hidratación <span class="pz-num">${saleTocado()?.hydration} %</span></div>
       ${hasFisio()?`<div class="pz-diag mas">El fisio reduce el impacto.</div>`:'<div class="pz-diag menos">Sin fisio el impacto es máximo. Considera ir conservador.</div>'}
     </div>`:''}
 
-    <div class="pz-label" style="margin:14px 0 6px">Nutrición la noche antes <button class="tip-btn" onclick="showTip('Nutrición pre-carrera','Lo que comes la noche antes afecta tu <strong>energía inicial</strong> en carrera. El protocolo pro pide estar en el año 3 y tener un patrocinador de nutrición.<br><br>Algunas opciones tienen <strong>coste económico</strong>. Si sales con una lesión, la energía de salida la marca ella, comas lo que comas.')">ⓘ</button></div>
+    ${!G.injuryType&&[G.nextRaceEnergyStart,G.nextRaceLegsStart,G.nextRaceHydrationStart].some(x=>x!=null&&x<100)?`<div class="pz-tarjeta">
+      <b>Aún no estás del todo</b><div class="pz-efectos" style="margin-top:4px">Sales como mucho con energía <span class="pz-num">${G.nextRaceEnergyStart??100} %</span> · piernas <span class="pz-num">${G.nextRaceLegsStart??100} %</span> · hidratación <span class="pz-num">${G.nextRaceHydrationStart??100} %</span>. La cena y la descarga suman algo.</div>
+    </div>`:''}
+    <div class="pz-label" style="margin:14px 0 6px">Nutrición la noche antes <button class="tip-btn" onclick="showTip('Nutrición pre-carrera','Lo que comes la noche antes afecta a la <strong>energía</strong> y las <strong>piernas</strong> con las que sales. El protocolo pro pide estar en el año 3 y tener un patrocinador de nutrición.<br><br>Algunas opciones tienen <strong>coste económico</strong>. Si sales con una lesión, la energía de salida la marca ella, comas lo que comas.')">ⓘ</button></div>
     ${PRE_RACE_NUTRITION.map(n=>{
       const cost=getNutritionCost(n.id);
       let avail=isNutritionAvailable(n);if(avail.ok&&!puedePagar(cost))avail={ok:false,reason:'Sin presupuesto'};
@@ -1216,7 +1223,7 @@ function renderPreRacePrep(){
       return `<div class="pz-opcion${isSel?' sel':''}${!avail.ok?' pz-bloqueado':''}" ${avail.ok?`onclick="setPreNutrition('${n.id}')"`:''}>
         <b>${n.label}</b><div class="pz-efectos">${n.desc}</div>
         ${!avail.ok?motivoHTML(avail.reason):''}
-        <div class="pz-efectos" style="margin-top:4px">${n.energyBonus>0?`Energía <span class="pz-mas">+${n.energyBonus}</span>`:n.energyBonus<0?`Energía <span class="pz-menos">${n.energyBonus}</span>`:'Sin bonus'}${cost>0?` · <span class="pz-num">€${cost}</span>`:''}</div>
+        <div class="pz-efectos" style="margin-top:4px">${n.energyBonus>0?`Energía <span class="pz-mas">+${n.energyBonus}</span>`:n.energyBonus<0?`Energía <span class="pz-menos">${n.energyBonus}</span>`:'Sin bonus'}${n.legsBonus?` · Piernas <span class="pz-mas">+${n.legsBonus}</span>`:''}${cost>0?` · <span class="pz-num">€${cost}</span>`:''}</div>
       </div>`;}).join('')}
 
     ${isUltra?`
@@ -1234,10 +1241,10 @@ function renderPreRacePrep(){
     </div>
     ${geles>0?`<div class="pz-diag" style="margin:-4px 0 12px">Úsalos en cualquier tramo con el botón que aparecerá en carrera.</div>`:''}
 
-    <div class="pz-label" style="margin:14px 0 6px">Calentamiento <button class="tip-btn" onclick="showTip('Calentamiento','20 minutos de calentamiento antes de la salida.<br><br><strong>Coste:</strong> −5 Energía inicial.<br><strong>Beneficio:</strong> +4 Velocidad y +3 Subida durante toda la carrera.<br><br>Vale la pena en carreras cortas (−25km) donde la velocidad importa desde el primer tramo. Para ultras, el coste de energía no compensa.')">ⓘ</button></div>
+    <div class="pz-label" style="margin:14px 0 6px">Calentamiento <button class="tip-btn" onclick="showTip('Calentamiento','20 minutos de calentamiento antes de la salida.<br><br><strong>Coste:</strong> −5 Energía inicial.<br><strong>Beneficio:</strong> +4 Velocidad y +3 Subida durante toda la carrera.<br><br>Compensa casi siempre, y más cuanto más larga es la carrera: son más tramos corriendo mejor. En las cortas apenas se nota.')">ⓘ</button></div>
     ${saleTocado()?`<div class="pz-tarjeta"><span class="pz-efectos">Con la lesión no puedes calentar: sales como sales.</span></div>`:`<label class="pz-tarjeta" style="display:flex;align-items:center;gap:12px;cursor:pointer">
       <span class="pz-fila-txt"><b>Calentar 20 minutos</b><div class="pz-efectos">Energía <span class="pz-menos">−5</span> · Velocidad <span class="pz-mas">+4</span> · Subida <span class="pz-mas">+3</span> durante la carrera</div>
-        ${race.km>25?`<div class="pz-diag ojo">En ultras el coste de energía puede no compensar</div>`:`<div class="pz-diag mas">Para esta distancia es una buena decisión</div>`}</span>
+        ${race.km>25?`<div class="pz-diag mas">En una carrera así de larga compensa</div>`:`<div class="pz-diag">En una tan corta se nota poco</div>`}</span>
       <input type="checkbox" class="pz-interruptor" ${G.warmedUp?'checked':''} onchange="G.warmedUp=this.checked;render()">
     </label>`}
 
@@ -1394,6 +1401,7 @@ function renderFameTab(){
       ${ventajas.length?`<div class="pz-label" style="margin:10px 0 4px">Lo que te da</div>${ventajas.map(v=>`<div class="pz-diag${level.frase?'':' mas'}">${v}</div>`).join('')}`:''}
     </div>
     <div class="pz-tarjeta pz-estado">
+      ${(()=>{const r=recorteSeguidores();return r&&r.pierde>0&&!esUltimaTemporada()?`<div class="pz-linea"><span class="pz-diag ojo">Al cerrar el año se irán ${fmtMiles(r.pierde)} seguidores (el ${r.pct} %)${r.causa==='no_races'?' si no acabas ninguna carrera':': no has hecho ninguna acción. Con una basta'}.</span></div>`:'';})()}
       <div class="pz-linea"><span class="pz-fila-txt">Horas para reputación<div class="pz-efectos">Lo que dejan libre el trabajo y el entreno, de media en los cuatro trimestres: ${repH} h · usadas ${G.fameHoursUsed||0} h</div></span><span class="pz-num ${availH<=2?'pz-menos':availH<=5?'pz-ojo':''}" style="font-size:20px">${availH} h</span></div>
       ${availH<=2?`<div class="pz-linea"><span class="pz-diag ojo">Pocas horas libres. Salen de trabajar menos, de las vacaciones o de un bloque de entreno más corto.</span></div>`:''}
     </div>
@@ -1466,7 +1474,7 @@ function renderBetweenManage(){
     <div class="pz-tarjeta pz-estado">
       <div class="pz-linea" style="display:block">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="pz-label">Carga corporal</span><span class="pz-num ${load>=lt.warningLevel2?'pz-menos':load>=lt.warningLevel1?'pz-ojo':''}" style="font-size:18px">${load} %</span></div>
-        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:70%"></div></div>
+        <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:${lt.warningLevel2}%"></div></div>
       </div>
       ${load>=lt.warningLevel2?`<div class="pz-linea"><span class="pz-diag menos">Carga alta — considera recuperar antes de la próxima.</span></div>`:
         load>=lt.warningLevel1?`<div class="pz-linea"><span class="pz-diag ojo">Carga moderada. Una sesión te vendrá bien.</span></div>`:''}

@@ -7,6 +7,16 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '125':[
+    '~ Clásico: las carreras son de quince de verdad, y ganar cuesta desde el primer año. En Difícil y Hardcore ya no eres último para siempre.',
+    '+ Resistencia, Nutrición y Mental sirven: gastas menos piernas, las recuperas al comer y aguantas más cuando vas vacío.',
+    '~ El ranking se gana y se defiende: quedando atrás, bajas. Y ya no se llega a n.º 1 con carreras de pueblo.',
+    '~ El invierno descansa, los avisos de carga dicen el riesgo de tu dificultad, y si te lesionas sales tocado.',
+    '~ La cena, la descarga y los días buenos se notan en la salida. La nieve, el barro y la altura frenan a todos.',
+    '~ La tormenta sale lo que se anuncia, y nunca ayuda.',
+    '~ Tu marca de ropa ya no regala el dinero. Y si le fallas dos años a un patrocinador, se va.',
+    '~ Exprés: entrenar, descansar o aprenderte la ruta son tres cosas distintas.',
+  ],
   '124':[
     '~ Las preguntas y los avisos ya son del juego, no del navegador, y el botón dice lo que va a pasar.',
     '+ Si te llaman o bloqueas el móvil, los relojes de Exprés, del Backyard y de la carrera de tu atleta te esperan.',

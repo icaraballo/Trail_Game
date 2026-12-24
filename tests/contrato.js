@@ -29,7 +29,7 @@ const PENDIENTE={
   },
 };
 // Tablas cuyas claves de dentro son ids que se leen con una variable (PESOS[causa], FRASES[persona]…)
-const POR_VARIABLE=['COACH_POST_RACE_DIALOGUES','COACH_CARRERA','TRAINER_TRAITS','CLUB_REP','CLUB_PERFILES','CN_BEHAVIOURS','PR_CASOS','UT_MONTAR'];
+const POR_VARIABLE=['RANKING','COACH_POST_RACE_DIALOGUES','COACH_CARRERA','TRAINER_TRAITS','CLUB_REP','CLUB_PERFILES','CN_BEHAVIOURS','PR_CASOS','UT_MONTAR'];
 
 const JUEGO=FILES.filter(f=>f!=='devmode.js'),src=sources(),ast={};
 for(const f of JUEGO){src[f]=src[f].replace(/\r\n/g,'\n');ast[f]=acorn.parse(src[f],{ecmaVersion:2022,sourceType:'script',locations:true});}

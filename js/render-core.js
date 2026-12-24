@@ -1173,7 +1173,7 @@ const TUTORIAL_CARDS=[
   {
     icon:'💪',
     title:'Entrenamiento y carga corporal',
-    text:`Entrenar sube tus stats pero acumula <strong>Carga corporal</strong>, y cada carrera también. Por encima del 70 % el riesgo de lesionarte en carrera se dispara. Baja con los bloques suaves y con la recuperación entre carreras: el invierno solo no la quita.
+    text:`Entrenar sube tus stats pero acumula <strong>Carga corporal</strong>, y cada carrera también. Si pasa de la raya de la barra puedes lesionarte, y cuanto más difícil es el modo, antes llega. Baja con los bloques suaves, con la recuperación entre carreras y en invierno.
     <div style="margin-top:12px;padding:8px 12px;background:var(--avi-t);border-left:3px solid var(--avi-bar);border-radius:4px;font-size:13px;color:var(--ink)">
       💡 <strong>Tip:</strong> Nunca vayas a tope todo el rato — el cuerpo necesita recuperarse.
     </div>`

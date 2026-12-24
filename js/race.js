@@ -199,14 +199,19 @@ function racePreviewCard(race, mode, raceProgress){
 }
 // quarter: el trimestre de un bloque de entreno (cada uno con su jornada y vacaciones).
 // pct: para enseñar cómo quedaría con otra jornada (v119).
-function effForWork(quarter,pct){
+function horasEntreno(quarter,pct){
   const q=quarter||G.currentQuarter||1;
   const wo=pct==null?curWorkOpt(q):WORK_OPTIONS.find(o=>o.pct===pct);
   const vacBonus=vacTrainingHBonus(q);
   const brandH=brandHoursPerWeek(); // 6h/sem si marca activa sin empleado
   const promotionPenalty=G.trainingHPenalty||0; // 2h/sem por ascenso laboral aceptado
-  const h=Math.max(0,(wo?.trainingH||5)+vacBonus-brandH-promotionPenalty);
-  const overlapMult=(G.carreraVida&&G.lifecyclePhase==='overlap')?lifeAthleteEffMult(G.lifeAthleteHours||0):1.0;
+  return Math.max(0,(wo?.trainingH||5)+vacBonus-brandH-promotionPenalty);
+}
+// RC-207 (v125): a tu atleta no le puedes dar más horas de las que tienes
+function horasAtleta(quarter,pct){return Math.min(G.lifeAthleteHours||0,Math.floor(horasEntreno(quarter,pct)));}
+function effForWork(quarter,pct){
+  const q=quarter||G.currentQuarter||1,h=horasEntreno(q,pct);
+  const overlapMult=(G.carreraVida&&G.lifecyclePhase==='overlap')?lifeAthleteEffMult(horasAtleta(q,pct)):1.0;
   return trainingEffFromH(h)*(hasClubEntrenador()?1.2:1.0)*(q===trainingNextQuarter()?G.trainingEff:1)*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
 }
 // DS09 (v95): solo devuelve nieve, barro, seco o bueno. Tres eventos preguntaban
@@ -223,7 +228,12 @@ function getTerrainCondition(race){
 }
 // Lo que vas de más (o ellos) en una carrera de tu especialidad
 function multEspecialidad(race,spec,rival){return race?.spec&&race.spec===spec?(rival?SPEC_TIME_MULT_RIVAL:SPEC_TIME_MULT):1;}
-function altitudTexto(p){return `Alta altitud — irás un ${Math.round(p*100)} % más lento en subidas`+(p<=0.03?', aun con tu entrenamiento específico.':'. Con el Club de Alta Montaña o un entrenador sería un 3 %.');}
+function altitudTexto(p){return `Alta altitud — irás un ${Math.round(p*100)} % más lento en subidas`+(p<=0.03?', aun con tu entrenamiento específico':'')+`. Los rivales, un ${Math.round(ALTITUD_RIVALES*100)} %.`+(p<=0.03?'':' Con el Club de Alta Montaña o un entrenador sería un 3 %.');}
+// RC-12 (v125): el suelo frena a todos. Solo te frenaba a ti: 42 minutos en un maratón con nieve.
+function multTerreno(seg,altitud){
+  const t=G.terrainCondition;
+  return seg.type==='climb'?t.climbMult*(1+altitud):seg.type==='descent'?t.descentMult:1;
+}
 function getAltitudePenalty(race){
   if(!race.altitude)return 0;
   const hasAltitudeTraining=G.club?.id==='montana'||G.club?.id==='elite'||hasClubEntrenador();
@@ -233,18 +243,26 @@ function getAltitudePenalty(race){
 function applyInjuryToRaceStart(){
   if(!G.injuryType)return;
   const inj=INJURY_TYPES[G.injuryType];
-  if(!inj)return;
-  const ns=inj.nextRaceStats||{};
-  if(ns.energy!=null) G.runner.energy=ns.energy;
-  if(ns.legs!=null)   G.runner.legs=ns.legs;
-  if(ns.hydration!=null) G.runner.hydration=ns.hydration;
+  const ns=inj&&comoSales(G.injuryType);
+  if(!ns)return;
+  // RC-80 (v125): se escribía en el corredor y initRace() lo devolvía a 100. Esto es lo que lee la salida.
+  const peor=(a,b)=>Math.min(a??100,b);
+  G.nextRaceEnergyStart=peor(G.nextRaceEnergyStart,ns.energy);G.nextRaceLegsStart=peor(G.nextRaceLegsStart,ns.legs);G.nextRaceHydrationStart=peor(G.nextRaceHydrationStart,ns.hydration);
+}
+// Una lesión de evento es una lesión como las demás: quita stats, queda en el historial y sales tocado a la siguiente (RC-80)
+function lesionDeEvento(tipo){
+  if(G.injuryType)return;
+  G.injuryType=tipo;G.injuryStatus='moderada';applyInjuryStatPenalty(tipo);
+  if(!G.injuryHistory)G.injuryHistory=[];
+  G.injuryHistory.push({type:tipo,label:INJURY_TYPES[tipo].label,race:G.selectedRaces[G.currentRaceIdx]?.name||'',year:G.year,km:kmHechos()});
 }
 
 function getSpecificInjury(paceLog,load){
   const allout=paceLog.filter(p=>p==='allout').length;
   let risk=0;
-  if(load>=85)risk+=0.25;
-  else if(load>=70)risk+=0.12;
+  const nivel=nivelCarga(load);   // RC-102 (v125): 70 y 85 en todas las dificultades
+  if(nivel>=3)risk+=0.25;
+  else if(nivel>=2)risk+=0.12;
   if(allout>=3)risk+=0.15;
   else if(allout>=2)risk+=0.08; // T19 (v88): faltaba el else — con 3 'allout' se sumaban los dos tramos
   risk=Math.min(0.95,risk*modeCfg().injuryRiskMult);
@@ -252,7 +270,7 @@ function getSpecificInjury(paceLog,load){
   if(Math.random()>risk)return null;
   // Type depends on what dominated
   const descents=(G.selectedRaces[G.currentRaceIdx]?.segs||[]).filter(s=>s.type==='descent').length;
-  if(load>=85&&allout>=3)return 'fractura';
+  if(nivel>=3&&allout>=3)return 'fractura';
   if(descents>=3)return 'tendinitis';
   return 'rotura';
 }
@@ -317,25 +335,16 @@ function initRace(){
   const rankingForcesHighTier=G.ranking<=10; // top 10 mundial: siempre hay élite
   const maxTier=rankingForcesHighTier||race.id===EXCLUSIVE_CLUB_RACE.id?3:(race.reqRanking===999?1:race.reqRanking<=15?3:race.tier==='nacional'?2:race.tier==='elite'?3:2);
   const minTier=rankingForcesHighTier?2:1; // al menos tier 2 si el jugador está en top 10
-  const pool=[...RIVALS_POOL.filter(r=>r.tier<=maxTier&&r.tier>=minTier)];
+  // RC-03 (v125): los populares llenan las abiertas, pero en una nacional o en la élite son los menos
+  const populares=minTier>1?[]:shuffle(RIVALS_POOL.filter(r=>r.tier===1)).slice(0,[0,14,10,4][maxTier]);
+  const pool=[...RIVALS_POOL.filter(r=>r.tier>1&&r.tier<=maxTier),...populares];
   const shuffled=shuffle(pool).slice(0,14);
 
   // Escalar dificultad por tier de carrera — proporcional al modo (CR-33, v73)
   const diffMult=modeCfg().tierDiffMult[race.tier]||1.0;
-  // Escalado de dificultad por año según modo:
-  // fácil/medio: rivales algo más lentos al inicio (pequeño margen de aprendizaje)
-  // difícil/hardcore: rivales cada año más rápidos (presión creciente)
-  const _ybCfg={
-    facil:    {scale: 0.010, cap:  0.05},
-    medio:    {scale: 0.015, cap:  0.08},
-    dificil:  {scale:-0.022, cap: -0.13},
-    hardcore: {scale:-0.030, cap: -0.18},
-    expres:   {scale:-0.015, cap: -0.03},
-  }[G.gameMode||'medio']||{scale:0.015,cap:0.08};
-  const _ybRaw=(G.year-1)*_ybCfg.scale;
-  // 5c: Bonus de dificultad adicional según ranking (independiente del año)
-  const rankingDiffBonus=G.ranking<=10?-0.07:G.ranking<=50?-0.04:G.ranking<=100?-0.02:0;
-  const yearBonus=(_ybCfg.scale<0?Math.max(_ybCfg.cap,_ybRaw):Math.min(_ybCfg.cap,_ybRaw))+rankingDiffBonus;
+  // Lo que aprietan con los años (modeCfg) y cuando ya eres alguien (5c). Multiplican (RC-02, v125)
+  const {paso,tope}=modeCfg().rivalAnual;
+  const aprietan=1+Math.max(tope,(G.year-1)*paso)+(G.ranking<=10?-0.05:G.ranking<=50?-0.02:0);
 
   G.rivals=shuffled.map(r=>{
     let rankingRange;
@@ -350,7 +359,7 @@ function initRace(){
     const rivalAge=Math.floor(ar[0]+Math.random()*(ar[1]-ar[0]));
     return {
       name:r.name,spec:r.spec,flag:r.flag||'',country:r.country||'',time:0,
-      mult:(r.base*diffMult*modeCfg().rivalMult*(0.87+Math.random()*0.26)*(1-agingDeg()*0.25))+yearBonus,
+      mult:r.base*diffMult*modeCfg().rivalMult*(0.87+Math.random()*0.26)*(1-agingDeg()*0.25)*aprietan,
       ranking,recentWins,age:rivalAge
     };
   });
@@ -364,6 +373,8 @@ function initRace(){
   G.terrainCondition=getTerrainCondition(race);
   G.paceLog=[];
   G.midRaceEventTriggered={};G.midRaceEvent=null;G.stormActive=false;G.stormProtected=false;
+  // RC-82 (v125): un dado por carrera, con el riesgo que se anuncia. Se tiraba en cada tramo, y salía en tres de cada cuatro largas
+  G.climaPrevio=null;G.tormentaKm=race.km>=35&&Math.random()<(race.weather_risk||0)?20+Math.random()*(race.km*0.75-20):null;
 
   // ── Mental momentum (p6) — racha de resultados recientes ─────────
   // v120: «bueno» es quedar en la mitad de arriba. Valía quedar 15.º de 15, y último de 5.
@@ -387,7 +398,7 @@ function initRace(){
   G.fatBurning=(nutr.id==='ayuno');
   // Coste de geles en bolsillo
   if((G.gelsCarried||0)>0){G.money-=G.gelsCarried*2;G.gelsUsed=0;}
-  const energyCap=nutr.id==='pro'?110:100;
+  const TOPE_SALIDA=110;   // RC-11 (v125): era 100, y la descarga, la cena y los días buenos no hacían nada
 
   // ── Aplicar condición del día ────────────────────────────────────
   const dayEnergyMod=G.dayCondition?.energyMod||0;
@@ -398,9 +409,9 @@ function initRace(){
   const taperE=G.taperBonus?TAPER_BONUS.energy:0;
   const taperL=G.taperBonus?TAPER_BONUS.legs:0;
 
-  G.runner.energy=injStart?injStart.energy:Math.min(energyCap,Math.round((100+nutr.energyBonus+dayEnergyMod+taperE)*(G.nextRaceEnergyStart!=null?G.nextRaceEnergyStart/100:1)));
+  G.runner.energy=injStart?injStart.energy:Math.min(TOPE_SALIDA,Math.round((100+nutr.energyBonus+dayEnergyMod+taperE)*(G.nextRaceEnergyStart!=null?G.nextRaceEnergyStart/100:1)));
   G.runner.hydration=injStart?injStart.hydration:Math.min(100,(G.nextRaceHydrationStart??100)+dayHydMod);
-  G.runner.legs=injStart?injStart.legs:Math.min(100,(G.legsPenalty?82:100)*(G.nextRaceLegsStart!=null?G.nextRaceLegsStart/100:1)+dayLegsMod+taperL);
+  G.runner.legs=injStart?injStart.legs:Math.min(TOPE_SALIDA,Math.round((G.legsPenalty?82:100)*(G.nextRaceLegsStart!=null?G.nextRaceLegsStart/100:1)+dayLegsMod+taperL+(nutr.legsBonus||0)));
   G.legsPenalty=false;
   // T15 (v89): ni el momentum ni el calentamiento tocan ya runner.stats. Van a
   // G.raceModifiers, que getEffStat() suma al vuelo y endRaceCleanup() limpia.
@@ -427,6 +438,8 @@ function initRace(){
     G.raceModifiers.subida=3;
   }
   // RC-20 (v119): el entrenamiento especial cobraba €150 y no hacía nada
+  // RC-19 (v125): en Exprés, el foco mental es haberte aprendido la ruta
+  if(G.rutaVista){Object.entries(EXPRES_PREP.focus.carrera).forEach(([k,v])=>{G.raceModifiers[k]=(G.raceModifiers[k]||0)+v;});G.rutaVista=false;}
   if(G.specialPrep){['velocidad','subida','bajada'].forEach(k=>{G.raceModifiers[k]=(G.raceModifiers[k]||0)+5;});G.specialPrep=false;}
   G.nextRaceEnergyStart=null;G.nextRaceLegsStart=null;G.nextRaceHydrationStart=null;
   G.postRaceConsequence=null;
@@ -486,14 +499,14 @@ function renderPreRace(){
     ...(G.trainingNews||[]).map(q=>trainingNewsLine(q,L)),
     G.taperBonus&&!tocado?L('+',`💤 <b>Has hecho tapering</b> — llegas con más energía y las piernas más frescas (+${TAPER_BONUS.energy} energía, +${TAPER_BONUS.legs} piernas).`):'',
     G.weather==='extremo'?L('−','Condiciones extremas — hidratación crítica.'):G.weather==='soleado'&&se.label.includes('☀')?L('−','Calor intenso de verano.'):'',
-    G.terrainCondition.id==='barro'?L('−','Terreno con barro — bajadas más lentas y mayor riesgo de caída.'):'',
-    G.terrainCondition.id==='nieve'?L('−','Nieve en ruta — ritmo muy reducido en todas las subidas y bajadas.'):'',
+    G.terrainCondition.id==='barro'?L('−','Terreno con barro — todos vais más lentos, sobre todo bajando, y hay más riesgo de caída.'):'',
+    G.terrainCondition.id==='nieve'?L('−','Nieve en ruta — todos vais mucho más lentos subiendo y bajando.'):'',
     altPenalty>0?L('−',altitudTexto(altPenalty)):'',
     hint?L(hintSig[hint.type]||'±',hint.msg):'',
     ad>0?(Math.round(ad*100)>=16?L('−',`⏳ Con ${G.runner.age} años el cuerpo gasta más energía y los avituallamientos recuperan menos. Los rivales también se alejan un poco más.`):L('±',`⏳ A los ${G.runner.age} años el desgaste empieza a notarse en carrera — más cansancio por tramo.`)):'',
     G.runner.legs<100&&!tocado?L('−',`Llegas con las piernas tocadas (${Math.round(G.runner.legs)} %).`):'',
     mm!==0?L(mm>0?'+':'−',`${mm>0?'🔥':'😶'} <b>Mental ${mm>0?'+'+mm:mm}</b> — ${mm>0?'Llevas una buena racha. El cuerpo responde mejor al esfuerzo.':'Vienes de resultados duros. La cabeza no ayuda hoy.'}`):'',
-    nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`Nutrición previa: ${nutr.label} — energía inicial ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}`):'',
+    nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`Nutrición previa: ${nutr.label} — energía inicial ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}${nutr.legsBonus?`, piernas +${nutr.legsBonus}`:''}`):'',
     (G.dropbagItems||[]).length>0?L('+',`Dropbag preparada: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' + ')}`):'',
     (G.gelsCarried||0)>0?L('+',`🧃 Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · €${G.gelsCarried*2}`):'',
     G.raceModifiers?.bajada>0?L('+','⛰ Semana en el terreno · +5 Velocidad · +5 Subida · +5 Bajada'):'',
@@ -663,7 +676,7 @@ function renderSegment(){
     ${G.stormActive?`<div class="pz-diag ${G.stormProtected?'mas':'menos'}" style="margin-bottom:8px">⛈ Tormenta en curso${G.stormProtected?' · Equipado, hidratación protegida':' · Hidratación muy penalizada en todos los tramos'}</div>`:''}
     ${avisoRacha?`<div class="pz-diag ojo" style="margin-bottom:8px">${avisoRacha}</div>`:''}
     <div class="pz-label" style="margin:6px 0">Elige tu ritmo</div>
-    <div class="pz-efectos" style="margin:-2px 0 8px">Lo que gastas en este tramo. En rojo, lo que te deja en reserva: desde ahí vas más lento.</div>
+    <div class="pz-efectos" style="margin:-2px 0 8px">Lo que gastas en este tramo. En rojo, lo que te deja en reserva: desde ahí vas más lento. Tu Mental baja esa raya.</div>
     <div class="pace-grid">
       ${Object.entries(PACE_COSTS).map(([id,pcDef])=>{
         // T17 (v88): antes estos cinco valores estaban copiados a mano aquí.
@@ -672,7 +685,7 @@ function renderSegment(){
         // Enseñaba la energía «de libro» y callaba la sed y las piernas, que son lo que decide.
         const cu=calcPaceCosts(id,s,[...(G.paceLog||[]),id]);
         const mins=Math.round(s.base*cu.tm/60);
-        const gasto=(txt,k,n)=>`<div><span>${txt}</span><span class="pz-num ${G.runner[k]-n<LOW_STAT_PENALTIES[k].threshold?'pz-menos':''}">−${n}</span></div>`;
+        const gasto=(txt,k,n)=>`<div><span>${txt}</span><span class="pz-num ${G.runner[k]-n<umbralReserva(k)?'pz-menos':''}">−${String(n).replace('.',',')}</span></div>`;
         const sb=getEffStat('bajada');
         const load=getBodyLoad();
         const isAllout=id==='allout';
@@ -753,7 +766,7 @@ window.doUseGel=()=>{
 const AID_OPTIONS=[
   {id:'gel',    label:'Gel energético', col:'var(--pos)', timeCost:15, efFn:(nb,ef)=>`+${Math.round(20*nb*ef)} energía`},
   {id:'agua',   label:'Beber agua',     col:'var(--cuerpo)', timeCost:0,  efFn:()=>'+30 hidratación'},
-  {id:'solido', label:'Comida sólida',  col:'var(--avi)', timeCost:45, efFn:(nb,ef)=>`+${Math.round(35*nb*ef)} energía`},
+  {id:'solido', label:'Comida sólida',  col:'var(--avi)', timeCost:45, efFn:(nb,ef)=>`+${Math.round(35*nb*ef)} energía · +${piernasDeComer()} piernas`},
   {id:'descanso',label:'Descansar',     col:'var(--ink3)', timeCost:90, efFn:(nb,ef)=>`+${Math.round(15*ef)} energía · +15 hidratación`},
 ];
 // Con los años, comer y descansar recuperan menos (hasta un 25 % a los 54)
@@ -836,31 +849,32 @@ function calcPaceCosts(p,seg,paceLog){
   let tm=pc.tm*stratTm*multEspecialidad(G.selectedRaces[G.currentRaceIdx],G.runner.specialty);
   let ec=Math.round(pc.ec*fatigueMult*stratFatMod);
   let hc=pc.hc;
-  let lc=Math.round(pc.lc*fatigueMult*stratFatMod);
+  let lc=pc.lc*fatigueMult*stratFatMod;
   if(G.fatBurning){ec=Math.round(ec*0.90);hc=Math.round(hc*1.08);} // ayuno: quema grasas −10% energía pero +8% sed
 
   const ad=agingDeg();
-  if(ad>0){ec=Math.round(ec*(1+ad));hc=Math.round(hc*(1+ad*0.8));lc=Math.round(lc*(1+ad*0.7));}
+  if(ad>0){ec=Math.round(ec*(1+ad));hc=Math.round(hc*(1+ad*0.8));lc=lc*(1+ad*0.7);}
 
   const sv=getEffStat('velocidad'),ss=getEffStat('subida'),sb=getEffStat('bajada'),sr=getEffStat('resistencia');
   const race=G.selectedRaces[G.currentRaceIdx];
   const hydMult=seasonWeatherMultiplier(race?.month||6);
-  const terrain=G.terrainCondition;   // T51 (v93): freshState() ya lo declara
   const altPenalty=race?getAltitudePenalty(race):0;
   const degradMult=G.preDegradMult||1.0;
 
   if(seg.type==='flat')   {tm*=1-(sv-50)*STAT_SCALE_PER_KM;}
-  if(seg.type==='climb')  {tm*=1-(ss-50)*STAT_SCALE_PER_KM;tm*=terrain.climbMult;tm*=1+altPenalty;ec=Math.round(ec*(1-(sr-50)*RESISTANCE_SCALE_PER_KM)*degradMult);}
-  if(seg.type==='descent'){tm*=1-(sb-50)*STAT_SCALE_PER_KM;tm*=terrain.descentMult;}
+  if(seg.type==='climb')  {tm*=1-(ss-50)*STAT_SCALE_PER_KM;ec=Math.round(ec*(1-(sr-50)*RESISTANCE_SCALE_PER_KM)*degradMult);}
+  if(seg.type==='descent'){tm*=1-(sb-50)*STAT_SCALE_PER_KM;}
+  tm*=multTerreno(seg,altPenalty);
+  lc=Math.round(lc*cuidaStat(sr)*10)/10;   // RC-08 (v125): la Resistencia cuida las piernas en cualquier terreno
 
-  if(G.weather==='soleado')hc=Math.round(hc*WEATHER_HYD_MULT.soleado*hydMult);
-  if(G.weather==='extremo')hc=Math.round(hc*WEATHER_HYD_MULT.extremo*hydMult);
-  if(G.stormActive)hc=Math.round(hc*(G.stormProtected?STORM_HYD_MULT.protected:STORM_HYD_MULT.exposed));
+  // RC-82 (v125): la tormenta empeora lo que ya había. Borraba el calor, y con condiciones extremas te quitaba sed
+  const sed=WEATHER_HYD_MULT[G.stormActive?G.climaPrevio:G.weather];
+  hc=Math.round(hc*((sed?sed*hydMult:1)+(G.stormActive?(G.stormProtected?STORM_HYD_MULT.protected:STORM_HYD_MULT.exposed)-1:0)));
 
   const r=G.runner;
-  if(r.energy<LOW_STAT_PENALTIES.energy.threshold)tm*=LOW_STAT_PENALTIES.energy.timeMult;
-  if(r.hydration<LOW_STAT_PENALTIES.hydration.threshold)tm*=LOW_STAT_PENALTIES.hydration.timeMult;
-  if(r.legs<LOW_STAT_PENALTIES.legs.threshold)tm*=LOW_STAT_PENALTIES.legs.timeMult;
+  // RC-08 (v125): ir vacío frena menos con la cabeza fuerte
+  const aguante=cuidaStat(getEffStat('mental'));
+  Object.entries(LOW_STAT_PENALTIES).forEach(([k,p])=>{if(r[k]<umbralReserva(k))tm*=1+(p.timeMult-1)*aguante;});
 
   // Riesgo base de lesión SEGÚN el ritmo elegido, sin escalar todavía por dificultad
   // (checkSegInjury aplica modeCfg().injuryRiskMult una sola vez, sobre el total)
@@ -877,22 +891,21 @@ function checkSegInjury(p,seg,alloutStreak,sb,injuryRiskBase){
   if(seg.type==='descent'&&p==='allout'){
     let fallRisk=injuryRiskBase;
     if(sb<50)    fallRisk+=((50-sb)/50)*0.30;
-    if(load>=85) fallRisk+=0.30;
-    else if(load>=70)fallRisk+=0.18;
-    else if(load>=55)fallRisk+=0.07;
+    fallRisk+=[0,0.07,0.18,0.30][nivelCarga(load)];   // RC-102 (v125)
     fallRisk=Math.min(0.95,fallRisk*modeCfg().injuryRiskMult);
     fallRisk*=fisioInjuryMult(load);
     if(window.devTake?.('descentFall')){descentFall=true;}
     else if(Math.random()<fallRisk)descentFall=true;
   }
-  if(alloutStreak>=3&&load>=70){
+  const lt=getLoadThresholdsByMode();
+  if(alloutStreak>=3&&load>=lt.warningLevel2){
     let injRisk=injuryRiskBase;
-    injRisk+=(0.08+(load-70)*0.004);
+    injRisk+=(0.08+(load-lt.warningLevel2)*0.004);
     injRisk=Math.min(0.95,injRisk*modeCfg().injuryRiskMult);
     injRisk*=(1+agingDeg()*0.8);
     injRisk*=fisioInjuryMult(load);   // T18: antes esta rama era inalcanzable con fisio
-    if(Math.random()<injRisk)midRaceInjury=load>=85?'fractura':'rotura';
-  } else if(alloutStreak>=2&&load>=80){
+    if(Math.random()<injRisk)midRaceInjury=load>=lt.criticalLevel?'fractura':'rotura';
+  } else if(alloutStreak>=2&&load>=(lt.warningLevel2+lt.criticalLevel)/2){
     if(Math.random()<0.06*modeCfg().injuryRiskMult*(1+agingDeg()*0.8)*fisioInjuryMult(load))midRaceInjury='tendinitis';
   }
   return {descentFall,midRaceInjury};
@@ -912,11 +925,11 @@ window.doPace=p=>{
   G.time+=Math.round(s.base*tm);
   drain(r,'energy',ec);
   drain(r,'hydration',hc);
-  drain(r,'legs',lc);
+  drain(r,'legs',lc);r.legs=Math.round(r.legs*10)/10;
   // T32: jitter reducido de ±4% a ±2%. La varianza total no sube, solo cambia
   // de sitio: pasa de ruido invisible a incidentes narrados.
   const race=G.selectedRaces[G.currentRaceIdx];
-  G.rivals.forEach(rv=>rv.time+=Math.round(s.base*rv.mult*multEspecialidad(race,rv.spec,true)*(0.98+Math.random()*0.04)));
+  G.rivals.forEach(rv=>rv.time+=Math.round(s.base*rv.mult*multTerreno(s,race?.altitude?ALTITUD_RIVALES:0)*multEspecialidad(race,rv.spec,true)*(0.98+Math.random()*0.04)));
   G.seg++;
   G.rivalRadio=null;
   applyRivalIncidents();
@@ -971,9 +984,9 @@ window.doPace=p=>{
     }
   } else if(descentFall){
     const sbVal=getEffStat('bajada');
-    const load=getBodyLoad();
-    const cause=sbVal<50&&load>=70?'Cuerpo cargado y técnica ajustada en la bajada':
-                load>=70?'El cuerpo cargado no respondió en la bajada':
+    const cargado=nivelCarga()>=2;
+    const cause=sbVal<50&&cargado?'Cuerpo cargado y técnica ajustada en la bajada':
+                cargado?'El cuerpo cargado no respondió en la bajada':
                 'Resbalón en terreno técnico';
     G.raceEvent=`${cause}. Pierdes tiempo y las piernas se resienten.`;
     drain(r,'legs',20);G.time+=Math.round(45+Math.random()*30);
@@ -1038,8 +1051,8 @@ const CLASSIC_MID_RACE_EVENTS={
   storm:{key:'storm',system:'clima',
     conds:[{label:'Sin tormenta activa',ok:e=>!G.stormActive,val:e=>G.stormActive?'tormenta activa':'sin tormenta'},
       {label:'Carrera de 35 km o más',ok:e=>e.totalKm>=35,val:e=>e.totalKm+' km'},
-      {label:'Pasado el km 20',ok:e=>e.doneKm>20,val:e=>'km '+Math.round(e.doneKm)}],
-    chance:e=>(e.race.weather_risk||0.2)*2.2,
+      {label:'Hoy toca, y has llegado a ella',ok:e=>G.tormentaKm!=null&&e.doneKm>=G.tormentaKm,val:e=>G.tormentaKm==null?'hoy no':'km '+Math.round(G.tormentaKm)}],
+    chance:e=>1,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'storm',
@@ -1345,7 +1358,7 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🧱 PIERNAS DE MADERA — bodyLoad alto o pct>40%, 1 vez
   heavy_legs:{key:'heavy_legs',system:'fatiga',
-    conds:[{label:'Carga corporal de 55 o más',ok:e=>(G.bodyLoad||0)>=55,val:e=>'carga '+(G.bodyLoad||0)},
+    conds:[{label:'Carga en aviso',ok:e=>nivelCarga()>=1,val:e=>'carga '+(G.bodyLoad||0)},
       classicPct(0.35,0.75)],
     chance:e=>0.14,
     build:env=>{
@@ -1356,13 +1369,13 @@ const CLASSIC_MID_RACE_EVENTS={
         choices:[
           {text:'Parar a estirar (+1 min, −3 piernas)',id:'stretch_legs'},
           {text:'Pasos cortos y más cadencia (−8 piernas)',id:'shuffle_legs'},
-          {text:`Aguantar y forzar (−15 piernas${(G.bodyLoad||0)>70?` y ${pctLesion(0.35)} % de tendinitis: vas muy cargado`:''})`,id:'force_legs'},
+          {text:`Aguantar y forzar (−15 piernas${nivelCarga()>=2?` y ${pctLesion(0.35)} % de tendinitis: vas muy cargado`:''})`,id:'force_legs'},
         ]
       };
     }},
   // 🪨 PIERNAS LLENAS DE PIEDRA — segunda mitad de carrera, bodyLoad alto, 1 vez
   stone_legs:{key:'stone_legs',system:'fatiga',
-    conds:[{label:'Carga corporal de 60 o más',ok:e=>(G.bodyLoad||0)>=60,val:e=>'carga '+(G.bodyLoad||0)},
+    conds:[{label:'Carga en aviso',ok:e=>nivelCarga()>=1,val:e=>'carga '+(G.bodyLoad||0)},
       classicPct(0.55,0.85)],
     chance:e=>0.14,
     build:env=>{
@@ -1649,8 +1662,8 @@ function checkExpressTimedEvents(ctx){
           return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_cramp')};
         }
       }
-      // Calambre doble: piernas<30 y bodyLoad>60
-      if(!G.midRaceEventTriggered.xp_double_cramp&&pct>=0.45&&r.legs<30&&(G.bodyLoad||0)>60){
+      // Calambre doble: piernas<30 y la carga en aviso
+      if(!G.midRaceEventTriggered.xp_double_cramp&&pct>=0.45&&r.legs<30&&nivelCarga()>=1){
         if(Math.random()<0.65){
           G.midRaceEventTriggered.xp_double_cramp=true;
           G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
@@ -1788,18 +1801,19 @@ function renderMidRaceEvent(){
 // getEffStat('mental') que veinte de las ramas leen. Los cuerpos van byte a
 // byte como estaban; la extracción se verificó reconstruyendo la cadena
 // original desde la tabla y comparándola con la de v92.
+function ponTormenta(protegido){
+  if(!G.stormActive)G.climaPrevio=G.weather;
+  G.stormActive=true;G.stormProtected=protegido;G.weather='tormenta';
+}
 const MID_RACE_RESOLVERS={
   // ── Eventos clásicos de carrera ───────────────────────────────────
   storm:(r,mental,choiceId)=>{
-    G.stormActive=true;
     if(choiceId==='shelter'){
-      G.stormProtected=true;
+      ponTormenta(true);
       G.time+=180; // +3 min
-      G.weather='tormenta';
       G.raceEvent='Te refugias y te pones el chubasquero. Pierdes 3 minutos pero la tormenta ya no te penalizará tanto.';
     } else {
-      G.stormProtected=llevasAbrigo();
-      G.weather='tormenta';
+      ponTormenta(llevasAbrigo());
       G.raceEvent=G.stormProtected?'La chaqueta de la bolsa aguanta el granizo. No te paras ni un segundo.'
         :'Atraviesas la tormenta a cuerpo descubierto. No pierdes tiempo, pero la hidratación se resentirá en los tramos siguientes.';
     }
@@ -1894,7 +1908,7 @@ const MID_RACE_RESOLVERS={
   },
   // ── EXPRESS · eventos con temporizador ────────────────────────────
   xp_descent:(r,mental,choiceId)=>{
-    if(choiceId==='safe_descent'){r.legs=Math.min(100,r.legs+3);G.time+=45;G.raceEvent='Aseguras la bajada. +45 seg pero las piernas te lo agradecen.';}
+    if(choiceId==='safe_descent'){sumaPiernas(r,3);G.time+=45;G.raceEvent='Aseguras la bajada. +45 seg pero las piernas te lo agradecen.';}
     else{const risk=r.legs<40||r.energy<30;if(risk){drain(r,'legs',8);drain(r,'energy',5);G.raceEvent='Mantienes el ritmo en la bajada pero el cuerpo está justo. −8 piernas, −5 energía.';}else{G.time=Math.max(0,G.time-30);G.raceEvent='La bajada sale bien. Ganas 30 seg.';}}
   },
   xp_rival:(r,mental,choiceId)=>{
@@ -1902,7 +1916,7 @@ const MID_RACE_RESOLVERS={
     else{raceMental(2);G.raceEvent='Mantienes tu plan. +2 Mental — la cabeza manda.';}
   },
   xp_cramp:(r,mental,choiceId)=>{
-    if(choiceId==='ease_cramp'){r.legs=Math.min(100,r.legs+4);G.time+=60;G.raceEvent='Bajas el ritmo. El calambre se va. +1 min pero llegas bien.';}
+    if(choiceId==='ease_cramp'){sumaPiernas(r,4);G.time+=60;G.raceEvent='Bajas el ritmo. El calambre se va. +1 min pero llegas bien.';}
     else{const ok=Math.random()<0.45;if(ok){G.time=Math.max(0,G.time-20);G.raceEvent='Fuerzas y el cuerpo responde. Ganas 20 seg.';}else{drain(r,'legs',14);G.raceEvent='El calambre se dispara. -14 piernas.';}}
   },
   xp_final:(r,mental,choiceId)=>{
@@ -1910,8 +1924,8 @@ const MID_RACE_RESOLVERS={
     else{sumaEnergia(r,4);G.raceEvent='Llegas sólido y con margen. Buen final controlado.';}
   },
   xp_storm_timed:(r,mental,choiceId)=>{
-    if(choiceId==='shelter_storm'){G.stormProtected=true;G.stormActive=true;G.weather='tormenta';G.raceEvent='Guardas posición. La tormenta castiga menos.';}
-    else{G.stormProtected=false;G.stormActive=true;G.weather='tormenta';G.time=Math.max(0,G.time-40);drain(r,'hydration',15);G.raceEvent='Aprietas bajo la tormenta. Ganas 40 seg pero la hidratación se resiente. -15 hidratación.';}
+    if(choiceId==='shelter_storm'){ponTormenta(true);G.raceEvent='Guardas posición. La tormenta castiga menos.';}
+    else{ponTormenta(false);G.time=Math.max(0,G.time-40);drain(r,'hydration',15);G.raceEvent='Aprietas bajo la tormenta. Ganas 40 seg pero la hidratación se resiente. -15 hidratación.';}
   },
   xp_fork:(r,mental,choiceId)=>{
     const ok=Math.random()<0.6;
@@ -1939,8 +1953,8 @@ const MID_RACE_RESOLVERS={
     else{drain(r,'energy',8);raceStat('resistencia',-5);G.raceEvent='El golpe de temperatura te castiga. −8 energía, −5 Resistencia hasta la meta.';}
   },
   xp_double_cramp:(r,mental,choiceId)=>{
-    if(choiceId==='stretch_double'){G.time+=25;r.legs=Math.min(100,r.legs+6);G.raceEvent='Estiras 25s. Los calambres ceden. +6 piernas.';}
-    else{const risk=(G.bodyLoad||0)>70;if(risk){drain(r,'legs',20);if(Math.random()<Math.min(0.95,0.3*modeCfg().injuryRiskMult))G.injuryType='tendinitis';G.raceEvent='Los dos cuádriceps explotan. -20 piernas'+(!G.injuryType?'':' y tendinitis')+'.';}else{G.raceEvent='Aguantas. Llegas al límite pero de pie.';}}},
+    if(choiceId==='stretch_double'){G.time+=25;sumaPiernas(r,6);G.raceEvent='Estiras 25s. Los calambres ceden. +6 piernas.';}
+    else{const risk=nivelCarga()>=2;if(risk){drain(r,'legs',20);if(Math.random()<Math.min(0.95,0.3*modeCfg().injuryRiskMult))lesionDeEvento('tendinitis');G.raceEvent='Los dos cuádriceps explotan. -20 piernas'+(!G.injuryType?'':' y tendinitis')+'.';}else{G.raceEvent='Aguantas. Llegas al límite pero de pie.';}}},
   // ── EXPRESS · 12 narrativos ───────────────────────────────────────
   xn_public_final:(r,mental,choiceId)=>{
     if(choiceId==='show_public'){raceMental(10);drain(r,'energy',5);G.raceEvent='¡La gente te enloquece! +10 Mental, -5 energía. Llegas con el puño en alto.';}
@@ -2009,7 +2023,7 @@ const MID_RACE_RESOLVERS={
       drain(r,'legs',8);G.raceEvent='Zancada corta y cadencia alta. Las piernas pagan el cambio pero el ritmo no cae. −8 piernas.';
     } else {
       drain(r,'legs',15);
-      if((G.bodyLoad||0)>70&&Math.random()<Math.min(0.95,0.35*modeCfg().injuryRiskMult)){G.injuryType=G.injuryType||'tendinitis';G.raceEvent='Las piernas explotan. −15 piernas. La tensión acumulada acaba en tendinitis.';}
+      if(nivelCarga()>=2&&Math.random()<Math.min(0.95,0.35*modeCfg().injuryRiskMult)){lesionDeEvento('tendinitis');G.raceEvent='Las piernas explotan. −15 piernas. La tensión acumulada acaba en tendinitis.';}
       else{G.raceEvent='Aguantas a duras penas. −15 piernas. Llegas al avituallamiento arrastrando los pies.';}
     }
   },
@@ -2047,7 +2061,7 @@ const MID_RACE_RESOLVERS={
       G.raceEvent='Dos minutos de evaluación. Nada roto, solo arañazos y orgullo herido. −8 piernas. Sigues con cabeza.';
     } else {
       drain(r,'legs',14);drain(r,'energy',8);
-      if(Math.random()<Math.min(0.95,0.25*modeCfg().injuryRiskMult)){G.injuryType=G.injuryType||'tendinitis';G.raceEvent='Te levantas y corres. −14 piernas, −8 energía. Y aparece una tendinitis.';}
+      if(Math.random()<Math.min(0.95,0.25*modeCfg().injuryRiskMult)){lesionDeEvento('tendinitis');G.raceEvent='Te levantas y corres. −14 piernas, −8 energía. Y aparece una tendinitis.';}
       else{G.raceEvent='Te levantas y corres. La adrenalina tapa el dolor 2 km. −14 piernas, −8 energía. Sobrevives.';}
     }
   },
@@ -2171,7 +2185,7 @@ const MID_RACE_RESOLVERS={
   },
   frozen_hands:(r,mental,choiceId)=>{
     if(choiceId==='warm_hands'){
-      G.time+=120;r.legs=Math.min(100,r.legs+2);
+      G.time+=120;sumaPiernas(r,2);
       G.raceEvent='Dos minutos frotándote las manos contra el pecho. Recuperas el agarre y el bastón vuelve a ser un aliado.';
     } else if(choiceId==='no_poles'){
       raceStat('velocidad',3);raceStat('subida',-4);   // RC-137 (v120): lo prometía y solo daba +2 Mental
@@ -2311,10 +2325,10 @@ window.useDropbag=id=>{
   const r=G.runner;
   if(d.effect==='energy'||d.effect==='energy_slow'){
     sumaEnergia(r,d.value);
-    if(d.effect==='energy_slow')G.time+=60;
+    if(d.effect==='energy_slow'){sumaPiernas(r,piernasDeComer());G.time+=60;}
   }
   if(d.effect==='hydration')r.hydration=Math.min(100,r.hydration+d.value);
-  if(d.effect==='legs')r.legs=Math.min(100,r.legs+d.value);
+  if(d.effect==='legs')sumaPiernas(r,d.value);
   if(d.effect==='weather'&&G.stormActive)G.stormProtected=true;   // RC-29 (v120): si llega después, llevasAbrigo()
   render();
 };
@@ -2335,7 +2349,7 @@ window.confirmAid=()=>{
     const o=AID_OPTIONS.find(a=>a.id===id);if(!o)return;
     if(id==='agua')   r.hydration=Math.min(100,r.hydration+30);
     if(id==='gel')    {sumaEnergia(r,Math.round(20*nb*ef));G.time+=15;}
-    if(id==='solido') {sumaEnergia(r,Math.round(35*nb*ef));G.time+=45;}
+    if(id==='solido') {sumaEnergia(r,Math.round(35*nb*ef));sumaPiernas(r,piernasDeComer());G.time+=45;}
     if(id==='descanso'){sumaEnergia(r,Math.round(15*ef));r.hydration=Math.min(100,r.hydration+15);G.time+=90;}
   });
   G.rivals.forEach(rv=>rv.time+=Math.round(15+Math.random()*20));
@@ -2470,7 +2484,7 @@ function renderRaceResult(){
       ${R.statGains.map(({k,v})=>`<span class="pz-chip mas">${capStat(k)} +${v}</span>`).join('')}
       <span class="pz-chip" style="background:var(--soft)">Global ${R.pos}.º / ${R.total}</span>
       ${R.cat?`<span class="pz-chip" style="background:var(--soft)">${R.cat.label} ${R.cat.pos}.º / ${R.cat.total}</span>`:''}
-      <span class="pz-chip" style="background:var(--soft)">Ranking #${R.ranking}</span>
+      <span class="pz-chip" style="background:var(--soft)">Ranking #${R.ranking}${(d=>d>0?` · subes ${d}`:d<0?` · bajas ${-d}`:'')(R.rankingAntes?R.rankingAntes-R.ranking:0)}${R.rankingTope?` · con carreras de nivel ${(TIER_LABEL_RACE[R.rankingTope]||R.rankingTope).toLowerCase()} no subes más`:''}</span>
     </div>
     ${raceStats()}
     <button class="pz-btn" style="margin-top:6px" onclick="postRaceContinue()">Continuar →</button>
@@ -2536,9 +2550,11 @@ function applyPostRaceTracking(race,res){
   endRaceCleanup();
 
   // Rankings
-  const rankPts=getRankPts(pos);
-  G.ranking=Math.max(1,Math.min(999,(G.ranking===999?400:G.ranking)-rankPts+Math.floor(Math.random()*4)));
-  G.specRanking=Math.max(1,Math.min(999,(G.specRanking===999?350:G.specRanking)-Math.round(rankPts*1.3)+Math.floor(Math.random()*3)));
+  const antes=G.ranking;
+  G.ranking=rankingTras(G.ranking,race.tier,pos,G.gameMode==='expres'?RANKING.entradaExpres:RANKING.entrada,1);
+  res.rankingAntes=antes===999?null:antes;
+  res.rankingTope=G.ranking===antes&&pos<=5&&antes<=(RANKING.suelo[race.tier]||1)&&race.tier!=='elite'?race.tier:null;   // buen puesto, pero esta carrera ya no da más
+  G.specRanking=rankingTras(G.specRanking,race.tier,pos,RANKING.entradaEsp,RANKING.especialidad);
 
   const enCarrera=injuryThisRace();   // RC-135: la de esta carrera, no la que ya traías
   const fila={id:race.id,name:race.name,time:G.time,pos,dnf:false,dnfReason:null,prize,all,statGains, // T104 (v88): id · T45 (v89): dnf explícito
@@ -2616,7 +2632,7 @@ function applyPostRaceTracking(race,res){
     applyInjuryStatPenalty(specificInjury);   // v96: secuela recuperable
     if(!G.injuryHistory)G.injuryHistory=[];
     G.injuryHistory.push({type:specificInjury,label:injData.label,race:race.name,year:G.year,km:race.km});
-  } else {G.injuryStatus=null;G.injuryType=null;}
+  } else if(!enCarrera){G.injuryStatus=null;G.injuryType=null;}   // RC-80 (v125): la de hoy no se cura al cruzar la meta
   const lesion=specificInjury?injuryThisRace():enCarrera;
   if(lesion)Object.assign(fila,{injuryType:lesion.type,injuryLabel:lesion.label,kmAtInjury:lesion.km});
 
@@ -2672,7 +2688,7 @@ function finishRace(){
   G._raceResult={kind:'final',raceName:race.name,pos,total,time:G.time,
     top:all.slice(0,5).map(x=>({name:x.name,flag:x.flag||'',country:x.country||'',time:x.time,me:!!x.me})),
     prize,statGains:statGains.map(({k,v})=>({k,v})),cat:catTotal>1?{label:playerCat.label,pos:catPos,total:catTotal}:null,
-    ranking:G.ranking,firstWin:pos===1&&wins===1,vacio:!!G.raceResults[G.raceResults.length-1]?.zeroedOut,
+    ranking:G.ranking,rankingAntes:res.rankingAntes,rankingTope:res.rankingTope,firstWin:pos===1&&wins===1,vacio:!!G.raceResults[G.raceResults.length-1]?.zeroedOut,
     consequence:pc?{icon:pc.icon,label:pc.label,desc:pc.desc,fameBonus:pc.fameBonus||0}:null,
     injury:G.injuryType?{type:G.injuryType,baja:bajaTexto()}:G.injuryStatus==='leve'?{leve:true}:null};
   updateFinBar();
@@ -2699,6 +2715,8 @@ function resetRaceDayState(){
   G.dayConditionGenerated=false;G.dayCondition=null;
   G.gelsCarried=0;G.gelsUsed=0;G.warmedUp=false;G.startStrategy=null;
 }
+// RC-19 (v125): entrenar, descansar y el foco daban lo mismo. Entrenar es para siempre y carga; descansar y el foco, para esta carrera.
+const EXPRES_PREP={train:{carga:12},rest:{carga:-14,mental:3},focus:{carga:-4,mental:5,carrera:{subida:4,bajada:4}}};
 
 // T80 (v90): el init de la ficha estaba repetido en tres sitios, siempre
 // pegado al ++ de la línea siguiente. Ahora no se puede hacer uno sin el otro.

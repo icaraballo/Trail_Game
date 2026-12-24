@@ -281,8 +281,8 @@ const REALES=['Kilian Jornet','Haene','Jim Walmsley','Courtney Dauwalter','Pau C
   'Ryoichi Sekiya','Thibaut Baronian','Antoine Guillon','Camille Herron','Núria Picas','Jornet'];
 const jsTodo=require('fs').readdirSync(__dirname+'/../js').map(f=>require('fs').readFileSync(__dirname+'/../js/'+f,'utf8')).join('\n');
 t('ningún fichero de js/ nombra a los atletas reales de antes', REALES.every(n=>!jsTodo.includes(n)), REALES.filter(n=>jsTodo.includes(n)));
-t('RIVALS_POOL sigue con 18 rivales', T.RIVALS_POOL.length===18);
-t('y sin nombres repetidos', new Set(T.RIVALS_POOL.map(r=>r.name)).size===18);
+t('RIVALS_POOL tiene 30 rivales, 16 de ellos de carreras abiertas (RC-03, v125)', T.RIVALS_POOL.length===30&&T.RIVALS_POOL.filter(r=>r.tier===1).length===16);
+t('y sin nombres repetidos', new Set(T.RIVALS_POOL.map(r=>r.name)).size===30);
 
 console.log('\n── PUB-07 (v99) · la privacidad dice lo mismo en el juego y en el README ──');
 const readme=require('fs').readFileSync(__dirname+'/../README.md','utf8').replace(/\*\*/g,'');
@@ -390,7 +390,7 @@ console.log('\n── H19 (v95) · staff mensual y una sola cuenta del año ─�
   t('contratar fisio no toca el dinero en el acto', T.getG().money===5000, T.getG().money);
   t('el balance lo cobra una vez, 12 meses', T.seasonYearNet()===base-T.STAFF_COSTS.fisio*12);
   T.getG().ownBrand={launched:1,hasEmployee:false};
-  t('la marca propia entra en el balance del año', T.seasonYearNet()===base-T.STAFF_COSTS.fisio*12+300*12);
+  t('la marca propia entra en el balance del año', T.seasonYearNet()===base-T.STAFF_COSTS.fisio*12+90*12);
   setG({gameMode:'dificil',money:0,currentQuarter:1,workByQuarter:{1:40,2:40,3:40,4:40},workPct:40});
   ctx.toggleSpend('fisio');
   t('sin saldo no deja contratar staff', T.getG().spending.fisio===false);
@@ -551,7 +551,7 @@ t('la pretemporada cura la baja y recupera la mitad de la secuela',
   /G\.injuryRacesLeft=0;G\.injuryType=null;G\.injuryStatus=null;\s*recoverInjurySequel\(INJURY_SEQUEL_RECOVERY\.preseason\)/.test(src['render-temporada.js']));
 t('cada carrera que pasa recupera, salvo con la carga en aviso 2',
   /if\(getBodyLoad\(\)<getLoadThresholdsByMode\(\)\.warningLevel2\)recoverInjurySequel\(INJURY_SEQUEL_RECOVERY\.perRace\);\s*G\.currentRaceIdx\+\+;/.test(src['render-temporada.js']));
-t('las dos lesiones de carrera pasan por la secuela', (src['race.js'].match(/applyInjuryStatPenalty\(/g)||[]).length===2&&!/injData\.statPenalty\|\|\{\}\)\.forEach/.test(src['race.js']));
+t('las lesiones de carrera, y desde la v125 las de evento, pasan por la secuela', (src['race.js'].match(/applyInjuryStatPenalty\(/g)||[]).length===3&&!/injData\.statPenalty\|\|\{\}\)\.forEach/.test(src['race.js']));
 
 console.log('\n── v96 · los DNF entran en el historial del corredor ──');
 {
@@ -723,7 +723,7 @@ console.log('\n── Activos del playtest v96, segunda tanda ──');
     const base={resistencia:50,velocidad:50,subida:50,bajada:50,nutricion:50,mental:50};
     const life={id:'noa',name:'Noa Prueba',age:20,spec:'fondista',baseStats:{...base},currentStats:{...base}};
     const coachA={...life,currentStats:{...base,resistencia:70}};   // otro objeto, como tras guardar y cargar
-    setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'overlap',lifeAthlete:life,coachAthlete:coachA,lifeAthleteHours:10,year:3,selectedRaces:[],raceResults:[]});
+    setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'overlap',lifeAthlete:life,coachAthlete:coachA,lifeAthleteHours:10,workByQuarter:{1:60,2:60,3:60,4:60},year:3,selectedRaces:[],raceResults:[]});
     let err='';
     try{ctx.doNextYear(0);}catch(e){err=e.message;}
     const g=T.getG();

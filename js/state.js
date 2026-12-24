@@ -62,6 +62,8 @@ function freshState(){
     midRaceEvent:null,
     midRaceEventTriggered:{},
     stormActive:false,
+    tormentaKm:null,climaPrevio:null,   // RC-82 (v125): dónde te espera la tormenta (o no) y el tiempo que hacía antes
+    sponsorFallos:{},                   // RC-103 (v125): {marca:{n:fallos seguidos, hasta:año en que vuelve}}
     stormProtected:false,
     redZoneStreak:0,
     redZoneMax:0,
@@ -73,7 +75,7 @@ function freshState(){
     stormSurvivedCount:0,
     fatBurning:false,
     trainingMomentum:null,
-    taperBonus:false,
+    taperBonus:false,rutaVista:false,
     personalBests:{},
     dayCondition:null,        // condición del día generada en initRace()
     trainingEvent:null,
@@ -479,7 +481,19 @@ function solidariaMult(){return 1+((G.fameActionsThisSeason||{}).solidaria?FAME_
 function sponsorsMult(){return followersSponsorMult()*abandonoSponsorMult(abandonosRecientes())*solidariaMult();}
 function abandonoTexto(n){return n>0?`${n} abandono${n>1?'s':''} en dos temporadas: tus patrocinadores pagan un ${Math.round((1-abandonoSponsorMult(n))*100)} % menos`:'';}
 // Por qué no puedes firmar con una marca, o '' si puedes. La fama adelanta el año, y la Copa Trail abre las nacionales.
+// RC-103 (v125): fallar costaba del 10 al 25 % y el contrato seguía: lo mejor era firmar el que más paga y olvidarse. A la
+// segunda seguida la marca se va, y no vuelve en tres temporadas.
+function apuntaFalloSponsor(sp,falla){
+  if(!G.sponsorFallos)G.sponsorFallos={};
+  if(!falla){delete G.sponsorFallos[sp.id];return false;}
+  const seVa=(G.sponsorFallos[sp.id]?.n||0)>=1;
+  G.sponsorFallos[sp.id]=seVa?{n:0,hasta:G.year+4}:{n:1};
+  return seVa;
+}
+function sponsorVetado(s){const f=G.sponsorFallos?.[s.id];return !!(f&&f.hasta&&G.year<f.hasta);}
+function sponsorAviso(sp){return G.sponsorFallos?.[sp.id]?.n?'Ya le fallaste el año pasado: si vuelves a fallar, se va tres temporadas':'';}
 function sponsorNo(s){
+  if(sponsorVetado(s))return 'Les fallaste dos años seguidos: no vuelven hasta el año '+G.sponsorFallos[s.id].hasta;
   if((premioLiga('patrocinio')||0)>=s.tier)return '';
   const fama=FAME_THRESHOLDS.find(t=>t.patrocinio?.tier===s.tier),desde=fama&&(G.followers||0)>=fama.followers?Math.min(s.reqYear,fama.patrocinio.year):s.reqYear||1;
   if(G.year>=desde&&(!s.reqRanking||G.ranking<=s.reqRanking))return '';
@@ -506,14 +520,22 @@ function followersFromRaceResult(pos,tier,dnf){
   else             base=60;
   return Math.round(base*tierMult);
 }
-function applyRepDecay(cause){
-  const decays={
+const REP_DECAY={
     season_inactive:0.10,
     injury_long:0.08,
     no_races:0.20,
     bad_result:0.05,
-  };
-  const pct=decays[cause]||0;
+};
+// RC-104 (v125): los seguidores que se van al cerrar el año, y por qué. Se iba un 10 % sin que nadie lo dijera.
+function recorteSeguidores(){
+  const acciones=Object.values(G.fameActionsThisSeason||{}).reduce((a,v)=>a+v,0);
+  const causa=finishedResults(G.raceResults).length===0?'no_races':acciones===0?'season_inactive':null;   // T45 (v89): solo las terminadas
+  if(!causa)return null;
+  const f=G.followers||0;
+  return {causa,pct:Math.round(REP_DECAY[causa]*100),pierde:f-Math.round(f*(1-REP_DECAY[causa]))};
+}
+function applyRepDecay(cause){
+  const pct=REP_DECAY[cause]||0;
   const before=G.followers||0;
   G.followers=Math.max(0,Math.round(before*(1-pct)));
   const lost=before-G.followers;
@@ -527,8 +549,8 @@ function applyRepDecay(cause){
 // especial. Verificado comparando la salida contra la versión anterior con
 // shuffle determinista, sobre todos los umbrales y varios calendarios.
 const REP_INVITE_TIERS=FAME_THRESHOLDS.filter(t=>t.invita).map(t=>({min:t.followers,tier:t.invita}));
-function calcRepInvitations(){
-  const f=G.followers||0;
+// `f`: los que tenías al acabar el año, antes del recorte. Avisaba de una invitación y el recorte se la llevaba (RC-104, v125)
+function calcRepInvitations(f=G.followers||0){
   const invites=[];
   // La plaza del Circuito de Alta Montaña es una invitación más, y no se paga (RC-35, v121)
   const plaza=RACES_DB.find(r=>r.id===premioLiga('plaza'));
@@ -601,7 +623,7 @@ function canAccessRace(r){
 }
 function monthlyBrandIncome(){
   if(!G.ownBrand) return 0;
-  return G.ownBrand.hasEmployee ? 600 : 300; // con empleado: 1300 bruto - 700 coste = 600 neto
+  return G.ownBrand.hasEmployee?MARCA.bruto-MARCA.empleado:MARCA.solo;
 }
 function brandHoursPerWeek(){
   // Horas de entrenamiento consumidas por la marca (sin empleado)
@@ -658,7 +680,7 @@ function checkSponsorObjective(sp){
   // `races.length` los contaba como carreras terminadas. Solo cuentan las que
   // tienen clasificación.
   const races=finishedResults(G.raceResults);
-  const finished=races.length;
+  const finished=races.length,corridas=(G.raceResults||[]).filter(r=>!r.injured).length;
   const top10=races.filter(r=>r.pos<=10).length;
   const top5=races.filter(r=>r.pos<=5).length;
   const podio=races.filter(r=>r.pos<=3).length;
@@ -674,9 +696,10 @@ function checkSponsorObjective(sp){
     case'finish3':      return finished>=3;
     case'finish4':      return finished>=4;
     case'finishSeason': return finished>=1;
-    case'race3':        return G.selectedRaces.length>=3;
-    case'race4':        return G.selectedRaces.length>=4;
-    case'race5':        return G.selectedRaces.length>=5;
+    // RC-103 (v125): corridas, aunque no las acabaras. Se cumplía al apuntarte
+    case'race3':        return corridas>=3;
+    case'race4':        return corridas>=4;
+    case'race5':        return corridas>=5;
     case'top10':        return top10>=1;
     case'top10x2':      return top10>=2;
     case'top10x3':      return top10>=3;
@@ -734,7 +757,8 @@ function vacTrainingHBonus(q){const v=G.vacByQuarter?.[q];const n=(v&&typeof v==
 // spread local↔élite proporcionalmente a la dificultad — mismo criterio que
 // injuryRiskMult/fatigueMult/rivalMult, para que elegir una carrera de tier
 // alto pese más cuanto más difícil es el modo (CR-33, v73).
-const _TDM_BASE={local:0.15, regional:0.08, nacional:0.02, elite:-0.03}; // desviación desde 1.0 en medio
+// RC-03 (v125): eran 0,15 y 0,08 para compensar pelotones de cinco. Con quince no hace falta frenarlos.
+const _TDM_BASE={local:-0.02, regional:0.01, nacional:-0.03, elite:-0.06}; // desviación desde 1.0 en medio
 const _TDM_SCALE={facil:0.7, medio:1.0, dificil:1.3, hardcore:1.6, expres:0.85};
 function _tierDiffMultFor(mode){
   const scale=_TDM_SCALE[mode]??1.0;
@@ -771,6 +795,14 @@ const _MODE_CFG_CACHE={};
 function sinModificadores(){return {mental:0,velocidad:0,subida:0,bajada:0,resistencia:0};}
 // Comer nunca te baja la energía: con el protocolo pro se sale a 110 y un gel la dejaba en 100
 function sumaEnergia(r,n){r.energy=Math.max(r.energy,Math.min(100,r.energy+n));}
+function sumaPiernas(r,n){r.legs=Math.max(r.legs,Math.min(100,r.legs+n));}
+// RC-08 (v125): Resistencia, Nutrición y Mental no cambiaban un segundo. Con 50 se gasta lo normal; con 100, un 30 % menos; con 10, un
+// 24 % más. La usan Clásico (piernas con Resistencia, castigos por ir vacío con Mental) y Entrenador.
+function cuidaStat(v){return 1.3-0.006*(v??50);}
+// Nutrición: comer sólido devuelve también piernas, más cuanto mejor comes (con 50, 4; con 80, 10)
+function piernasDeComer(){return Math.max(0,Math.round((getEffStat('nutricion')-30)/5));}
+// Mental: por debajo de aquí vas en reserva y frenas. Con la cabeza fuerte aguantas más abajo (con 50, lo normal; con 100, 10 menos)
+function umbralReserva(k){return Math.round(LOW_STAT_PENALTIES[k].threshold-(getEffStat('mental')-50)*0.2);}
 function drain(o,k,n){o[k]=Math.max(0,o[k]-n);return o[k];}
 function bumpStat(o,k,n){o.stats[k]=Math.min(100,(o.stats[k]||50)+n);return o.stats[k];}
 // T79 (v93): `G.followers=(G.followers||0)+n` estaba escrito 21 veces (la ficha
@@ -786,19 +818,21 @@ function modeCfg(mode){
   if(_MODE_CFG_CACHE[m])return _MODE_CFG_CACHE[m];
   return _MODE_CFG_CACHE[m]=_buildModeCfg(m);
 }
+// rivalAnual (RC-02, v125): lo que aprietan los rivales cada año, con su tope. Multiplica. Se sumaba al final y, con el extra por
+// ranking, en Difícil y Hardcore desde el año 4 eras último seguro hasta con 100 en todo.
 function _buildModeCfg(m){
   return {
-    facil:    {injuryRiskMult:0.4, fatigueMult:0.7, rivalMult:1.12, startMoney:550, sponsorMult:1.2, workIncomeMult:1.2, trainingMult:1.2, maxYears:99, tierDiffMult:_tierDiffMultFor('facil'),
+    facil:    {injuryRiskMult:0.4, fatigueMult:0.7, rivalMult:1.04, rivalAnual:{paso:0,tope:0}, startMoney:550, sponsorMult:1.2, workIncomeMult:1.2, trainingMult:1.2, maxYears:99, tierDiffMult:_tierDiffMultFor('facil'),
                fisio:{floor:0.35, onset:75, decay:0.008, cap:0.85}, bankruptcy:{soft:700, hard:null, interest:0.08, minPay:0.25}},
-    medio:    {injuryRiskMult:1.0, fatigueMult:1.0, rivalMult:1.00, startMoney:300, sponsorMult:1.0, workIncomeMult:1.0, trainingMult:1.0, maxYears:99, tierDiffMult:_tierDiffMultFor('medio'),
+    medio:    {injuryRiskMult:1.0, fatigueMult:1.0, rivalMult:0.985, rivalAnual:{paso:-0.004,tope:-0.02}, startMoney:300, sponsorMult:1.0, workIncomeMult:1.0, trainingMult:1.0, maxYears:99, tierDiffMult:_tierDiffMultFor('medio'),
                fisio:{floor:0.45, onset:65, decay:0.012, cap:0.90}, bankruptcy:{soft:500, hard:null, interest:0.12, minPay:0.25}},
-    dificil:  {injuryRiskMult:1.6, fatigueMult:1.3, rivalMult:0.90, startMoney:180, sponsorMult:0.85,workIncomeMult:0.85, trainingMult:0.85, maxYears:99, tierDiffMult:_tierDiffMultFor('dificil'),
+    dificil:  {injuryRiskMult:1.6, fatigueMult:1.3, rivalMult:1.00, rivalAnual:{paso:-0.006,tope:-0.03}, startMoney:180, sponsorMult:0.85,workIncomeMult:0.85, trainingMult:0.85, maxYears:99, tierDiffMult:_tierDiffMultFor('dificil'),
                fisio:{floor:0.55, onset:55, decay:0.016, cap:0.95}, bankruptcy:{soft:400, hard:2500,interest:0.18, minPay:0.25}},
-    hardcore: {injuryRiskMult:2.2, fatigueMult:1.6, rivalMult:0.85, startMoney:150, sponsorMult:0.7, workIncomeMult:0.7, trainingMult:0.7, maxYears:99, tierDiffMult:_tierDiffMultFor('hardcore'),
+    hardcore: {injuryRiskMult:2.2, fatigueMult:1.6, rivalMult:0.99, rivalAnual:{paso:-0.008,tope:-0.04}, startMoney:150, sponsorMult:0.7, workIncomeMult:0.7, trainingMult:0.7, maxYears:99, tierDiffMult:_tierDiffMultFor('hardcore'),
                fisio:{floor:0.62, onset:50, decay:0.014, cap:1.00}, bankruptcy:{soft:300, hard:1800,interest:0.25, minPay:0.25}},
-    expres:   {injuryRiskMult:0.6, fatigueMult:0.8, rivalMult:0.98, startMoney:500, sponsorMult:1.1, workIncomeMult:1.1, trainingMult:1.5, maxYears:3, tierDiffMult:_tierDiffMultFor('expres'),
+    expres:   {injuryRiskMult:0.6, fatigueMult:0.8, rivalMult:0.98, rivalAnual:{paso:-0.015,tope:-0.03}, startMoney:500, sponsorMult:1.1, workIncomeMult:1.1, trainingMult:1.5, maxYears:3, tierDiffMult:_tierDiffMultFor('expres'),
                fisio:{floor:0.40, onset:70, decay:0.010, cap:0.88}, bankruptcy:{soft:600, hard:null, interest:0.10, minPay:0.25}},
-  }[m]||{injuryRiskMult:1.0,fatigueMult:1.0,rivalMult:1.00,startMoney:300,sponsorMult:1.0,workIncomeMult:1.0,trainingMult:1.0,maxYears:99,tierDiffMult:_tierDiffMultFor('medio'),
+  }[m]||{injuryRiskMult:1.0,fatigueMult:1.0,rivalMult:0.985,rivalAnual:{paso:-0.004,tope:-0.02},startMoney:300,sponsorMult:1.0,workIncomeMult:1.0,trainingMult:1.0,maxYears:99,tierDiffMult:_tierDiffMultFor('medio'),
          fisio:{floor:0.45,onset:65,decay:0.012,cap:0.90}, bankruptcy:{soft:500,hard:null,interest:0.12,minPay:0.25}};
 }
 // T29 (v86): única puerta de entrada de dinero involuntario (cierre de
@@ -887,7 +921,7 @@ function getExpressSponsors(){
   // Returns 2 sponsor candidates appropriate to current year
   const year=G.year||1;
   const tier=year<=1?1:year<=2?2:2;
-  const pool=SPONSORS_DB.filter(s=>s.tier===tier||(year>=2&&s.tier===1));
+  const pool=SPONSORS_DB.filter(s=>(s.tier===tier||(year>=2&&s.tier===1))&&!sponsorVetado(s));
   // Una por categoría: el bucle de abajo ya fuerza la variedad con picked.find
   const picked=[];
   const shuffled=shuffle(pool);
@@ -956,7 +990,13 @@ function injuryRacesBlocked(type,withFisio,racesLeft){
   return withFisio?Math.max(0,Math.round(b*disc)):b;
 }
 // Con una lesión a cuestas se sale como ella diga: la cena, el calentamiento, la descarga y la racha no cambian nada.
-function saleTocado(){return (G.injuryType&&INJURY_TYPES[G.injuryType]?.nextRaceStats)||null;}
+// RC-80 (v125): con fisio, dos quintos menos de daño. Lo decía la pantalla y no pasaba.
+function comoSales(tipo){
+  const s=INJURY_TYPES[tipo]?.nextRaceStats;if(!s)return null;
+  const f=x=>hasFisio()?Math.round(100-(100-x)*0.6):x;
+  return {energy:f(s.energy),legs:f(s.legs),hydration:f(s.hydration)};
+}
+function saleTocado(){return G.injuryType?comoSales(G.injuryType):null;}
 // RC-34 (v120): lo que te vas a perder de verdad, con el fisio, Exprés (una como mucho) y lo que quede de calendario
 function bajaTexto(){
   const quedan=racesLeftAfterCurrent(),n=Math.min(G.injuryRacesLeft||0,quedan,G.gameMode==='expres'?1:Infinity);
@@ -1056,6 +1096,15 @@ function getLoadThresholdsByMode(){
   return {warningLevel1:35,warningLevel2:50,criticalLevel:65};                // Hardcore
 }
 
+// RC-102 (v125): en qué aviso estás, de 0 a 3. De aquí salen los avisos y también el riesgo: en Hardcore gritaba «cuerpo al
+// límite» con 65 y el riesgo empezaba en 70, igual que en Fácil.
+function nivelCarga(load){
+  const t=getLoadThresholdsByMode(),L=Number.isFinite(load)?load:getBodyLoad();
+  return L>=t.criticalLevel?3:L>=t.warningLevel2?2:L>=t.warningLevel1?1:0;
+}
+// RC-09 (v125): no bajaba nunca de un año a otro, y todo el que no pagaba una sesión en cada carrera vivía a 90-99
+const INVIERNO_CARGA=0.6;
+function cargaTrasInvierno(){return Math.round((G.bodyLoad||0)*INVIERNO_CARGA);}
 // Color de aviso según carga actual + dificultad
 function getLoadWarningColor(load){
   const t=getLoadThresholdsByMode();
@@ -1193,7 +1242,7 @@ function applyQuarterBlock(q){
   Object.keys(G.runner.stats).forEach(k=>{if(G.runner.stats[k]!==before[k])deltas[k]=[before[k],G.runner.stats[k]];});
   if(!G.trainingLog)G.trainingLog={};
   G.trainingLog[q]={block:b.id,event:tev?.id||null,deltas};
-  if(G.lifecyclePhase==='overlap')G.trainingLog[q].horasAtleta=G.lifeAthleteHours||0;   // v116: cuentan las de cada trimestre
+  if(G.lifecyclePhase==='overlap')G.trainingLog[q].horasAtleta=horasAtleta(q);   // v116: cuentan las de cada trimestre
   (G.trainingNews=G.trainingNews||[]).push(q);
 }
 function applyTrainingUpTo(q){for(let i=1;i<q;i++)applyQuarterBlock(i);}
