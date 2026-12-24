@@ -7,6 +7,9 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '131':[
+    '~ Canicross: el vínculo y la salud de tu perro ya no son una barra con su número, sino una frase. Si os falta vínculo para competir, te sigue diciendo cuánto.',
+  ],
   '130':[
     '~ Canicross se ve como los demás modos: crear perro, calendario, las pestañas, la carrera, la meta y el cierre del año. Letra más grande y un botón principal en cada pantalla.',
     '~ En Canicross cada carrera se corre en su mes: ya no se puede adelantar la de noviembre a octubre.',

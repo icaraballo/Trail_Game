@@ -164,6 +164,20 @@ function cnCanRace(){
 
 function cnRaceThreshold(){return(G.cnSeason||1)===1?20:30;}
 
+// v131 (decisión de Iñigo): el vínculo y la salud se cuentan, no se puntúan. Cada frase empieza donde cambia algo de verdad:
+// lo que piden para correr; por debajo de 70 de salud coge más cosas, y de 40 se retira gastado (cnDestinyText).
+const CN_FRASES={
+  vinculo:[[90,'Va contigo sin mirar atrás','mas'],[70,'Te busca con la mirada','mas'],[50,'Se fía de ti','mas'],[0,'Viene cuando le llamas','']],
+  salud:[[85,'Está como un roble','mas'],[70,'Come y duerme bien','mas'],[55,'Le cuesta arrancar por las mañanas','ojo'],[40,'Le pesa el invierno','ojo'],[0,'Está gastad{o|a}','menos']],
+};
+function cnFraseVinculo(v){
+  const pide=cnRaceThreshold();
+  if(v<pide)return ['Aún te mira de lejos','ojo'];
+  if(v<pide+8)return ['Viene si le llamas dos veces','ojo'];
+  return CN_FRASES.vinculo.find(x=>v>=x[0]).slice(1);
+}
+function cnFraseSalud(d){const [,txt,clase]=CN_FRASES.salud.find(x=>cnSalud(d)>=x[0]);return [gen(txt,d),clase];}
+
 function cnCommandLabel(id){return(CN_COMMANDS.find(k=>k.id===id)||{}).label||id;}
 function cnCommandsList(){
   const d=cnActiveDog();if(!d)return[];

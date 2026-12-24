@@ -7,6 +7,8 @@
 // ── Piezas del modo ───────────────────────────────────
 // Una barra con su nombre y su cifra, y una cifra suelta con su nombre debajo (v130)
 function cnBarra(l,v,color){const n=Math.round(v);return `<div class="cn-barra"><span>${l}</span><div class="pz-barra"><div class="pz-relleno" style="width:${n}%;background:var(--${color||'acc'})"></div></div><span class="pz-num">${n}</span></div>`;}
+// Cómo está el perro, en dos frases: ni barra ni cifra (v131). La cifra sale solo donde falta vínculo para correr
+function cnComoEsta(d){return [['Vínculo',cnFraseVinculo(d.bond)],['Salud',cnFraseSalud(d)]].map(([l,[txt,clase]])=>`<div class="pz-diag ${clase}"><b>${l}.</b> ${txt}.</div>`).join('');}
 function cnDato(l,v,clase){return `<div><div class="pz-num${clase?' '+clase:''}">${v}</div><div class="pz-label">${l}</div></div>`;}
 
 function renderCnCreateDog(){
@@ -40,7 +42,8 @@ function renderCnCreateDog(){
       const spd=50+(m.speed||0)+(originData.speed||0);const sta=50+(m.stamina||0)+(originData.stamina||0),ed=originData.edad||1;
       return`<div class="pz-tarjeta">
         <div class="pz-label" style="margin-bottom:6px">Cómo empieza · ${ed===1?'1 año':ed+' años'}</div>
-        ${cnBarra('Velocidad',spd)}${cnBarra('Resistencia',sta)}${cnBarra('Vínculo',bondPreview,'gente')}
+        ${cnBarra('Velocidad',spd)}${cnBarra('Resistencia',sta)}
+        <div class="pz-diag ojo" style="margin-top:6px"><b>Vínculo.</b> ${cnFraseVinculo(bondPreview)[0]}.</div>
         ${origin==='retirado'?`<div class="pz-diag mas" style="margin-top:6px">Ya conoce la orden «Adelante»</div>`:''}
       </div>`;
     })():`<div class="pz-diag" style="margin-bottom:12px">Elige de dónde viene y su raza, y verás cómo empieza.</div>`}
@@ -75,8 +78,8 @@ function renderCanicrossPreseason(){
 
     <div class="pz-tarjeta">
       <div class="cn-cab"><b>${esc(d.name)}</b><span class="pz-efectos">${viene}</span></div>
-      <div class="cn-barra"><span>Vínculo</span><div class="pz-barra"><div class="pz-relleno" style="width:${d.bond}%;background:var(--gente)"></div><div class="pz-umbral" style="left:${pide}%"></div></div><span class="pz-num">${d.bond}</span></div>
-      <div class="pz-diag ${llega?'mas':'ojo'}" style="margin-top:4px">${llega?'Os conocéis lo bastante para competir':`Para competir hacen falta ${pide} de vínculo · os faltan ${pide-d.bond}`}</div>
+      ${cnComoEsta(d)}
+      <div class="pz-diag ${llega?'mas':'ojo'}">${llega?'Os conocéis lo bastante para competir':`Para competir hacen falta ${pide} de vínculo · os faltan ${pide-d.bond}`}</div>
     </div>
 
     <div class="pz-label" style="margin-bottom:6px">${tarde?'Para empezar con buen pie':'Qué hacéis este mes'}</div>
@@ -213,6 +216,7 @@ function renderCnPerroTab(){
     d.displasia&&!d.retired?`<div class="pz-diag ojo">Displasia de cadera, ${d.displasia.tratada?'en tratamiento':'sin tratar: −5 de salud cada mes'}.${quedan>0?` Podrá correr ${quedan===1?'una temporada más':quedan+' temporadas más'} después de esta.`:''}</div>`:'',
     d.injury?`<div class="pz-diag menos">Lesión: <b>${(CN_LESIONES[d.injury]||{}).label||d.injury}</b> · ${cnMesesTxt(d.injuryRaces)}${d.injuryMes===(Number(G.cnMonthIdx)||0)&&!cnSeasonOver()?', a partir del que viene':''}<div class="pz-efectos">Se cura con el tiempo; el veterinario lo acorta. De abril a septiembre se cura todo.</div></div>`:'',
     !d.injury&&d.bond<cnRaceThreshold()?`<div class="pz-diag ojo">Para competir hacen falta ${cnRaceThreshold()} de vínculo, y tenéis <b>${d.bond}</b>. Pasad horas juntos.</div>`:'',
+    !d.injury&&!d.retired&&d.bond>=cnRaceThreshold()&&d.bond<cnRaceThreshold()+8?`<div class="pz-diag ojo">Os llega para competir, por poco. Un mes con pocas horas juntos y puede dejar de llegar.</div>`:'',
   ].join('');
   const vet=(id,txt,da)=>`<button class="pz-btn sec cn-dos-lineas" onclick="cnCallVet('${id}')" ${!d.injury?'disabled':''}>${txt}<span class="pz-efectos">${fmtEur(CN_VET[id].coste)} · ${da}</span></button>`;
 
@@ -226,7 +230,8 @@ function renderCnPerroTab(){
     <button class="pz-btn sec" style="margin-bottom:12px" onclick="G.screen='canicrossNotebook';render()">Abrir el cuaderno · ${Object.keys(G.cnNotebook||{}).length} conductas</button>
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Cómo está</div>
-      ${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Salud',d.health,'cuerpo')}
+      ${cnComoEsta(d)}
+      <div style="margin-top:8px">${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}</div>
     </div>
 
     <div class="pz-tarjeta">
@@ -237,14 +242,14 @@ function renderCnPerroTab(){
 
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:8px">Lo que habéis hecho juntos</div>
-      <div class="cn-datos">${cnDato('Carreras',d.races||0)}${cnDato('Victorias',s.victories)}${cnDato('Podios',s.podiums)}${cnDato('Kilómetros',fmtMiles(d.kmTogether||0))}${cnDato('Vínculo máximo',d.peakBond||0)}${cnDato('Mejor tiempo',s.bestTime?fmt(s.bestTime):'—')}</div>
+      <div class="cn-datos">${cnDato('Carreras',d.races||0)}${cnDato('Victorias',s.victories)}${cnDato('Podios',s.podiums)}${cnDato('Kilómetros',fmtMiles(d.kmTogether||0))}${cnDato('Temporadas',cnTemporadasJuntos(d))}${cnDato('Mejor tiempo',s.bestTime?fmt(s.bestTime):'—')}</div>
     </div>
 
     ${!d.retired?`
     <div class="pz-label" style="margin:4px 0 6px">Veterinario</div>
     <div class="ut-dos" style="margin-bottom:8px">${vet('basic','Revisión básica','un mes menos de baja')}${vet('complete','Tratamiento completo',`cura ya, +${CN_VET.complete.salud} de salud`)}</div>
     ${d.injury?'':`<div class="pz-efectos" style="margin-bottom:12px">Trata lesiones, y ahora no tiene ninguna.</div>`}
-    ${((d.age||1)>=8||(d.health==null?100:d.health)<35)?`<div class="pz-diag ojo" style="margin:8px 0">${esc(d.name)} tiene ${d.age} años y salud ${Math.round(cnSalud(d))}: quizá sea el momento de dejarlo.</div>`:''}
+    ${((d.age||1)>=8||(d.health==null?100:d.health)<35)?`<div class="pz-diag ojo" style="margin:8px 0">${esc(d.name)} tiene ${d.age} años${cnSalud(d)<40?gen(' y está gastad{o|a}',d):''}: quizá sea el momento de dejarlo.</div>`:''}
     ${(G.cnSeason||1)>1?`<button class="pz-btn sec" onclick="cnPideRetiro()">Retirar a ${esc(d.name)}</button>`:''}
     `:`<div class="pz-diag" style="margin-bottom:8px">${esc(d.name)} ya no compite.</div><button class="pz-btn" onclick="cnNewDogAfterRetirement()">Adoptar otro perro →</button>`}
   </div>`;
@@ -456,7 +461,7 @@ function renderCanicrossPreRace(){
     })():''}
     ${pre?`${fichaHTML('cn_gestos')}<div class="pz-tarjeta pz" style="border-color:var(--acc)"><div class="pz-etiqueta acento">${icono('perro')}En la salida</div><div style="font-size:16px;line-height:1.45">${cnBehaviourText(pre.id)}</div></div>`:''}
 
-    ${d?`<div class="pz-tarjeta">${cnBarra('Vínculo',d.bond,'gente')}</div>`:''}
+    ${d?`<div class="pz-tarjeta">${cnComoEsta(d)}</div>`:''}
 
     ${(()=>{
       // Paso 6: la equipación se elige para esta carrera y los consumibles se gastan al salir
@@ -547,7 +552,7 @@ function renderCanicrossSegment(){
         ${cnSyncGraph(sync)}
         <div class="pz-cab-fila" style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="pz-label">Sincronía</span><span class="pz-num" style="font-size:22px">${sync}</span></div>
         <div class="pz-barra"><div class="pz-relleno ${cls(sync)}" style="width:${sync}%"></div><div class="pz-umbral" style="left:50%"></div></div>
-        <div style="display:flex;justify-content:space-between;margin-top:10px" class="pz-efectos"><span>Tus piernas <span class="pz-num ${legs<40?'pz-ojo':''}">${legs}</span></span><span>Vínculo <span class="pz-num">${curBond}</span></span></div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px" class="pz-efectos"><span>Tus piernas <span class="pz-num ${legs<40?'pz-ojo':''}">${legs}</span></span><span>${cnFraseVinculo(curBond)[0]}</span></div>
       </div>`;
     })()}
     ${rs.behaviour&&!rs.paceChosen&&!ev?`<div class="pz-tarjeta pz" style="margin-bottom:10px;border-color:var(--acc)">
@@ -625,7 +630,7 @@ function renderCanicrossPostRace(){
 
     ${d?`<div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Cómo queda ${esc(d.name)}</div>
-      ${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Salud',d.health,'cuerpo')}
+      ${cnComoEsta(d)}
       ${rs.empeora?`<div class="pz-diag ojo" style="margin-top:6px">Lo que tenía ha ido a peor: −10 de salud.</div>`:''}
       ${d.injury?`<div class="pz-diag menos" style="margin-top:6px">Lesión: ${(CN_LESIONES[d.injury]||{}).label||d.injury} · ${cnMesesTxt(d.injuryRaces)}</div>`:''}
     </div>`:''}
@@ -671,8 +676,9 @@ function renderCnSeasonBalance(){
     })()}
     ${d?`<div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Cómo acaba ${esc(d.name)}</div>
-      ${cnBarra('Vínculo',d.bond,'gente')}${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}${cnBarra('Salud',d.health,'cuerpo')}
-      <div class="pz-efectos" style="margin-top:8px">Vínculo en las carreras de este año: ${bondGain?masMenos(bondGain):0}. El más alto que habéis tenido, ${d.peakBond||0}. Kilómetros juntos, ${fmtMiles(d.kmTogether||0)}.</div>
+      ${cnComoEsta(d)}
+      <div style="margin-top:8px">${cnBarra('Velocidad',d.speed)}${cnBarra('Resistencia',d.stamina)}</div>
+      <div class="pz-efectos" style="margin-top:8px">Vínculo en las carreras de este año: ${bondGain?masMenos(bondGain):0}. Kilómetros juntos, ${fmtMiles(d.kmTogether||0)}.</div>
       ${d.retired?'':cnFinDeCarrera(d)?`<div class="pz-diag ojo" style="margin-top:6px">${cnFinDeCarrera(d)==='edad'?`Cumple ${CN_EDAD_TOPE} años: ya no se compite. Al cerrar, se retira.`:'La cadera no da para más. Al cerrar, se retira.'}</div>`
         :(d.age||1)>=5?`<div class="pz-diag ojo" style="margin-top:6px">${esc(d.name)} tendrá ${(d.age||1)+1} años la próxima temporada.</div>`:''}
     </div>`:''}
@@ -682,18 +688,19 @@ function renderCnSeasonBalance(){
   </div>`;
 }
 
+function cnTemporadasJuntos(d){return d.seasonsWithYou||Math.max(1,(G.cnSeason||1)-(d.birthSeason||1)+1);}
 function renderCnDogRetirement(){
   // Paso 7 (§ 4.13-4.14): el retiro dice el destino, y puede abrir el tuyo
   hideChrome();
   const d=cnDogs().slice().reverse().find(x=>x.retired&&x.id===G.activeDogId)||cnActiveDog();if(!d)return;
-  const seasons=d.seasonsWithYou||Math.max(1,(G.cnSeason||1)-(d.birthSeason||1)+1);
+  const seasons=cnTemporadasJuntos(d);
   const tuyo=cnRunnerCanRetire();
   const proteVieja=cnDogs().find(x=>x.adoptionOrigin==='rescate');
   $main().innerHTML=`<div class="pz">
     <div class="pz-franja cierre"><div class="pz-franja-num" style="font-size:44px">${esc(d.name)}</div>
       <div class="pz-franja-sub">${seasons} temporada${seasons!==1?'s':''} · ${d.races||0} carreras · ${d.kmTogether||0} km juntos</div></div>
     <p class="pz-sub" style="font-size:16px;color:var(--ink)">${{displasia:'La cadera no le deja correr más. ',edad:`Con ${CN_EDAD_TOPE} años ya no se compite. `}[d.porque]||''}${cnDestinyText(d)}</p>
-    <div class="pz-tarjeta pz-estado"><div class="pz-linea"><span class="pz-efectos">Vínculo más alto: <span class="pz-num">${d.peakBond||0}</span></span></div></div>
+    <div class="pz-tarjeta pz-estado"><div class="pz-linea"><span class="pz-efectos">En vuestro mejor momento: <b>${cnFraseVinculo(d.peakBond||0)[0].toLowerCase()}</b></span></div></div>
     ${tuyo?`<div class="pz-consejo">${icono('corredor')}<div><b>Has acompañado a ${cnDogs().filter(x=>x.retired).length} perros de principio a fin.</b> Sabes leerlos mejor que la mayoría.${proteVieja?' En la protectora de la que sacaste a '+esc(proteVieja.name)+' hay perros que nadie sabe leer.':''}</div></div>`:''}
     <button class="pz-btn" onclick="cnNewDogAfterRetirement()">Buscar un nuevo compañero</button>
     ${tuyo?`<button class="pz-btn sec" onclick="cnRunnerRetire()">Retirarte tú también</button>`:''}
@@ -864,7 +871,7 @@ function renderCnEpilogo(){
     <div class="pz-franja cierre"><div class="pz-franja-num" style="font-size:40px">${esc(G.runner.name||'Tú')}</div>
       <div class="pz-franja-sub">${G.cnSeason||1} temporadas · ${perros.length} perro${perros.length!==1?'s':''} · ${perros.reduce((a,x)=>a+(x.kmTogether||0),0)} km</div></div>
     ${perros.map(x=>`<div class="pz-tarjeta"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">${esc(x.name)}</b><span class="pz-efectos">${(CN_BREED_MODS[x.breed]||{}).label||''}</span></div>
-      <div class="pz-efectos" style="margin:4px 0">${x.seasonsWithYou||1} temporada${(x.seasonsWithYou||1)!==1?'s':''} contigo · ${x.races||0} carreras · ${x.kmTogether||0} km · vínculo más alto ${x.peakBond||0}</div>
+      <div class="pz-efectos" style="margin:4px 0">${x.seasonsWithYou||1} temporada${(x.seasonsWithYou||1)!==1?'s':''} contigo · ${x.races||0} carreras · ${x.kmTogether||0} km · en vuestro mejor momento, ${cnFraseVinculo(x.peakBond||0)[0].toLowerCase()}</div>
       <div>${x.destiny?cnDestinyText(x):esc(x.name)+' sigue contigo.'}</div></div>`).join('')}
     <div class="pz-consejo" style="margin-top:14px">${icono('casa')}<div><b>La protectora del valle busca a alguien.</b> ${(()=>{const r=perros.find(x=>x.adoptionOrigin==='rescate');return r?`Es la misma de la que sacaste a ${esc(r.name)}.`:'Hay dos perros, sitio para otros dos y nadie que sepa leerlos.';})()} No se corre. Se mira.</div></div>
     <button class="pz-btn" onclick="${G.prote?"G.screen='proteHub';G.activeTab='game';render()":'prAbrir()'}">Coger las llaves →</button>
