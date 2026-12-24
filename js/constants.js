@@ -5,9 +5,9 @@ const MODE_ROUTES={};
 const MODE_STATE={};
 
 const WORK_OPTIONS=[
-  {pct:100,label:'Jornada completa',hours:40,income:190,trainingH:5,
-   desc:'Máximo dinero. Casi sin tiempo para entrenar.'},
-  {pct:80, label:'Jornada reducida (80 %)',hours:32,income:150,trainingH:10,
+  {pct:100,label:'Jornada completa',hours:40,income:190,trainingH:5,carga:5,
+   desc:'Máximo dinero. Casi sin tiempo para entrenar, y con las piernas cansadas.'},
+  {pct:80, label:'Jornada reducida (80 %)',hours:32,income:150,trainingH:10,carga:2,
    desc:'Buen equilibrio los primeros años.'},
   {pct:60, label:'Media jornada (60 %)',hours:24,income:110,trainingH:16,
    desc:'Justo cubres gastos. Más tiempo de entreno.'},
@@ -413,7 +413,9 @@ const ACHIEVEMENTS=[
 
 // RC-191 (v125): iba a escalones, y un solo día de vacaciones por trimestre (1,5 h) subía el escalón entero. Ahora cada hora
 // cuenta lo suyo. Y por debajo de 5 también: con la jornada completa, la marca y el ascenso no quitaban nada.
-const ENTRENO_POR_HORAS=[[0,0.35],[5,0.50],[10,0.65],[16,0.80],[22,0.90],[32,1.00]];
+// RC-210 (v134, decisión de Iñigo): con jornada completa se ganaba casi lo mismo que con media. Ahora pocas horas rinden menos, y
+// trabajar mucho deja carga cada trimestre (`carga`, en WORK_OPTIONS). Medido con simula-clasico.js partidas.
+const ENTRENO_POR_HORAS=[[0,0.24],[5,0.36],[10,0.62],[16,0.86],[22,0.94],[32,1.00]];
 function trainingEffFromH(h){
   const T=ENTRENO_POR_HORAS,i=T.findIndex(([x])=>h<=x);
   if(i<0)return T[T.length-1][1];

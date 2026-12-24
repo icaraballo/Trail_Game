@@ -1162,12 +1162,14 @@ function bodyLoadHint(){
 
 // Las cifras son las de un año entero de bloque; un trimestre suma su parte
 // (TRAINING_QUARTER_SCALE), también la rebaja del fisio.
-function bodyLoadAfterTraining(blockId){
+// Lo que deja la jornada de ese trimestre (RC-210, v134). En Exprés no se trabaja
+function cargaJornada(q){return G.gameMode==='expres'?0:curWorkOpt(q)?.carga||0;}
+function bodyLoadAfterTraining(blockId,q){
   const deltas={volumen:18,velocidad:12,tecnico:10,recuperacion:-12,taper:-18,cruzado:4};
   const base=deltas[blockId]||0;
   // Con edad, la recuperación activa es menos efectiva
   const aged=base<0?base*(1-agingDeg()*0.5):base;
-  return Math.max(0,Math.min(100,Math.round((G.bodyLoad||0)+(aged-(hasFisio()?5:0))*TRAINING_QUARTER_SCALE)));
+  return Math.max(0,Math.min(100,Math.round((G.bodyLoad||0)+(aged-(hasFisio()?5:0))*TRAINING_QUARTER_SCALE+(q?cargaJornada(q):0))));
 }
 
 // ── Entreno trimestral (2026-11-01, TG-Diseno-Entreno-Trimestral § 6) ──
@@ -1219,7 +1221,7 @@ function applyQuarterBlock(q){
   if(!G.trainingApplied)G.trainingApplied={1:false,2:false,3:false,4:false};
   if(G.trainingApplied[q])return;
   const b=trainingBlockOf(q);
-  if(!b){G.trainingApplied[q]=true;return;}
+  if(!b){G.trainingApplied[q]=true;G.bodyLoad=Math.min(100,(G.bodyLoad||0)+cargaJornada(q));return;}
   const m=G.trainingMomentum;
   G.trainingMomentum=m&&m.blockId===b.id?{blockId:b.id,count:m.count+1}:{blockId:b.id,count:1};
   const gains=trainingBlockGains(b,q);   // antes de marcarlo: lleva el ×0,5 si toca
@@ -1240,7 +1242,7 @@ function applyQuarterBlock(q){
     G.trainingCarry[k]=raw-n;
     G.runner.stats[k]=Math.max(10,Math.min(100,G.runner.stats[k]+n));
   });
-  G.bodyLoad=bodyLoadAfterTraining(b.id);
+  G.bodyLoad=bodyLoadAfterTraining(b.id,q);
   if(b.crossBlock&&G.injuryType&&G.injuryRacesLeft>0)G.injuryRacesLeft=Math.max(0,G.injuryRacesLeft-1);
   if(b.taperBlock)G.taperBonus=true;
   const deltas={};

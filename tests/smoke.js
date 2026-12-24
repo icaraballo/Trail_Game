@@ -145,7 +145,7 @@ console.log('\n── Entreno trimestral (2026-11-01) ──');
   t('el técnico de Q2 sube la bajada', g.runner.stats.bajada>b0, b0+' → '+g.runner.stats.bajada);
   t('la previa sabe qué trimestres enseñar', JSON.stringify(g.trainingNews)==='[1,2]', JSON.stringify(g.trainingNews));
   t('Q3, el de la carrera en curso, ya no se cambia', T.trainingQuarterLocked(3)&&!T.trainingQuarterLocked(4));
-  t('la carga de un trimestre es la cuarta parte de la del año', g.bodyLoad===38, g.bodyLoad);   // 30 +18/4 +10/4
+  t('la carga de un trimestre es la cuarta parte de la del año, más lo que deja el trabajo', g.bodyLoad===48, g.bodyLoad);   // 30 +18/4+5 +10/4+5
   T.applyTraining();
   t('la descarga de Q3 deja el bonus para la carrera siguiente', g.taperBonus===true);
   // racha: tres trimestres seguidos con el mismo bloque, cruzando la temporada

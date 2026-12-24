@@ -740,6 +740,7 @@ function renderWorkSetup(){
         </div>
         <div style="display:flex;justify-content:space-between;margin:8px 0 4px" class="pz-efectos"><span>Lo que rinde el entreno</span><span class="pz-num">${eff} %</span></div>
         <div class="pz-barra"><div class="pz-relleno" style="width:${eff}%"></div></div>
+        <div class="pz-efectos" style="margin-top:6px">${wo2.carga?`Cansancio del trabajo: <span class="pz-ojo">+${wo2.carga}</span> de carga este trimestre`:'El trabajo no te deja carga'}</div>
       </div>`;}).join('')}
 
     <div class="pz-tarjeta" style="margin-top:8px">
@@ -797,7 +798,7 @@ function renderSeasonStart(){
         <div><div class="pz-label">Al mes te queda</div><div class="${net>=0?'pz-mas':'pz-menos'}" style="font-size:20px">${fmtEur(net,true)}</div></div>
         <div><div class="pz-label">Entreno</div><div class="pz-num" style="font-size:20px">${wo?.trainingH||5} h/sem</div></div>
       </div>
-      <div class="pz-linea">${currentWorkPct()===100?`<span class="pz-diag ojo">Con la jornada completa quedan ${wo?.trainingH} h a la semana: los bloques rinden al ${Math.round(effForWork()*100)} %.</span>`:
+      <div class="pz-linea">${currentWorkPct()===100?`<span class="pz-diag ojo">Con la jornada completa quedan ${wo?.trainingH} h a la semana: los bloques rinden al ${Math.round(effForWork()*100)} %, y el trabajo deja ${cargaJornada(G.currentQuarter||1)} de carga cada trimestre.</span>`:
         currentWorkPct()===0?`<span class="pz-diag mas">Vives de esto. Entrenas todo lo que quieres, y el alquiler lo pagan las marcas.</span>`:
         `<span class="pz-diag">${wo?.label}: ${wo?.trainingH} h de entreno a la semana, y los bloques rinden al ${Math.round(effForWork()*100)} %.</span>`}</div>
     </div>
@@ -1084,7 +1085,7 @@ function renderTraining(){
     const later=G.selectedRaces.find(r=>r.quarter>q.n);
     const opcion=bk=>{
       const sel=b&&b.id===bk.id;
-      const dLoad=Math.round(bodyLoadAfterTraining(bk.id)-(G.bodyLoad||0));
+      const dLoad=Math.round(bodyLoadAfterTraining(bk.id,q.n)-(G.bodyLoad||0)),deTrabajo=cargaJornada(q.n);
       const repH=Math.max(0,(wo?.trainingH||5)+vacTrainingHBonus(q.n)-(bk.hours||8));
       const sk=trainingStreak(q.n,bk.id);
       const taperHint=!bk.taperBlock?'':later?`<div class="pz-diag mas">+${TAPER_BONUS.energy} energía y +${TAPER_BONUS.legs} piernas en tu primera carrera después (${esc(later.name)}).</div>`:
@@ -1094,7 +1095,7 @@ function renderTraining(){
       return `<div class="pz-opcion${sel?' sel':''}" onclick="selectTraining(${q.n},'${bk.id}')">
           <b>${bk.name}</b> <span class="pz-efectos">· ${bk.hours||8} h/sem · quedan ${repH} h para que te conozcan</span>
           <div class="pz-efectos" style="margin:2px 0 6px">${bk.desc} ${bk.detail}</div>
-          <div class="pz-efectos" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${trainingGainsHTML(bk,q.n)||'No sube nada'}</span><span>carga <span class="${dLoad>0?'pz-ojo':'pz-mas'}">${dLoad>0?'+':'−'}${Math.abs(dLoad)}</span></span></div>
+          <div class="pz-efectos" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${trainingGainsHTML(bk,q.n)||'No sube nada'}</span><span>carga <span class="${dLoad>0?'pz-ojo':'pz-mas'}">${dLoad?masMenos(dLoad):0}</span>${deTrabajo?`, con ${deTrabajo} del trabajo`:''}</span></div>
           ${taperHint}${momWarn}${flavor}
         </div>`;
     };

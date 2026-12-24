@@ -10,7 +10,7 @@ const LS={
   // Todo lo que no sea una ranura se lee por aquí.
   json:(k,def)=>{try{const v=JSON.parse(LS.get(k)||'null');return v==null?def:cleanSavedTexts(v);}catch(e){return def;}}
 };
-const GAME_BUILD=133; // incrementar con cada versión del juego
+const GAME_BUILD=134; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;

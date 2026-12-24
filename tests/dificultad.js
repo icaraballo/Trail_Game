@@ -96,6 +96,18 @@ console.log('\n── RC-211 · A los rivales les pesan los años ──');
   caso('y los jóvenes del mismo pelotón, algo más rápidos', ()=>{const a=mult(41)[1],b=mult(58)[1];return [b<a&&b>a*0.93,a+' '+b];});
 }
 
+console.log('\n── RC-210 · La jornada pesa (v134) ──');
+{
+  const anio=(j,o={})=>{const g=corredor({bodyLoad:20,workByQuarter:j,trainingPlan:{1:'velocidad',2:'velocidad',3:'velocidad',4:'velocidad'},...o});ctx.getTrainingEvent=()=>null;ctx.applyTrainingUpTo(5);return g.bodyLoad;},todo=p=>({1:p,2:p,3:p,4:p});
+  const real=ctx.getTrainingEvent;
+  caso('trabajar mucho deja carga cada trimestre; media jornada, ninguna', ()=>{const v=[100,80,60,40].map(p=>anio(todo(p)));return [v[0]-v[2]===20&&v[1]-v[2]===8&&v[2]===v[3],v.join()];});
+  caso('cuenta la jornada de cada trimestre, no la del que tengas abierto', ()=>{const a=anio({1:100,2:60,3:60,4:60},{currentQuarter:4}),b=anio(todo(60));return [a-b===5,a+' '+b];});
+  caso('sin bloque elegido, el trabajo cansa igual', ()=>{const g=corredor({bodyLoad:20,workByQuarter:todo(100),trainingPlan:{}});ctx.applyTrainingUpTo(2);return [g.bodyLoad===25,g.bodyLoad];});
+  caso('en Exprés no se trabaja', ()=>[anio(todo(100),{gameMode:'expres'})===anio(todo(60),{gameMode:'expres'}),'']);
+  caso('se dice antes de elegir, en la jornada y en el entreno', ()=>{corredor({screen:'workSetup'});const x=texto();corredor({screen:'training',workByQuarter:todo(100)});const y=texto();return [/Cansancio del trabajo: \+5 de carga/.test(x)&&/no te deja carga/.test(x)&&/con 5 del trabajo/.test(y),y.slice(0,400)];});
+  ctx.getTrainingEvent=real;
+}
+
 console.log('\n── RC-10 · La marca propia no regala el dinero ──');
 {
   caso('tarda más de dos años en pagarse', ()=>{corredor({ownBrand:{launched:1,hasEmployee:false}});const m=ctx.monthlyBrandIncome();return [m>0&&2500/m>24,m];});
@@ -189,8 +201,8 @@ console.log('\n── RC-104 · Los seguidores que se van, se dicen ──');
 
 console.log('\n── RC-191, RC-202, RC-207 · Entreno ──');
 {
-  caso('cada día de vacaciones suma, y ninguno es un escalón entero', ()=>{corredor({});const v=[0,1,2,3,4,5].map(n=>{G().vacByQuarter={1:n,2:0,3:0,4:0};return ctx.effForWork(1,100);});const pasos=v.slice(1).map((x,i)=>x-v[i]);return [pasos.every(p=>p>0.02&&p<0.06),pasos.map(p=>p.toFixed(3)).join()];});
-  caso('las jornadas siguen valiendo lo de siempre', ()=>{corredor({});const v=[100,80,60,40,0].map(p=>ctx.effForWork(1,p).toFixed(2)).join();return [v==='0.50,0.65,0.80,0.90,1.00',v];});
+  caso('cada día de vacaciones suma, y ninguno es un escalón entero', ()=>{corredor({});const v=[0,1,2,3,4,5].map(n=>{G().vacByQuarter={1:n,2:0,3:0,4:0};return ctx.effForWork(1,100);});const pasos=v.slice(1).map((x,i)=>x-v[i]);return [pasos.every(p=>p>0.02&&p<0.09),pasos.map(p=>p.toFixed(3)).join()];});
+  caso('cada jornada rinde lo suyo (RC-210, v134)', ()=>{corredor({});const v=[100,80,60,40,0].map(p=>ctx.effForWork(1,p).toFixed(2)).join();return [v==='0.36,0.62,0.86,0.94,1.00',v];});
   const suma=id=>Object.values(T.TRAINING_BLOCKS.find(b=>b.id===id).effects).reduce((a,b)=>a+b,0);
   caso('la recuperación entrena menos que cualquier bloque duro', ()=>{const v=['recuperacion','volumen','velocidad','tecnico'].map(suma);return [v.slice(1).every(x=>x>v[0]),v.join()];});
   const solapa=(horas,pct)=>{const a=copia(T.LIFE_ATHLETE_POOL[0]);a.currentStats={...a.baseStats};return corredor({carreraVida:true,lifecyclePhase:'overlap',lifeAthlete:a,lifeAthleteHours:horas,workByQuarter:{1:pct,2:pct,3:pct,4:pct},selectedRaces:[carrera('pinar')],screen:'training'});};
