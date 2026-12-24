@@ -1535,9 +1535,8 @@ function renderBetweenRace(){
 // ══════════════════════════════════════
 window.selSpec=id=>{G.runner.specialty=id;G.runner.stats=applyAgeToStats({...SPEC_STATS[id]},G.runner.age||25);render();};
 window.setWorkQ=(q,pct)=>{
-  const wo=WORK_OPTIONS.find(o=>o.pct===pct);if(!wo||temporadaEmpezada())return;   // RC-50 (v119)
+  if(!WORK_OPTIONS.some(o=>o.pct===pct)||temporadaEmpezada())return;   // RC-50 (v119)
   setWorkPct(pct,q); // T22 (v89): un solo camino de escritura
-  G.trainingHoursPerWeek=wo.trainingH;
   render();
 };
 window.doStart=()=>{
@@ -1547,8 +1546,7 @@ window.doStart=()=>{
   G.activeTab='game';
   if(G.gameMode==='expres'){
     // Exprés: sin jornada laboral, va al flujo exprés
-    G.workByQuarter={1:60,2:60,3:60,4:60};G.workPct=60;G.trainingHoursPerWeek=16; // T22 (v89)
-    G.workByQuarter={1:60,2:60,3:60,4:60};
+    G.workByQuarter={1:60,2:60,3:60,4:60};G.workPct=60; // T22 (v89)
     G._expressSponsorPool=null;
     G.screen='expresSeasonStart';
   } else {

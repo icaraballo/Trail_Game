@@ -77,6 +77,25 @@ console.log('\n── RC-09, RC-51 · La carga baja en invierno, y descansar es 
   caso('en la carrera siguiente, sí se puede', ()=>{const g=sinLesion(()=>enMeta(3,{bodyLoad:70}));ctx.postRaceContinue();ctx.doRecovery('rest');ctx.afterRace();return g._recoveryUsed===false;});
 }
 
+console.log('\n── RC-209 · Los tiempos son de montaña ──');
+{
+  // minutos por kilómetro, contando cada 100 m de subida como uno más
+  const ritmo=r=>r.segs.reduce((a,s)=>a+s.base,0)/60/r.segs.reduce((a,s)=>a+s.km+Math.max(0,s.gain||0)/100,0);
+  const raras=[...T.RACES_DB,...Object.values(T.SPEC_RACES).flat()].map(r=>[r.id,+ritmo(r).toFixed(2)]).filter(([,x])=>x<3.85||x>5.1);
+  t('ninguna carrera va a menos de 3,85 ni a más de 5,1 min por kilómetro', !raras.length, raras.join(' · '));
+}
+
+console.log('\n── RC-211 · A los rivales les pesan los años ──');
+{
+  // el mismo pelotón y el mismo azar: la mitad de los populares tiene 30 años, y la otra, los que se digan
+  const mult=edad=>{semilla(ctx,9);const g=corredor({selectedRaces:[{...T.RACES_DB.find(r=>r.id==='pinar')}],year:5,ranking:400});
+    g.rivalFichas=Object.fromEntries(T.RIVALS_POOL.map((r,i)=>[r.name,{nace:5-(i%2?edad:30),rk:300+i,anio:5,vict:0}]));ctx.initRace();
+    const m=x=>x.reduce((a,r)=>a+r.mult,0)/x.length;return [m(g.rivals.filter(r=>r.age===edad)),m(g.rivals.filter(r=>r.age===30))];};
+  caso('con 41, ni se nota', ()=>{const a=mult(41)[0],b=mult(35)[0];return [Math.abs(a-b)<1e-9,a+' '+b];});
+  caso('con 50 van más lentos, y con 58, más', ()=>{const a=mult(41)[0],b=mult(50)[0],c=mult(58)[0];return [b>a*1.02&&c>b*1.02,[a,b,c].join()];});
+  caso('y los jóvenes del mismo pelotón, algo más rápidos', ()=>{const a=mult(41)[1],b=mult(58)[1];return [b<a&&b>a*0.93,a+' '+b];});
+}
+
 console.log('\n── RC-10 · La marca propia no regala el dinero ──');
 {
   caso('tarda más de dos años en pagarse', ()=>{corredor({ownBrand:{launched:1,hasEmployee:false}});const m=ctx.monthlyBrandIncome();return [m>0&&2500/m>24,m];});

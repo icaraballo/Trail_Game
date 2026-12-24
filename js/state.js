@@ -8,7 +8,7 @@ function freshState(){
     gameMode:'medio',
     runner:{genero:'m',name:'',specialty:'fondista',energy:100,hydration:100,legs:100,age:25,
       stats:{resistencia:50,velocidad:50,subida:50,bajada:50,nutricion:50,mental:50}},
-    workPct:100,trainingHoursPerWeek:5,
+    workPct:100,
     workByQuarter:{1:100,2:100,3:100,4:100},
     currentQuarter:1,
     vacDaysTotal:15,
@@ -34,7 +34,7 @@ function freshState(){
     time:0,seg:0,raceEvent:'',
     rivals:[],clima:null,rivalFichas:{},weather:'soleado', // T14 (v82): liveClass eliminado — siempre vacío y se serializaba en cada guardado; ahora se calcula al vuelo con computeLiveClass()
     rivalIncidents:[],rivalRadio:null,   // T32
-    debt:0,debtSeasons:0,forcedFullTime:false,careerEnded:null,   // T29
+    debt:0,forcedFullTime:false,careerEnded:null,   // T29
     debtInterestTotal:0,   // T29b — total de intereses pagados en la carrera
     pendingEvent:null,skipNext:false,legsPenalty:false,aidSelected:[],
     activeTab:'game',
@@ -193,7 +193,6 @@ function freshState(){
     overlapRunnerScreen:null,    // v96: pantalla del corredor a la que se vuelve desde Entrenador
     rivalRetirements:{},         // {nombre: {year, child}} — rivales retirados, uno por año como mucho (v115)
     pendingLifeAthleteOffer:null,// atleta pendiente de aceptar/rechazar en la pantalla de oferta
-    lifeAthleteOfferCount:0,     // cuántas veces se ha ofrecido un atleta (para texto urgente año 7)
     rivalChildren:[],            // [{name, flag, chica, parentName, parentWins, debut}] — debut: año desde el que corre (v115)
     _clubOfferSeen:false,        // ya se mostró la oferta del club (no repetir)
     _clubOfferDelay:0,           // temporada a partir de la cual vuelve a intentarlo tras rechazo
@@ -285,7 +284,6 @@ function freshState(){
     _recoveryUsed:false,         // ya se usó la recuperación de esta carrera
     // state — Exprés y deuda
     _xpTimerVal:7,               // segundos que quedan en el temporizador
-    _xpTimerDefault:null,        // opción que se elige sola si expira
     _debtCrisisPending:false,    // crisis de deuda pendiente de mostrar
     _screenAfterCrisis:null,     // DS20 (v95): adónde lleva «Seguir adelante» desde la crisis
     // coach
@@ -878,10 +876,8 @@ function checkDebtEscalation(){
   const cfg=modeCfg().bankruptcy||{soft:500,hard:null};
 
   if((G.debt||0)>0){
-    G.debtSeasons=(G.debtSeasons||0)+1;
     G.runner.stats.mental=Math.max(25,(G.runner.stats.mental||50)-DEUDA_MENTAL);
   } else {
-    G.debtSeasons=0;
     if(G.forcedFullTime){
       G.forcedFullTime=false;
       if(typeof showToast==='function')showToast('Deuda saldada: vuelves a elegir tu jornada');
@@ -942,7 +938,6 @@ let _xpReloj=null;
 function startExpressTimer(defaultChoiceIdx){
   clearExpressTimer();
   G._xpTimerVal=7;
-  G._xpTimerDefault=defaultChoiceIdx;
   _xpReloj=setInterval(()=>{
     if(relojParado())return;
     G._xpTimerVal=(G._xpTimerVal||7)-1;

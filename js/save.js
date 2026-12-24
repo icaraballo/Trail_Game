@@ -10,23 +10,7 @@ const LS={
   // Todo lo que no sea una ranura se lee por aquí.
   json:(k,def)=>{try{const v=JSON.parse(LS.get(k)||'null');return v==null?def:cleanSavedTexts(v);}catch(e){return def;}}
 };
-// Migración one-shot v40→v41: claves sin prefijo → mpt_*
-(function migrateLS_v41(){
-  try{
-    if(localStorage.getItem(LS_PREFIX+'migrated_v41'))return;
-    const legacy=['trail_unlocked'];
-    for(let i=0;i<10;i++)legacy.push('trail_save_slot_'+i);
-    legacy.forEach(k=>{
-      const v=localStorage.getItem(k);
-      if(v!==null){
-        const nk=k.replace(/^trail_/,'');
-        try{localStorage.setItem(LS_PREFIX+nk,v);localStorage.removeItem(k);}catch(e){}
-      }
-    });
-    localStorage.setItem(LS_PREFIX+'migrated_v41','1');
-  }catch(e){}
-})();
-const GAME_BUILD=128; // incrementar con cada versión del juego
+const GAME_BUILD=129; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -70,6 +54,7 @@ const PERSISTENT_UNDERSCORE_KEYS=[
   // v114: RC-184, lo que cambiaba con solo recargar (los dos patrocinadores de Exprés, por dónde iba la
   // simulación del Club y el resumen de la carrera en Entrenador), y a dónde vuelve «Elige tu club».
   '_expressSponsorPool','_clubSimIdx','_lastRaceResult','_clubPrev','_clubPrevTab',
+  '_coachUnlockedHint',   // v129: al recargar, Entrenador olvidaba que te llamaban por lo que corriste
 ];
 
 // Devuelve una copia de G sin las claves transitorias (timers, flags de un solo
@@ -313,7 +298,6 @@ function sanitizeState(raw){
   s.money=clampI(s.money,0,9999999,0);
   // T29 (v86)
   s.debt=clampI(s.debt,0,9999999,0);
-  s.debtSeasons=clampI(s.debtSeasons,0,99,0);
   s.forcedFullTime=!!s.forcedFullTime;
   s.careerEnded=(typeof s.careerEnded==='string')?s.careerEnded.slice(0,20):null;
   s.debtInterestTotal=clampI(s.debtInterestTotal,0,9999999,0);   // T29b (v87)

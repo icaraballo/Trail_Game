@@ -542,7 +542,6 @@ window.rejectLifeAthlete=()=>{
   if(a.desdeRetirada){G.screen='lifeRetirement';autoSave();render();return;}   // sigue esperando: no se sortea otro
   if(!G.lifePendingAthletes)G.lifePendingAthletes=[];
   G.lifePendingAthletes.push({...a});
-  G.lifeAthleteOfferCount=(G.lifeAthleteOfferCount||0)+1;
   G.pendingLifeAthleteOffer=null;
   const enCoach=G.lifecyclePhase==='coach';   // v96: siendo entrenador, de vuelta a tu hub
   showToast(enCoach?'Sigues con tus atletas. Quizá os volváis a cruzar.':'Sigues con tus carreras. Ya llegará alguien.');
@@ -719,8 +718,8 @@ function applyAgingPenalties(){
 }
 
 // Factor de degradación por edad: 0.0 a ~0.50 (4% por año desde los 42)
-function agingDeg(){
-  const age=G.runner.age||25;
+const EDAD_RITMO=0.25;   // cuánto de ese factor es ritmo: un 1 % por año
+function agingDeg(age=G.runner.age||25){
   return Math.max(0,Math.min(0.50,(age-42)*0.04));
 }
 
@@ -904,18 +903,22 @@ window.rejectClubOffer=()=>{
   autoSave();render();
 };
 
-// RC-59 (v115): uno por año como mucho, antes los que más te ganaron, y nunca el rival de un atleta tuyo.
+// RC-59 (v115): uno por año como mucho, y nunca el rival de un atleta tuyo.
+// RC-211 (v129): se va antes el mayor (era por sorteo, y se retiraban a los 26). Entre los de edad parecida, el que más te ganó.
 // Se iba uno de cada cuatro cada temporada, con hijos ya adultos, de nombre vasco y bandera del padre.
+const RETIRO_RIVAL={desde:38,seguro:60};
 function checkRivalRetirements(){
   if(!G.carreraVida||G.lifecyclePhase!=='coach')return;
   if(!G.rivalRetirements)G.rivalRetirements={};
   if(!G.rivalChildren)G.rivalChildren=[];
-  if(Math.random()>0.5)return;
   const deLosTuyos=coachAtletasVivos().map(s=>s.coachAthlete.rivalName);
-  const quedan=RIVALS_POOL.filter(r=>r.tier<=2&&!G.rivalRetirements[r.name]&&!deLosTuyos.includes(r.name));
+  const quedan=RIVALS_POOL.filter(r=>r.tier<=2&&!G.rivalRetirements[r.name]&&!deLosTuyos.includes(r.name))
+    .map(r=>({...r,edad:G.year-conoceRival(r).nace})).filter(r=>r.edad>=RETIRO_RIVAL.desde);
   if(!quedan.length)return;
   const ganadas=r=>(G.nemesisLog&&G.nemesisLog[r.name]&&G.nemesisLog[r.name].wins)||0;
-  const r=shuffle(quedan).sort((a,b)=>ganadas(b)-ganadas(a))[0];
+  const turno=r=>r.edad+Math.min(3,ganadas(r));
+  const r=shuffle(quedan).sort((a,b)=>turno(b)-turno(a))[0];
+  if(r.edad<RETIRO_RIVAL.seguro&&Math.random()>0.5)return;
   const chica=Math.random()<0.5,nombres=(HIJOS_NOMBRES[r.flag]||HIJOS_NOMBRES['🇪🇸'])[chica?1:0];
   const nombre=nombres[Math.floor(Math.random()*nombres.length)];
   const child={
@@ -928,7 +931,7 @@ function checkRivalRetirements(){
   G.seasonDiary=G.seasonDiary||[];
   G.seasonDiary.push({
     year:G.year, age:G.runner.age||25,
-    text:`${r.name} cuelga las zapatillas. Su ${chica?'hija':'hijo'} ${nombre} empieza a entrenar.`,
+    text:`${r.name} cuelga las zapatillas a los ${r.edad} años. Su ${chica?'hija':'hijo'} ${nombre} empieza a entrenar.`,
     highlight:'Relevo generacional',
   });
 }

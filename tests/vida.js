@@ -175,6 +175,10 @@ console.log('\n── RC-59 · Los hijos de tus rivales ──');
   t('ninguno extranjero con nombre vasco', !hijos.some(h=>h.flag!=='🇪🇸'&&/^(Iker|Jon|Mikel|Ander|Unai|Gorka|Aitor)\b/.test(h.name)));
   t('«te ganó N veces» es lo que pasó', hijos.every(h=>h.parentWins===(h.parentName==='Kenta Morishima'?4:0)), hijos.map(h=>h.parentWins).slice(0,8).join());
   t('no se retira el rival de tu atleta', !hijos.some(h=>h.parentName===pupilo(7).rivalName));
+  // RC-211 (v129): se va antes el mayor, y nadie de veintitantos
+  {const L=[];for(let i=0;i<60;i++){const g=partida({lifecyclePhase:'coach',year:12,coachAthlete:pupilo(7),coachTrainerStyle:'motivador'});T.checkRivalRetirements();const n=Object.keys(g.rivalRetirements)[0];if(!n)continue;
+    const edad=k=>12-(g.rivalFichas?.[k]?.nace??12),max=Math.max(...T.RIVALS_POOL.filter(r=>r.tier<=2&&r.name!==pupilo(7).rivalName).map(r=>edad(r.name)));L.push([edad(n),max,g.seasonDiary.some(d=>d.text.includes('a los '+edad(n)+' años'))]);}
+  t('se retira el mayor, y el diario dice su edad', L.length>10&&L.every(([a,m,d])=>a===m&&a>=38&&d), JSON.stringify(L.slice(0,4)));}
   t('tardan en debutar', hijos.every(h=>h.debut>=14));
   const g=partida({lifecyclePhase:'coach',year:20,coachAthlete:pupilo(1),coachTrainerStyle:'motivador',screen:'coachPreRace'});
   g.rivalChildren=[{name:'Aiko Morishima',flag:'🇯🇵',chica:true,parentName:'Kenta Morishima',parentWins:0,debut:20}];g.coachSelectedRaces=[copia(T.RACES_DB[0])];

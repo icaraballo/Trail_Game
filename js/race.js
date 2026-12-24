@@ -316,11 +316,15 @@ function getReputationBonus(raceId){
 }
 // RC-48 (v126): la edad y el ranking se sorteaban en cada salida: el mismo corredor era sénior en marzo y máster en abril.
 // Su ficha se hace la primera vez que os cruzáis, cumple años con la partida y su ranking se mueve poco a poco.
-function fichaRival(r){
+const RANGO_RIVAL={1:[200,500],2:[50,200],3:[2,50]};
+function conoceRival(r){
   if(!G.rivalFichas)G.rivalFichas={};
-  const entre=(a,b)=>Math.floor(a+Math.random()*(b-a)),rango={1:[200,500],2:[50,200],3:[2,50]}[r.tier]||[200,500];
-  let f=G.rivalFichas[r.name];
-  if(!f){const [a,b]={3:[20,34],2:[24,42],1:[28,50]}[r.tier]||[24,42];f=G.rivalFichas[r.name]={nace:G.year-entre(a,b),rk:entre(...rango),anio:0,vict:0};}
+  const entre=(a,b)=>Math.floor(a+Math.random()*(b-a));
+  if(!G.rivalFichas[r.name]){const [a,b]={3:[20,34],2:[24,42],1:[28,50]}[r.tier]||[24,42];G.rivalFichas[r.name]={nace:G.year-entre(a,b),rk:entre(...(RANGO_RIVAL[r.tier]||RANGO_RIVAL[1])),anio:0,vict:0};}
+  return G.rivalFichas[r.name];
+}
+function fichaRival(r){
+  const f=conoceRival(r),rango=RANGO_RIVAL[r.tier]||RANGO_RIVAL[1];
   if(f.anio!==G.year){f.anio=G.year;f.vict=Math.random()<({1:0.2,2:0.45,3:0.7}[r.tier]||0.3)?Math.floor(1+Math.random()*(r.tier*1.5)):0;}
   const ocupados=new Set([G.ranking,...Object.values(G.rivalFichas).filter(x=>x!==f).map(x=>x.rk)]);
   f.rk=Math.max(rango[0],Math.min(rango[1],Math.round(f.rk*(0.94+Math.random()*0.12))));
@@ -376,9 +380,13 @@ function initRace(){
 
   G.rivals=shuffled.map(r=>({
     name:r.name,spec:r.spec,flag:r.flag||'',country:r.country||'',time:0,
-    mult:r.base*diffMult*modeCfg().rivalMult*(0.87+Math.random()*0.26)*(1-agingDeg()*0.25)*aprietan,
+    mult:r.base*diffMult*modeCfg().rivalMult*(0.87+Math.random()*0.26)*(1-agingDeg()*EDAD_RITMO)*aprietan,
     ...fichaRival(r),
   }));
+  // RC-211 (v129): a ellos también les pesan los años, desde los 42. Parte de lo que pierden
+  // los mayores lo ganan los demás: con 0 el juego se ablandaba con los años, y con 1 se endurecía (medido, simula-clasico.js).
+  const pesan=G.rivals.map(r=>agingDeg(r.age)*EDAD_RITMO),media=pesan.reduce((a,x)=>a+x,0)/(pesan.length||1);
+  G.rivals.forEach((r,i)=>{r.mult*=1+pesan[i]-media*0.6;});
   // T32 (v85): presupuesto de incidentes del pelotón cercano. El total de
   // segundos que pierden los rivales debe parecerse al que te cuestan a ti tus
   // propios eventos (~60-180s por carrera), o la carrera se vuelve más fácil
@@ -780,10 +788,10 @@ window.doUseGel=()=>{
   render();
 };
 const AID_OPTIONS=[
-  {id:'gel',    label:'Un gel', col:'var(--pos)', timeCost:15, efFn:(nb,ef)=>`+${Math.round(20*nb*ef)} energía`},
-  {id:'agua',   label:'Beber agua',     col:'var(--cuerpo)', timeCost:0,  efFn:()=>'+30 hidratación'},
-  {id:'solido', label:'Comida sólida',  col:'var(--avi)', timeCost:45, efFn:(nb,ef)=>`+${Math.round(35*nb*ef)} energía · +${piernasDeComer()} piernas`},
-  {id:'descanso',label:'Descansar',     col:'var(--ink3)', timeCost:90, efFn:(nb,ef)=>`+${Math.round(15*ef)} energía · +15 hidratación`},
+  {id:'gel',    label:'Un gel', timeCost:15, efFn:(nb,ef)=>`+${Math.round(20*nb*ef)} energía`},
+  {id:'agua',   label:'Beber agua',     timeCost:0,  efFn:()=>'+30 hidratación'},
+  {id:'solido', label:'Comida sólida',  timeCost:45, efFn:(nb,ef)=>`+${Math.round(35*nb*ef)} energía · +${piernasDeComer()} piernas`},
+  {id:'descanso',label:'Descansar',     timeCost:90, efFn:(nb,ef)=>`+${Math.round(15*ef)} energía · +15 hidratación`},
 ];
 // Con los años, comer y descansar recuperan menos (hasta un 25 % a los 54)
 function aidEff(){return Math.max(0.5,1-agingDeg()*0.5);}

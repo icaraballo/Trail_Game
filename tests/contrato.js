@@ -15,15 +15,11 @@ const t=scorer();
 const PENDIENTE={
   escritos:{
     cnRev:'bien: lo lee save.js para saber si la partida es del Canicross de antes',
-    debtSeasons:'resto, se puede borrar',_xpTimerDefault:'resto',
-    trainingHoursPerWeek:'resto',lifeAthleteOfferCount:'resto',
   },
   leidos:{
     vacDaysTotal:'bien: es un tope fijo',cnHoursTotal:'bien: es un tope fijo',
   },
   claves:{
-    
-    'AID_OPTIONS.col':'resto',
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',
   },
 };

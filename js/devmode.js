@@ -826,7 +826,6 @@ const DEV_STATS=['resistencia','velocidad','subida','bajada','nutricion','mental
 const DEV_FIELDS=[
   {sec:'eco',k:'money',label:'Dinero',type:'num',min:0},
   {sec:'eco',k:'debt',label:'Deuda',type:'num',min:0},
-  {sec:'eco',k:'debtSeasons',label:'Temporadas con deuda',type:'num',min:0},
   {sec:'eco',k:'forcedFullTime',label:'Jornada forzosa por deuda',type:'bool'},
   {sec:'tiempo',k:'year',label:'Año',type:'num',min:1},
   {sec:'tiempo',k:'currentQuarter',label:'Trimestre',type:'num',min:1,max:4},
@@ -2656,7 +2655,7 @@ const DEV_RECIPES=[
     pasos:()=>{
       devRecipeClassic('dificil');
       const soft=modeCfg().bankruptcy.soft;
-      G.forcedFullTime=false;G.debtSeasons=0;
+      G.forcedFullTime=false;
       G.spending={fisio:false,entrenador:false,suplementos:false};
       // cuentasDelCierre amortiza el 25 % del dinero que quede tras el año. Para que la deuda
       // siga viva y por debajo del umbral, se cuenta con el resultado del año: si es negativo

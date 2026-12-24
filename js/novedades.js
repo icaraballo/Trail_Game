@@ -7,6 +7,11 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '129':[
+    '~ A tus rivales también les pesan los años: desde los 42 van algo más lentos, y los jóvenes aprietan.',
+    '~ Carrera de Vida: los rivales se retiran por edad, no por sorteo. El diario dice con cuántos años.',
+    '~ Siete carreras de Clásico tienen ya tiempos de montaña. El Kilómetro Vertical se hace más corto y las travesías largas, más largas. Ganarlas cuesta lo mismo.',
+  ],
   '128':[
     '+ Club: la temporada ya no se corre sola. Antes de cada carrera grande decides si salen a llegar o a por todas, y a mitad de año puedes cambiar quién corre lo que queda.',
     '+ Cada corredor del club tiene su carácter. Un rebelde y un perfeccionista no llevan igual el brazalete.',
