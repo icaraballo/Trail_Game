@@ -775,7 +775,7 @@ function renderAid(){
   const remaining=2-sel.length;
   const selLabel=sel.length===0?'sin selección':sel.map(id=>AID_OPTIONS.find(a=>a.id===id)?.label).join(' + ');
   const nutBadge=G.sponsors.nutricion
-    ? ' · <span style="cursor:pointer;text-decoration:underline dotted" onclick="toggleNutTooltip()">sponsor nutrición <span class="pz-mas">+20 %</span> ⓘ</span>'
+    ? ' · <span class="zona" style="cursor:pointer;text-decoration:underline dotted" data-pliega="nut-tooltip" onclick="toggleNutTooltip()">sponsor nutrición <span class="pz-mas">+20 %</span> ⓘ</span>'
     : '';
   const ef=aidEff();
   const nutGel=Math.round(20*1.2*ef);
@@ -799,7 +799,7 @@ function renderAid(){
     ${G.rivalRadio?`<div class="race-radio">📻 ${G.rivalRadio.txt} <span class="${G.rivalRadio.delta>0?'pz-mas':'pz-menos'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
     <div class="pz-titulo" style="font-size:22px">Avituallamiento</div>
     <p class="pz-sub">Hasta 2 cosas · te ${remaining===1?'queda':'quedan'} ${remaining}${nutBadge}</p>
-    <div id="nut-tooltip" class="pz-consejo" style="display:none">Tu sponsor de nutrición mejora la eficacia de los geles y la comida sólida un 20 %. Gel: +${nutGel} energía (en vez de +${Math.round(20*ef)}). Comida sólida: +${nutSolid} energía (en vez de +${Math.round(35*ef)}).</div>
+    <div id="nut-tooltip" class="pz-consejo plegable">Tu sponsor de nutrición mejora la eficacia de los geles y la comida sólida un 20 %. Gel: +${nutGel} energía (en vez de +${Math.round(20*ef)}). Comida sólida: +${nutSolid} energía (en vez de +${Math.round(35*ef)}).</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
     ${AID_OPTIONS.map(a=>{
       const isSel=sel.includes(a.id);
@@ -963,7 +963,7 @@ window.doPace=p=>{
       endRaceCleanup();   // RC-78 (v114): el calentamiento seguía puesto hasta la siguiente salida
       G.screen='raceResult';
       autoSave();         // RC-78: sin esto, recargar deshacía la lesión y el abandono
-      updateFinBar();renderRaceResult();
+      render();
       return;
     } else {
       G.raceEvent=`${injData.label} — puedes terminar pero las piernas pagan el precio.`;
@@ -2203,7 +2203,7 @@ window.resolveMidRaceEvent=(evId,choiceId)=>{
   // de limpiar G.midRaceEvent y volver a 'segment': partida congelada.
   const mental=getEffStat('mental');
   // Si el temporizador de Exprés seguía corriendo, el jugador respondió a tiempo
-  if(G._xpTimerInterval)G._xpTimerAnsweredCareer=(G._xpTimerAnsweredCareer||0)+1;
+  if(_xpReloj)G._xpTimerAnsweredCareer=(G._xpTimerAnsweredCareer||0)+1;
   clearExpressTimer();
   const resolutor=MID_RACE_RESOLVERS[evId];
   if(resolutor) resolutor(r,mental,choiceId);
@@ -2223,10 +2223,7 @@ window.resolveMidRaceEvent=(evId,choiceId)=>{
   render();
 };
 
-window.toggleNutTooltip=()=>{
-  const t=document.getElementById('nut-tooltip');
-  if(t)t.style.display=t.style.display==='none'?'block':'none';
-};
+window.toggleNutTooltip=()=>pliega('nut-tooltip');
 
 // H10 (v95): una lesión que deja seguir corriendo se aplica en el tramo en que
 // ocurre, así que abandonar después ya no la evita. Las dos pantallas de abandono

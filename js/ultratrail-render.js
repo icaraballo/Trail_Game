@@ -58,7 +58,7 @@ function renderUtNueva(){
       <div class="pz-franja-sub">Unas quince temporadas de ultras con un trabajo de jornada completa.</div>
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Tu nombre</div>
-    <input type="text" id="ut-nombre" maxlength="30" placeholder="Nombre del corredor" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=cleanSavedText(this.value)" style="width:100%">
+    <input type="text" id="ut-nombre" aria-label="Tu nombre" maxlength="30" placeholder="Nombre del corredor" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=cleanSavedText(this.value)" style="width:100%">
     <div class="pz-label" style="margin:14px 0 6px">Cómo corres</div>
     ${UT_PERFILES.map(p=>`<button class="pz-opcion${sel.perfil===p.id?' sel':''}" onclick="G._utNueva.perfil='${p.id}';render()"><b>${p.label}</b><div class="pz-efectos">${esc(p.desc)}</div></button>`).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Con cuántos años debutas</div>
@@ -68,7 +68,7 @@ function renderUtNueva(){
     <div class="ut-vol">${[['diario','En el diario'],['pantalla','En pantalla'],['todas','Todas']].map(([k,l])=>`<button class="pz-opcion sin-check${sel.alucina===k?' sel':''}" onclick="G._utNueva.alucina='${k}';render()"><b>${l}</b></button>`).join('')}</div>
     <div class="pz-efectos" style="margin-bottom:8px">De noche, con la cabeza ida. ${sel.alucina==='diario'?'Solo líneas que no son verdad en lo que te va pasando.':sel.alucina==='pantalla'?'Bajo 20 de lucidez, además, el margen y el kilómetro mienten.':'Bajo 10, además, el puesto miente, alguien te adelanta sin existir y ves avituallamientos que no están.'}${sel.alucina==='diario'?'':' Cuando la pantalla miente, te lo avisa un 👁.'}</div>
     <div class="pz-tarjeta ut-filas">
-      <div class="pz-fila"><span class="pz-fila-txt"><b>Modo tenso en el backyard</b><div class="pz-efectos">El corral corre en tiempo real: un minuto por segundo.</div></span><input type="checkbox" class="pz-interruptor" ${sel.tenso?'checked':''} onchange="G._utNueva.tenso=this.checked"></div>
+      <div class="pz-fila"><span class="pz-fila-txt"><b>Modo tenso en el backyard</b><div class="pz-efectos">El corral corre en tiempo real: un minuto por segundo.</div></span><input type="checkbox" class="pz-interruptor" aria-label="Modo tenso en el backyard" ${sel.tenso?'checked':''} onchange="G._utNueva.tenso=this.checked"></div>
     </div>
     <button class="pz-btn" style="margin-top:12px" onclick="utEmpezar()">Empezar la primera temporada →</button>
     <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
@@ -356,7 +356,7 @@ window.utInscribir=id=>{if(utInscribirse(id)){autoSave();render();}};
 window.utApuntar=(id,tipo)=>{if(utApuntarse(id,tipo)){autoSave();render();}};
 window.utQuitar=id=>{
   const p=utPlan(id);if(!p)return;
-  if(p.tipo==='correr'&&!confirm('¿Anular la inscripción? El dinero no se devuelve.'))return;
+  if(p.tipo==='correr'&&!permiso('anular',{titulo:'¿Anular la inscripción?',texto:'El dinero no se devuelve.',boton:'Anular'},()=>utQuitar(id)))return;
   if(utQuitarPlan(id)){autoSave();render();}
 };
 
@@ -571,9 +571,10 @@ function renderUtProyecto(){
     <div class="pz-label" style="margin:14px 0 6px">Dónde duermes</div>
     ${Object.entries(UT_DORMIR).map(([k,d])=>`<button class="pz-opcion${sel.dormir===k?' sel':''}" onclick="G._utEtapa.dormir='${k}';render()"><b>${d.label}</b><div class="pz-efectos">${d.desc} +${Math.round(28*d.rec*(0.7+(u.veterania||0)/300))} de piernas.</div></button>`).join('')}
     <button class="pz-btn" style="margin-top:12px" onclick="utEtapaSi()">Salir →</button>
-    <button class="pz-btn sec" style="font-size:13px;padding:8px" onclick="if(confirm('¿Lo dejas aquí?')){utDejarProyecto();G.screen='utFinal';autoSave();render();}">Dejarlo aquí</button>
+    <button class="pz-btn sec" style="font-size:13px;padding:8px" onclick="utDejarlo()">Dejarlo aquí</button>
   </div>`;
 }
+window.utDejarlo=()=>pregunta({titulo:'¿Lo dejas aquí?',boton:'Dejarlo',vuelve:'Seguir'},()=>{utDejarProyecto();G.screen='utFinal';autoSave();render();});
 window.utEtapaSi=()=>{const s=G._utEtapa||{};const r=utEtapa(s.etapa,s.dormir);G.screen=r==='sigue'?'utProyecto':'utFinal';autoSave();render();window.scrollTo(0,0);};
 // Montar tu propia carrera (§ 16): con los sectores que conoces.
 function renderUtMontar(){
@@ -587,11 +588,11 @@ function renderUtMontar(){
     <div class="pz-titulo">Tu carrera</div>
     <div class="pz-sub">Todo lo que has reconocido en ${u.temporada} temporadas, aquí. Elige los sectores, en orden.</div>
     <div class="pz-label" style="margin:14px 0 6px">Nombre</div>
-    <input type="text" id="ut-montar-nombre" maxlength="40" placeholder="Ultra ${esc(utDe(secs[0]?.sec||'tu valle'))}" value="${esc(d.nombre)}" oninput="G._utMontar.nombre=cleanSavedText(this.value)" style="width:100%">
+    <input type="text" id="ut-montar-nombre" aria-label="Nombre de tu carrera" maxlength="40" placeholder="Ultra ${esc(utDe(secs[0]?.sec||'tu valle'))}" value="${esc(d.nombre)}" oninput="G._utMontar.nombre=cleanSavedText(this.value)" style="width:100%">
     <div class="pz-label" style="margin:14px 0 6px">El recorrido (${d.sectores.length} sectores)</div>
     <div class="pz-tarjeta ut-filas">${secs.map((x,i)=>{const k=x.id+'|'+x.sec,n=d.sectores.indexOf(k);
       return `<div class="pz-fila"><span class="pz-fila-txt"><b>${n>=0?`${n+1}. `:''}${esc(x.sec)}</b><div class="pz-efectos">${esc(x.race)} · ${x.bloques.reduce((a,b)=>a+b.km[1]-b.km[0],0)} km · ${fmtMiles(x.bloques.reduce((a,b)=>a+b.dplus,0))} m+</div></span>
-        <input type="checkbox" class="pz-casilla" ${n>=0?'checked':''} onchange="utMontarSector(${i},this.checked)"></div>`;}).join('')}</div>
+        <input type="checkbox" class="pz-casilla" aria-label="${esc(x.sec)}, de ${esc(x.race)}" ${n>=0?'checked':''} onchange="utMontarSector(${i},this.checked)"></div>`;}).join('')}</div>
     <div class="pz-label" style="margin:14px 0 6px">Mes</div>
     <div class="ut-vol">${[[5,'Mayo'],[7,'Julio'],[9,'Septiembre']].map(([m,l])=>`<button class="pz-opcion sin-check${d.mes===m?' sel':''}" onclick="G._utMontar.mes=${m};render()"><b>${l}</b></button>`).join('')}</div>
     <div class="pz-label" style="margin:14px 0 6px">Barreras</div>

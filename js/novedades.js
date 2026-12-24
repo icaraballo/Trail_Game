@@ -7,6 +7,14 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '124':[
+    '~ Las preguntas y los avisos ya son del juego, no del navegador, y el botón dice lo que va a pasar.',
+    '+ Si te llaman o bloqueas el móvil, los relojes de Exprés, del Backyard y de la carrera de tu atleta te esperan.',
+    '+ Se puede jugar entero con teclado, y con un lector de pantalla se sabe qué es cada cosa.',
+    '~ Lo que abres se queda abierto al tocar otra opción, y la pantalla ya no parpadea con cada toque.',
+    '~ Si tu móvil pide menos movimiento, el juego no se mueve.',
+    '~ La Protectora: por muchos años que juegues, tu copia siempre se puede importar.',
+  ],
   '123':[
     '~ Ultratrail: el terreno decide el ritmo. Cada botón dice lo que tardarás y lo que gastas, y «Fijo» ya no es siempre lo mejor.',
     '+ Con las piernas rotas o la cabeza ida te puedes caer. Y los días de calor, haberlo entrenado se nota.',

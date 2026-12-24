@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=123; // incrementar con cada versión del juego
+const GAME_BUILD=124; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -514,10 +514,18 @@ function inspectSlot(slot){
   return data?{kind:'ok',data}:{kind:'broken',why:'los datos están incompletos'};
 }
 
+// RC-195 (v124): la pantalla de partidas abría, saneaba y migraba las cinco en cada toque. Mientras el texto
+// guardado sea el mismo vale lo que ya se leyó. Es solo para mirar: cargar una partida la lee de nuevo.
+const RANURA_LEIDA={};
+function miraRanura(i){
+  const raw=LS.get(SAVE_KEY+i)||'',m=RANURA_LEIDA[i];
+  if(m&&m.raw===raw)return m.info;
+  const info=inspectSlot(i);RANURA_LEIDA[i]={raw,info};return info;
+}
 function getAllSlots(){
   const slots=[];
   for(let i=0;i<NUM_SLOTS;i++){
-    const info=inspectSlot(i);
+    const info=miraRanura(i);
     slots.push({slot:i, data:info.kind==='ok'?info.data:null, info});
   }
   return slots;
@@ -527,7 +535,7 @@ function getAllSlots(){
 // que el jugador pueda guardarlo antes de borrar (PUB-02).
 function exportRawSlot(slot){
   const raw=LS.get(SAVE_KEY+slot);
-  if(!raw){alert('Ranura vacía.');return;}
+  if(!raw){showToast('Esa ranura está vacía');return;}
   let txt=raw;
   try{
     const d=JSON.parse(raw);
@@ -538,20 +546,20 @@ function exportRawSlot(slot){
     }
   }catch(e){}
   if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(()=>alert('✓ Datos copiados al portapapeles. Guárdalos antes de borrar la ranura.')).catch(()=>fallbackCopy(txt));
+    navigator.clipboard.writeText(txt).then(()=>avisa('Datos copiados','Pégalos en un sitio seguro antes de borrar la ranura.')).catch(()=>fallbackCopy(txt));
   } else fallbackCopy(txt);
 }
 
 function exportSlotToClipboard(slot){
   const data=loadFromSlot(slot);
-  if(!data){alert('Ranura vacía.');return;}
+  if(!data){showToast('Esa ranura está vacía');return;}
   // TextEncoder + base64 estándar (evita escape/unescape deprecados)
   const bytes=new TextEncoder().encode(JSON.stringify(data.state));
   let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
   const txt=SAVE_VERSION+'::'+btoa(bin);
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=>{
-      alert('✓ Partida copiada al portapapeles. Pégala donde quieras para guardarla.');
+      avisa('Partida copiada','Pégala donde quieras guardarla: un correo, una nota…');
     }).catch(()=>fallbackCopy(txt));
   } else fallbackCopy(txt);
 }
@@ -560,15 +568,15 @@ function fallbackCopy(txt){
   const ta=document.createElement('textarea');
   ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
   document.body.appendChild(ta);ta.focus();ta.select();
-  try{document.execCommand('copy');alert('✓ Partida copiada al portapapeles.');}
-  catch(e){alert('No se pudo copiar automáticamente. Selecciona el texto manualmente.');}
-  document.body.removeChild(ta);
+  try{if(!document.execCommand('copy'))throw new Error('copy');document.body.removeChild(ta);avisa('Partida copiada','Pégala donde quieras guardarla: un correo, una nota…');}
+  catch(e){ta.remove();avisa('No se ha podido copiar','Este navegador no deja copiar solo. Prueba desde otro.');}
 }
 
 // T42 (v88): importFromText aceptaba cualquier pegado y lo escribía en
 // localStorage — vía directa a llenar la cuota. Un save real ronda los 40-80 KB;
-// 512 KB deja margen de sobra para una partida larga y corta el abuso.
-const MAX_IMPORT_CHARS=512*1024;
+// 1 MB deja margen de sobra para una partida larga y corta el abuso (RC-182, v124: eran 512 KB y una
+// Protectora de más de cuarenta años no cabía).
+const MAX_IMPORT_CHARS=1024*1024;
 
 function importFromText(txt, slot){
   try{

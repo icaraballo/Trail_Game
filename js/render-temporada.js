@@ -226,7 +226,7 @@ window.resolveMonthlyEvent=(evIdx,optIdx)=>{
 // ══════════════════════════════════════
 window.doLaunchBrand=()=>{
   if(G.money<2500){showToast('Necesitas €2.500 para lanzar tu marca');return;}
-  if(!confirm('¿Lanzar tu propia marca de ropa trail?\n\nCosta €2.500 de inversión inicial.\nGenerará €300/mes desde el trimestre siguiente, pero consumirá 6h/semana de entrenamiento.\n\nA los 2 años podrás contratar un empleado para recuperar esas horas.'))return;
+  if(!permiso('marca',{titulo:'¿Lanzar tu propia marca de ropa?',texto:'Cuesta €2.500.\nDa €300 al mes desde el trimestre siguiente, y te quita 6 h de entreno a la semana.\nA los 2 años podrás contratar un empleado para recuperar esas horas.',boton:'Lanzarla'},doLaunchBrand))return;
   G.money-=2500;
   congelaTrimestres('marca',0,0);   // RC-106 (v119): pagaba el año entero el día que la lanzabas
   G.ownBrand={launched:G.year,hasEmployee:false,employeeYear:null};
@@ -235,7 +235,7 @@ window.doLaunchBrand=()=>{
 };
 window.doHireEmployee=()=>{
   if(!G.ownBrand||G.ownBrand.hasEmployee)return;
-  if(!confirm('¿Contratar empleado para tu marca?\n\nCoste: €700/mes (se deduce de los ingresos de la marca).\nBeneficio: recuperas 6h/semana de entrenamiento.\nIngresos netos de la marca: €600/mes.'))return;
+  if(!permiso('empleado',{titulo:'¿Contratar un empleado?',texto:'Cuesta €700 al mes, que salen de lo que da la marca: te quedan €600 al mes.\nRecuperas 6 h de entreno a la semana.',boton:'Contratar'},doHireEmployee))return;
   congelaTrimestres('marca',monthlyBrandIncome(),0);
   G.ownBrand.hasEmployee=true;
   G.ownBrand.employeeYear=G.year;
@@ -308,7 +308,7 @@ function cierraCuentasDelAnio(yearNet,retiro){
 }
 window.doNextYear=yearNet=>{
   if(esUltimaTemporada()){doRetire();return;}
-  if(!confirmaRezagados(G.year+1))return;   // RC-56 (v115)
+  if(!confirmaRezagados(G.year+1,false,()=>doNextYear(yearNet)))return;   // RC-56 (v115)
   cierraCuentasDelAnio(yearNet);
 
   G.runner.age=(G.runner.age||25)+1;
@@ -459,7 +459,7 @@ function renderLifeAthleteOffer(){
   // acento de Entrenador (es la puerta a ese modo), ficha del atleta y stats con tokens.
   const chip=t=>`<span class="pz-chip" style="margin:0;background:var(--soft)">${t}</span>`;
   el.innerHTML=`<div class="pz">
-    <div class="pz-franja" style="background:var(--acc-entrenador)">
+    <div class="pz-franja" style="background:var(--fill-entrenador)">
       <div class="pz-franja-sub" style="margin:0 0 4px">Año ${G.year}</div>
       <div class="pz-franja-num" style="font-size:34px">${retirada?'Alguien a quien entrenar':'Un momento inesperado'}</div>
     </div>
@@ -591,7 +591,7 @@ window.switchOverlapMode=()=>{
     ?G.screen==='coachRace'&&!!G.coachRaceData
     :['segment','aid','midRaceEvent'].includes(G.screen);
   if(midRace){
-    if(!confirm('Vas a abandonar esta carrera y quedarás último (DNF). ¿Seguro que quieres cambiar de modo ahora?'))return;
+    if(!permiso('lado',{titulo:'¿Abandonar la carrera?',texto:'Si cambias de lado ahora, cuenta como abandono.',boton:'Abandonar'},switchOverlapMode))return;
     if(onCoachSide)coachAbandona('cambio');
     else{doAbandonConfirmed();afterRace();}
   }
@@ -710,10 +710,10 @@ function getAgeCategory(age){
 }
 
 // C-29 (v116): cierra el año y no tiene vuelta atrás, así que se pregunta
-window.pideRetiro=()=>{if(confirm('Se cierra esta temporada y ya no podrás volver a competir. ¿Lo dejas?'))doRetire();};
+window.pideRetiro=()=>pregunta({titulo:'¿Lo dejas?',texto:'Se cierra esta temporada y ya no podrás volver a competir.',boton:'Dejarlo'},()=>doRetire());
 window.doRetire=()=>{
   const vida=G.carreraVida&&(G.lifecyclePhase==='runner'||G.lifecyclePhase==='overlap');
-  if(vida&&!confirmaRezagados(G.year+1))return;
+  if(vida&&!confirmaRezagados(G.year+1,false,doRetire))return;
   G._retireYear=G.year;
   cierraCuentasDelAnio(seasonYearNet(true),true);   // RC-37 (v115): la última temporada también cuenta
   // RC-106 (v119): la deuda te seguía de entrenador, donde ya no se podía pagar
@@ -1051,7 +1051,7 @@ function renderCoachIntro(){
   // acento de Entrenador, el legado en cifras y el atleta.
   const cifra=(l,v,ancho)=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px;text-align:center${ancho?';grid-column:1/-1':''}"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`;
   el.innerHTML=`<div class="pz">
-    <div class="pz-franja" style="background:var(--acc-entrenador)">
+    <div class="pz-franja" style="background:var(--fill-entrenador)">
       <div class="pz-franja-sub" style="margin:0 0 4px">📋 Año ${G.year} · Tu próximo capítulo comienza</div>
       <div class="pz-franja-num" style="font-size:34px">Nuevo rol: Entrenador</div>
     </div>
@@ -1246,7 +1246,7 @@ window.afterRace=()=>{
     G._raceResult={kind:'baja',raceName:race?.name||'Próxima carrera',inj:{label:motivo},
       fisio:hasFisio(),remaining,cost:race?.cost||0,prize:premioMax(race)};
     G.screen='raceResult';
-    updateFinBar();renderRaceResult();autoSave();
+    render();autoSave();
     return;
   }
   if(G.injuryType&&INJURY_TYPES[G.injuryType]?.canRace===false){

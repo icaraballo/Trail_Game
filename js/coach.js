@@ -236,11 +236,11 @@ function coachRezagados(anio,menosActivo){
   return G.coachRoster.map((s,i)=>i).filter(i=>G.coachRoster[i]&&G.coachRoster[i].coachAthlete
     &&!(menosActivo&&i===(G.coachActiveIdx||0))&&coachYearDe(G.coachRoster[i])<anio-1);
 }
-function confirmaRezagados(anio,menosActivo){
+function confirmaRezagados(anio,menosActivo,sigue){
   if(!G.carreraVida||G.lifecyclePhase==='runner')return true;
   const medias=coachRezagados(anio,menosActivo).filter(i=>(G.coachRoster[i].coachSelectedRaces||[]).length);
   if(!medias.length)return true;
-  return confirm(`Temporada a medias del año pasado: ${medias.map(i=>G.coachRoster[i].coachAthlete.name).join(', ')}. Si pasas de año, se cierra como está. ¿Seguir?`);
+  return permiso('rezagados',{titulo:'¿Pasar de año?',texto:`Temporada a medias del año pasado: ${medias.map(i=>G.coachRoster[i].coachAthlete.name).join(', ')}. Si pasas de año, se cierra como está.`,boton:'Pasar de año'},sigue);
 }
 function pasaAnioRezagados(anio,menosActivo){
   if(!G.carreraVida)return;
@@ -1059,6 +1059,7 @@ function startRadioPause(onDone){
   G.coachRadioWindowOpen=true;
   // Update the countdown bar every 100ms
   _coachRadioPauseTimer=setInterval(()=>{
+    if(relojParado())return;   // RC-155 (v124)
     _coachRadioPauseVal--;
     const bar=document.getElementById('coach-radio-bar');
     const secs=document.getElementById('coach-radio-secs');
@@ -1083,7 +1084,7 @@ function startCoachRaceAnim(){
   clearCoachRadioPause();
   G.coachRadioWindowOpen=false;
   _coachRaceTimer=setInterval(()=>{
-    if(G.coachRaceAidPaused||G.coachRaceEventPending||G.coachRadioWindowOpen)return;
+    if(G.coachRaceAidPaused||G.coachRaceEventPending||G.coachRadioWindowOpen||relojParado())return;
     const data=G.coachRaceData;
     if(!data){clearCoachRaceTimer();return;}
     if(coachCarreraAcabada(data)){clearCoachRaceTimer();render();return;}
@@ -1649,7 +1650,7 @@ window.doCoachRenewEnthusiastic=()=>{
   if(coachSeRetira())return;
   const a=G.coachAthlete;
   const anio=coachAnioQueCierra();
-  if(anio&&!confirmaRezagados(anio,true))return;
+  if(anio&&!confirmaRezagados(anio,true,doCoachRenewEnthusiastic))return;
   // T114: +1..3 en vez de +2..5, y se marca para que doCoachNextSeason NO sume
   // además el bono de madurez. Antes se apilaban los dos: hasta +42 puntos.
   Object.keys(a.currentStats).forEach(k=>{
@@ -1736,7 +1737,7 @@ function cierraTemporadaAtleta(){
 window.doCoachNextSeason=yaPreguntado=>{
   if(coachSeRetira()){doCoachNewAthlete();return;}   // RC-74 (v116): ya no hay otra
   const anio=coachAnioQueCierra();   // RC-56 (v115)
-  if(anio&&!yaPreguntado&&!confirmaRezagados(anio,true))return;
+  if(anio&&!yaPreguntado&&!confirmaRezagados(anio,true,doCoachNextSeason))return;
   cierraTemporadaAtleta();
   checkAndUnlockAchievements(); // CR-38 (v76)
   G.screen='coachHome';G.activeTab='game';
@@ -1753,7 +1754,7 @@ window.doCoachNextSeason=yaPreguntado=>{
 
 window.doCoachNewAthlete=()=>{
   const anio=coachAnioQueCierra();   // RC-56 (v115): cambiar de atleta también cierra el año
-  if(anio&&!confirmaRezagados(anio,true))return;
+  if(anio&&!confirmaRezagados(anio,true,doCoachNewAthlete))return;
   liquidaTemporada();
   const motivo=coachSeRetira()?'retirada':G.coachTrust<coachUmbralRuptura()?'ruptura':'cambio';
   if(motivo==='ruptura'){

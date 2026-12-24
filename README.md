@@ -16,7 +16,10 @@ Funciona en el móvil y en el ordenador, sin instalar nada y sin cuenta.
 | **Exprés** | Tres temporadas, sin jornada laboral y con decisiones contrarreloj |
 | **Entrenador** | Dejas de correr y entrenas a otros atletas |
 | **Club** | Diriges un club entero: plantilla, cantera, patrocinios y presupuesto |
-| **Canicross** | Corres con tu perro. **En obras**: sus partidas no pasarán a la versión nueva |
+| **Canicross** | Corres con tu perro, que no tiene barras: tiene gestos, y hay que aprender a leerlos |
+| **La Protectora** | Cuando retiras a tu primer perro: llegan otros, nadie sabe qué les pasa y no hay horas para todos |
+| **Ultratrail** | Unas quince temporadas de carreras muy largas, con un trabajo de jornada completa |
+| **Backyard** | Una vuelta cada hora en punto. Gana quien queda en pie |
 
 ## Cómo se guarda
 
@@ -61,6 +64,7 @@ compilar. Desarrollado con [Claude Code](https://claude.com/claude-code).
 ```
 npm ci        # solo para las herramientas de desarrollo (eslint)
 npm run check # lint + pruebas + contenido
+npm run bot   # con Chrome: se juega con teclado y un jugador automático recorre todos los modos
 ```
 
 ## Licencia

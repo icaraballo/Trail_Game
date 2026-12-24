@@ -1334,7 +1334,7 @@ window.cnRetireDog=()=>{
 window.cnPideRetiro=()=>{
   const d=cnActiveDog();if(!d||d.retired)return;
   const q={casa:'Se queda contigo, en casa.',familia:'Se va a vivir con una familia.',deportivo:'Tiene años por delante: seguirá corriendo, con otra persona.',frio:'Se va con una familia de acogida.'}[cnDestiny(d,true)];
-  if(confirm(`¿Retirar a ${d.name}? ${q}${cnSeasonOver()?'':' La temporada está a medias: seguirías con otro perro desde este mes.'}`))cnRetireDog();
+  pregunta({titulo:`¿Retirar a ${d.name}?`,texto:q+(cnSeasonOver()?'':' La temporada está a medias: seguirías con otro perro desde este mes.'),boton:'Retirar'},()=>cnRetireDog());
 };
 // Tu retiro: lo abre el perro, no lo impone (§ 4.14). Lleva al epílogo.
 function cnRunnerCanRetire(){return (G.runner.age||25)>=45&&cnDogs().filter(x=>x.retired).length>=2;}

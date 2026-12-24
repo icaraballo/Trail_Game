@@ -7,7 +7,7 @@
      corta: conexiones a otras webs (connect-src: solo el formulario de Google de opinar,
      desde la v101), plugins, <base> y formularios.
      frame-ancestors no funciona en un <meta>. Probada sin violaciones con y sin ?dev=1. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://docs.google.com/forms/d/e/1FAIpQLSevoPqHZ2UsKlI0DBl_Jm5ZlEEOXGHcD267H05p1wPLGQZ-gw/formResponse; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
 // v98 · Modo desarrollador: la captura de la consola va lo primero, para no perder los
@@ -44,13 +44,6 @@ if(!window.DEV_ON){
   addEventListener('error',e=>{ if(!e.filename||e.filename.indexOf(location.origin)===0) fatal(); });
   addEventListener('unhandledrejection',fatal);
 }
-// Escape cierra la hoja que esté abierta (ayudas y privacidad; opinar, si no hay otra encima)
-addEventListener('keydown',e=>{
-  if(e.key!=='Escape')return;
-  const tip=document.getElementById('tip-overlay');
-  if(tip&&tip.style.display==='flex'){closeTip();return;}
-  if(typeof cerrarOpinion==='function')cerrarOpinion();
-});
 </script>
 <!-- PUB-06 (v99): lo que se ve al compartir el enlace (LinkedIn, WhatsApp…) -->
 <meta name="description" content="Gestiona la carrera de un corredor de trail: entrenos, calendario, patrocinios, lesiones y rivales. Gratis y en el navegador.">
@@ -69,7 +62,7 @@ addEventListener('keydown',e=>{
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v123</title>
+<title>Trail Game · v124</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -112,7 +105,7 @@ addEventListener('keydown',e=>{
   --momento-neg:#2C2F29;
   /* Rellenos con texto encima: el texto (--on-fill) es blanco en los dos temas y los rellenos
      oscuros siguen oscuros en el modo oscuro (si fueran --ink, se volverían claros) */
-  --on-fill:#FFFFFF;--fill-oscuro:#1F221D;--fill-medio:#4A4D45;
+  --on-fill:#FFFFFF;--fill-oscuro:#1F221D;--fill-medio:#4A4D45;--fill-entrenador:#3B5B82;
   /* Tipografía */
   --f-text:'Barlow',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   --f-num:'Barlow Condensed','Barlow',-apple-system,BlinkMacSystemFont,sans-serif;
@@ -134,7 +127,7 @@ addEventListener('keydown',e=>{
   --acc-clasico:#C9673C;--acc-clasico-t:#3D2418;
   --acc-expres:#C29A2E;--acc-expres-t:#332A10;
   --acc-canicross:#5E9A3B;--acc-canicross-t:#1F2D17;
-  --acc-entrenador:#5F83B0;--acc-entrenador-t:#1C2633;
+  --acc-entrenador:#6A8FBD;--acc-entrenador-t:#1C2633;
   --acc-club:#C4577F;--acc-club-t:#3A1C28;
   --acc-backyard:#5BA39C;--acc-backyard-t:#18302D;
   --dif-facil:#6DBE78;--dif-facil-t:#1A2E1D;--dif-facil-b:#3F7A45;
@@ -165,7 +158,7 @@ addEventListener('keydown',e=>{
   --acc-clasico:#C9673C;--acc-clasico-t:#3D2418;
   --acc-expres:#C29A2E;--acc-expres-t:#332A10;
   --acc-canicross:#5E9A3B;--acc-canicross-t:#1F2D17;
-  --acc-entrenador:#5F83B0;--acc-entrenador-t:#1C2633;
+  --acc-entrenador:#6A8FBD;--acc-entrenador-t:#1C2633;
   --acc-club:#C4577F;--acc-club-t:#3A1C28;
   --acc-backyard:#5BA39C;--acc-backyard-t:#18302D;
   --dif-facil:#6DBE78;--dif-facil-t:#1A2E1D;--dif-facil-b:#3F7A45;
@@ -319,7 +312,7 @@ button.secondary:hover{background:var(--soft)}
 .coach-slot-card.empty-slot{border:1.5px dashed var(--line2);background:var(--soft);opacity:0.7}
 .coach-slot-card.locked-slot{border:1.5px dashed var(--line);background:var(--soft);opacity:0.45;cursor:default}
 .slot-tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}
-.slot-tab{padding:6px 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:6px}
+.slot-tab{min-height:40px;padding:6px 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:6px}
 .slot-tab:hover{background:var(--soft)}
 .slot-tab.active{border-color:var(--ink);background:var(--ink);color:var(--card)}
 .delegated-badge{display:inline-block;background:var(--soft);color:var(--cuerpo);font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;border:1px solid var(--line2)}
@@ -501,6 +494,19 @@ button.secondary:hover{background:var(--soft)}
 .eco-table .plus{color:var(--pos)}
 .eco-table .minus{color:var(--neg)}
 .eco-table .total{font-size:15px}
+/* v124 · Texto que se toca: la zona llega a 40 px sin agrandar la letra */
+.zona{position:relative}
+.zona::after{content:'';position:absolute;inset:-12px -4px}
+/* v124 · Plegables que se abren sin repintar (pliega(), ventanas.js) */
+.plegable:not(.open){display:none}
+/* v124 · Dónde está el foco: solo con teclado. #main lo recibe al cambiar de pantalla, sin marco */
+:focus-visible{outline:3px solid var(--cuerpo);outline-offset:2px}
+.pz-fila:focus-visible{border-radius:4px}
+.tab-btn:focus-visible,[style*="overflow:hidden"]>.pz-fila:focus-visible{outline-offset:-3px;border-radius:6px}
+input[type=text]:focus-visible,textarea:focus-visible{outline:2px solid var(--cuerpo);outline-offset:0}
+#main:focus{outline:none}
+/* v124 · Si el móvil o el ordenador pide menos movimiento, el juego no se mueve */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 /* ── TRANSICIÓN PANTALLAS ── */
 @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .fade-in{animation:fadeIn 150ms ease-out both}
@@ -523,9 +529,16 @@ button.secondary:hover{background:var(--soft)}
 .tip-modal-body{font-size:14.5px;color:var(--ink2);line-height:1.6}
 .tip-modal-close{border:none;background:none;font-size:20px;color:var(--ink3);cursor:pointer;padding:0;line-height:1;flex-shrink:0}
 .tip-modal-close:hover{color:var(--ink)}
+/* v124 · La pregunta del juego (pregunta() y avisa()): la misma hoja, por encima de todo */
+#dialogo-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9300;align-items:flex-end;justify-content:center}
+#dialogo-overlay .tip-modal{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#dialogo-texto{white-space:pre-line}
+#dialogo-texto[hidden]{display:none}
+#dialogo-botones{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:18px}
+#dialogo-botones .pz-btn{margin:0;padding:12px 10px}
 /* ── MODE SWITCH BUTTON (solapamiento Corredor/Entrenador) — círculo flotante junto a "Guardar" del fin-bar, misma técnica de centrado que #tab-nav para seguir la columna del juego a cualquier ancho ── */
 #mode-switch-tab{display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);width:100%;max-width:560px;height:0;z-index:9200;pointer-events:none}
-#mode-switch-tab .msw-btn{border:none;position:absolute;left:100%;margin-left:10px;top:0;height:46px;padding:0 16px 0 12px;border-radius:23px;background:var(--msw-acc,var(--fill-oscuro));color:var(--on-fill);display:flex;align-items:center;gap:6px;font-family:var(--f-text);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.28);pointer-events:auto}
+#mode-switch-tab .msw-btn{border:none;position:absolute;left:100%;margin-left:10px;top:0;height:46px;padding:0 16px 0 12px;border-radius:23px;background:var(--msw-acc,var(--fill-oscuro));color:var(--card);display:flex;align-items:center;gap:6px;font-family:var(--f-text);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.28);pointer-events:auto}
 /* v102: con el acento del modo al que vas */
 #mode-switch-tab .msw-btn.to-entrenador{--msw-acc:var(--acc-entrenador)}
 #mode-switch-tab .msw-btn.to-clasico{--msw-acc:var(--acc-clasico)}
@@ -808,45 +821,6 @@ button.secondary{min-height:38px}
 </head>
 <body>
 <div id="app">
-  <div id="toast-notif"></div>
-
-  <!-- Tip overlay (bottom sheet) -->
-  <div id="tip-overlay" onclick="if(event.target===this)closeTip()">
-    <div class="tip-modal">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
-        <div class="tip-modal-title" id="tip-title"></div>
-        <button class="tip-modal-close" onclick="closeTip()">✕</button>
-      </div>
-      <div class="tip-modal-body" id="tip-body"></div>
-    </div>
-  </div>
-
-  <!-- v101 · Opinar: las preguntas del formulario de Google dentro del juego; las pinta
-       abrirOpinion() desde OPINION_PREGUNTAS (render-core.js). Versión, modo y momento no
-       salen: los manda el juego al enviar. Nunca se sale del juego. -->
-  <div id="opinion-fondo" hidden onclick="cerrarOpinion()"></div>
-  <div id="opinion" role="dialog" aria-modal="true" aria-labelledby="opinion-titulo" hidden>
-    <form id="opinion-form" novalidate onsubmit="enviarOpinion(event)">
-      <div class="op-cab"><h2 id="opinion-titulo">¿Qué te parece?</h2>
-        <button type="button" class="op-x" onclick="cerrarOpinion()" aria-label="Cerrar">✕</button></div>
-      <div class="op-preguntas" id="opinion-preguntas"></div>
-      <p class="op-aviso" id="opinion-aviso" role="status"></p>
-      <button type="submit" class="op-enviar" id="opinion-enviar">Enviar</button>
-      <p class="op-privacidad">Se envía a un formulario de Google con la versión y tu última partida. Nombre y contacto, solo si los pones. <button type="button" class="enlace-priv" onclick="showPrivacy()">Privacidad</button></p>
-    </form>
-    <div class="op-gracias" id="opinion-gracias" hidden>
-      <div class="op-ok"><svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="fill:var(--pos)"/><path d="M14 25l7 7 13-15" style="stroke:var(--card)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <h3>¡Gracias!</h3><p>Lo leo todo. Tu opinión ayuda a que el juego mejore.</p></div>
-      <button type="button" class="op-enviar" id="opinion-volver" onclick="cerrarOpinion()">Volver al juego</button>
-    </div>
-  </div>
-
-  <!-- Tutorial overlay (modal centrado) -->
-  <div id="tut-overlay" onclick="if(event.target===this)closeTutorial()">
-    <div class="tut-panel">
-      <div id="tut-content"></div>
-    </div>
-  </div>
   <div id="fin-bar">
     <div class="fin-inner">
       <!-- v102: el neto va debajo del dinero (antes, celda propia «Neto/mes») -->
@@ -867,7 +841,54 @@ button.secondary{min-height:38px}
   </div>
   <!-- RC-188 (v115): en pantallas estrechas va aquí, debajo de la barra; en anchas, flotando a la derecha -->
   <div id="mode-switch-tab" onclick="switchOverlapMode()"></div>
-  <div id="main"></div>
+  <div id="main" tabindex="-1"></div>
+</div>
+<div id="toast-notif" role="status" aria-live="polite"></div>
+
+<!-- Tip overlay (bottom sheet) -->
+<div id="tip-overlay" onclick="if(event.target===this)closeTip()">
+  <div class="tip-modal" role="dialog" aria-modal="true" aria-labelledby="tip-title">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+      <div class="tip-modal-title" id="tip-title"></div>
+      <button class="tip-modal-close" id="tip-x" aria-label="Cerrar" onclick="closeTip()">✕</button>
+    </div>
+    <div class="tip-modal-body" id="tip-body"></div>
+  </div>
+</div>
+
+<!-- v101 · Opinar: las preguntas del formulario de Google dentro del juego; las pinta
+     abrirOpinion() desde OPINION_PREGUNTAS (render-core.js). Versión, modo y momento no
+     salen: los manda el juego al enviar. Nunca se sale del juego. -->
+<div id="opinion-fondo" hidden onclick="cerrarOpinion()"></div>
+<div id="opinion" role="dialog" aria-modal="true" aria-labelledby="opinion-titulo" hidden>
+  <form id="opinion-form" novalidate onsubmit="enviarOpinion(event)">
+    <div class="op-cab"><h2 id="opinion-titulo">¿Qué te parece?</h2>
+      <button type="button" class="op-x" id="opinion-x" onclick="cerrarOpinion()" aria-label="Cerrar">✕</button></div>
+    <div class="op-preguntas" id="opinion-preguntas"></div>
+    <p class="op-aviso" id="opinion-aviso" role="status"></p>
+    <button type="submit" class="op-enviar" id="opinion-enviar">Enviar</button>
+    <p class="op-privacidad">Se envía a un formulario de Google con la versión y tu última partida. Nombre y contacto, solo si los pones. <button type="button" class="enlace-priv" onclick="showPrivacy()">Privacidad</button></p>
+  </form>
+  <div class="op-gracias" id="opinion-gracias" hidden>
+    <div class="op-ok"><svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="fill:var(--pos)"/><path d="M14 25l7 7 13-15" style="stroke:var(--card)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h3>¡Gracias!</h3><p>Lo leo todo. Tu opinión ayuda a que el juego mejore.</p></div>
+    <button type="button" class="op-enviar" id="opinion-volver" onclick="cerrarOpinion()">Volver al juego</button>
+  </div>
+</div>
+
+<!-- Tutorial overlay (modal centrado) -->
+<div id="tut-overlay" onclick="if(event.target===this)closeTutorial()">
+  <div class="tut-panel" role="dialog" aria-modal="true" aria-labelledby="tut-titulo">
+    <div id="tut-content"></div>
+  </div>
+</div>
+<!-- v124 · avisa() y pregunta(), ventanas.js: en lugar de las ventanas del navegador -->
+<div id="dialogo-overlay" onclick="if(event.target===this)cierraDialogo(false)">
+  <div class="tip-modal" role="alertdialog" aria-modal="true" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
+    <div class="tip-modal-title" id="dialogo-titulo"></div>
+    <div class="tip-modal-body" id="dialogo-texto"></div>
+    <div id="dialogo-botones"></div>
+  </div>
 </div>
 <nav id="tab-nav">
   <div class="tab-nav-inner">
@@ -897,30 +918,31 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=123"></script>
-<script src="js/constants.js?v=123"></script>
-<script src="js/state.js?v=123"></script>
-<script src="js/save.js?v=123"></script>
-<script src="js/novedades.js?v=123"></script>
-<script src="js/race.js?v=123"></script>
-<script src="js/coach.js?v=123"></script>
-<script src="js/club.js?v=123"></script>
-<script src="js/canicross.js?v=123"></script>
-<script src="js/canicross-render.js?v=123"></script>
-<script src="js/protectora.js?v=123"></script>
-<script src="js/protectora-render.js?v=123"></script>
-<script src="js/backyard.js?v=123"></script>
-<script src="js/backyard-render.js?v=123"></script>
-<script src="js/ultra.js?v=123"></script>
-<script src="js/ultra-render.js?v=123"></script>
-<script src="js/ultratrail.js?v=123"></script>
-<script src="js/ultratrail-render.js?v=123"></script>
+<script src="lib/avisos-version.js?v=124"></script>
+<script src="js/constants.js?v=124"></script>
+<script src="js/state.js?v=124"></script>
+<script src="js/save.js?v=124"></script>
+<script src="js/novedades.js?v=124"></script>
+<script src="js/ventanas.js?v=124"></script>
+<script src="js/race.js?v=124"></script>
+<script src="js/coach.js?v=124"></script>
+<script src="js/club.js?v=124"></script>
+<script src="js/canicross.js?v=124"></script>
+<script src="js/canicross-render.js?v=124"></script>
+<script src="js/protectora.js?v=124"></script>
+<script src="js/protectora-render.js?v=124"></script>
+<script src="js/backyard.js?v=124"></script>
+<script src="js/backyard-render.js?v=124"></script>
+<script src="js/ultra.js?v=124"></script>
+<script src="js/ultra-render.js?v=124"></script>
+<script src="js/ultratrail.js?v=124"></script>
+<script src="js/ultratrail-render.js?v=124"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=123"></script>
-<script src="js/render-clasico.js?v=123"></script>
-<script src="js/render-temporada.js?v=123"></script>
+<script src="js/render-core.js?v=124"></script>
+<script src="js/render-clasico.js?v=124"></script>
+<script src="js/render-temporada.js?v=124"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -933,7 +955,7 @@ G=freshState();
 iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   const s=document.createElement('script');
-  s.src='js/devmode.js?v=123';
+  s.src='js/devmode.js?v=124';
   s.onload=()=>render();
   s.onerror=()=>{console.warn('devmode.js no se pudo cargar; se arranca sin panel');window.DEV_ON=false;render();};
   document.body.appendChild(s);

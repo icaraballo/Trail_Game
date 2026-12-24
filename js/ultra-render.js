@@ -93,7 +93,7 @@ function renderUtPre(){
   </div>`;
 }
 // Renunciar a la salida (RC-149): la puerta que faltaba para quien no tiene chaqueta ni dinero, o llega reventado.
-window.utNoVoy=()=>{if(!confirm('¿No presentarte? La inscripción no se devuelve.'))return;if(utNoPresentarse()){G._utPre=null;G.screen='utHub';autoSave();render();window.scrollTo(0,0);}};
+window.utNoVoy=()=>{if(!permiso('no-voy',{titulo:'¿No presentarte?',texto:'La inscripción no se devuelve.',boton:'No voy'},utNoVoy))return;if(utNoPresentarse()){G._utPre=null;G.screen='utHub';autoSave();render();window.scrollTo(0,0);}};
 window.utOtroFinal=()=>{G.ut.final=null;G.ut.vispera=null;G._utPre=null;G.screen='utEpilogo';autoSave();render();window.scrollTo(0,0);};
 // El perfil antes de salir (§ 13 «Recorrido»): la altimetría por bloques, la noche sombreada
 // (con el tiempo estimado), las barreras con su hora y los sectores que no conoces, difuminados.
@@ -137,8 +137,8 @@ function utPreMaterialHTML(race,sel){
   const m=G.ut.material,obl=utChaquetaObligatoria(race);
   return `<div class="pz-label" style="margin:14px 0 6px">Material</div>
     <div class="pz-tarjeta ut-filas">
-      <div class="pz-fila"><span class="pz-fila-txt"><b>Bastones</b><div class="pz-efectos">${m.bastones?'Suben mejor; en lo llano, estorban.':'No tienes.'}</div></span>${m.bastones?`<input type="checkbox" class="pz-interruptor" ${sel.bastones?'checked':''} onchange="G._utPre.bastones=this.checked">`:''}</div>
-      <div class="pz-fila"><span class="pz-fila-txt"><b>Chaqueta de membrana</b><div class="pz-efectos">${!m.chaqueta?'No tienes.':sel.sinRivales?'Hoy no la mira nadie. De madrugada, se agradece.':obl?'Obligatoria. Sin ella vas más ligero; pero seis de cada diez veces hay control en algún avituallamiento, y es media hora de castigo. De madrugada se pasa frío.':'Pesa un poco. Hoy no es obligatoria.'}</div></span>${m.chaqueta?`<input type="checkbox" class="pz-interruptor" ${sel.chaqueta?'checked':''} onchange="G._utPre.chaqueta=this.checked">`:''}</div>
+      <div class="pz-fila"><span class="pz-fila-txt"><b>Bastones</b><div class="pz-efectos">${m.bastones?'Suben mejor; en lo llano, estorban.':'No tienes.'}</div></span>${m.bastones?`<input type="checkbox" class="pz-interruptor" aria-label="Llevar bastones" ${sel.bastones?'checked':''} onchange="G._utPre.bastones=this.checked">`:''}</div>
+      <div class="pz-fila"><span class="pz-fila-txt"><b>Chaqueta de membrana</b><div class="pz-efectos">${!m.chaqueta?'No tienes.':sel.sinRivales?'Hoy no la mira nadie. De madrugada, se agradece.':obl?'Obligatoria. Sin ella vas más ligero; pero seis de cada diez veces hay control en algún avituallamiento, y es media hora de castigo. De madrugada se pasa frío.':'Pesa un poco. Hoy no es obligatoria.'}</div></span>${m.chaqueta?`<input type="checkbox" class="pz-interruptor" aria-label="Llevar la chaqueta" ${sel.chaqueta?'checked':''} onchange="G._utPre.chaqueta=this.checked">`:''}</div>
       <div class="pz-fila"><span class="pz-fila-txt"><b>Frontal</b><div class="pz-efectos">${race.noches?(m.frontal?'El bueno: 12 horas de luz.':'El normal: 7 horas de luz.'):'De día: no hace falta.'}</div></span></div>
       <div class="pz-fila"><span class="pz-fila-txt"><b>Zapatillas</b><div class="pz-efectos">${m.zapatillasKm>=UT_ZAPAS_VIDA?'Gastadas: las piernas lo van a notar.':`${m.zapatillasKm} km de ${UT_ZAPAS_VIDA}.`}</div></span></div>
     </div>`;

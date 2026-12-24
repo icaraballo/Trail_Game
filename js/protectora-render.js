@@ -126,7 +126,7 @@ function renderPrFicha(){
 
 // ── PESTAÑA: Perros ──
 function renderPrPerros(){
-  const p=G.prote,casa=prCasa(),tuyo=prTuPerro(),fuera=p.perros.filter(d=>['familia','deporte'].includes(d.estado)).slice(-12).reverse();
+  const p=G.prote,casa=prCasa(),tuyo=prTuPerro(),fuera=p.perros.filter(d=>['familia','deporte'].includes(d.estado)).slice(-PR_FUERA_A_LA_VISTA).reverse();
   const fila=(d,t)=>`<div class="pz-fila navega" onclick="${prFicha(d.id)}"><span class="pz-fila-txt"><b>${esc(d.name)}</b><div class="pz-efectos">${t}</div></span></div>`;
   $main().innerHTML=`<div class="pz">${prCabecera('Perros')}
     ${tuyo?`<div class="pz-tarjeta"><div class="pr-cab"><b style="font-size:17px">${esc(tuyo.name)}</b><span class="pz-efectos">corrió contigo</span></div>

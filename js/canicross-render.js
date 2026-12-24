@@ -16,7 +16,7 @@ function renderCnCreateDog(){
     <p class="sub">Elige el perro con el que competirás toda la temporada</p>
 
     <label class="field-label">Nombre del perro</label>
-    <input id="dogname" type="text" placeholder="Ej: Txuri, Luna, Thor..." maxlength="20" value="${esc(G._cnDogName||'')}" style="margin-bottom:18px"/>
+    <input id="dogname" type="text" aria-label="Nombre de tu perro" placeholder="Ej: Txuri, Luna, Thor..." maxlength="20" value="${esc(G._cnDogName||'')}" style="margin-bottom:18px"/>
 
     <label class="field-label">¿Cómo llegó a ti?</label>
     <div style="display:grid;gap:8px;margin-bottom:18px">
@@ -1092,7 +1092,7 @@ function renderCnNotebook(){
           :n.seen===1?`<div class="cn-cuaderno-ctx">Temporada ${(ctx[0]||{}).season||G.cnSeason}</div>`:'';
         return`<div class="cn-cuaderno-entrada"><div>${cnBehaviourText(id)} <span class="cn-cuaderno-ctx">(${n.seen} ${n.seen===1?'vez':'veces'})</span></div>${det}
           ${n.about?`<div class="cn-cuaderno-ctx">Escrito sobre ${esc(n.about)}:</div>`:''}
-          <textarea class="cn-cuaderno-nota" maxlength="280" placeholder="Tu nota…" onchange="cnSaveNote('${id}',this.value)">${esc(n.note||'')}</textarea></div>`;
+          <textarea class="cn-cuaderno-nota" maxlength="280" placeholder="Tu nota…" aria-label="Tu nota sobre este gesto" onchange="cnSaveNote('${id}',this.value)">${esc(n.note||'')}</textarea></div>`;
       }).join(''):'<div class="cn-cuaderno-ctx">Aún no has apuntado nada. Corred juntos.</div>'}
     </div>
     <button class="pz-btn sec" style="margin-top:12px" onclick="G.screen='canicrossHub';G.activeTab='runner';render()">Volver</button>

@@ -11,7 +11,7 @@ const fs=require('fs'), vm=require('vm'), path=require('path');
 // El MISMO orden que index.html. Antes no lo era —render.js iba aquí antes que
 // coach/club/canicross y en el navegador después— y eso es justo lo que hace
 // que un test pase y el navegador reviente. Corregido con T53 (v92).
-const FILES=['constants.js','state.js','save.js','novedades.js','race.js','coach.js','club.js','canicross.js','canicross-render.js','protectora.js','protectora-render.js','backyard.js','backyard-render.js','ultra.js','ultra-render.js','ultratrail.js','ultratrail-render.js',
+const FILES=['constants.js','state.js','save.js','novedades.js','ventanas.js','race.js','coach.js','club.js','canicross.js','canicross-render.js','protectora.js','protectora-render.js','backyard.js','backyard-render.js','ultra.js','ultra-render.js','ultratrail.js','ultratrail-render.js',
   'render-core.js','render-clasico.js','render-temporada.js','devmode.js'];
 const JS_DIR=process.env.TG_JS||path.join(__dirname,'..','js');
 
@@ -19,7 +19,8 @@ const JS_DIR=process.env.TG_JS||path.join(__dirname,'..','js');
 // hace: busca `G.campo` dentro de los check() de los logros).
 function sources(){
   const out={};
-  for(const f of FILES) out[f]=fs.readFileSync(path.join(JS_DIR,f),'utf8');
+  // con TG_JS, una copia de antes puede no tener los ficheros nuevos
+  for(const f of FILES) out[f]=process.env.TG_JS&&!fs.existsSync(path.join(JS_DIR,f))?'':fs.readFileSync(path.join(JS_DIR,f),'utf8');
   return out;
 }
 
@@ -39,6 +40,12 @@ function build(names){
   const src=FILES.map(f=>'\n//#### '+f+'\n'+s[f]).join('\n')
     +'\n;globalThis.__t={setG:v=>{G=v},getG:()=>G,'+names.join(',')+'};';
   vm.runInContext(src, ctx, {filename:'bundle.js'});
+  // v124: las ventanas del juego contestan al momento, con ctx.confirm y ctx.alert, que es lo que cada prueba ya
+  // controla. Las de verdad se prueban en tests/ventanas.js y, con teclas, en tests/bot/teclado.mjs.
+  ctx.dialogosReales={pregunta:ctx.pregunta,avisa:ctx.avisa};
+  const junta=(...x)=>x.filter(Boolean).join(' ');
+  ctx.pregunta=(o,si)=>{if(o.bloqueado)return;if(ctx.confirm(junta(o.titulo,o.texto)))si();else if(o.no)o.no();};
+  ctx.avisa=(a,b)=>ctx.alert(junta(a,b));
   return {T:ctx.__t, ctx, src:s};
 }
 

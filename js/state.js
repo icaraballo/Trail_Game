@@ -106,7 +106,6 @@ function freshState(){
     // ── Tanda B/C — campos antes lazy-init ──
     unlockedAchievements:[],     // logros desbloqueados (acumulado partida)
     nemesisLog:{},               // {rivalName: {wins (suyas), perdidas (tuyas), gapSum, gapCount, ultima}}
-    _xpTimerInterval:null,       // handle del timer de Express mode
     dayConditionGenerated:false, // flag: condición del día ya generada esta carrera
     paceLog:[],                  // registro de pace por segmento
     seasonPhase:0,               // v119: 0 planificando, 1 corriendo, 2 con todas las carreras hechas
@@ -901,11 +900,14 @@ function getExpressSponsors(){
   return picked.slice(0,2);
 }
 
+// El mando del reloj, fuera de la partida: dentro, cargar otra con él en marcha lo dejaba suelto (RC-155, v124)
+let _xpReloj=null;
 function startExpressTimer(defaultChoiceIdx){
   clearExpressTimer();
   G._xpTimerVal=7;
   G._xpTimerDefault=defaultChoiceIdx;
-  G._xpTimerInterval=setInterval(()=>{
+  _xpReloj=setInterval(()=>{
+    if(relojParado())return;
     G._xpTimerVal=(G._xpTimerVal||7)-1;
     const bar=document.getElementById('xp-timer-bar');
     const num=document.getElementById('xp-timer-num');
@@ -933,7 +935,7 @@ function startExpressTimer(defaultChoiceIdx){
 }
 
 function clearExpressTimer(){
-  if(G._xpTimerInterval){clearInterval(G._xpTimerInterval);G._xpTimerInterval=null;}
+  if(_xpReloj){clearInterval(_xpReloj);_xpReloj=null;}
 }
 function getBodyLoad(){return Math.max(0,Math.min(100,Math.round(G.bodyLoad||0)));}
 function hasFisio(){return G.spending.fisio||G.club?.hasFisio;}

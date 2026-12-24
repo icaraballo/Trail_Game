@@ -323,7 +323,7 @@ function prCerrarFicha(d){
 }
 window.prQuedarse=id=>{
   const p=G.prote,d=prPerro(id);if(!d||d.estado!=='acogido')return;
-  if(!confirm(`¿${d.name} se queda contigo para siempre? Deja libre su plaza y costará €${PR_COMIDA} al mes.`))return;
+  if(!permiso('quedarse',{titulo:`¿${d.name} se queda contigo?`,texto:`Es para siempre. Deja libre su plaza y costará €${PR_COMIDA} al mes.`,boton:'Se queda'},()=>prQuedarse(id)))return;
   prCerrarFicha(d);d.estado='casa';p.cont.casa++;prRepu(1);
   p.ofertas=p.ofertas.filter(o=>o.perro!==id);
   prLog(prTxt('[DOG] se queda. Esta noche duerme en la oficina.',d),'casa');
@@ -331,7 +331,7 @@ window.prQuedarse=id=>{
 };
 window.prTuPerroFamilia=()=>{
   const d=prTuPerro();if(!d)return;
-  if(!confirm(`¿Buscarle una familia a ${d.name}? Corrió contigo.`))return;
+  if(!permiso('tu-perro',{titulo:`¿Buscarle una familia a ${d.name}?`,texto:'Corrió contigo.',boton:'Buscarla'},prTuPerroFamilia))return;
   d.status='adoptado';d.destiny='familia';d.desdeOficina=true;prLog(`${esc(d.name)} se va con una pareja mayor. Te mandan fotos en el sofá.`,'familia');
   autoSave();render();
 };
@@ -463,6 +463,7 @@ window.prCerrarMes=()=>{
     p.cont.devueltos++;p.cont.familia=Math.max(0,p.cont.familia-1);prRepu(-4);
     parte.lineas.push(prTxt('Devuelven a [DOG]. «No es lo que esperábamos.»',d));prLog(prTxt('Devuelven a [DOG].',d),'vuelve');
   });
+  prOlvidaFichas();
   // 6. Quien llama a la puerta y quien viene a mirar
   p.puerta.forEach(()=>{p.cont.rechazados++;prRepu(-1);});
   prEntradas();prBuscarOfertas();
@@ -488,6 +489,15 @@ function prAjustarHoras(){
 function prVisto(d){
   if(d.senal!=null&&PR_SENALES[d.senal])return prTxt(PR_SENALES[d.senal],d);
   const g=d.gestos[d.gestos.length-1];return g?prTxt(prGesto(g.id).text,d):'';
+}
+// RC-182 (v124): los perros que ya tienen casa se guardaban enteros para siempre, 9 KB al año. En «Se fueron» salen
+// los doce últimos y las cuentas van aparte (p.cont), así que de los demás basta con quien aún corre, quien
+// puede volver y quien se fue hace menos de dos años.
+const PR_FUERA_A_LA_VISTA=12,PR_FUERA_MESES=24;
+function prOlvidaFichas(){
+  const p=G.prote,hoy=p.anio*12+p.mes,fuera=p.perros.filter(d=>['familia','deporte'].includes(d.estado));
+  const van=new Set(fuera.slice(0,-PR_FUERA_A_LA_VISTA).filter(d=>!d.vuelve&&!(d.estado==='deporte'&&!d.yaNoCorre)&&hoy-(d.salio||0)>PR_FUERA_MESES));
+  if(van.size)p.perros=p.perros.filter(d=>!van.has(d));
 }
 window.prSeguir=()=>{const p=G.prote;p.parte=null;G.screen=p.evento?'proteEvento':p.rojo>0?'proteCrisis':'proteHub';G.activeTab='game';autoSave();render();};
 window.prEventoElegir=i=>{
@@ -521,7 +531,7 @@ function prCierre(tipo){
   checkAndUnlockAchievements();G.screen='proteFin';
 }
 function prPuedeLlaves(){return prEnFase()&&!G.prote.fin&&G.prote.anio>=4;}
-window.prLlaves=()=>{if(!prPuedeLlaves()||!confirm('¿Pasar las llaves? La protectora sigue, con otra gente. Tu historia acaba aquí.'))return;prCierre('llaves');autoSave();render();};
+window.prLlaves=()=>{if(!prPuedeLlaves()||!permiso('llaves',{titulo:'¿Pasar las llaves?',texto:'La protectora sigue, con otra gente. Tu historia acaba aquí.',boton:'Pasarlas'},prLlaves))return;prCierre('llaves');autoSave();render();};
 
 // ── Guardado ───────────────────────────
 // La llama sanitizeState(): listas como listas, números acotados. Sin lo mínimo, null.

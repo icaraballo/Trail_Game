@@ -634,7 +634,7 @@ window.doClubRelease=(idx,pool)=>{
   const d=G.clubModeData;if(!d||clubCorrida(d))return;
   const r=(pool==='cantera'?d.cantera:d.plantilla)[idx];if(!r)return;
   if(pool!=='cantera'&&d.plantilla.length<=CLUB_PLANTILLA.min){showToast(`Hacen falta al menos ${CLUB_PLANTILLA.min} corredores`);return;}
-  if(!confirm(`¿Dejar marchar a ${r.name}? No volverá.`))return;
+  if(!permiso('suelta-corredor',{titulo:`¿Dejar marchar a ${r.name}?`,texto:'No volverá.',boton:'Dejar marchar'},()=>doClubRelease(idx,pool)))return;
   clubQuita(d,r.id);
   showToast(`${r.name} deja el club`);
   autoSave();render();
@@ -768,7 +768,7 @@ function renderClubCreate(){
     ${vida?`<div class="pz-diag" style="margin-bottom:12px">Pones <span class="pz-num">${fmtEur(pones)}</span> de tus ahorros, que van enteros al presupuesto.${tuyos.length?` Capitanía: ${esc(tuyos[0].name)}, tu atleta con más confianza.`:''}${tuyos.length>1?` También ${tuyos.length===2?'entra':'entran'} ${tuyos.slice(1).map(a=>esc(a.name)).join(' y ')}.`:''}</div>`:''}
     ${guino?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti: un 15 % más de presupuesto y reputación 13 en lugar de 10.</div>`:''}
     <label class="pz-label" for="club-name-inp" style="display:block;margin-bottom:6px">Nombre del club</label>
-    <input id="club-name-inp" type="text" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
+    <input id="club-name-inp" type="text" aria-label="Nombre del club" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
     <div class="pz-label" style="margin-bottom:6px">Especialidad de la plantilla</div>
     ${specs.map(x=>op(spec===x.id,`G._clubSpecDraft='${x.id}';render()`,'',x.label,x.desc)).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Filosofía del club</div>

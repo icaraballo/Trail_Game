@@ -51,7 +51,7 @@ function renderByPre(){
       <b>${c.flag} ${esc(c.name)}</b> <span class="pz-chip" style="margin:0;background:var(--soft)">${BY_ARQ_LABEL[c.arq]}</span>
       <div class="pz-efectos">${c.desc}</div></button>`).join('')}
     <div class="pz-diag" style="margin-top:10px">Récord del formato: <b>${BY_LEYENDAS[0].laps} vueltas</b> (${BY_LEYENDAS[0].name}). Antes, ${BY_LEYENDAS.slice(1).map(l=>`${l.laps} de ${l.name}`).join(' y ')}.</div>
-    <div class="pz-tarjeta" style="margin-top:12px"><div class="pz-fila"><span class="pz-fila-txt"><b>Modo tenso</b><div class="pz-efectos">El corral corre en tiempo real: un minuto por segundo. Sin él, la cuenta atrás va por turnos, como está pensado.</div></span><input type="checkbox" class="pz-interruptor" ${sel.tenso?'checked':''} onchange="G._byPre.tenso=this.checked"></div></div>
+    <div class="pz-tarjeta" style="margin-top:12px"><div class="pz-fila"><span class="pz-fila-txt"><b>Modo tenso</b><div class="pz-efectos">El corral corre en tiempo real: un minuto por segundo. Sin él, la cuenta atrás va por turnos, como está pensado.</div></span><input type="checkbox" class="pz-interruptor" aria-label="Modo tenso" ${sel.tenso?'checked':''} onchange="G._byPre.tenso=this.checked"></div></div>
     <button class="pz-btn" style="margin-top:12px" onclick="byEmpezar()">Montar el campamento y a la línea →</button>
     <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
@@ -154,6 +154,7 @@ function byPararTenso(){if(_byTenso){clearInterval(_byTenso);_byTenso=null;}}
 function byTensoTick(){
   const b=G.by;
   if(!b||G.screen!=='byCorral'||!b.tenso){clearInterval(_byTenso);_byTenso=null;return;}
+  if(relojParado())return;   // RC-155 (v124): con el móvil a un lado salías a la vuelta sin comer
   b.corral=Math.max(0,b.corral-1);_byCuentaAntes=b.corral;
   const elc=document.getElementById('by-cuenta');if(elc)elc.textContent=String(b.corral);
   if(b.corral===0){clearInterval(_byTenso);_byTenso=null;byALaLinea();return;}
@@ -164,7 +165,7 @@ let _byCuentaAntes=null;
 function byAnimarCuenta(){
   const n=G.by.corral,de=_byCuentaAntes;_byCuentaAntes=n;
   const elc=document.getElementById('by-cuenta');
-  if(!elc||de==null||de<=n||typeof requestAnimationFrame!=='function')return;
+  if(!elc||de==null||de<=n||typeof requestAnimationFrame!=='function'||sinMovimiento())return;
   const t0=Date.now(),dur=450;
   const paso=()=>{const k=Math.min(1,(Date.now()-t0)/dur),v=Math.round(de-(de-n)*k);elc.textContent=String(v);if(k<1)requestAnimationFrame(paso);};
   requestAnimationFrame(paso);

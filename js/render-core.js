@@ -461,8 +461,7 @@ function $main(){return document.getElementById('main');}
 // Si la partida nunca se guardó en una ranura (G._saveSlot null), ese clic la
 // borraba entera sin preguntar y sin vuelta atrás. Cuando SÍ hay ranura activa
 // el autoSave ya ha escrito, así que volver al menú no pierde nada y no se
-// molesta al jugador. El confirm() nativo es provisional: T87 lo cambia por el
-// modal propio, junto con los otros seis.
+// molesta al jugador. Desde la v124 pregunta con la ventana del juego (permiso(), ventanas.js).
 // v111: hayPartida() es la única que sabe si hay algo que perder. Club guarda lo suyo en
 // clubModeData y Ultratrail en G.ut, y al no mirarlos se iban sin avisar. El Backyard y la ultra
 // suelta no cuentan: se guardan solos en su propia clave.
@@ -476,29 +475,29 @@ function hayPartida(){
 function partidaViva(){
   return !!(G.runner?.name||G.coachAthlete||(G.coachRoster||[]).some(s=>s&&s.coachAthlete)||(G.dogs&&G.dogs.length)||(G.club&&G.club.id!=='none')||G.clubModeData||G.ut||G.prote);
 }
-// true si se puede seguir: no hay nada que perder, está en una ranura o el jugador lo acepta
-function sueltaPartida(que){
+// true si se puede seguir: no hay nada que perder o está en una ranura. Si no, pregunta, y con el sí llama a `sigue`
+function sueltaPartida(que,sigue){
   return !hayPartida()||G._saveSlot!=null||
-    confirm(`Esta partida no está guardada en ninguna ranura: si ${que} se pierde. ¿Seguir igualmente?`);
+    permiso('suelta',{titulo:'¿Seguir sin guardar?',texto:`Esta partida no está guardada en ninguna ranura: si ${que}, se pierde.`,boton:'Seguir y perderla'},sigue);
 }
 // RC-43, 101, 107 y 147 (v114): empezar un modo pasa siempre por aquí. Si queda una partida viva debajo se
 // cierra (la suya está en su ranura) en vez de seguir encima de ella; y la nueva coge la primera ranura
 // libre si no tiene: sin ranura se jugaban temporadas enteras que no se guardaban en ningún sitio.
-function cierraPartidaViva(){
+function cierraPartidaViva(sigue){
   if(!partidaViva())return true;
-  if(G._saveSlot==null&&!confirm('Hay una partida abierta que no está guardada en ninguna ranura: si empiezas otra se pierde. ¿Seguir igualmente?'))return false;
+  if(G._saveSlot==null&&!permiso('cierra',{titulo:'¿Empezar otra partida?',texto:'La que tienes abierta no está guardada en ninguna ranura: se pierde.',boton:'Empezar otra'},sigue))return false;
   const modo=G.gameMode;
   Object.assign(G,freshState());G.gameMode=modo;G.screen='modeSelect';
   return true;
 }
-function pideRanura(){
+function pideRanura(sigue){
   if(G._saveSlot!=null)return true;
   for(let i=0;i<NUM_SLOTS;i++)if(!LS.get(SAVE_KEY+i)){G._saveSlot=i;return true;}
-  if(confirm(`Las ${NUM_SLOTS} ranuras están ocupadas: esta partida no se guardará hasta que elijas una. ¿Jugar igualmente?`))return true;
-  G.screen='saveScreen';render();return false;
+  return permiso('ranura',{titulo:'¿Jugar sin guardar?',texto:`Las ${NUM_SLOTS} ranuras están ocupadas: esta partida no se guardará hasta que elijas una.`,
+    boton:'Jugar igualmente',vuelve:'Elegir ranura',no:()=>{G.screen='saveScreen';render();}},sigue);
 }
 window.backToMainMenu=()=>{
-  if(!sueltaPartida('vuelves al menú'))return;
+  if(!sueltaPartida('vuelves al menú',backToMainMenu))return;
   G=freshState();render();
 };
 // T82 (v90): esconder la barra de pestañas era la misma pareja de líneas
@@ -519,8 +518,9 @@ function shuffle(arr){
 }
 
 function render(){
+  antesDePintar();   // RC-195 (v124): dónde estaba el foco
   // Defensive timer cleanup — prevent orphaned intervals from previous screens
-  if(G._xpTimerInterval){clearInterval(G._xpTimerInterval);G._xpTimerInterval=null;}
+  clearExpressTimer();
   if(typeof _coachRaceTimer!=='undefined'&&_coachRaceTimer&&G.screen!=='coachRace'){clearInterval(_coachRaceTimer);_coachRaceTimer=null;}
   if(G.screen!=='byCorral'&&typeof byPararTenso==='function')byPararTenso();   // v111: el reloj del modo tenso
   updateFinBar();
@@ -530,8 +530,6 @@ function render(){
   // qué pantalla del juego se acabe de renderizar debajo.
   if(window.DEV_ON&&typeof renderDevOverlay==='function')renderDevOverlay(); // T70 (v90): devmode.js solo se carga con ?dev=1 · v98: DEV_ON lo pone index.html
   renderModeSwitcher();
-  // Clear any pending Express timer if we've left the mid-race event screen
-  if(G.screen!=='midRaceEvent')clearExpressTimer();
   const el=$main();
   if(!el)return;
   // T29 (v86): una partida terminada por quiebra se puede cargar, pero no
@@ -574,6 +572,8 @@ function render(){
 function triggerFade(el){
   // Canicross (rediseño, paso 7 · § 8.2): la franja del compañero, arriba en sus pantallas
   if(G.canicrossMode&&typeof cnCompanionStrip==='function'){const h=cnCompanionStrip();if(h&&el.insertAdjacentHTML)el.insertAdjacentHTML('afterbegin',h);}
+  trasPintar(el);
+  if(!tocaFundido())return;
   el.classList.remove('fade-in');
   void el.offsetWidth;
   el.classList.add('fade-in');
@@ -647,7 +647,7 @@ function renderSaveScreen(){
     <div class="pz-label" style="margin:16px 0 6px">Importar partida</div>
     ${consejoHTML('exportar','Las partidas viven solo en este navegador.','Usa Exportar de vez en cuando y guarda el texto: si borras los datos del navegador o cambias de móvil, lo pegas aquí y sigues donde ibas.')}
     <p class="pz-efectos" style="margin-bottom:6px">Pega aquí el texto exportado y elige en qué ranura guardarla.</p>
-    <textarea class="import-area" id="import-txt" placeholder="Pega aquí el texto TRAIL_SAVE_V2::..."></textarea>
+    <textarea class="import-area" id="import-txt" aria-label="Texto de la partida que quieres importar" placeholder="Pega aquí el texto TRAIL_SAVE_V2::..."></textarea>
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
       ${slots.map(({slot})=>B('→ Ranura '+(slot+1),`doImport(${slot})`)).join('')}
     </div>
@@ -658,7 +658,7 @@ function renderSaveScreen(){
 window.loadSlot=slot=>{
   try{
     const data=loadFromSlot(slot);
-    if(!data||!data.state){alert('Ranura vacía o no se pudo leer.');return;}
+    if(!data||!data.state){avisa('No se puede abrir esa ranura','Está vacía o no se ha podido leer.');return;}
     const savedBuild=data.state._build||0;
     Object.assign(G,freshState(),data.state);
     G._saveSlot=slot;
@@ -682,7 +682,7 @@ window.loadSlot=slot=>{
     }
   }catch(err){
     console.error('[loadSlot] Error al cargar ranura',slot,err);
-    alert('Error inesperado al cargar la partida. Prueba a importar desde texto.');
+    avisa('No se ha podido cargar la partida','Si tienes una copia en texto, prueba a importarla.');
   }
 };
 // T10 (v82): entrar y salir de la pantalla de guardado sin perder dónde estabas.
@@ -702,53 +702,55 @@ window.closeSaveScreen=()=>{
 // esa pantalla, no la de partidas. En otra ranura es una copia: se sigue jugando en la de siempre.
 window.saveCurrentToSlot=slot=>{
   const pant=G.screen==='saveScreen'?G._prevScreen:G.screen;
-  if(RACE_SCREENS.includes(pant)){alert('No puedes guardar durante una carrera. Termina o abandona primero.');return;}
-  if(!hayPartida()){alert('Inicia una partida primero.');return;}
-  if(slot!==G._saveSlot&&LS.get(SAVE_KEY+slot)&&!confirm(`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la que estás jugando?`))return;
-  if(slot===G._saveSlot&&slotDeOtraPestana(slot)&&!confirm('Esta partida ha seguido en otra pestaña y lo de allí es más nuevo. ¿Sustituirlo por lo que tienes aquí?'))return;
+  if(RACE_SCREENS.includes(pant)){avisa('Estás en mitad de una carrera','Para guardar, termínala o abandona primero.');return;}
+  if(!hayPartida()){showToast('Aún no hay ninguna partida que guardar');return;}
+  const otra=()=>saveCurrentToSlot(slot);
+  if(slot!==G._saveSlot&&LS.get(SAVE_KEY+slot)&&!permiso('guarda',{titulo:`¿Guardar en la ranura ${slot+1}?`,texto:'Ya tiene una partida: se sustituye por la que estás jugando.',boton:'Sustituir'},otra))return;
+  if(slot===G._saveSlot&&slotDeOtraPestana(slot)&&!permiso('guarda',{titulo:'¿Guardar lo que tienes aquí?',texto:'Esta partida ha seguido en otra pestaña y lo de allí es más nuevo: se perdería.',boton:'Sustituir'},otra))return;
   const aqui=G.screen;let ok=false;
   G.screen=pant;
   try{if(G.gameMode==='coach')saveCoachSlot();ok=saveToSlot(slot,true);}catch(e){ok=false;}finally{G.screen=aqui;}
-  if(!ok){alert('Error al guardar.');return;}
+  if(!ok){avisa('No se ha podido guardar',motivoNoGuarda()[1]);return;}
   if(G._saveSlot==null)G._saveSlot=slot;
   if(slot===G._saveSlot)G._saveFailed=false;
-  alert(G._saveSlot===slot?`✓ Partida guardada en la ranura ${slot+1}.`:`✓ Copia guardada en la ranura ${slot+1}. Sigues jugando en la ${G._saveSlot+1}.`);
   render();
+  if(G._saveSlot===slot)showToast(`Partida guardada en la ranura ${slot+1} ✓`);
+  else avisa(`Copia guardada en la ranura ${slot+1}`,`Sigues jugando en la ${G._saveSlot+1}.`);
 };
-window.cargarRanura=slot=>{if(sueltaPartida('cargas otra'))loadSlot(slot);};
+window.cargarRanura=slot=>{if(sueltaPartida('cargas otra',()=>cargarRanura(slot)))loadSlot(slot);};
 window.startNewInSlot=slot=>{
-  if(!sueltaPartida('empiezas otra'))return;
+  if(!sueltaPartida('empiezas otra',()=>startNewInSlot(slot)))return;
   Object.assign(G,freshState());
   G._saveSlot=slot;
   G.screen='modeSelect';
   render();
 };
 window.confirmDeleteSlot=slot=>{
-  if(confirm(`¿Borrar la partida de la ranura ${slot+1}?${slot===G._saveSlot&&hayPartida()?' Es la que estás jugando: dejará de guardarse.':''} Esta acción no se puede deshacer.`)){
-    deleteSlot(slot);render();
-  }
+  pregunta({titulo:`¿Borrar la partida de la ranura ${slot+1}?`,texto:(slot===G._saveSlot&&hayPartida()?'Es la que estás jugando: dejará de guardarse. ':'')+'No se puede deshacer.',boton:'Borrar'},
+    ()=>{deleteSlot(slot);render();});
 };
 window.doImport=(slot)=>{
   const txt=document.getElementById('import-txt')?.value||'';
-  if(!txt.trim()){alert('Pega primero el texto de la partida.');return;}
+  if(!txt.trim()){showToast('Pega antes el texto de la partida');return;}
   // PUB-02 (v99): importar encima de una ranura ocupada la pisaba sin preguntar.
   // v111: si es la ranura que estás jugando, el siguiente autoguardado pisaba la importada con la
   // partida abierta. Se carga la importada en el momento, así que ya no hay otra que la pise.
   const jugando=slot===G._saveSlot&&hayPartida();
-  if(LS.get(SAVE_KEY+slot)&&!confirm(jugando
-    ?`La ranura ${slot+1} es la partida que estás jugando. ¿Sustituirla por la importada y seguir con esa?`
-    :`La ranura ${slot+1} ya tiene una partida. ¿Sustituirla por la importada?`))return;
+  if(LS.get(SAVE_KEY+slot)&&!permiso('importa',{titulo:`¿Importar en la ranura ${slot+1}?`,texto:jugando
+    ?'Es la partida que estás jugando: se sustituye por la importada y sigues con esa.'
+    :'Ya tiene una partida: se sustituye por la importada.',boton:'Sustituir'},()=>doImport(slot)))return;
   if(importFromText(txt,slot)){
     if(jugando){loadSlot(slot);showToast(`Partida importada en la ranura ${slot+1} ✓`);return;}
     if(slot===G._saveSlot)G._saveSlot=null;
-    alert(`✓ Partida importada en ranura ${slot+1}.`);
     document.getElementById('import-txt').value='';
-    render();
+    render();showToast(`Partida importada en la ranura ${slot+1} ✓`);
   } else if(importFromText.lastError==='Otra versión'){
-    alert('Esta partida es de otra versión del juego. Recarga la página y vuelve a probar.');
+    avisa('Esta partida es de otra versión del juego','Recarga la página y vuelve a probar.');
   } else if(importFromText.lastError==='No cabe'){
-    alert('El texto está bien, pero no cabe: el almacenamiento del navegador está lleno o bloqueado. No lo tires. Borra una ranura y vuelve a probar.');
-  } else alert('Texto no válido. Asegúrate de copiar el texto completo.');
+    avisa('El texto está bien, pero no cabe','El almacenamiento del navegador está lleno o bloqueado. No tires el texto: borra una ranura y vuelve a probar.');
+  } else if(importFromText.lastError==='Texto demasiado grande'){
+    avisa('El texto es demasiado largo','Ninguna partida ocupa tanto. Mira que no hayas pegado dos seguidas.');
+  } else avisa('Ese texto no es una partida','Asegúrate de copiarlo entero, desde TRAIL_SAVE hasta el final.');
 };
 
 // Paso 6 de la dirección visual (2026-10-30): tipo Portada (TG-Direccion-Visual § 7, Menú).
@@ -790,11 +792,10 @@ function renderModeSelect(){
     </div>
 
     <div class="pz-tarjeta" style="padding:0;overflow:hidden">
-      <div class="pz-fila navega" onclick="toggleModeGroup()" style="padding:12px 14px">
+      <div class="pz-fila navega" data-pliega="modegroup-content" onclick="toggleModeGroup()" style="padding:12px 14px">
         ${icono2('🏃')}
         <span class="pz-fila-txt"><b>Modo carrera</b><div class="pz-efectos">Gestión completa · 4 niveles de dificultad</div></span>
         ${dif?`<span class="dif-tag dif-${sel}">${bars(dif[1])}<span class="dif-name">${dif[0]}</span></span>`:''}
-        <span id="modegroup-arrow" style="display:none"></span>
       </div>
       <div class="carrera-group-content" id="modegroup-content" style="background:var(--soft);padding:8px">
         ${modes.map(m=>{const d=DIFICULTADES[m.id];return`<button class="pz-opcion${sel===m.id?' sel':''}" onclick="selectMode('${m.id}')"><span class="dif-tag dif-${m.id}" style="float:right">${bars(d[1])}</span><b>${m.label}</b><div class="pz-efectos">${m.desc}</div></button>`;}).join('')}
@@ -819,17 +820,13 @@ function renderModeSelect(){
   </div>`;
 }
 
-window.toggleModeGroup=()=>{
-  const c=document.getElementById('modegroup-content');
-  const a=document.getElementById('modegroup-arrow');
-  if(c){const open=c.classList.toggle('open');if(a)a.style.transform=open?'rotate(90deg)':'';}
-};
+window.toggleModeGroup=()=>pliega('modegroup-content');
 window.selectMode=id=>{G.gameMode=id;render();};
 // Modo ganado en la Carrera de Vida. Un solo camino (v116): «Continuar historia» no continuaba nada, porque la partida
 // abierta se cierra antes, y empezaba con reputación 0 en vez de 5.
 window.selectAndConfirm=id=>{
   G.gameMode=id;
-  if(!cierraPartidaViva()||!pideRanura())return;
+  if(!cierraPartidaViva(()=>selectAndConfirm(id))||!pideRanura(()=>selectAndConfirm(id)))return;
   if(id==='coach'){
     G.coachReputation=5;G._coachUnlockedHint=true;
     G.coachActiveIdx=0;G.coachRoster=[];G.coachAthlete=null;
@@ -845,8 +842,8 @@ window.selectAndConfirm=id=>{
   }
 };
 window.confirmMode=()=>{
-  if(!cierraPartidaViva())return;
-  if(!['backyard','ultra'].includes(G.gameMode)&&!pideRanura())return;
+  if(!cierraPartidaViva(confirmMode))return;
+  if(!['backyard','ultra'].includes(G.gameMode)&&!pideRanura(confirmMode))return;
   if(G.gameMode==='canicross'){G.screen='intro';render();return;}
   // Trae a tu corredor de Canicross: no hay nada que crear
   if(G.gameMode==='protectora'){prDesdeMenu();return;}
@@ -988,8 +985,9 @@ window.showTip=(title,html)=>{
   document.getElementById('tip-title').textContent=title;
   document.getElementById('tip-body').innerHTML=html;
   document.getElementById('tip-overlay').style.display='flex';
+  abreVentana('tip-overlay','tip-x');
 };
-window.closeTip=()=>{document.getElementById('tip-overlay').style.display='none';};
+window.closeTip=()=>{document.getElementById('tip-overlay').style.display='none';cierraVentana('tip-overlay');};
 
 // PUB-07 (v99): el aviso de privacidad, el mismo texto que el apartado «Privacidad»
 // del README. smoke.js comprueba que cada frase de PRIVACY_KEY_PHRASES está en los
@@ -1083,11 +1081,10 @@ function opinionCuerpo(respuestas,datos){
   pares.push(par('pageHistory','0,1'));
   return pares.join('&');
 }
-let opinionAbierta=false,opinionOrigen=null,opinionCierre=0;
+let opinionAbierta=false,opinionCierre=0;
 window.abrirOpinion=()=>{
   clearTimeout(opinionCierre);
   opinionAbierta=true;
-  opinionOrigen=document.activeElement;
   const caja=document.getElementById('opinion-preguntas');
   if(!caja.children.length){
     caja.innerHTML=OPINION_PREGUNTAS.map((p,i)=>{
@@ -1107,6 +1104,7 @@ window.abrirOpinion=()=>{
   h.getBoundingClientRect();   // para que haya transición
   h.classList.add('abierta');velo.classList.add('abierta');
   caja.scrollTop=0;
+  abreVentana('opinion','opinion-x');
   ajustarOpinion();
 };
 window.cerrarOpinion=()=>{
@@ -1117,8 +1115,7 @@ window.cerrarOpinion=()=>{
   ajustarOpinion();
   h.classList.remove('abierta');velo.classList.remove('abierta');
   opinionCierre=setTimeout(()=>{h.hidden=true;velo.hidden=true;},250);
-  if(opinionOrigen&&document.contains(opinionOrigen)&&opinionOrigen.offsetParent)opinionOrigen.focus({preventScroll:true});
-  opinionOrigen=null;
+  cierraVentana('opinion');
 };
 // Con el teclado del móvil abierto, la hoja se ajusta a lo que se ve para poder bajar
 // hasta «Enviar» (CR-16 de La Colmena). Con la página ampliada no se toca.
@@ -1233,9 +1230,9 @@ const TUTORIAL_CARDS=[
   }
 ];
 let _tutPage=0;
-window.showTutorial=()=>{_tutPage=0;_renderTutCard();document.getElementById('tut-overlay').style.display='flex';};
-window.closeTutorial=()=>{document.getElementById('tut-overlay').style.display='none';};
-window.tutNav=dir=>{_tutPage=Math.max(0,Math.min(TUTORIAL_CARDS.length-1,_tutPage+dir));_renderTutCard();};
+window.showTutorial=()=>{_tutPage=0;_renderTutCard();document.getElementById('tut-overlay').style.display='flex';abreVentana('tut-overlay','tut-sigue');};
+window.closeTutorial=()=>{document.getElementById('tut-overlay').style.display='none';cierraVentana('tut-overlay');};
+window.tutNav=dir=>{_tutPage=Math.max(0,Math.min(TUTORIAL_CARDS.length-1,_tutPage+dir));_renderTutCard();document.getElementById('tut-sigue').focus({preventScroll:true});};
 function _renderTutCard(){
   const c=TUTORIAL_CARDS[_tutPage];
   const n=TUTORIAL_CARDS.length;
@@ -1243,7 +1240,7 @@ function _renderTutCard(){
   document.getElementById('tut-content').innerHTML=`
     <div style="text-align:center;margin-bottom:20px">
       <div style="font-size:44px;margin-bottom:10px">${c.icon}</div>
-      <div style="font-size:17px;font-weight:700;margin-bottom:10px">${c.title}</div>
+      <div id="tut-titulo" style="font-size:17px;font-weight:700;margin-bottom:10px">${c.title}</div>
       <div style="font-size:14px;color:var(--ink2);line-height:1.65">${c.text}</div>
     </div>
     <div style="display:flex;justify-content:center;gap:7px;margin-bottom:20px">
@@ -1252,8 +1249,8 @@ function _renderTutCard(){
     <div class="grid-2">
       <button class="main" style="margin-top:0;${_tutPage===0?'visibility:hidden':''}" onclick="tutNav(-1)">← Anterior</button>
       ${isLast
-        ?`<button class="main" style="margin-top:0;background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="closeTutorial()">¡Empezar! →</button>`
-        :`<button class="main" style="margin-top:0" onclick="tutNav(1)">Siguiente →</button>`
+        ?`<button class="main" id="tut-sigue" style="margin-top:0;background:var(--ink);color:var(--card);border-color:var(--ink)" onclick="closeTutorial()">¡Empezar! →</button>`
+        :`<button class="main" id="tut-sigue" style="margin-top:0" onclick="tutNav(1)">Siguiente →</button>`
       }
     </div>
     <div style="text-align:center;margin-top:12px">

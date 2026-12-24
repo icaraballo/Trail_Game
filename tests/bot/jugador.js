@@ -9,7 +9,8 @@
   const traza=[];
   const fallo=(tipo,clave,det)=>{const k=tipo+' | '+clave;const f=rep.fallos[k]||(rep.fallos[k]={n:0,det:String(det||'').slice(0,700),traza:traza.slice(-6)});f.n++;};
   let alertas=0;
-  window.alert=m=>{alertas++;};window.confirm=()=>true;window.prompt=()=>null;
+  // v124: las ventanas son del juego y se pulsan como todo lo demás; una del navegador es un fallo
+  window.alert=m=>{alertas++;fallo('VENTANA DEL NAVEGADOR','alert',m);};window.confirm=m=>{fallo('VENTANA DEL NAVEGADOR','confirm',m);return true;};window.prompt=()=>null;
   window.addEventListener('error',e=>fallo('EXCEPCION',G.screen+' · '+e.message,(e.error&&e.error.stack)||''));
   window.addEventListener('unhandledrejection',e=>fallo('PROMESA',G.screen,String(e.reason&&e.reason.stack||e.reason)));
   window.scrollTo=()=>{};
@@ -122,6 +123,15 @@
       const a=lum(tx),z=lum(fon),r=(Math.max(a,z)+.05)/(Math.min(a,z)+.05);const px=parseFloat(cs.fontSize),gr=px>=24||(px>=18.6&&+cs.fontWeight>=600);
       if(r<(gr?3:4.5))fallo('CONTRASTE '+cfg.tema,`${cs.color} sobre rgb(${fon.map(Math.round)}) = ${r.toFixed(2)}`,sc+' · «'+t.slice(0,50)+'» .'+e.className);
     });
+    // v124: lo que se toca se puede enfocar y dice qué es, y un campo tiene nombre
+    el.querySelectorAll('[onclick]').forEach(e=>{
+      if(/^\s*event\.stopPropagation\(\);?\s*$/.test(e.getAttribute('onclick')))return;
+      const deVerdad=/^(BUTTON|LABEL|A|INPUT)$/.test(e.tagName);
+      if(!deVerdad&&(e.tabIndex<0||!e.getAttribute('role')))fallo('SIN TECLADO',sc,e.outerHTML.slice(0,160));
+      if(e.querySelector('button,a,[onclick],input:not([aria-hidden])')&&e.tagName!=='LABEL')fallo('BOTON DENTRO DE BOTON',sc,e.outerHTML.slice(0,260));
+    });
+    el.querySelectorAll('input:not([aria-hidden]),textarea,select').forEach(e=>{if(!(e.labels&&e.labels.length)&&!e.getAttribute('aria-label'))fallo('CAMPO SIN NOMBRE',sc,e.outerHTML.slice(0,160));});
+    el.querySelectorAll('button').forEach(e=>{if(!e.textContent.trim()&&!e.getAttribute('aria-label'))fallo('BOTON MUDO',sc,e.outerHTML.slice(0,160));});
     el.querySelectorAll('button,[onclick]').forEach(e=>{const b=e.getBoundingClientRect();if(b.width&&(b.height<36||b.width<30)&&!e.closest('svg'))fallo('BOTON PEQUEÑO',`.${(e.className.baseVal??e.className)||e.tagName} alto ${Math.round(b.height/4)*4}`,sc+' · «'+e.textContent.trim().slice(0,30)+'» '+Math.round(b.width)+'×'+Math.round(b.height));});
   }
   arranca();

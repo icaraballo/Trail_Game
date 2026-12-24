@@ -886,10 +886,10 @@ function renderCalendar(){
           ${isOpen?`<div style="padding:0 14px 8px" onclick="event.stopPropagation()">
             ${common.map(r=>raceCard(r,false)).join('')}
             ${spec.length>0?`
-              <div class="spec-toggle" id="spec-toggle-${q.n}" onclick="event.stopPropagation();toggleSpecQ(${q.n})" style="margin-top:8px">
+              <div class="spec-toggle" data-pliega="spec-races-${q.n}" onclick="event.stopPropagation();toggleSpecQ(${q.n})" style="margin-top:8px">
                 <span style="color:var(--acc)">★</span>
                 <span style="flex:1">Carreras específicas — ${myLabel} (${spec.length})</span>
-                <span class="spec-arrow" id="spec-arrow-${q.n}">▶</span>
+                <span class="spec-arrow" aria-hidden="true">▶</span>
               </div>
               <div class="spec-races" id="spec-races-${q.n}">
                 ${spec.map(r=>raceCard(r,true)).join('')}
@@ -913,11 +913,7 @@ window.toggleQ=q=>{
   if(idx>=0)arr.splice(idx,1);else arr.push(q);
   render();
 };
-window.toggleSpecQ=q=>{
-  const panel=document.getElementById('spec-races-'+q);
-  const arrow=document.getElementById('spec-arrow-'+q);
-  if(panel){panel.classList.toggle('open');if(arrow)arrow.classList.toggle('open');}
-};
+window.toggleSpecQ=q=>pliega('spec-races-'+q);
 
 // ── SPONSORS ───────────────────────────
 // Por qué te pagan más o menos de lo que marca el contrato (RC-86, v121)
@@ -1116,8 +1112,8 @@ function renderTraining(){
       ${G.zeroedOutThisRace&&G.postRaceConsequence?`<div class="pz-linea"><span class="pz-diag menos">Secuelas de la última carrera — <b>${G.postRaceConsequence.label}</b>. ${G.postRaceConsequence.id==='descanso_forzado'?`Los bloques de esta temporada rinden un ${Math.round((1-restWeeksEffMult())*100)} % menos, y el próximo, la mitad.`:G.postRaceConsequence.id==='sobrecarga'?'Subida, bajada y velocidad entrenan al 80 % esta temporada, y el próximo bloque rinde la mitad.':'Recuperación en curso.'}</span></div>`:''}
       ${hint?`<div class="pz-linea"><span class="pz-diag ${diagCls[hint.type]||''}">${hint.msg}</span></div>`:''}
       <div class="pz-linea" style="display:block">
-        <button class="pz-btn sec" id="btn-nr" onclick="toggleNR()">Ver próxima carrera ↓</button>
-        <div id="nr-panel" style="display:none;margin-top:10px">
+        <button class="pz-btn sec" data-pliega="nr-panel" data-textos="Ver próxima carrera ↓|Ocultar ↑" onclick="toggleNR()">Ver próxima carrera ↓</button>
+        <div id="nr-panel" class="plegable" style="margin-top:10px">
           ${nextRace?racePreviewCard(nextRace,'preview',0):'<p class="pz-efectos">Sin carrera seleccionada.</p>'}
         </div>
       </div>
@@ -1153,7 +1149,7 @@ function renderAthleteHoursBlock(){
       <div style="display:flex;gap:8px;margin-bottom:10px">
         ${opts.map(v=>{
           const sel=h===v;
-          return `<div onclick="setAthleteHours(${v})" style="flex:1;text-align:center;padding:8px 4px;border-radius:8px;border:1.5px solid ${sel?'var(--acc-entrenador)':'var(--line)'};background:${sel?'var(--acc-entrenador-t)':'var(--card)'};cursor:pointer;font-size:13px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc-entrenador)':'var(--ink2)'};transition:all .15s">${v}h</div>`;
+          return `<button type="button" aria-pressed="${sel}" onclick="setAthleteHours(${v})" style="font-family:inherit;min-height:40px;flex:1;text-align:center;padding:8px 4px;border-radius:8px;border:1.5px solid ${sel?'var(--acc-entrenador)':'var(--line)'};background:${sel?'var(--acc-entrenador-t)':'var(--card)'};cursor:pointer;font-size:13px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc-entrenador)':'var(--ink2)'};transition:all .15s">${v}h</button>`;
         }).join('')}
       </div>
       ${h>0?`<div style="font-size:12px;color:var(--avi)">–${h}h para ti · +${h}h para ${first} · tu entrenamiento al <strong>${effPct}%</strong> · sus entrenos rinden al ${Math.round(coachHorasEff()*100)}% · al cerrar la temporada, +1 en ${lifeAthleteSeasonGain(h)} stat${lifeAthleteSeasonGain(h)>1?'s':''} (cuenta la media del año)</div>`
@@ -1427,7 +1423,7 @@ function renderFameTab(){
 window.doFameAction=id=>{
   const a=FAME_ACTIONS.find(x=>x.id===id);if(!a)return;
   const availH=availableFameHours();
-  if(availH<a.hours){alert('Sin horas disponibles.');return;}
+  if(availH<a.hours){showToast('No te quedan horas');return;}
   if(!puedePagar(a.cost)){showToast('Sin presupuesto');return;}
   G.money-=a.cost;   // RC-86 (v121): la carrera solidaria llevaba €30 en los datos y no los cobraba
   G.fameHoursUsed=(G.fameHoursUsed||0)+a.hours;
@@ -1504,7 +1500,7 @@ window.doRecovery=id=>{
   if(G._recoveryUsed){showToast('Ya has usado una acción de recuperación');return;}
   const opts={session:{cost:40,loadRedux:15},massage:{cost:25,loadRedux:8},rest:{cost:0,loadRedux:5}};
   const o=opts[id];if(!o)return;
-  if(o.cost>G.money){alert('Sin presupuesto.');return;}
+  if(o.cost>G.money){showToast('Sin presupuesto');return;}
   G.money-=o.cost;
   G.bodyLoad=Math.max(0,G.bodyLoad-o.loadRedux);
   G._recoveryUsed=true;
@@ -1608,31 +1604,16 @@ window.breakSponsorContract=(cat)=>{
   if(!sp)return;
   const totalValue=sp.salary*sp.duration;
   const penaltyAmount=Math.round(totalValue*0.4);
-  // Mostrar confirmación
-  const overlay=document.createElement('div');
-  overlay.id='break-confirm-overlay';
-  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1400;display:flex;align-items:flex-end;justify-content:center;padding-bottom:0';
-  overlay.innerHTML=`
-    <div style="background:var(--card);border-radius:16px 16px 0 0;padding:24px 20px 36px;width:100%;max-width:560px;animation:slideUp 200ms ease-out both">
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px">¿Romper contrato con ${sp.name}?</div>
-      <div style="font-size:13px;color:var(--ink2);line-height:1.65;margin-bottom:16px">
-        Duración restante: <strong>${sp.duration} temporada${sp.duration!==1?'s':''}</strong><br>
-        Valor total restante: <strong>€${totalValue}</strong><br>
-        Penalización (40%): <strong style="color:var(--neg)">−€${penaltyAmount}</strong>
-      </div>
-      <div class="danger" style="margin-bottom:16px;font-size:13px">Una vez roto, perderás el bono <strong>${sp.bonus}</strong> y lo que te quedaba por cobrar.</div>
-      <div class="grid-2">
-        <button class="main" style="margin-top:0;border-color:var(--neg);color:var(--neg)" ${puedePagar(penaltyAmount)?'':'disabled'} onclick="confirmBreakSponsor('${cat}')">${puedePagar(penaltyAmount)?'Romper — €'+penaltyAmount:'No te llega: €'+penaltyAmount}</button>
-        <button class="main" style="margin-top:0" onclick="document.getElementById('break-confirm-overlay').remove()">Cancelar</button>
-      </div>
-    </div>`;
-  document.body.appendChild(overlay);
-  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+  const llega=puedePagar(penaltyAmount);
+  pregunta({titulo:`¿Romper el contrato con ${sp.name}?`,
+    html:`Le ${sp.duration===1?'queda <strong>1 temporada</strong>':`quedan <strong>${sp.duration} temporadas</strong>`}, que valen <strong>€${totalValue}</strong>.
+      Penalización (40 %): <strong style="color:var(--neg)">−€${penaltyAmount}</strong>
+      Pierdes <strong>${esc(sp.bonus)}</strong> y lo que te quedaba por cobrar.`,
+    boton:llega?'Romper: €'+penaltyAmount:'No te llega: €'+penaltyAmount,bloqueado:!llega},()=>confirmBreakSponsor(cat));
 };
 window.confirmBreakSponsor=(cat)=>{
   const sp=G.sponsors[cat];
   if(!sp)return;
-  document.getElementById('break-confirm-overlay')?.remove();
   const totalValue=sp.salary*sp.duration;
   const penaltyAmount=Math.round(totalValue*0.4);
   if(!puedePagar(penaltyAmount)){showToast('No te llega para romper el contrato');render();return;}   // RC-98 (v119)
@@ -1656,7 +1637,7 @@ window.selectTraining=(q,id)=>{
   trainingOpenQ=null;
   autoSave();render();
 };
-window.toggleNR=()=>{const p=document.getElementById('nr-panel'),b=document.getElementById('btn-nr');if(p){const v=p.style.display!=='none';p.style.display=v?'none':'block';if(b)b.textContent=v?'Ver próxima carrera ↓':'Ocultar ↑';}};
+window.toggleNR=()=>pliega('nr-panel');
 window.doStartRaces=()=>{
   if(!trainingPlanComplete())return;
   // v96: con la temporada ya empezada esto no es empezar, es volver a la pantalla
@@ -1709,7 +1690,7 @@ window.toggleSpend=id=>{
   if(loPoneElClub(id)){showToast('Ya lo pone tu club');return;}
   if(G.forcedFullTime){showToast('Con la jornada forzosa por deuda no puedes contratar staff');return;}
   const cost=(STAFF_COSTS[id]||0)*12;
-  if(cost>(G.money||0)+seasonYearNet()){alert('No te llega: contratarlo te dejaría en números rojos al cerrar la temporada.');return;}
+  if(cost>(G.money||0)+seasonYearNet()){avisa('No te llega','Contratarlo te dejaría en números rojos al cerrar la temporada.');return;}
   G.spending[id]=true;
   if(id==='fisio')G._clubFisioUsed=true;
   if(id==='entrenador')G._clubEntrenadorUsed=true;
