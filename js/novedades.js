@@ -13,7 +13,7 @@ const NOVEDADES={
     '~ Se propone un entreno por carrera. Si delegas, no gana y os da la mitad de confianza y de nombre.',
     '+ Con una lesión puedes saltarte la carrera, y los puntos que quita vuelven poco a poco.',
     '~ Tu atleta ya no corre contra sí mismo, nadie sale repetido y su rival está siempre.',
-    '+ Los atletas se retiran a los 40, con su despedida.',
+    '+ Los atletas se retiran a los 40, con su despedida. Y si alguno se va enfadado, tu reputación baja.',
     '~ El balance del año dice lo que ha pasado, y el dinero cuadra: doce meses, premios y patrocinadores según cumplan.',
     '~ Los objetivos se comparan con lo que hizo ese atleta, y ya no hay ninguno imposible ni regalado.',
     '~ Todo lo que haces como entrenador se guarda, también a mitad de una carrera.',

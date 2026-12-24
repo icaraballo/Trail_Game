@@ -227,6 +227,16 @@ console.log('\n── RC-114 · Lo que no cuadraba ──');
   t('salir y entrar no cambia cómo ha dormido (C-34)', igual);
 }
 
+console.log('\n── RC-201 · Si se va enfadado, se sabe ──');
+{
+  const vete=(conf,edad,o={})=>{partida({coachReputation:42,coachTrust:conf,coachAthlete:{...atleta(0),age:edad},...o});ctx.doCoachNewAthlete();return G().coachReputation;};
+  t('una ruptura quita 3 de reputación', vete(20,25)===39, vete(20,25));
+  t('cambiar tú, o que se retire, no', vete(70,25)===42&&vete(20,40)===42);
+  t('nunca por debajo de cero', vete(20,25,{coachReputation:1})===0);
+  caso('el balance lo avisa antes', ()=>{partida({coachTrust:20,screen:'coachSeasonEnd'});return /−3 de reputación/.test(texto());});
+  caso('por debajo de 40, el segundo atleta sigue contigo', ()=>{const g=partida({coachReputation:39,coachActiveIdx:0,coachAthlete:atleta(0),screen:'coachHub'});g.coachRoster=[hueco(atleta(0)),hueco(atleta(1))];return pulsa(/Ana Vilaró/)&&G().coachAthlete.name==='Ana Vilaró';});
+}
+
 console.log('\n── RC-174 y dinero ──');
 {
   semilla(ctx,3);let g=partida({coachAthlete:{...atleta(5,100),age:26},coachRaceIdx:3,coachTrust:90});ctx.doCoachRenewEnthusiastic();

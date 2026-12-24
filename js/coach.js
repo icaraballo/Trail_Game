@@ -1486,7 +1486,7 @@ function renderCoachSeasonEnd(){
     :isEnthusiastic?`<div class="pz-diag mas"><b>🤝 ${esc(a.name)} quiere renovar con más ambición.</b> Honorarios +10 % y de 1 a 3 puntos más en cada stat.</div>
       <button class="pz-btn" style="margin-top:8px" onclick="doCoachRenewEnthusiastic()">Renovar — condiciones mejoradas →</button>
       <button class="pz-btn sec" onclick="doCoachNewAthlete()">Buscar nuevo atleta en su lugar</button>`
-    :isBreakup?`<div class="pz-diag menos"><b>🚪 ${esc(a.name)} no renueva.</b> ${negDecisions>=2?'Demasiadas decisiones que le perjudicaron.':G.coachEmotionalState==='quemado'?'Necesita un cambio de aire tras el desgaste.':'La confianza no llegó a construirse.'}</div>
+    :isBreakup?`<div class="pz-diag menos"><b>🚪 ${esc(a.name)} no renueva.</b> ${negDecisions>=2?'Demasiadas decisiones que le perjudicaron.':G.coachEmotionalState==='quemado'?'Necesita un cambio de aire tras el desgaste.':'La confianza no llegó a construirse.'} <span class="pz-menos">−${COACH_REP_RUPTURA} de reputación</span>: en el circuito se sabe.</div>
       <button class="pz-btn" style="margin-top:8px" onclick="doCoachNewAthlete()">Buscar nuevo atleta →</button>`
     :`<div class="pz-diag"><b>📋 ${esc(a.name)} ${trust>=60?'quiere renovar':'está dispuesto a renovar'}.</b> Confianza: ${trust}/100 · ${trust>=60?'La relación funciona.':'No ha sido fácil, pero sigue.'}</div>
       <button class="pz-btn" style="margin-top:8px" onclick="doCoachNextSeason()">Renovar — Temporada ${G.coachSeason+1} →</button>
@@ -1606,7 +1606,12 @@ window.doCoachNewAthlete=()=>{
   const anio=coachAnioQueCierra();   // RC-56 (v115): cambiar de atleta también cierra el año
   if(anio&&!confirmaRezagados(anio,true))return;
   liquidaTemporada();
-  vaciaHuecoAtleta(coachSeRetira()?'retirada':G.coachTrust<coachUmbralRuptura()?'ruptura':'cambio');
+  const motivo=coachSeRetira()?'retirada':G.coachTrust<coachUmbralRuptura()?'ruptura':'cambio';
+  if(motivo==='ruptura'){
+    G.coachReputation=Math.max(0,(G.coachReputation||0)-COACH_REP_RUPTURA);
+    showToast(`${G.coachAthlete.name.split(' ')[0]} se va, y lo cuenta: −${COACH_REP_RUPTURA} de reputación`);
+  }
+  vaciaHuecoAtleta(motivo);
   checkAndUnlockAchievements();
   if(anio)avanzaAnioEntrenador(anio);
   G.screen='coachSelect';autoSave();render();
@@ -1640,7 +1645,7 @@ function renderCoachHub(){
     const notifs=coachSlotNotifCount(idx);
     const hasAthlete=slot&&slot.coachAthlete;
 
-    if(!unlocked){
+    if(!unlocked&&!hasAthlete){   // v116: si la reputación baja, quien ya está contigo sigue contigo
       const reqRep=idx===1?40:70;
       return`<div class="pz-opcion pz-bloqueado"><b>Slot ${idx+1}</b>${motivoHTML(`Reputación ${reqRep} (tienes ${rep})`)}</div>`;
     }

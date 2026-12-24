@@ -998,6 +998,8 @@ const HIJOS_NOMBRES={
 };
 // RC-74 (v116): los atletas de Entrenador corren su última temporada a esta edad (Iñigo, 24-12-2026).
 const EDAD_RETIRO_ATLETA=40;
+// RC-201 (v116): reputación que pierdes si un atleta se va enfadado (Iñigo, 24-12-2026)
+const COACH_REP_RUPTURA=3;
 // RC-14 (v116): un bloque por carrera, y da esta parte de lo que en Clásico da el año entero. El estilo del
 // entrenador sube o baja un cuarto lo suyo.
 const COACH_ENTRENO={escala:0.4,estilo:0.25};
