@@ -894,7 +894,7 @@ window.confirmMode=()=>{
     }
     // If roster already has athletes, go to hub
     if((G.coachRoster||[]).some(s=>s&&s.coachAthlete)){
-      G.screen='coachHub';render();return;
+      coachVaAlInicio();render();return;
     }
     // First time — init pool and go to athlete selection for slot 0
     G.coachActiveIdx=0;

@@ -237,6 +237,18 @@ console.log('\n── RC-201 · Si se va enfadado, se sabe ──');
   caso('por debajo de 40, el segundo atleta sigue contigo', ()=>{const g=partida({coachReputation:39,coachActiveIdx:0,coachAthlete:atleta(0),screen:'coachHub'});g.coachRoster=[hueco(atleta(0)),hueco(atleta(1))];return pulsa(/Ana Vilaró/)&&G().coachAthlete.name==='Ana Vilaró';});
 }
 
+console.log('\n── RC-196 · La agencia, cuando hay algo que elegir (v132) ──');
+{
+  const con=(rep,otros=[],o={})=>{const g=partida({coachReputation:rep,coachActiveIdx:0,...o});g.coachRoster=[hueco(g.coachAthlete),...otros];return g;};
+  const elige=rep=>{partida({coachAthlete:null,coachReputation:rep,coachSelectedRaces:[],screen:'coachSelect'});G().coachRoster=[];G().coachPool=[atleta(0),atleta(1)];ctx.doCoachSelect(atleta(0).id);return G().screen;};
+  caso('eliges a tu primer atleta y vas a su pantalla', ()=>[elige(10)==='coachHome'&&/Planificar carreras/.test(texto()),G().screen]);
+  caso('con sitio para otro, a la agencia', ()=>[elige(45)==='coachHub',G().screen]);
+  caso('delegar con uno solo te deja con él, y te cuenta qué ha dicho', ()=>{con(10);semilla(ctx,4);ctx.doCoachDelegateRace();const x=texto();return [G().screen==='coachHome'&&/De la carrera que delegaste: .{8}/.test(x),G().screen+' '+x.slice(0,300)];});
+  caso('con dos atletas, a la agencia', ()=>{con(45,[hueco(atleta(1))]);ctx.doCoachDelegateRace();return [G().screen==='coachHub',G().screen];});
+  caso('en su pantalla se sabe que cabe otro', ()=>{con(45);const a=/sitio para otro/.test(texto());con(20);const b=/sitio para otro/.test(texto());con(45,[hueco(atleta(1))]);return [a&&!b&&!/sitio para otro/.test(texto()),''];});
+  caso('y a la agencia se llega siempre, y se vuelve', ()=>{con(10);const n=G().coachAthlete.name;return [pulsa(/← Tu agencia/)&&G().screen==='coachHub'&&pulsa(new RegExp(n))&&G().screen==='coachHome',G().screen];});
+}
+
 console.log('\n── RC-174 y dinero ──');
 {
   semilla(ctx,3);let g=partida({coachAthlete:{...atleta(5,100),age:26},coachRaceIdx:3,coachTrust:90});ctx.doCoachRenewEnthusiastic();

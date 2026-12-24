@@ -281,6 +281,19 @@ function coachAtletasVivos(){
 function coachGanancias(){return coachAtletasVivos().reduce((a,s)=>a+(s.coachEarnings||0),0);}
 function coachHonorariosMes(){return coachAtletasVivos().reduce((a,s)=>a+(s.coachAthlete.monthlyFee||250),0);}
 
+// v132 (decisión de Iñigo): la agencia sale cuando hay algo que elegir. Con un solo atleta y sin sitio para otro,
+// se va directo a la suya. A la agencia se puede ir siempre con el botón de arriba.
+function coachHuecoLibre(){
+  const act=G.coachActiveIdx||0;
+  return [0,1,2].some(i=>coachSlotUnlocked(i)&&!(i===act?G.coachAthlete:(G.coachRoster||[])[i]?.coachAthlete));
+}
+function coachVaAlInicio(){
+  G.activeTab='game';
+  if(coachAtletasVivos().length!==1||coachHuecoLibre()){G.screen='coachHub';return;}
+  if(!G.coachAthlete)loadCoachSlot((G.coachRoster||[]).findIndex(s=>s&&s.coachAthlete));
+  G.screen='coachHome';
+}
+
 function coachSlotUnlocked(idx){
   if(idx===0)return true;
   if(idx===1)return(G.coachReputation||0)>=40;
@@ -362,7 +375,7 @@ window.coachVolverDeElegir=()=>{
   const i=(G.coachRoster||[]).findIndex(s=>s&&s.coachAthlete);
   if(i<0&&!G.carreraVida){G.screen='modeSelect';render();return;}
   if(i>=0)loadCoachSlot(i);
-  G.screen='coachHub';G.activeTab='game';render();
+  coachVaAlInicio();render();
 };
 // Primer día con un atleta: su hueco, a cero. Lo usan el fichaje y la Carrera de Vida (RC-109, v115), que se
 // lo saltaba y dejaba el primer año sin objetivo ni patrocinadores.
@@ -395,7 +408,7 @@ window.doCoachSelect=id=>{
   if(G.carreraVida&&G.lifecyclePhase==='overlap'&&!G.coachRoster.some(s=>s&&s.coachAthlete&&s.coachAthlete.id===G.lifeAthlete?.id))
     G.lifeAthlete=cloneSlotValue(G.coachAthlete);
   if(!G.coachTrainerStyle){G.screen='coachStyleSelect';autoSave();render();return;}
-  G.screen='coachHub';G.activeTab='game';
+  coachVaAlInicio();
   autoSave();render();
 };
 
@@ -431,7 +444,7 @@ window.doConfirmTrainerStyle=()=>{
   G._pendingTrainerStyle=null;
   showToast(`Tu estilo: ${TRAINER_STYLES[G.coachTrainerStyle].label}`);
   (G.coachRoster||[]).forEach(s=>{if(s)s.coachTrainerStyle=G.coachTrainerStyle;});   // RC-109: uno para todos tus atletas
-  G.screen=G.carreraVida&&!(G.coachPool||[]).length?'coachHome':'coachHub';G.activeTab='game';
+  if(G.carreraVida&&!(G.coachPool||[]).length){G.screen='coachHome';G.activeTab='game';}else coachVaAlInicio();
   autoSave();render();
 };
 
@@ -492,7 +505,7 @@ function renderCoachHome(){
   const adelantado=coachAdelantado();   // RC-56 (v115)
   el.innerHTML=`<div class="pz">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='coachHub';render()">← Tus atletas</button>
+      <button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='coachHub';render()">${coachAtletasVivos().length>1?'← Tus atletas':'← Tu agencia'}</button>
       <span class="pz-efectos">Reputación de entrenador <b class="pz-num">${G.coachReputation||0}/100</b></span>
     </div>
     ${filledSlots>1?tabsHtml:''}
@@ -509,6 +522,8 @@ function renderCoachHome(){
     ${fichaHTML('co_confianza')}
     ${coachEncajeHTML(G)}
     ${aviso?`<div class="pz-diag ojo">${aviso}</div>`:''}
+    ${results.length&&results[results.length-1].delegated&&G.coachLastDialogue?`<div class="pz-diag"><b>De la carrera que delegaste:</b> ${G.coachLastDialogue}</div>`:''}
+    ${coachAtletasVivos().length===1&&coachHuecoLibre()?`<button class="pz-opcion sin-check" onclick="G.screen='coachHub';render()"><b>Tienes sitio para otro atleta →</b><div class="pz-efectos">Se busca en tu agencia, cuando quieras</div></button>`:''}
     ${relevoHTML()}
     ${coachSeRetira()?`<div class="pz-diag ojo"><b>Última temporada.</b> Tiene ${a.age} años y al acabarla se retira.</div>`:''}
     ${G.coachPendingEvent?`<button class="pz-opcion sin-check fam-gente" style="border-color:var(--gente);border-width:1.5px" onclick="G.screen='coachEvent';render()">
@@ -1911,7 +1926,7 @@ window.doCoachDelegateRace=()=>{
   addCoachNotif(`${race.name}: ${r.dnf?COACH_DNF_TXT[r.dnfReason]:(r.pos<=3?'¡Podio! ':'')+r.pos+'.º'} · ${G.coachLastDialogue}`,'race_result');
   saveCoachSlot();
   showToast(`${a.name}: ${r.dnf?'no ha terminado':r.pos+'.º'}`);
-  G.screen='coachHub';autoSave();render();
+  coachVaAlInicio();autoSave();render();
 };
 
 // RC-39 (v115): Finanzas del entrenador. Antes salía la del corredor, con sueldo y patrocinadores que ya no se cobran.
