@@ -26,13 +26,12 @@ const PENDIENTE={
     'CIRCUITS_DB.unlockElite':'RC-35','CIRCUITS_DB.followerBonus':'RC-35',
     'MONTHLY_EVENTS_POOL.unlockRace':'RC-85',
     'CLUB_ROLES.crewBonus':'idea: roles con personalidad','CLUB_ROLES.dnfShield':'idea: roles con personalidad',
-    'CLUB_LEVELS.sociosMin':'resto (RC-67)','CLUB_LEVELS.presupuestoBase':'resto (RC-67)',
     'PRE_RACE_NUTRITION.reqNutSponsor':'resto','AID_OPTIONS.col':'resto',
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',
   },
 };
 // Tablas cuyas claves de dentro son ids que se leen con una variable (PESOS[causa], FRASES[persona]…)
-const POR_VARIABLE=['COACH_POST_RACE_DIALOGUES','COACH_CARRERA','TRAINER_TRAITS','CN_BEHAVIOURS','PR_CASOS','UT_MONTAR'];
+const POR_VARIABLE=['COACH_POST_RACE_DIALOGUES','COACH_CARRERA','TRAINER_TRAITS','CLUB_REP','CLUB_PERFILES','CN_BEHAVIOURS','PR_CASOS','UT_MONTAR'];
 
 const JUEGO=FILES.filter(f=>f!=='devmode.js'),src=sources(),ast={};
 for(const f of JUEGO){src[f]=src[f].replace(/\r\n/g,'\n');ast[f]=acorn.parse(src[f],{ecmaVersion:2022,sourceType:'script',locations:true});}

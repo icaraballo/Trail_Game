@@ -12,7 +12,7 @@
   },
   "scripts": {
     "lint": "eslint js/*.js",
-    "test": "node tests/smoke.js && node tests/partida.js && node tests/vida.js && node tests/entrenador.js && node tests/contrato.js && node tests/caja.js",
+    "test": "node tests/smoke.js && node tests/partida.js && node tests/vida.js && node tests/entrenador.js && node tests/club.js && node tests/contrato.js && node tests/caja.js",
     "check": "npm run lint && npm test && npm run content",
     "content": "node tests/content.js",
     "bot": "node tests/bot/bot.mjs"

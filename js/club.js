@@ -3,85 +3,115 @@
 // Extraído de js/coach.js el 2026-09-04 (split club.js/coach.js).
 // No confundir con el sistema de club de Clásico (G.club/CLUBS,
 // bonus de entrenamiento), que vive en js/render-clasico.js y js/state.js.
+// v118 (tanda 5 de la revisión de la v113): primero las cuentas, sin pantalla; después lo que pasa en
+// una temporada; al final, las pantallas. Las cifras están en constants.js y se miden con
+// tests/simula-club.js.
 
-function clubLevelByRep(){
-  const rep=(G.clubModeData&&G.clubModeData.reputacion)||0;
-  const lvls=[...CLUB_LEVELS].reverse();
-  return lvls.find(l=>rep>=l.repReq)||CLUB_LEVELS[0];
+// ── Cuentas ────────────────────────────────────────────────────────────────
+// El nivel pide reputación y socios (v118). Vale para el club y para las cifras de un cierre.
+function clubNivel(d){return [...CLUB_LEVELS].reverse().find(l=>(d.reputacion??0)>=l.repReq&&(d.socios??0)>=l.sociosReq)||CLUB_LEVELS[0];}
+function clubSiguienteNivel(d){return CLUB_LEVELS[CLUB_LEVELS.indexOf(clubNivel(d))+1]||null;}
+function clubFil(d){return CLUB_FILOSOFIAS[d.filosofia]||{};}
+function clubMax(d){return d.instalaciones&&d.instalaciones.residencia?CLUB_PLANTILLA.conResidencia:CLUB_PLANTILLA.max;}
+function clubTodos(d){return [...(d.plantilla||[]),...(d.cantera||[])];}
+const entre=(v,min,max)=>Math.max(min,Math.min(max,v));
+
+// Los que hoy tendría apuntados cada carrera: sin quien se ha ido y solo si está abierta (RC-69, v118)
+function clubAbierta(race,d){return d.abreExtra===race.id||((race.repReq||0)<=(d.reputacion??0)&&(race.sociosReq||0)<=(d.socios??0));}
+function clubApuntados(race,d){
+  if(!clubAbierta(race,d))return [];
+  const ids=(d.calAssignments||{})[race.id]||[];
+  return clubTodos(d).filter(r=>ids.includes(r.id));
 }
+function clubInscripciones(d){return CLUB_RACES.reduce((s,r)=>s+(r.cost||0)*clubApuntados(r,d).length,0);}
 
-function simClubRace(runner,race,clubData){
-  // Modo desarrollador — "modo dios": fuerza 1er puesto en toda carrera de Club
-  // simulada mientras esté activo (Club resuelve la temporada entera de golpe,
-  // no hay "carrera en curso" única). Ver js/devmode.js.
-  const devDnf=window.devPeek?.('clubDnf');
-  if(devDnf!==undefined&&(devDnf==='*'||devDnf===runner.id)){
-    // DEV: abandono armado desde el panel. Gana al modo dios si están los dos.
-    window.devTake('clubDnf');
-    const rivals=(CLUB_TIER_FIELD[race.tier||'local']||CLUB_TIER_FIELD.local).rivals;
-    return{pos:99,perf:10,prize:0,rivals,dnf:true};
-  }
-  if(window.devGod?.('club')){
-    const rivals=(CLUB_TIER_FIELD[race.tier||'local']||CLUB_TIER_FIELD.local).rivals;
-    return{pos:1,perf:98,prize:race.prize,rivals,dnf:false};
-  }
-  const d=clubData||G.clubModeData||{};
-  const s=runner.stats;
-  let base=(s.resistencia*0.35+s.velocidad*0.2+s.subida*0.25+s.bajada*0.2);
+// RC-07 (v118): correrlo todo cansa. Carreras que cada uno aguanta al año sin rendir menos.
+function clubAguante(d){return CLUB_CANSANCIO.gratis+(d.staff&&d.staff.fisio?CLUB_STAFF_TYPES.fisio.aguante:0)+(clubFil(d).aguante||0);}
+// Cuántas lleva cada uno antes de esta, por fecha
+function clubLleva(d,raceId){
+  const n={};
+  for(const r of CLUB_RACES){if(r.id===raceId)break;clubApuntados(r,d).forEach(x=>{n[x.id]=(n[x.id]||0)+1;});}
+  return n;
+}
+function clubCansancio(d,llevadas){return Math.max(0,(llevadas||0)+1-clubAguante(d));}
 
-  // Bonus por especialidad vs terreno
-  if(runner.spec==='montanero')base+=race.km>30?4:2;
-  if(runner.spec==='fondista') base+=race.km>40?5:0;
-  if(runner.spec==='tecnico')  base+=race.km<25?3:0;
-
+function clubLeVa(runner,race){return ((CLUB_PERFILES[race.perfil]||CLUB_PERFILES.mixta).bono[runner.spec]||0)>=4;}
+// Rendimiento de un corredor en una carrera, sin el azar del día
+function clubRendimiento(runner,race,d,llevadas){
+  const s=runner.stats,p=CLUB_PERFILES[race.perfil]||CLUB_PERFILES.mixta;
+  let base=Object.entries(p.pesos).reduce((a,[k,w])=>a+(s[k]||0)*w,0);
   // C8 Rol
   const role=CLUB_ROLES[runner.role||'normal']||CLUB_ROLES.normal;
-  base+=role.perfBonus||0;
-  if(role.specBonus&&runner.spec===d.specialty)base+=6;
-  // Decisión mensual «Resultados»: +4 en la próxima simulación. Se escribía y nadie lo leía (BUG-14).
-  base+=d._monthlyFocusBonus||0;
+  base+=p.bono[runner.spec]||0;
+  // v118: el Especialista, solo donde es especialista. Daba +10 en todo y hacerlos a todos era lo único
+  // sensato. El +6 en un club mixto no salía nunca (D-27).
+  if(!role.specBonus)base+=role.perfBonus||0;
+  else if(clubLeVa(runner,race))base+=role.perfBonus+(d.specialty==='mixto'?3:runner.spec===d.specialty?6:0);
+  base+=d._monthlyFocusBonus||0;   // plan de la temporada: «Resultados»
+  // C9 Filosofía
+  const fil=clubFil(d);
+  if(fil.specBonus&&runner.spec===fil.specBonus)base+=5;
+  if(fil.raceBonus&&fil.raceBonus.includes(race.tier))base+=3;
+  // C6 Cohesión: ±10 % (RC-32, v118: con 0 contaba como 50)
+  base*=1+((d.cohesion??50)-50)/500;
+  if(d.staff&&d.staff.entrenador)base+=CLUB_STAFF_TYPES.entrenador.perfBonus;
+  if(d.instalaciones&&d.instalaciones.gimnasio)base+=CLUB_OBRAS.gimnasio.perfBonus;
+  return base-clubCansancio(d,llevadas)*CLUB_CANSANCIO.porCarrera;
+}
+// RC-24 (v118): riesgo de no terminar, el mismo que enseña el calendario
+function clubRiesgo(runner,race,d,llevadas){
+  const A=CLUB_ABANDONO;
+  const r=A.base+race.km*A.porKm+clubCansancio(d,llevadas)*A.cansancio+(runner.age>=A.edad?A.porEdad:0);
+  const menos=(1-(d.staff&&d.staff.fisio?CLUB_STAFF_TYPES.fisio.injuryReduction:0))
+    *(1-(d.instalaciones&&d.instalaciones.clinica?CLUB_OBRAS.clinica.injuryReduction:0))*(1-(clubFil(d).injuryReduction||0));
+  return Math.min(A.max,r)*menos;
+}
 
-  // C9 Filosofía: bonus si especialidad coincide
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  if(fil&&fil.specBonus&&runner.spec===fil.specBonus)base+=5;
-  if(fil&&fil.raceBonus&&fil.raceBonus.includes(race.tier))base+=3;
-
-  // C6 Cohesión: ±10 % rendimiento
-  const cohMod=((d.cohesion||50)-50)/500; // -0.1 a +0.1
-  base*=(1+cohMod);
-
-  // C11 Staff: entrenador da bonus
-  if(d.staff&&d.staff.entrenador)base+=3;
-
-  // C15 Infraestructura: gimnasio mejora base
-  if(d.instalaciones&&d.instalaciones.gimnasio)base+=2;
-
-  const rng=(Math.random()*16)-8;
-  const perf=Math.max(10,Math.min(98,base+rng));
-  // T21 (v83): modelo de campo. La posición sale de contar cuántos rivales te
-  // superan, no de una penalización lineal por número de participantes. Con la
-  // fórmula anterior el primer puesto en élite era imposible con perf ≤ 98.
+// Una carrera con todos los del club a la vez. RC-07 (v118): el pelotón es el mismo para todos, así que
+// quedan en puestos distintos, y la carrera paga un premio al club: el de su mejor puesto.
+// El modelo de cada rival es el de T21 (v83): fuerza media y dispersión según el nivel.
+function clubCorre(race,runners,d,llevan){
   const field=CLUB_TIER_FIELD[race.tier||'local']||CLUB_TIER_FIELD.local;
-  const rivals=field.rivals;
-  const pBeat=1/(1+Math.exp((perf-field.mean)/field.k));
-  let beaten=0;
-  for(let i=0;i<rivals;i++) if(Math.random()<pBeat) beaten++;
-  const pos=1+beaten;
-  const prize=pos===1?race.prize:pos===2?Math.round(race.prize*0.6):pos===3?Math.round(race.prize*0.4):0;
+  const dios=!!window.devGod?.('club');   // modo desarrollador, ver js/devmode.js
+  const rivales=[];
+  for(let i=0;i<field.rivals;i++){const u=entre(Math.random(),1e-6,1-1e-6);rivales.push(field.mean+field.k*Math.log(u/(1-u)));}
+  const res=runners.map(runner=>{
+    const n=(llevan||{})[runner.id]||0;
+    const perf=dios?98:entre(clubRendimiento(runner,race,d,n)+Math.random()*16-8,10,98);
+    let dnf=!dios&&Math.random()<clubRiesgo(runner,race,d,n);
+    // DEV: abandono armado desde el panel. Gana al modo dios si están los dos.
+    const devDnf=window.devPeek?.('clubDnf');
+    if(devDnf!==undefined&&(devDnf==='*'||devDnf===runner.id)){window.devTake('clubDnf');dnf=true;}
+    return {race,runner,perf,dnf,pos:99,prize:0,rivals:field.rivals};
+  });
+  const llegan=res.filter(r=>!r.dnf).sort((a,b)=>b.perf-a.perf);
+  llegan.forEach((r,i)=>{r.pos=1+i+(dios?0:rivales.filter(x=>x>r.perf).length);});
+  if(llegan[0]){const p=llegan[0].pos;llegan[0].prize=Math.round((race.prize||0)*(p===1?1:p===2?0.6:p===3?0.4:0));}
+  // La fuerza se guarda redondeada: para comparar ya no hace falta
+  res.forEach(r=>{r.perf=Math.round(r.perf);r.de=field.rivals+runners.length;});
+  return res;
+}
+// Un corredor solo
+function simClubRace(runner,race,clubData){return clubCorre(race,[runner],clubData||G.clubModeData||{})[0];}
 
-  // C11 Staff fisio reduce DNF
-  const dnfChance=base<30?0.12:0;
-  const injReduction=(d.staff&&d.staff.fisio?CLUB_STAFF_TYPES.fisio.injuryReduction:0)
-    +(fil&&fil.injuryReduction?fil.injuryReduction:0);
-  const isDnf=dnfChance>0&&Math.random()<(dnfChance*(1-injReduction));
-
-  return{pos:isDnf?99:pos, perf:Math.round(perf), prize:isDnf?0:prize, rivals, dnf:isDnf};
+// Reputación que dan los resultados: cada carrera una vez, por el mejor puesto, y con el techo de su nivel
+function clubRepResultados(results,repInicial){
+  let rep=repInicial,suma=0;
+  const mejor={};
+  results.filter(r=>!r.dnf).forEach(r=>{if(!mejor[r.race.id]||r.pos<mejor[r.race.id].pos)mejor[r.race.id]=r;});
+  Object.values(mejor).forEach(r=>{
+    const pts=r.pos===1?CLUB_REP.gana:r.pos<=3?CLUB_REP.podio:r.pos<=10?CLUB_REP.top10:0;
+    const v=Math.max(0,Math.min(pts,(CLUB_REP.techo[r.race.tier]??100)-rep,CLUB_REP.max-suma));
+    rep+=v;suma+=v;
+  });
+  return suma;
 }
 
 // v111: potencial de quien entra en la plantilla sin tenerlo (el atleta de Carrera de Vida). Los
 // atletas de vida traen otra escala; los de Entrenador, ninguna: se saca de la edad. Y nunca por
 // debajo de lo que ya corre, que el techo de cada potencial (88 y 82) le quitaría puntos.
 const CLUB_POTENTIALS=['alto','medio','bajo'];
+const CLUB_TOPE={alto:95,medio:88,bajo:82};
 function clubPotentialOf(a){
   const top=Math.max(0,...Object.values(a.stats||a.currentStats||a.baseStats||{}).map(v=>Number(v)||0));
   if(CLUB_POTENTIALS.includes(a.potential))return a.potential;
@@ -90,15 +120,118 @@ function clubPotentialOf(a){
   const edad=Number(a.age)||26;
   return edad<=24?'alto':edad<=31?'medio':'bajo';
 }
+// D-31 (v118): el mismo techo en todas partes. Los entrenos llegaban a 95 y el cierre los recortaba.
+function clubSube(r,k,n){r.stats[k]=entre((r.stats[k]??40)+n,10,Math.max(CLUB_TOPE[r.potential]||88,n>0?r.stats[k]??40:0));}
+
+function clubMonthlyWage(){
+  const d=G.clubModeData;if(!d)return 0;
+  return clubTodos(d).reduce((s,r)=>s+(r.currentSalary||r.salary),0);   // v118: los canteranos también cobran
+}
+function clubStaffAnual(d){
+  const mes=Object.keys(d.staff||{}).reduce((s,k)=>s+(CLUB_STAFF_TYPES[k]?CLUB_STAFF_TYPES[k].costMonth:0),0);
+  return Math.round(mes*12*(1-(d.recorteStaff||0)));
+}
+function clubCuotas(d){return Math.round(d.socios*CLUB_SOCIO_FEE*12*(clubFil(d).socioBonus||1));}
+// RC-25 (v118): los de marketing y la oficina de prensa también se frenan
+function clubSociosMarketing(d){
+  const mes=(d.staff&&d.staff.marketing?CLUB_STAFF_TYPES.marketing.sociosPerMonth:0)+(d.instalaciones&&d.instalaciones.marketingHQ?CLUB_OBRAS.marketingHQ.sociosPerMonth:0);
+  return Math.round(mes*12*Math.max(0,1-d.socios/CLUB_SOCIOS_TECHO_MKT));
+}
 // Previsión del año con lo que hay hoy: la usan el hub y la barra de arriba (RC-39, v115)
 function clubPrevision(d){
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const sueldos=clubMonthlyWage()*12;
-  const staff=Object.keys(d.staff||{}).reduce((s,k)=>s+(CLUB_STAFF_TYPES[k]?CLUB_STAFF_TYPES[k].costMonth:0),0)*12;
+  const sueldos=clubMonthlyWage()*12,staff=clubStaffAnual(d),cuotas=clubCuotas(d),inscripciones=clubInscripciones(d);
   const patrocinio=Math.round((d.clubSponsors||[]).reduce((s,sp)=>s+(sp.monthlyIncome||0),0)*12*CLUB_SPONSOR_SPLIT.base);   // v96: previsión con el 60 % fijo
-  const cuotas=Math.round(d.socios*CLUB_SOCIO_FEE*12*(fil&&fil.socioBonus?fil.socioBonus:1));
-  return {sueldos,staff,patrocinio,cuotas,neto:cuotas+patrocinio-sueldos-staff};
+  return {sueldos,staff,patrocinio,cuotas,inscripciones,neto:cuotas+patrocinio-sueldos-staff-inscripciones};
 }
+
+// v96 · Recompensa o penalización del objetivo de temporada (CLUB_OBJECTIVES): la enseña el balance y
+// la aplica el cierre, una sola vez.
+function clubObjectiveDeltas(d){
+  const obj=d&&d.seasonObjective;
+  if(!obj)return {rep:0,socios:0,cohesion:0};
+  const r=(d.seasonObjectiveMet===true?obj.reward:obj.penalty)||{};
+  return {rep:r.rep||0,socios:r.socios||0,cohesion:r.cohesion||0};
+}
+// v98 · Las cuentas del cierre, fuera de la pantalla y sin tocar nada. RC-124 (v118): dan también cómo
+// queda el club (`fin`), y lo mismo enseña el balance que aplica doClubNextSeason().
+// Lo que se paga es lo que había al simular (d.cuentas, RC-64).
+function clubSeasonClosing(d){
+  const results=d.seasonResults||[],cta=d.cuentas||{};
+  const llegan=results.filter(r=>!r.dnf);
+  const podiums=llegan.filter(r=>r.pos<=3).length,top10=llegan.filter(r=>r.pos<=10).length,wins=llegan.filter(r=>r.pos===1).length;
+  const dnfs=results.length-llegan.length;
+  const totalPrize=results.reduce((s,r)=>s+(r.prize||0),0);
+  const sponsorIncome=(d.sponsorOutcomes||[]).reduce((s,o)=>s+(o.base||0)+(o.bonus||0),0);
+  const raceCosts=results.reduce((s,r)=>s+(r.race?.cost||0),0);
+  const wages=cta.sueldos??clubMonthlyWage()*12,staffCost=cta.staff??clubStaffAnual(d),socioIncome=clubCuotas(d);
+  // v96: premios, inscripciones y sponsors ya entraron al simular. netBalance es el año entero, para
+  // enseñarlo; closing es lo que queda por aplicar.
+  const netBalance=socioIncome+totalPrize+sponsorIncome-raceCosts-wages-staffCost;
+  const closing=socioIncome-wages-staffCost;
+  const socioGain=Math.round((podiums*2.5+top10+(d.reputacion/20))*Math.max(0,1-d.socios/CLUB_SOCIOS_SOFT_CAP));   // v96: techo blando
+  const socioLoss=results.length===0?3:0,socioMkt=clubSociosMarketing(d);
+  // Antes del objetivo: es con lo que se mira si se cumple
+  const socios=entre(d.socios+socioGain-socioLoss+socioMkt,3,999),presupuesto=d.presupuesto+closing;
+  const obj=clubObjectiveDeltas(d),rojo=presupuesto<0;
+  return {participaciones:results.length,carreras:new Set(results.map(r=>r.race.id)).size,podiums,top10,wins,dnfs,totalPrize,staffCost,sponsorIncome,raceCosts,wages,
+    socioIncome,netBalance,closing,socioGain,socioLoss,socioMkt,socios,reputacion:d.reputacion,presupuesto,obj,rojo,
+    fin:{socios:entre(socios+obj.socios,3,999),reputacion:entre(d.reputacion+obj.rep,0,100),presupuesto,cohesion:entre(d.cohesion+obj.cohesion-(rojo?10:0),0,100)}};
+}
+// RC-67 (v118): el objetivo se mira con las cifras del cierre. La función se busca por su id (RC-40, v114).
+function clubObjetivoCumplido(d){
+  const def=d.seasonObjective&&CLUB_OBJECTIVES.find(o=>o.id===d.seasonObjective.id);
+  return !!(def&&def.check(clubSeasonClosing({...d,seasonObjective:null}),d));
+}
+
+// ── Gente ──────────────────────────────────────────────────────────────────
+// Se va del club por el motivo que sea: sale de la plantilla o de la cantera, del calendario, y no
+// vuelve al mercado. RC-68 y RC-69 (v118): volvía más joven, y quien se iba seguía apuntado y pagando.
+function clubQuita(d,id){
+  const r=clubTodos(d).find(x=>x.id===id);if(!r)return null;
+  d.plantilla=d.plantilla.filter(x=>x.id!==id);d.cantera=(d.cantera||[]).filter(x=>x.id!==id);
+  Object.keys(d.calAssignments||{}).forEach(k=>{d.calAssignments[k]=(d.calAssignments[k]||[]).filter(x=>x!==id);});
+  d.fuera=[...(d.fuera||[]),{id:r.id,name:r.name}];
+  return r;
+}
+// D-34 (v118): hay dos Ander y dos Irati, y en el calendario salía solo el nombre
+function clubNombre(r,d){
+  const [n,...resto]=r.name.split(' ');
+  return clubTodos(d).some(x=>x.id!==r.id&&x.name.split(' ')[0]===n)&&resto.length?`${n} ${resto[0][0]}.`:n;
+}
+const azarDe=a=>a[Math.floor(Math.random()*a.length)];
+// Alguien nuevo, con nombre inventado que no se repita. Un club conocido atrae a gente mejor.
+function clubGenera(d,{min,max,pot,spec}){
+  const usados=new Set([...CLUB_RUNNER_POOL,...CLUB_YOUTH_POOL,...clubTodos(d),...(d.mercado||[]),...(d.juveniles||[]),...(d.fuera||[])].map(x=>x.name));
+  let name='';for(let i=0;i<60&&(!name||usados.has(name));i++)name=azarDe(CLUB_NOMBRES.nombre)+' '+azarDe(CLUB_NOMBRES.apellido);
+  const age=min+Math.floor(Math.random()*(max-min+1)),sp=spec||azarDe(['montanero','fondista','tecnico','todoterreno']);
+  const potential=pot||(age<=25?'alto':age<=31?'medio':'bajo');
+  const nivel=(age<=20?41:age<=26?51:57)+(age<=20?0:(d.reputacion??0)/9);
+  const suyo={montanero:{subida:10,resistencia:1,velocidad:-5,bajada:-1},fondista:{resistencia:10,velocidad:-1,subida:-4,bajada:-5},tecnico:{bajada:10,velocidad:3,subida:-4,resistencia:-2},todoterreno:{}}[sp];
+  const stats={};for(const k of ['resistencia','velocidad','subida','bajada'])stats[k]=entre(Math.round(nivel+(suyo[k]||0)+Math.random()*6-3),25,CLUB_TOPE[potential]-4);
+  const media=Object.values(stats).reduce((a,b)=>a+b,0)/4;
+  return {id:'n_'+name.toLowerCase().replace(/[^a-zñ]/g,'_'),name,flag:'🇪🇸',spec:sp,age,stats,potential,salary:Math.max(50,Math.round((media-36)*8/5)*5),bio:azarDe(CLUB_BIOS[sp])};
+}
+// RC-125 (v118): cuatro distintos cada temporada, y cumplen años mientras esperan. Eran siempre los
+// primeros de la lista. La lista se guarda: recargar no la cambia.
+function clubMercado(d){
+  const t=(d.temporada||1)-1,fuera=new Set([...clubTodos(d),...(d.fuera||[])].map(x=>x.id));
+  const pool=shuffle(CLUB_RUNNER_POOL.filter(r=>!fuera.has(r.id)&&r.age+t<=35)).slice(0,t<4?3:t<8?2:1).map(r=>{
+    const mejora=Math.min(t,Math.max(0,28-r.age))*(r.potential==='alto'?2:r.potential==='medio'?1:0);
+    const stats={};Object.keys(r.stats).forEach(k=>{stats[k]=Math.min(CLUB_TOPE[r.potential]-4,r.stats[k]+mejora);});
+    return {...r,stats,age:r.age+t,salary:r.salary+mejora*6,bio:t>1?azarDe(CLUB_BIOS[r.spec]):r.bio};
+  });
+  const L=[...pool];
+  while(L.length<4)L.push(clubGenera({...d,mercado:L},L.length%2?{min:21,max:25}:{min:26,max:31}));
+  return L;
+}
+function clubJuveniles(d){
+  const t=(d.temporada||1)-1,fuera=new Set([...clubTodos(d),...(d.fuera||[])].map(x=>x.id));
+  const L=shuffle(CLUB_YOUTH_POOL.filter(r=>!fuera.has(r.id)&&r.age+t<=20)).slice(0,2).map(r=>({...r,stats:{...r.stats},age:r.age+t}));
+  while(L.length<3)L.push(clubGenera({...d,juveniles:L},{min:17,max:19,pot:'alto'}));
+  return L;
+}
+function clubFicha(d,r,role){return {...r,stats:{...r.stats},currentSalary:r.salary,role:role||'normal'};}
+
 function initClubModeData(name,specialty,filosofia,archetype){
   const fil=filosofia||'montanero';
   // T115 (v84): el arquetipo filtra el pool por edad y potencial, y el sorteo
@@ -111,17 +244,20 @@ function initClubModeData(name,specialty,filosofia,archetype){
     (arq.ageMax==null   || r.age<=arq.ageMax)&&
     (arq.ageMin==null   || r.age>=arq.ageMin)&&
     (arq.potential==null|| arq.potential.includes(r.potential));
-  let sel=pick(CLUB_RUNNER_POOL.filter(r=>(specialty==='mixto'||r.spec===specialty)&&fitsArq(r)),3);
+  const caben=CLUB_RUNNER_POOL.filter(r=>(specialty==='mixto'||r.spec===specialty)&&fitsArq(r));
+  // D-25 (v118): Cantera y Veteranos con especialidad tenían tres candidatos justos: siempre los mismos
+  if(caben.length<=4&&specialty!=='mixto'){
+    const nuevos=[];
+    for(let i=0;i<3;i++)nuevos.push(clubGenera({plantilla:nuevos},{min:arq.ageMin||20,max:arq.ageMax||35,pot:arq.potential?azarDe(arq.potential):null,spec:specialty}));
+    caben.push(...nuevos);
+  }
+  let sel=pick(caben,3);
   // Si no hay tres, se relaja primero la especialidad y solo después el arquetipo
   if(sel.length<3){
     const relax=CLUB_RUNNER_POOL.filter(r=>!sel.includes(r)&&fitsArq(r));
     sel=[...sel,...pick(relax,3-sel.length)];
   }
-  if(sel.length<3){
-    const rest=CLUB_RUNNER_POOL.filter(r=>!sel.includes(r));
-    sel=[...sel,...pick(rest,3-sel.length)];
-  }
-  const plantilla=sel.map(r=>({...r,stats:{...r.stats},currentSalary:r.salary,role:'normal'}));
+  const plantilla=sel.map(r=>clubFicha(null,r));
   // Asignar capitán al primero por defecto
   if(plantilla.length>0)plantilla[0].role='capitan';
   return{
@@ -138,86 +274,473 @@ function initClubModeData(name,specialty,filosofia,archetype){
     cantera:[],                     // C12
     seasonObjective:null,           // C18
     seasonObjectiveMet:null,
-    rivalClubs:[                    // C14
-      {name:'Club Montaña Oria',    rep:20,socios:15,level:'local'},
-      {name:'Pirineos Trail Team',  rep:45,socios:55,level:'regional'},
-      {name:'Euskadi Trail Elite',  rep:75,socios:120,level:'nacional'},
-    ],
-    monthlyFocus:null,              // C16 decisión mensual activa
-    _monthlyFocusBonus:0,           // C16 «Resultados» de la decisión mensual: +4 en la próxima simulación
+    rivalClubs:CLUB_RIVALES.map(r=>({...r})), // C14
+    _monthlyFocusBonus:0,           // plan de la temporada, «Resultados»: +4 en carrera hasta el cierre
     seasonSimulated:false,
     redSeasons:0,                   // v96: temporadas seguidas cerrando con presupuesto negativo
     dissolved:false,                // v96: el club se disolvió tras CLUB_RED_SEASONS_MAX en rojo
-    monthlyDecisionDone:false,      // v96: una decisión mensual completa por temporada
+    monthlyDecisionDone:false,      // v96: un plan por temporada
     sponsorOutcomes:[],             // v96: objetivo de cada sponsor, evaluado al simular
+    // v118
+    cuentas:null,                   // sueldos y staff del año, apuntados al simular (RC-64)
+    mercado:[],juveniles:[],        // a quién se puede fichar esta temporada (RC-125)
+    fuera:[],                       // quien se ha ido: no vuelve al mercado (RC-68)
+    esperaSponsor:{},               // {id: temporada en la que se le puede volver a llamar} (RC-122)
+    abreExtra:null,recorteStaff:0,  // lo que un evento cambia solo este año
+    nivelInicio:0,                  // con qué nivel empezó la temporada (objetivo «Subir de nivel»)
+    noticias:[],despedidas:[],      // lo que ha pasado al cerrar, para el hub, y quién se retira
+    leyendas:[],ascensos:0,         // para el final: quién se retiró en el club y cuántos subieron de la cantera
+    fin:null,finOferta:false,       // RC-74: 'elite' o 'quince' cuando el club se despide
   };
 }
-
-function clubMonthlyWage(){
-  const d=G.clubModeData;if(!d)return 0;
-  return d.plantilla.reduce((s,r)=>s+(r.currentSalary||r.salary),0);
+// Lo que se prepara al empezar cada temporada
+function clubAbreTemporada(d){
+  d.nivelInicio=CLUB_LEVELS.indexOf(clubNivel(d));
+  d.mercado=clubMercado(d);d.juveniles=clubJuveniles(d);
+  if(!d.pendingEvent)generateClubEvent();
+  generateClubObjective();
 }
-window.doClubMonthlyFocus=(focus)=>{
+
+function generateClubObjective(){
   const d=G.clubModeData;if(!d)return;
-  d.monthlyFocus=focus;
-  const msgs={resultados:'🏆 Foco en resultados — rendimiento +5% esta temporada',
-    marketing:'📣 Campaña de marketing activa',formacion:'🌱 Plan de formación de cantera',
-    ahorro:'💰 Control de costes activado'};
-  showToast(msgs[focus]||'Foco mensual establecido');
+  const o=azarDe(CLUB_OBJECTIVES.filter(x=>x.cabe(d)));
+  // Sin sus funciones, que al guardar se pierden (RC-40)
+  d.seasonObjective={id:o.id,label:o.label,desc:o.desc,reward:o.reward,penalty:o.penalty};
+  if(o.id==='subir_nivel'){const n=clubSiguienteNivel(d);d.seasonObjective.desc=`${n.label}: ${n.repReq} de reputación y ${n.sociosReq} socios.`;}
+  d.seasonObjectiveMet=null;
+}
+
+// ── Eventos ────────────────────────────────────────────────────────────────
+// RC-66 (v114): lo que no cuesta nada se puede hacer también en números rojos.
+function clubSinFondos(d,coste){return (coste||0)>0&&coste>(d.presupuesto||0);}
+// RC-65 y RC-69 (v118): a quién le pasa se decide aquí, con nombre, y se guarda en el evento. Devuelve
+// null si no viene a cuento (nadie de sobra, sin sitio, sin patrocinadores…).
+function clubPreparaEvento(def,d){
+  const ev={id:def.id,quien:null,nuevo:null,patro:null},n={};
+  const [a,b]=shuffle([...d.plantilla]);
+  if(def.pide==='sitio'){if(d.plantilla.length>=clubMax(d))return null;ev.nuevo=clubGenera(d,{min:19,max:23,pot:'alto'});n.nuevo=ev.nuevo.name;n.edad=ev.nuevo.age;}
+  if(def.pide==='dos'){if(!b)return null;ev.quien=a.id;n.quien=clubNombre(a,d);n.otro=clubNombre(b,d);}
+  if(def.pide==='sobra'){if(d.plantilla.length<=CLUB_PLANTILLA.min)return null;ev.quien=a.id;n.quien=a.name;}
+  if(def.pide==='patro'){const p=azarDe(d.clubSponsors||[]);if(!p)return null;ev.patro=p.id;n.patro=p.name;}
+  if(def.pide==='sin_nacional'&&clubAbierta(CLUB_RACES.find(r=>r.id==='clr9'),d))return null;
+  const pon=t=>t.replace(/\{(\w+)\}/g,(m,k)=>n[k]??m);
+  ev.title=pon(def.title);
+  ev.options=def.options.filter(o=>!o.recorte||Object.keys(d.staff||{}).length>0).map(o=>({...o,text:pon(o.text)}));
+  return ev;
+}
+function generateClubEvent(){
+  const d=G.clubModeData;if(!d||d.pendingEvent)return;
+  if(Math.random()>=0.65)return;
+  const coh=d.cohesion??50,rep=d.reputacion??0,presup=d.presupuesto??0;
+  const peso=e=>e.tipo==='conflicto'&&d.staff&&d.staff.psicologo?CLUB_STAFF_TYPES.psicologo.menosConflictos:e.tipo==='medios'?clubFil(d).mediaBonus||1:1;
+  let pool=CLUB_EVENTS.filter(e=>coh>=(e.minCohesion??0)&&coh<=(e.maxCohesion??100)&&rep>=(e.minRep??0)&&presup<=(e.maxPresupuesto??Infinity));
+  while(pool.length){
+    let x=Math.random()*pool.reduce((s,e)=>s+peso(e),0),def=pool[pool.length-1];
+    for(const e of pool){x-=peso(e);if(x<0){def=e;break;}}
+    const ev=clubPreparaEvento(def,d);
+    if(ev){d.pendingEvent=ev;return;}
+    pool=pool.filter(e=>e!==def);
+  }
+}
+// Todo lo que hace una opción, dicho antes de tocarla (RC-69, v118)
+function clubEfectos(o,ev,d){
+  const q=clubTodos(d).find(r=>r.id===ev.quien),nom=q?esc(clubNombre(q,d)):'',p=(d.clubSponsors||[]).find(s=>s.id===ev.patro);
+  const v=(x,t)=>x>0?`<span class="pz-mas">+${x} ${t}</span>`:x<0?`<span class="pz-menos">−${-x} ${t}</span>`:'';
+  const L=[v(o.repDelta,'de reputación'),v(o.sociosDelta,Math.abs(o.sociosDelta)===1?'socio':'socios'),v(o.cohesionDelta,'de cohesión'),
+    o.cost?`<span class="pz-menos">${fmtEur(-o.cost)}</span>`:'',o.income?`<span class="pz-mas">${fmtEur(o.income,true)}</span>`:'',
+    o.sueldo?`<span class="pz-menos">+€${o.sueldo}/mes a ${nom}</span>`:'',
+    o.seVa===true?`<span class="pz-menos">${nom} se va</span>`:o.seVa?`<span class="pz-menos">${Math.round(o.seVa*100)} % de que ${nom} se vaya</span>`:'',
+    o.entra&&ev.nuevo?`<span class="pz-mas">entra en la plantilla</span> · <span class="pz-menos">€${ev.nuevo.salary}/mes</span>`:'',
+    o.dejaPatro&&p?`<span class="pz-menos">pierdes €${p.monthlyIncome}/mes</span>`:'',
+    o.recorte?`<span class="pz-mas">el staff cuesta un ${Math.round(o.recorte*100)} % menos este año</span>`:'',
+    o.abre?`<span class="pz-mas">se abre esa carrera este año</span>`:''].filter(Boolean);
+  return L.length?L.join(' · '):'Sin efecto';
+}
+window.doClubEvent=idx=>{
+  const d=G.clubModeData;if(!d||!d.pendingEvent)return;
+  const ev=d.pendingEvent,opt=ev.options[idx];if(!opt)return;
+  if(clubSinFondos(d,opt.cost)){showToast('Sin fondos para esa opción');return;}
+  let aviso='Decidido';
+  if(opt.repDelta)d.reputacion=entre((d.reputacion??0)+opt.repDelta,0,100);
+  if(opt.sociosDelta)d.socios=entre((d.socios??8)+opt.sociosDelta,3,999);
+  if(opt.cohesionDelta)d.cohesion=entre((d.cohesion??50)+opt.cohesionDelta,0,100);
+  // RC-42 (v114): sin suelo en 0. Con él, cualquier evento con dinero borraba la deuda entera.
+  d.presupuesto=(d.presupuesto||0)-Math.round(opt.cost||0)+Math.round(opt.income||0);
+  if(opt.entra&&ev.nuevo&&d.plantilla.length<clubMax(d)){d.plantilla.push(clubFicha(d,ev.nuevo));aviso=`${ev.nuevo.name} se une al club`;}
+  if(opt.abre)d.abreExtra=opt.abre;
+  if(opt.recorte)d.recorteStaff=opt.recorte;
+  if(opt.dejaPatro)d.clubSponsors=(d.clubSponsors||[]).filter(s=>s.id!==ev.patro);
+  const r=clubTodos(d).find(x=>x.id===ev.quien);
+  if(r&&opt.sueldo){r.currentSalary=(r.currentSalary||r.salary)+opt.sueldo;aviso=`${r.name}: +€${opt.sueldo}/mes`;}
+  if(r&&opt.seVa){
+    if(opt.seVa===true||Math.random()<opt.seVa){clubQuita(d,r.id);aviso=`${r.name} deja el club`;}
+    else aviso=`${r.name} se queda`;
+  }
+  showToast(aviso);
+  d.pendingEvent=null;
+  G.screen='clubHub';autoSave();render();
+};
+
+// ── La temporada ───────────────────────────────────────────────────────────
+// RC-64 (v118): con la temporada corrida solo queda cerrarla. Se podía despedir al staff antes de pagarle.
+function clubCorrida(d){
+  if(!d.seasonSimulated)return false;
+  showToast('La temporada ya está corrida: queda cerrar el balance');
+  return true;
+}
+// v96 · Objetivos de los sponsors del club, con los resultados de verdad.
+function clubSponsorObjectiveMet(sp,results,d){
+  const devMet=window.devPeek?.('clubSponsorMet');   // DEV: resultado armado desde el panel
+  if(devMet!==undefined)return devMet;
+  const fin=(results||[]).filter(r=>!r.dnf);
+  switch(sp.objKey){
+    case 'top10x3': return fin.filter(r=>r.pos<=10).length>=3;
+    case 'part5':   return (results||[]).length>=5;
+    case 'no_dnf':  return (results||[]).length>0&&results.every(r=>!r.dnf);
+    case 'podio1':  return fin.some(r=>r.pos<=3);
+    case 'top5nat': return fin.some(r=>r.pos<=5&&['nacional','elite'].includes(r.race?.tier));
+    case 'socios50':return (d.socios||0)>=50;
+    default:        return true;
+  }
+}
+window.doClubSimulateSeason=()=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  // RC-69 (v118): no contestar salía siempre a cuenta
+  if(d.pendingEvent){showToast('Antes hay algo que contestar');G.screen='clubEvent';render();return;}
+  const results=[],llevan={};
+  // Se corren por fecha; el cansancio cuenta las que lleva cada uno
+  CLUB_RACES.forEach(race=>{
+    const van=clubApuntados(race,d);if(!van.length)return;
+    d.presupuesto-=(race.cost||0)*van.length;
+    clubCorre(race,van,d,llevan).forEach(r=>{d.presupuesto+=r.prize;results.push(r);llevan[r.runner.id]=(llevan[r.runner.id]||0)+1;});
+  });
+  const repAntes=d.reputacion??0;
+  d.seasonResults=results;d.seasonSimulated=true;
+  d.cuentas={sueldos:clubMonthlyWage()*12,staff:clubStaffAnual(d)};
+  d.reputacion=entre(repAntes+clubRepResultados(results,repAntes),0,100);
+
+  // C6 Cohesión: sube con victorias, baja con DNFs
+  const wins=results.filter(r=>r.pos===1&&!r.dnf).length;
+  const dnfs=results.filter(r=>r.dnf).length;
+  const capBonus=d.plantilla.some(r=>r.role==='capitan')?CLUB_ROLES.capitan.cohesionBonus:0;
+  const staffPsi=d.staff&&d.staff.psicologo?CLUB_STAFF_TYPES.psicologo.cohesionBonus:0;
+  d.cohesion=entre((d.cohesion??50)+wins*4-dnfs*6+capBonus+(clubFil(d).cohesionBonus||0)+staffPsi,0,100);
+
+  // v96 · Sponsors con objetivo: se cobra el 60 % del contrato de la temporada y el
+  // objetivo se evalúa con los resultados reales. Si se cumple entra el 40 % restante;
+  // si no, −3 de reputación y el sponsor rescinde al cerrar (doClubNextSeason).
+  d.sponsorOutcomes=(d.clubSponsors||[]).map(sp=>{
+    const total=(sp.monthlyIncome||0)*12;
+    const met=clubSponsorObjectiveMet(sp,results,d);
+    const base=Math.round(total*CLUB_SPONSOR_SPLIT.base);
+    const bonus=met?total-base:0;
+    d.presupuesto+=base+bonus;
+    if(!met)d.reputacion=Math.max(0,(d.reputacion||0)-CLUB_SPONSOR_SPLIT.failRep);
+    return {id:sp.id,name:sp.name,objective:sp.objective,met,base,bonus};
+  });
+  window.devTake?.('clubSponsorMet');
+  d.cuentas.reputacion=d.reputacion-repAntes;   // lo que han dado (o quitado) resultados y patrocinadores
+  d.seasonObjectiveMet=d.seasonObjective?clubObjetivoCumplido(d):null;   // C18, con las cifras del cierre
+
+  checkAndUnlockAchievements(); // CR-38 (v76)
+  G.screen='clubSimulate';
+  G._clubSimIdx=0;
+  autoSave();   // v114: después de poner la pantalla, o se recargaba en el hub con los resultados sin ver
+  render();
+};
+
+// C7 — Progresión según potencial y edad, y el cuerpo desde los 33 (RC-68, v118)
+function clubCreceUno(r,d){
+  const joven=r.age<=22,cantera=(d.cantera||[]).includes(r);   // RC-41 (v114): ser de la cantera es estar en ella
+  const base=r.age>30?0:Math.max(0,(r.potential==='alto'?(joven?4:3):r.potential==='medio'?2:0)-(r.age>27?1:0));
+  const coef=(cantera||joven||(r.role==='promesa'&&r.age<CLUB_PROMESA_EDAD)?CLUB_ROLES.promesa.growthBonus:1)*(d.staff&&d.staff.entrenador?CLUB_STAFF_TYPES.entrenador.growthBonus:1);
+  const fil=clubFil(d);
+  Object.keys(r.stats).forEach(k=>{
+    let delta=Math.round(Math.floor(Math.random()*(base+1))*coef);
+    if(k===fil.statGrowthKey&&r.age<CLUB_DECLIVE_EDAD)delta+=1;   // Filosofía: extra en el stat clave
+    if(r.age>=CLUB_DECLIVE_EDAD)delta-=Math.floor(Math.random()*(r.age-CLUB_DECLIVE_EDAD+2)*0.7);
+    clubSube(r,k,delta);
+  });
+}
+window.doClubNextSeason=()=>{
+  const d=G.clubModeData;if(!d||d.dissolved||d.fin)return;
+  const c=clubSeasonClosing(d),results=d.seasonResults||[],nota=(t,cl)=>d.noticias.push({t,cl:cl||''});
+  d.noticias=[];d.despedidas=[];d.fuera=d.fuera||[];d.esperaSponsor=d.esperaSponsor||{};
+  // CR-38 (v76): contador acumulado de objetivos cumplidos — logro cm_objective_3
+  if(d.seasonObjectiveMet===true)G._clubObjectivesMet=(G._clubObjectivesMet||0)+1;
+  // v96: el objetivo se aplica aquí, una sola vez (antes, al pintar el balance)
+  Object.assign(d,c.fin);
+  d.historial.push({temporada:d.temporada,socios:d.socios,reputacion:d.reputacion,presupuesto:d.presupuesto,cohesion:d.cohesion,wins:c.wins,podiums:c.podiums});
+  if(G.carreraVida&&G.lifecyclePhase==='club'){G.year++;G.runner.age=(G.runner.age||25)+1;}   // RC-56 (v115)
+
+  // v96 · Sponsors: el que falló su objetivo rescinde; a los evaluados que cumplieron les
+  // baja una temporada de contrato, y al acabar vuelven a la lista de disponibles.
+  d.clubSponsors=(d.clubSponsors||[]).filter(sp=>{
+    const o=(d.sponsorOutcomes||[]).find(x=>x.id===sp.id);
+    if(!o)return true;
+    if(!o.met){d.esperaSponsor[sp.id]=d.temporada+1+CLUB_SPONSOR_REGLAS.espera;nota(`${sp.name} rescinde: no se cumplió su objetivo`,'menos');return false;}
+    sp.seasonsLeft=(sp.seasonsLeft||sp.duration||1)-1;
+    if(sp.seasonsLeft<=0){nota(`Termina el contrato con ${sp.name}. Puedes volver a firmarlo`);return false;}
+    return true;
+  });
+  // v96 · Quiebra en cinco temporadas (decisión del 2026-09-15). Cuenta el presupuesto
+  // FINAL negativo en temporadas seguidas, no el neto del año: un club que empieza con
+  // capital puede perder dinero sin estar en rojo. cada una: −10 cohesión · 3.ª: fuera
+  // el staff · 4.ª: se va el corredor más caro · 5.ª: el club se disuelve. Una temporada
+  // cerrada en positivo pone el contador a cero.
+  if(c.rojo){
+    d.redSeasons=(d.redSeasons||0)+1;
+    if(d.redSeasons>=CLUB_RED_SEASONS_MAX){d.dissolved=true;G.screen='clubDissolved';checkAndUnlockAchievements();autoSave();render();return;}
+    nota(`Números rojos (${d.redSeasons} de ${CLUB_RED_SEASONS_MAX}): ${d.redSeasons<3?'los sueldos llegan tarde':'el vestuario lo nota'}. −10 de cohesión`,'menos');
+    if(d.redSeasons>=3&&Object.keys(d.staff||{}).length){d.staff={};nota('No hay para pagar al staff: se van todos','menos');}
+    if(d.redSeasons===4&&d.plantilla.length>1){
+      const caro=d.plantilla.reduce((a,b)=>(b.currentSalary||b.salary)>(a.currentSalary||a.salary)?b:a);
+      clubQuita(d,caro.id);nota(`${caro.name}, el sueldo más alto, se va del club`,'menos');
+    }
+  } else d.redSeasons=0;
+
+  // Un año más para todos
+  clubTodos(d).forEach(r=>{
+    r.age=(r.age||20)+1;r.seasonsInClub=(r.seasonsInClub||0)+1;
+    const suyos=results.filter(x=>x.runner&&x.runner.id===r.id);   // C1: historial de corredor
+    r.careerWins=(r.careerWins||0)+suyos.filter(x=>x.pos===1&&!x.dnf).length;
+    r.careerPodiums=(r.careerPodiums||0)+suyos.filter(x=>x.pos<=3&&!x.dnf).length;
+    r.careerDnfs=(r.careerDnfs||0)+suyos.filter(x=>x.dnf).length;
+    clubCreceUno(r,d);
+    if(r.role==='promesa'&&r.age>=CLUB_PROMESA_EDAD){r.role='normal';nota(`${r.name} cumple ${r.age}: ya no es una promesa`);}
+  });
+  // RC-68 (v118): quien lo avisó, se retira; y quien puede, avisa. Corren un año sabiendo que es el último.
+  d.plantilla.filter(r=>r.ultima).forEach(r=>{
+    clubQuita(d,r.id);
+    const adios={name:r.name,flag:r.flag,age:r.age,temporadas:r.seasonsInClub,wins:r.careerWins,podiums:r.careerPodiums,capitan:r.role==='capitan'};
+    d.despedidas.push(adios);d.leyendas=[...(d.leyendas||[]),adios];
+  });
+  d.plantilla.forEach(r=>{if(!r.ultima&&Math.random()<(CLUB_RETIRO[Math.min(42,r.age+1)]||0)){r.ultima=true;nota(`${r.name}, ${r.age} años: esta será su última temporada`,'ojo');}});
+  // Cantera: sube quien vale y tiene sitio; a los 24 sin subir, busca otro club
+  [...(d.cantera||[])].filter(r=>r.age>=22).forEach(r=>{
+    const media=Object.values(r.stats).reduce((s,v)=>s+v,0)/Object.values(r.stats).length;
+    if(media>=55&&d.plantilla.length<clubMax(d)){
+      d.cantera=d.cantera.filter(x=>x.id!==r.id);
+      d.plantilla.push({...r,role:'normal'});d.ascensos=(d.ascensos||0)+1;
+      G._clubCanteraPromoted=true; // CR-38 (v76): logro cm_cantera_promote
+      nota(`${r.name} sube de la cantera a la plantilla`,'mas');
+    }else if(r.age>=24){clubQuita(d,r.id);nota(`${r.name} deja la cantera: ${media>=55?'no había sitio en la plantilla':'no ha dado el salto'}`,'menos');}
+    else if(media>=55)nota(`${r.name} ya vale para la plantilla, pero no hay sitio`,'ojo');
+  });
+
+  // C14 — Los rivales crecen, cada uno hasta donde da (RC-120, v118)
+  (d.rivalClubs||[]).forEach(r=>{
+    r.rep=Math.min(r.tope||92,(r.rep||20)+Math.floor(Math.random()*4)+1);
+    r.socios=Math.min(500,(r.socios||10)+Math.floor(Math.random()*8)+3);
+  });
+
+  d.temporada++;
+  Object.assign(d,{calAssignments:{},seasonResults:[],seasonSimulated:false,cuentas:null,sponsorOutcomes:[],monthlyDecisionDone:false,_monthlyFocusBonus:0,
+    abreExtra:null,recorteStaff:0,pendingEvent:null,seasonObjective:null,seasonObjectiveMet:null});
+  G._monthlySelections={};
+  // Nadie se queda sin poder correr por falta de gente
+  while(d.plantilla.length<CLUB_PLANTILLA.min){
+    const r=clubGenera(d,{min:19,max:23,pot:'medio'});r.salary=60;d.plantilla.push(clubFicha(d,r));
+    nota(`Faltaba gente, y ${r.name} se apunta casi gratis`,'mas');
+  }
+
+  if(!d.plantilla.some(r=>r.role==='capitan'))nota('El club no tiene capitán: se elige en Plantilla','ojo');
+
+  // C14 — ¿Algún rival intenta llevarse a alguien?
+  const rival=(d.rivalClubs||[]).find(r=>r.rep>d.reputacion+CLUB_RIVAL_VENTAJA);
+  const deseado=d.plantilla.filter(r=>r.potential==='alto'&&!r.ultima)[0];
+  if(rival&&deseado&&d.plantilla.length>CLUB_PLANTILLA.min&&Math.random()<0.3){
+    d.pendingEvent={id:'rival',quien:deseado.id,title:`${rival.name} quiere llevarse a ${deseado.name}`,options:[
+      {text:'Renovarle con mejor sueldo',repDelta:1,sueldo:Math.max(10,Math.round((deseado.currentSalary||deseado.salary)*0.2/10)*10)},
+      {text:'Dejarle ir: no se puede retener a nadie a cualquier precio',repDelta:-2,seVa:true}]};
+  }
+  // C2: revisión salarial — corredores con ≥1 temporada en el club
+  if(!d.pendingEvent){
+    const r=azarDe(d.plantilla.filter(x=>(x.seasonsInClub||0)>=1&&(x.careerPodiums||0)>0&&!x.ultima));
+    if(r&&Math.random()<0.4){
+      const sube=Math.max(10,Math.round((r.currentSalary||r.salary)*0.2/10)*10);
+      d.pendingEvent={id:'sueldo',quien:r.id,title:`${clubNombre(r,d)} pide una revisión salarial`,
+        body:`Lleva ${r.seasonsInClub} temporada${r.seasonsInClub>1?'s':''} en el club y ha conseguido ${r.careerPodiums} podio${r.careerPodiums>1?'s':''}. Pide €${sube} más al mes.`,
+        options:[{text:'Aceptar',repDelta:1,cohesionDelta:4,sueldo:sube},{text:'Dejarlo en la mitad',sueldo:Math.round(sube/2)},
+          {text:'Rechazarlo: el presupuesto no da para más',repDelta:-1,cohesionDelta:-6,seVa:d.plantilla.length>CLUB_PLANTILLA.min?(r.potential==='alto'?0.5:0.2):0}]};
+    }
+  }
+  clubAbreTemporada(d);
+  // RC-74 (v118): el club se despide al llegar a Élite, si quieres, o al acabar la 15.ª
+  if(d.historial.length>=CLUB_ULTIMA_TEMPORADA)d.fin='quince';
+  else if(clubNivel(d).id==='elite'&&!d.eliteVista){d.eliteVista=true;d.finOferta=true;}
+  checkAndUnlockAchievements(); // CR-38 (v76): logros de Club — antes no se comprobaban nunca en este modo
+  G.screen=d.despedidas.length?'clubDespedida':clubTrasCierre(d);autoSave();render();
+};
+function clubTrasCierre(d){return d.fin||d.finOferta?'clubFinal':'clubHub';}
+window.doClubSigue=()=>{const d=G.clubModeData;if(!d)return;G.screen=clubTrasCierre(d);autoSave();render();window.scrollTo(0,0);};
+// En Élite se elige: dejarlo ahí o seguir hasta la 15.ª
+window.doClubTrasElite=cierra=>{
+  const d=G.clubModeData;if(!d||!d.finOferta)return;
+  d.finOferta=false;if(cierra)d.fin='elite';
+  doClubSigue();
+};
+
+// ── Lo que decides ─────────────────────────────────────────────────────────
+window.doClubSetRole=(pool,idx,role)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  const arr=pool==='cantera'?d.cantera:d.plantilla,r=arr&&arr[idx];
+  if(!r)return;
+  const no=clubRolNo(r,role,pool==='cantera');if(no){showToast(no);return;}
+  // Solo un capitán a la vez
+  if(role==='capitan')clubTodos(d).forEach(x=>{if(x.role==='capitan')x.role='normal';});
+  r.role=role;
+  showToast(`${clubNombre(r,d)}: ${CLUB_ROLES[role].label}`);
   autoSave();render();
 };
-// v96: el foco se aplica al simular la temporada (doClubSimulateSeason), no al
-// elegirlo, pero la elección no tenía vuelta atrás. Hasta simular, se puede cambiar.
-window.clearClubMonthlyFocus=()=>{
-  const d=G.clubModeData;if(!d||d.seasonSimulated)return;
-  d.monthlyFocus=null;
+// RC-70 (v118): por qué no puede tener ese rol, o ''
+function clubRolNo(r,role,esCantera){
+  if(role==='promesa'&&r.age>=CLUB_PROMESA_EDAD)return `Promesa, solo hasta los ${CLUB_PROMESA_EDAD-1} años`;
+  if(role==='capitan'&&esCantera)return 'El capitán es de la plantilla';
+  return '';
+}
+window.doClubBuyInstalacion=id=>{
+  const d=G.clubModeData,o=CLUB_OBRAS[id];if(!d||!o||clubCorrida(d)||d.instalaciones[id])return;
+  if(d.presupuesto<o.cost){showToast('Presupuesto insuficiente');return;}
+  d.instalaciones[id]=true;
+  d.presupuesto-=o.cost;
+  showToast(`${o.label}: en marcha`);
   autoSave();render();
 };
-// v96: en la decisión mensual completa, tocar la opción ya elegida la desmarca.
+window.doClubSign=id=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  const r=(d.mercado||[]).find(x=>x.id===id)||CLUB_RUNNER_POOL.find(x=>x.id===id);   // la lista entera, para el panel dev
+  if(!r||clubTodos(d).some(x=>x.id===id))return;
+  if(d.plantilla.length>=clubMax(d)){showToast(`Plantilla completa: ${clubMax(d)} como mucho`);return;}
+  if(d.presupuesto<r.salary*3){showToast('Presupuesto insuficiente');return;}   // v96: la guarda solo estaba en la tarjeta
+  d.plantilla.push(clubFicha(d,r));d.mercado=(d.mercado||[]).filter(x=>x.id!==id);
+  d.presupuesto-=r.salary*3;
+  showToast(`${r.name}, al club. Fichaje: €${r.salary*3}`);
+  autoSave();render();
+};
+window.doClubSignYouth=id=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  const r=(d.juveniles||[]).find(x=>x.id===id)||CLUB_YOUTH_POOL.find(x=>x.id===id);
+  if(!r||clubTodos(d).some(x=>x.id===id))return;
+  if(!d.cantera)d.cantera=[];
+  if(d.cantera.length>=CLUB_PLANTILLA.cantera){showToast(`Cantera completa: ${CLUB_PLANTILLA.cantera} como mucho`);return;}
+  if(d.presupuesto<r.salary*2){showToast('Presupuesto insuficiente');return;}   // v96
+  d.cantera.push(clubFicha(d,r,'promesa'));d.juveniles=(d.juveniles||[]).filter(x=>x.id!==id);
+  d.presupuesto-=r.salary*2;
+  showToast(`${r.name}, a la cantera. Fichaje: €${r.salary*2}`);
+  autoSave();render();
+};
+window.doClubRelease=(idx,pool)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  const r=(pool==='cantera'?d.cantera:d.plantilla)[idx];if(!r)return;
+  if(pool!=='cantera'&&d.plantilla.length<=CLUB_PLANTILLA.min){showToast(`Hacen falta al menos ${CLUB_PLANTILLA.min} corredores`);return;}
+  if(!confirm(`¿Dejar marchar a ${r.name}? No volverá.`))return;
+  clubQuita(d,r.id);
+  showToast(`${r.name} deja el club`);
+  autoSave();render();
+};
+window.doClubToggleAssign=(raceId,runnerId)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  if(!d.calAssignments)d.calAssignments={};
+  if(!d.calAssignments[raceId])d.calAssignments[raceId]=[];
+  const arr=d.calAssignments[raceId];
+  const idx=arr.indexOf(runnerId);
+  if(idx>=0)arr.splice(idx,1);
+  else if(arr.length<4)arr.push(runnerId);
+  else{showToast('Máximo 4 corredores por carrera');return;}
+  autoSave();render();
+};
+window.doClubHireStaff=id=>{
+  const d=G.clubModeData,st=CLUB_STAFF_TYPES[id];if(!d||!st||clubCorrida(d))return;
+  if(d.presupuesto<st.costMonth*3){showToast('Presupuesto insuficiente');return;}
+  if(!d.staff)d.staff={};
+  d.staff[id]=true;
+  showToast(`${st.label}: con vosotros`);
+  autoSave();render();
+};
+window.doClubFireStaff=(id)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  if(d.staff)delete d.staff[id];
+  showToast(`${CLUB_STAFF_TYPES[id].label}: fuera del club`);
+  autoSave();render();
+};
+// RC-122 (v118): el tope es uno y no depende del orden en que firmas
+function clubSponsorsMax(d){return clubFil(d).sponsorsMax||CLUB_SPONSOR_REGLAS.max;}
+function clubSponsorPaga(sp,d){return Math.round(sp.monthlyIncome*(clubFil(d).sponsorBonus===sp.cat?CLUB_SPONSOR_REGLAS.afin:1));}
+function clubSponsorNo(sp,d){
+  if((d.clubSponsors||[]).length>=clubSponsorsMax(d))return `Ya tienes ${clubSponsorsMax(d)}`;
+  if(sp.tier===2&&d.reputacion<CLUB_SPONSOR_REGLAS.repTier2)return `Reputación ${CLUB_SPONSOR_REGLAS.repTier2} (tienes ${d.reputacion})`;
+  if(((d.esperaSponsor||{})[sp.id]||0)>d.temporada)return 'Rescindió la temporada pasada: vuelve a llamar el año que viene';
+  return '';
+}
+window.doClubAddSponsor=(id)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  const sp=CLUB_SPONSORS_POOL.find(s=>s.id===id);if(!sp)return;
+  if(!d.clubSponsors)d.clubSponsors=[];
+  if(d.clubSponsors.some(s=>s.id===id))return;
+  const no=clubSponsorNo(sp,d);if(no){showToast(no);return;}
+  d.clubSponsors.push({...sp,monthlyIncome:clubSponsorPaga(sp,d),seasonsLeft:sp.duration||1});   // v96: el contrato dura lo que dice
+  showToast(`${sp.name}: contrato firmado`);
+  autoSave();render();
+};
+window.doClubRemoveSponsor=(id)=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  d.clubSponsors=(d.clubSponsors||[]).filter(s=>s.id!==id);
+  showToast('Contrato rescindido');
+  autoSave();render();
+};
+
+// ── Plan de la temporada (C16) ─────────────────────────────────────────────
+// D-30 (v118): había dos sitios para elegir casi lo mismo, el «foco del mes» del hub y la «decisión
+// mensual», y los dos eran de temporada. Queda uno. Los efectos y sus textos, juntos.
+const clubEntrena=(d,n)=>d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>clubSube(r,k,r.age>=CLUB_DECLIVE_EDAD?Math.min(1,n):n)));
+const CLUB_STAT_SPEC={montanero:'subida',fondista:'resistencia',tecnico:'bajada'};
+const CLUB_PLAN=[
+  {id:'training',label:'Entrenamiento',options:[
+    {id:'intensivo',  emoji:'🔥',text:'Intensivo',   desc:'+2 en todo a la plantilla (+1 desde los 33 años)',hace:d=>clubEntrena(d,2)},
+    {id:'conservador',emoji:'🛡',text:'Conservador', desc:'+8 de cohesión',hace:d=>{d.cohesion=entre(d.cohesion+8,0,100);}},
+    // RC-123 (v118): miraba la filosofía, y con dos de las cuatro no hacía nada
+    {id:'tecnico',    emoji:'⚡',text:'Específico',  desc:'+5 a cada uno en lo suyo y +2 de cohesión',hace:d=>{
+      d.plantilla.forEach(r=>clubSube(r,CLUB_STAT_SPEC[r.spec]||Object.keys(r.stats).reduce((a,b)=>r.stats[b]<r.stats[a]?b:a),5));d.cohesion=entre(d.cohesion+2,0,100);}},
+  ]},
+  {id:'focus',label:'En qué se centra el club',options:[
+    {id:'resultados', emoji:'🏆',text:'Resultados',  desc:'+4 en carrera toda la temporada',hace:d=>{d._monthlyFocusBonus=4;}},
+    {id:'marketing',  emoji:'📣',text:'Darse a conocer',desc:'+6 socios y +1 de reputación',hace:d=>{d.socios=entre(d.socios+6,3,999);d.reputacion=entre(d.reputacion+1,0,100);}},
+    {id:'formacion',  emoji:'🌱',text:'Formación',   desc:'+4 en todo a la cantera',no:d=>(d.cantera||[]).length?'':'No tienes a nadie en la cantera',hace:d=>d.cantera.forEach(r=>Object.keys(r.stats).forEach(k=>clubSube(r,k,4)))},
+  ]},
+  {id:'budget',label:'Dinero',options:[
+    {id:'invertir',   emoji:'💶',text:'Invertir en la plantilla',desc:'+1 en todo a la plantilla y +2 de cohesión',cost:300,hace:d=>{clubEntrena(d,1);d.cohesion=entre(d.cohesion+2,0,100);}},
+    {id:'ahorrar',    emoji:'🏦',text:'Apretarse el cinturón',desc:'+€300',hace:d=>{d.presupuesto+=300;}},
+    {id:'evento',     emoji:'🎪',text:'Fiesta del club',desc:'+6 de cohesión y +2 socios',cost:100,hace:d=>{d.cohesion=entre(d.cohesion+6,0,100);d.socios=entre(d.socios+2,3,999);}},
+  ]},
+];
+// v96: tocar la opción ya elegida la desmarca.
 window.clubToggleMonthlySel=(decId,optId)=>{
   const sel=G._monthlySelections||{};
   if(sel[decId]===optId)delete sel[decId];else sel[decId]=optId;
   G._monthlySelections=sel;
   render();
 };
+window.doClubApplyMonthlyFull=()=>{
+  const d=G.clubModeData;if(!d||clubCorrida(d))return;
+  if(d.monthlyDecisionDone){showToast('El plan de esta temporada ya está decidido');return;}   // v96: se confirmaba sin límite y cada vez volvía a sumar
+  const sel=G._monthlySelections||{},elegidas=CLUB_PLAN.map(a=>a.options.find(o=>o.id===sel[a.id])).filter(Boolean);
+  // BUG-15 (v96): se comprueba todo antes de aplicar nada
+  const mal=elegidas.find(o=>clubSinFondos(d,o.cost)||(o.no&&o.no(d)));
+  if(mal){showToast(mal.no&&mal.no(d)||`Sin fondos para «${mal.text}» (€${mal.cost}): elige otra`);return;}
+  elegidas.forEach(o=>{d.presupuesto-=o.cost||0;o.hace(d);});
+  G._monthlySelections={};
+  d.monthlyDecisionDone=true;
+  showToast('Plan en marcha');
+  G.screen='clubHub';autoSave();render();
+};
 
-function generateClubObjective(){
-  const d=G.clubModeData;if(!d)return;
-  const socios=d.socios||8;
-  // Filtrar objetivos apropiados según estado del club
-  const eligible=CLUB_OBJECTIVES.filter(o=>{
-    if(o.id==='socios_80'&&socios<40)return false;
-    if(o.id==='socios_30'&&socios>=30)return false;
-    if(o.id==='subir_nivel'&&socios>200)return false;
-    return true;
-  });
-  const chosen=eligible[Math.floor(Math.random()*eligible.length)];
-  d.seasonObjective=chosen;
-  d.seasonObjectiveMet=null;
-}
-
-// RC-66 (v114): lo que no cuesta nada se puede hacer también en números rojos.
-function clubSinFondos(d,coste){return (coste||0)>0&&coste>(d.presupuesto||0);}
-function generateClubEvent(){
-  const d=G.clubModeData;if(!d)return;
-  if(d.pendingEvent)return;
-  const coh=d.cohesion||50;
-  const rep=d.reputacion||0;
-  const presup=d.presupuesto||0;
-  const pool=CLUB_EVENTS.filter(e=>{
-    if(e.id==='cle3'&&d.plantilla.length>=6)return false;
-    if(e.id==='cle8'&&d.plantilla.length<=2)return false;
-    // C3: filtros condicionales
-    if(e.minCohesion!==undefined&&coh<e.minCohesion)return false;
-    if(e.maxCohesion!==undefined&&coh>e.maxCohesion)return false;
-    if(e.minRep!==undefined&&rep<e.minRep)return false;
-    if(e.maxRep!==undefined&&rep>e.maxRep)return false;
-    if(e.maxPresupuesto!==undefined&&presup>e.maxPresupuesto)return false;
-    return true;
-  });
-  if(!pool.length)return;
-  if(Math.random()<0.65)d.pendingEvent=pool[Math.floor(Math.random()*pool.length)];
-}
+// ── Pantallas ──────────────────────────────────────────────────────────────
+// Piezas que se repiten (paso 6 de la dirección visual): sin hex y sin cambiar la partida al pintar.
+const clubCab=(t,sub)=>`<div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">${t}</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>${sub?`<p class="pz-sub">${sub}</p>`:''}`;
+const clubFila=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
+const clubEuros=(t,v)=>clubFila(t,fmtEur(v,true),v>=0?'pz-mas':'pz-menos');
+const plural=(n,uno,varios)=>`${n} ${n===1?uno:varios}`;
 
 function renderClubCreate(){
   const el=$main();
@@ -225,15 +748,15 @@ function renderClubCreate(){
   const name=G._clubNameDraft||'';
   const spec=G._clubSpecDraft||'mixto';
   const fil=G._clubFilDraft||'montanero';
-  const arq=G._clubArqDraft||'equilibrado';
+  const arq=G._clubArqDraft||'equilibrado',A=CLUB_ARCHETYPES[arq];
   // RC-36 y RC-108 (v115): en la Carrera de Vida, tu dinero y tus atletas entran en la cuenta
-  const vida=!!G._clubFromLife,pones=vida?clubInversionVida():0;
+  const vida=!!G._clubFromLife,pones=vida?clubInversionVida():0,guino=!!G._clubUnlockedHint&&!vida;
   const tuyos=vida?coachAtletasVivos().slice().sort((a,b)=>(b.coachTrust||0)-(a.coachTrust||0)).map(s=>s.coachAthlete):[];
   const specs=[
-    {id:'montanero', label:'🏔️ Montaña',   desc:'Mejor en subidas y ultras de montaña'},
-    {id:'fondista',  label:'🏃 Fondo',      desc:'Resistencia larga. Ultras y maratones'},
-    {id:'tecnico',   label:'⚡ Técnico',    desc:'Corredores rápidos en terrenos difíciles'},
-    {id:'mixto',     label:'🌐 Mixto',      desc:'Sin especialidad — plantilla variada'},
+    {id:'montanero', label:'🏔️ Montaña',   desc:'Mejor en subidas y carreras verticales'},
+    {id:'fondista',  label:'🏃 Fondo',      desc:'Resistencia. Mejor en las largas'},
+    {id:'tecnico',   label:'⚡ Técnico',    desc:'Mejor cuanto más difícil es el terreno'},
+    {id:'mixto',     label:'🌐 Mixto',      desc:'Sin especialidad: plantilla variada'},
   ];
   // Paso 6 de la dirección visual (2026-10-30): tipo Formulario: arquetipo y filosofía como
   // opciones en tarjeta y el resumen de con qué empiezas. Sin hex.
@@ -241,9 +764,9 @@ function renderClubCreate(){
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">🏕️ Club · fundación</div>
     <div class="pz-titulo">Crear tu club</div>
-    <p class="pz-sub">${vida?'Lo que has construido entrenando entra contigo, y tu reputación de entrenador te acompaña. Elige cómo quieres que sea el club.':G._clubUnlockedHint?'Con tu experiencia como corredor y entrenador, el club ya nace con algo de credibilidad.':'Define el nombre, especialidad y filosofía del club.'}</p>
+    <p class="pz-sub">${vida?'Lo que has construido entrenando entra contigo, y tu reputación de entrenador te acompaña. Elige cómo quieres que sea el club.':guino?'Con tu experiencia como corredor y entrenador, el club ya nace con algo de credibilidad.':'Define el nombre, especialidad y filosofía del club.'}</p>
     ${vida?`<div class="pz-diag" style="margin-bottom:12px">Pones <span class="pz-num">${fmtEur(pones)}</span> de tus ahorros, que van enteros al presupuesto.${tuyos.length?` Capitanía: ${esc(tuyos[0].name)}, tu atleta con más confianza.`:''}${tuyos.length>1?` También ${tuyos.length===2?'entra':'entran'} ${tuyos.slice(1).map(a=>esc(a.name)).join(' y ')}.`:''}</div>`:''}
-    ${G._clubUnlockedHint&&!G._clubFromLife?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti. Empiezas con presupuesto un 15 % mayor y reputación inicial de 13 en lugar de 10.</div>`:''}
+    ${guino?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti: un 15 % más de presupuesto y reputación 13 en lugar de 10.</div>`:''}
     <label class="pz-label" for="club-name-inp" style="display:block;margin-bottom:6px">Nombre del club</label>
     <input id="club-name-inp" type="text" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
     <div class="pz-label" style="margin-bottom:6px">Especialidad de la plantilla</div>
@@ -252,7 +775,7 @@ function renderClubCreate(){
     ${Object.entries(CLUB_FILOSOFIAS).map(([id,f])=>op(fil===id,`G._clubFilDraft='${id}';render()`,f.emoji,f.label,f.desc)).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Arquetipo de plantilla</div>
     ${Object.entries(CLUB_ARCHETYPES).map(([id,a])=>op(arq===id,`G._clubArqDraft='${id}';render()`,a.emoji,a.label,a.desc)).join('')}
-    <div class="pz-tarjeta pz-estado" style="margin-top:8px"><div class="pz-linea"><span class="pz-efectos">Empiezas con <b>${3+tuyos.length}</b> corredores, <span class="pz-num">${CLUB_ARCHETYPES[arq].socios}</span> socios, <span class="pz-num">${fmtEur(CLUB_ARCHETYPES[arq].presupuesto+pones)}</span> de presupuesto y cohesión <span class="pz-num">${CLUB_ARCHETYPES[arq].cohesion}/100</span>.</span></div></div>
+    <div class="pz-tarjeta pz-estado" style="margin-top:8px"><div class="pz-linea"><span class="pz-efectos">Empiezas con <b>${3+tuyos.length}</b> corredores, <span class="pz-num">${A.socios}</span> socios, <span class="pz-num">${fmtEur(guino?Math.round(A.presupuesto*1.15):A.presupuesto+pones)}</span> de presupuesto y cohesión <span class="pz-num">${A.cohesion}/100</span>.</span></div></div>
     <button class="pz-btn" onclick="doClubCreate()">Fundar el club →</button>
     <button class="pz-btn sec" onclick="G.screen=G._clubFromLife?'clubOffer':'modeSelect';render()">← Volver</button>
   </div>`;
@@ -271,12 +794,11 @@ window.doClubCreate=()=>{
   // Guiño narrativo si el modo está desbloqueado: presupuesto +15% y reputación inicial +3
   else if(G._clubUnlockedHint){
     G.clubModeData.presupuesto=Math.round(G.clubModeData.presupuesto*1.15);
-    G.clubModeData.reputacion=Math.min(100,(G.clubModeData.reputacion||10)+3);
+    G.clubModeData.reputacion=Math.min(100,(G.clubModeData.reputacion??10)+3);
     G._clubUnlockedHint=false;
   }
   G._clubNameDraft=null;G._clubSpecDraft=null;G._clubFilDraft=null;G._clubArqDraft=null;
-  generateClubEvent();
-  generateClubObjective();
+  clubAbreTemporada(G.clubModeData);
   if(desdeVida)checkAndUnlockAchievements();   // CR-38 (v76): logro cm_found
   G.screen=desdeVida?'clubIntro':'clubHub';autoSave();render();
 };
@@ -288,14 +810,14 @@ function clubCohesionTipHtml(){
   const d=G.clubModeData||{};
   const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
   return [
-    '<strong>Al simular la temporada</strong>',
+    '<strong>Al correr la temporada</strong>',
     '+4 por cada victoria · −6 por cada abandono',
     `+${CLUB_ROLES.capitan.cohesionBonus} si tienes capitán · +${CLUB_STAFF_TYPES.psicologo.cohesionBonus} con psicólogo`+(fil?` · ${fil.cohesionBonus>0?'+'+fil.cohesionBonus:'±0'} por tu filosofía (${fil.label})`:''),
-    '<strong>Decisión mensual</strong>',
-    'Conservador +4 · Técnico +2 · Invertir +2 · Evento social +6',
+    '<strong>Plan de la temporada</strong>',
+    'Conservador +8 · Específico +2 · Invertir +2 · Fiesta del club +6',
     '<strong>Al cerrar la temporada</strong>',
     '−10 por cada temporada que cierras en números rojos',
-    'y lo que marquen el objetivo de temporada, los eventos y las renegociaciones',
+    'y lo que marquen el objetivo de temporada y los eventos',
     '<br>La cohesión mueve el rendimiento de todo el equipo: −10 % con 0 y +10 % con 100.',
   ].join('<br>');
 }
@@ -305,17 +827,21 @@ function renderClubHub(){
   const d=G.clubModeData;
   if(!d){G.screen='clubCreate';render();return;}
   if(d.dissolved){G.screen='clubDissolved';render();return;}
-  const lvl=clubLevelByRep();
+  if(d.fin||d.finOferta){G.screen='clubFinal';render();return;}
+  const lvl=clubNivel(d),sig=clubSiguienteNivel(d);
   const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const {sueldos:annualWages,staff:staffCost,patrocinio:sponsorIncome,cuotas:annualIncome,neto:annualNet}=clubPrevision(d);
-  const assigned=Object.values(d.calAssignments||{}).filter(v=>v&&v.length>0).length;
-  const allAssigned=d.plantilla.length>0&&assigned>0;
-  const obj=d.seasonObjective;
+  const P=clubPrevision(d);
+  const conEquipo=CLUB_RACES.filter(r=>clubApuntados(r,d).length).length;   // solo las abiertas y con gente que sigue
+  const obj=d.seasonObjective,ev=d.pendingEvent;
   // Paso 6 de la dirección visual (2026-10-30): tipo Hub de modo, la referencia del lienzo
   // («Cerrada»): barra propia del modo, estado clave, el evento pendiente resaltado, la decisión
   // del periodo y la navegación en lista. Acento rosa por data-modo. Sin hex.
   const nav=(ico,txt,sub,click,dim)=>`<div class="pz-fila navega" style="${dim?'color:var(--ink3)':''}" onclick="${click}"><span style="font-size:18px">${ico}</span><span class="pz-fila-txt"><b>${txt}</b>${sub?`<div class="pz-efectos">${sub}</div>`:''}</span></div>`;
-  const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
+  const falta=sig?[d.reputacion<sig.repReq?`reputación ${sig.repReq}`:'',d.socios<sig.sociosReq?`${sig.sociosReq} socios`:''].filter(Boolean).join(' y '):'';
+  const pasos=d.seasonSimulated?`<button class="pz-btn" onclick="G.screen='clubSeasonEnd';render()">Ver balance de temporada →</button>`
+    :`${d.monthlyDecisionDone?'':`<button class="pz-btn" onclick="G.screen='clubMonthly';render()">Decidir el plan de la temporada →</button>`}
+      <button class="pz-btn ${conEquipo||!d.monthlyDecisionDone?'sec':''}" onclick="G.screen='clubCalendar';render()">${conEquipo?'Cambiar quién corre cada carrera':'Asignar equipo a las carreras →'}</button>
+      ${conEquipo?(ev?`<div class="pz-diag ojo">Antes de correr la temporada hay algo que contestar.</div>`:`<button class="pz-btn ${d.monthlyDecisionDone?'':'sec'}" onclick="doClubSimulateSeason()">Correr la temporada →</button>`):''}`;
   el.innerHTML=`<div class="pz">
     <div class="pz-tarjeta" style="background:var(--acc-t);border-color:var(--acc)">
       <div style="display:flex;align-items:center;gap:12px">
@@ -324,8 +850,9 @@ function renderClubHub(){
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="pz-chip" style="background:var(--card);margin:0">${lvl.label}</span>${fil?`<span class="pz-chip" style="background:var(--card);margin:0">${fil.emoji} ${fil.label}</span>`:''}</div></span>
         <span style="text-align:right"><div class="pz-label" style="color:var(--ink2)">Temporada</div><div class="pz-num" style="font-size:24px">${d.temporada}</div></span>
       </div>
+      ${sig?`<div class="pz-efectos" style="margin-top:8px">Para ser ${sig.label}: ${falta||'cerrar la temporada así'}.</div>`:''}
     </div>
-    ${d._coachingHistory?`<div class="pz-diag" style="margin-bottom:10px">Legado previo: <b class="pz-num">${d._coachingHistory.years}</b> años entrenando · <b class="pz-num">${d._coachingHistory.coachReputation}/100</b> de reputación acumulada</div>`:''}
+    ${d._coachingHistory?`<div class="pz-diag" style="margin-bottom:10px">Antes del club: <b class="pz-num">${d._coachingHistory.years}</b> años entrenando · <b class="pz-num">${d._coachingHistory.coachReputation}/100</b> de reputación</div>`:''}
     <div class="pz-tarjeta" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
       ${[['Socios',fmtMiles(d.socios)],['Reputación',d.reputacion],['Presupuesto',fmtEur(d.presupuesto)],['Cohesión',d.cohesion+'/100']].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:18px">${v}</div></div>`).join('')}
       <div style="grid-column:1/-1;margin-top:6px;text-align:left">
@@ -333,348 +860,169 @@ function renderClubHub(){
         <div class="pz-barra" style="margin-top:4px"><div class="pz-relleno${d.cohesion<40?' menos':d.cohesion<70?' ojo':''}" style="width:${d.cohesion}%;${d.cohesion>=70?'background:var(--gente)':''}"></div><div class="pz-umbral" style="left:40%"></div><div class="pz-umbral" style="left:70%"></div></div>
       </div>
     </div>
-    ${d.pendingEvent?`<div class="pz-tarjeta fam-gente" style="border-color:var(--fam);border-width:1.5px;cursor:pointer" onclick="G.screen='clubEvent';render()">
-      <div class="pz-etiqueta fam-gente">📣 Evento pendiente</div>
-      <div style="display:flex;align-items:center;gap:8px"><b class="pz-fila-txt">${esc(d.pendingEvent.title)}</b><span>→</span></div>
+    ${(d.noticias||[]).length&&!d.seasonSimulated?`<div class="pz-tarjeta"><div class="pz-label">Desde la temporada pasada</div>${d.noticias.map(n=>`<div class="pz-diag ${n.cl}">${esc(n.t)}</div>`).join('')}</div>`:''}
+    ${ev?`<div class="pz-tarjeta fam-gente" style="border-color:var(--fam);border-width:1.5px;cursor:pointer" onclick="G.screen='clubEvent';render()">
+      <div class="pz-etiqueta fam-gente">📣 Te toca contestar</div>
+      <div style="display:flex;align-items:center;gap:8px"><b class="pz-fila-txt">${esc(ev.title)}</b><span>→</span></div>
     </div>`:''}
     ${obj?`<div class="pz-tarjeta"><div class="pz-label">Objetivo de temporada</div><b>${obj.label}</b><div class="pz-efectos">${obj.desc}</div>
+      <div class="pz-efectos">Si sale: ${clubPremio(obj.reward)} · si no: ${clubPremio(obj.penalty)}</div>
       ${d.seasonObjectiveMet===true?'<div class="pz-diag mas">Cumplido</div>':d.seasonObjectiveMet===false?'<div class="pz-diag menos">No cumplido</div>':'<div class="pz-diag">En juego</div>'}</div>`:''}
-    <div class="pz-label" style="margin:14px 0 6px">Economía anual estimada</div>
+    <div class="pz-label" style="margin:14px 0 6px">El año, tal como está</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${F('Cuotas de socios',annualIncome)}
-      ${sponsorIncome>0?F('Sponsors del club',sponsorIncome):''}
-      ${F('Salarios de la plantilla',-annualWages)}
-      ${staffCost>0?F('Staff técnico',-staffCost):''}
-      <div class="pz-fila" style="font-weight:600"><span class="pz-fila-txt">Balance neto</span><span class="pz-fila-dato ${annualNet>=0?'pz-mas':'pz-menos'}" style="font-size:18px">${fmtEur(annualNet,true)}</span></div>
+      ${clubEuros('Cuotas de socios',P.cuotas)}
+      ${P.patrocinio>0?clubEuros('Patrocinadores (la parte fija)',P.patrocinio):''}
+      ${clubEuros('Sueldos de los corredores',-P.sueldos)}
+      ${P.staff>0?clubEuros('Staff',-P.staff):''}
+      ${P.inscripciones>0?clubEuros('Inscripciones',-P.inscripciones):''}
+      <div class="pz-fila" style="font-weight:600"><span class="pz-fila-txt">Sin contar premios</span><span class="pz-fila-dato ${P.neto>=0?'pz-mas':'pz-menos'}" style="font-size:18px">${fmtEur(P.neto,true)}</span></div>
       ${(d.redSeasons||0)>0?`<div class="pz-fila"><span class="pz-diag menos">Números rojos: ${d.redSeasons} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas. ${d.redSeasons>=CLUB_RED_SEASONS_MAX-1?'Si cierras otra en negativo, el club se disuelve.':'Cada temporada en rojo resta 10 de cohesión; a la 3.ª se despide el staff y a la 4.ª se va el corredor más caro.'}</span></div>`:''}
     </div>
     <div class="pz-diag" style="margin-bottom:10px">${d.seasonSimulated
-      ?`Temporada completada — ${(d.seasonResults||[]).length} participaciones`
-      :allAssigned?`${assigned} carrera${assigned!==1?'s':''} con equipo asignado. Listo para simular.`:'Asigna corredores a las carreras para empezar'}</div>
-    ${d.seasonSimulated
-      ?`<button class="pz-btn" onclick="G.screen='clubSeasonEnd';render()">Ver balance de temporada →</button>`
-      :`${!d.monthlyFocus?`<div class="pz-label" style="margin:14px 0 6px">¿En qué enfoca el club este mes?</div>
-          ${[['resultados','🏆','Resultados','Entrenamiento intensivo — rendimiento +5% esta temporada'],['marketing','📣','Marketing','Campaña de visibilidad — +4 socios extra al cerrar temporada'],['formacion','🌱','Formación','Desarrollo de jóvenes — cantera crece un 20% más rápido'],['ahorro','💰','Gestión','Control de costes — ahorro de €200 en gastos de inscripción']].map(([id,emoji,label,desc])=>`<button class="pz-opcion" onclick="doClubMonthlyFocus('${id}')"><b>${emoji} ${label}</b><div class="pz-efectos">${desc}</div></button>`).join('')}`
-         :`<div class="pz-diag mas" style="margin-bottom:8px">Foco del mes: <b>${d.monthlyFocus}</b> · <button class="enlace-toque" onclick="clearClubMonthlyFocus()">Cambiar el foco</button></div>`}
-       <button class="pz-btn ${allAssigned?'sec':''}" ${!d.monthlyFocus?'disabled':''} onclick="G.screen='clubCalendar';render()">📅 Asignar equipo a carreras</button>
-       ${allAssigned?`<button class="pz-btn" onclick="doClubSimulateSeason()">🏁 Simular temporada →</button>`:''}`}
+      ?`Temporada corrida: ${plural((d.seasonResults||[]).length,'participación','participaciones')}. Queda cerrar el balance.`
+      :conEquipo?`${plural(conEquipo,'carrera','carreras')} con equipo.`:'Nadie apuntado todavía a ninguna carrera.'}</div>
+    ${pasos}
     <div class="pz-tarjeta" style="padding:2px 14px;margin-top:12px">
-      ${nav('👥','Plantilla ('+d.plantilla.length+')',d.cantera&&d.cantera.length>0?'Cantera: '+d.cantera.length:'',"G.screen='clubPlantilla';render()")}
-      ${nav('🧑‍⚕️','Staff técnico',Object.keys(d.staff||{}).length+' contratados',"G.screen='clubStaff';render()")}
-      ${nav('🤝','Sponsors del club',(d.clubSponsors||[]).length+' firmados',"G.screen='clubSponsors';render()")}
+      ${d.seasonSimulated?'':nav('👥','Plantilla ('+d.plantilla.length+' de '+clubMax(d)+')',d.cantera&&d.cantera.length>0?'Cantera: '+d.cantera.length:'',"G.screen='clubPlantilla';render()")
+      +nav('🧑‍⚕️','Staff técnico',plural(Object.keys(d.staff||{}).length,'persona','personas'),"G.screen='clubStaff';render()")
+      +nav('🤝','Patrocinadores',`${(d.clubSponsors||[]).length} de ${clubSponsorsMax(d)}`,"G.screen='clubSponsors';render()")
+      +nav('📅','Plan de la temporada',d.monthlyDecisionDone?'Decidido':'Sin decidir',"G.screen='clubMonthly';render()")}
       ${nav('⚔️','Clubes rivales','',"G.screen='clubRivals';render()")}
-      ${nav('📅','Decisión mensual del club',d.monthlyDecisionDone?'Ya decidida esta temporada':'',"G.screen='clubMonthly';render()")}
       ${nav('←','Menú principal','','backToMainMenu()',true)}
     </div>
   </div>`;
 }
-
-
+// «+4 rep · +6 socios», de un objetivo
+function clubPremio(p){return [['rep','de reputación'],['socios','socios'],['cohesion','de cohesión']].filter(([k])=>p&&p[k]).map(([k,t])=>`<span class="${p[k]>0?'pz-mas':'pz-menos'}">${p[k]>0?'+':'−'}${Math.abs(p[k])} ${t}</span>`).join(', ')||'nada';}
 
 function renderClubPlantilla(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
-  const wages=clubMonthlyWage();
-  const inIds=d.plantilla.map(r=>r.id);
-  const cantIds=(d.cantera||[]).map(r=>r.id);
-  const available=CLUB_RUNNER_POOL.filter(r=>!inIds.includes(r.id)&&!cantIds.includes(r.id));
-  const youthAvail=CLUB_YOUTH_POOL.filter(r=>!inIds.includes(r.id)&&!cantIds.includes(r.id));
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const hasEntrenador=d.staff&&d.staff.entrenador;
-
+  const fil=clubFil(d),wages=clubMonthlyWage();
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista: corredores en tarjeta con sus cifras;
   // potencial, rol y etiquetas como chips neutros (el color de cada rol ya no se usa). Sin hex.
   const chip=(t,st)=>`<span class="pz-chip" style="margin:0;${st||'background:var(--soft)'}">${t}</span>`;
   const potSt={alto:'background:var(--tier-nacional);color:var(--card)',medio:'background:var(--tier-regional);color:var(--ink)',bajo:'border:1px solid var(--line2)'};
+  const stats=r=>`<div class="pz-efectos" style="margin-top:2px">${['Res','Vel','Sub','Baj'].map((k,ki)=>k+' <span class="pz-num" style="color:var(--ink)">'+r.stats[['resistencia','velocidad','subida','bajada'][ki]]+'</span>').join(' · ')}</div>`;
   const runnerCard=(r,i,isCantera)=>{
     const role=CLUB_ROLES[r.role||'normal'];
-    // La tarjeta anunciaba «+30%» escrito a mano mientras growthBonus valía 1.3
-    // y nadie lo leía: cambiar el bonus dejaba la tarjeta mintiendo. Mismo caso
-    // que T138 con FIXED_COSTS.total. Ahora el porcentaje sale del dato.
-    const growthBonus=hasEntrenador?CLUB_STAFF_TYPES.entrenador.growthBonus:1;
-    const growthPct=Math.round((growthBonus-1)*100);
-    const specMatch=fil&&r.spec===fil.specBonus;
+    const specMatch=fil.specBonus&&r.spec===fil.specBonus;
     const tags=[];
-    if((r.seasonsInClub||0)>=3)tags.push('Veterano 🏅');
-    if((r.careerWins||0)>=2)tags.push(`${r.careerWins} victorias ⭐`);
-    else if((r.careerPodiums||0)>=3)tags.push(`${r.careerPodiums} podios`);
-    if(r.age>=35)tags.push('Última etapa');
-    if((r.careerDnfs||0)>=3)tags.push('Propenso a DNF ⚠️');
-    if(r.seasonsInClub===1&&(r.careerPodiums||0)>0)tags.push('Promesa confirmada 🌱');
+    if(r.ultima)tags.push('Última temporada');
+    if((r.careerWins||0)>=1)tags.push(plural(r.careerWins,'victoria','victorias'));
+    else if((r.careerPodiums||0)>=1)tags.push(plural(r.careerPodiums,'podio','podios'));
+    if(r.age>=CLUB_DECLIVE_EDAD&&!r.ultima)tags.push('El cuerpo empieza a pesar');
+    if((r.careerDnfs||0)>=3)tags.push(`${r.careerDnfs} abandonos`);
+    if(r.seasonsInClub===1&&(r.careerPodiums||0)>0&&r.age<CLUB_PROMESA_EDAD)tags.push('Promesa confirmada 🌱');
+    // I-28 (v118): la frase con la que llegó envejece; al tercer año cuenta lo que ha hecho aquí
+    const frase=(r.seasonsInClub||0)<3?r.bio:`${r.seasonsInClub} temporadas en el club.`;
     return`<div class="pz-tarjeta" style="${specMatch?'border-color:var(--acc)':''}">
       <div style="display:flex;align-items:flex-start;gap:10px">
         <span style="font-size:22px">${r.flag}</span>
         <span class="pz-fila-txt">
-          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${chip('Potencial '+r.potential,potSt[r.potential])}${chip(role.emoji+' '+role.label)}${isCantera?chip('🌱 Cantera'):''}${specMatch?chip('Encaja con la filosofía','border:1px solid var(--acc)'):''}</span>
-          <div class="pz-efectos">${r.age} años · ${SPEC_LABEL[r.spec]||r.spec} · <span class="pz-num">€${r.currentSalary||r.salary}/mes</span>${hasEntrenador?` · crecimiento <span class="pz-mas">+${growthPct} %</span>`:''}</div>
-          <div class="pz-efectos" style="margin-top:2px">${['Res','Vel','Sub','Baj'].map((k,ki)=>k+' <span class="pz-num" style="color:var(--ink)">'+r.stats[['resistencia','velocidad','subida','bajada'][ki]]+'</span>').join(' · ')}</div>
-          <div class="pz-efectos" style="font-style:italic;margin-top:2px">${esc(r.bio)}</div>
+          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${chip('Potencial '+r.potential,potSt[r.potential])}${isCantera?chip('🌱 Cantera'):''}${specMatch?chip('Encaja con la filosofía','border:1px solid var(--acc)'):''}</span>
+          <div class="pz-efectos">${r.age} años · ${SPEC_LABEL[r.spec]||r.spec} · <span class="pz-num">€${r.currentSalary||r.salary}/mes</span></div>
+          ${stats(r)}
+          <div class="pz-efectos" style="font-style:italic;margin-top:2px">${esc(frase||'')}</div>
           ${tags.length?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${tags.map(t=>chip(t)).join('')}</div>`:''}
-          <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap">
-            ${Object.entries(CLUB_ROLES).map(([rid,rl])=>`<button class="pz-chip" title="${rl.label}" onclick="doClubSetRole(${isCantera?`'cantera'`:`'plantilla'`},${isCantera?cantIds.indexOf(r.id):i},'${rid}')" style="cursor:pointer;margin:0;${(r.role||'normal')===rid?'border:2px solid var(--acc);background:var(--card)':'border:1px solid var(--line2);background:var(--card)'}">${rl.emoji}</button>`).join('')}
-          </div>
         </span>
-        ${d.plantilla.length>2&&!isCantera?`<button class="pz-btn sec" style="width:auto;padding:5px 10px;margin:0;font-size:13px" onclick="doClubRelease(${i})">Liberar</button>`:''}
+        ${isCantera||d.plantilla.length>CLUB_PLANTILLA.min?`<button class="pz-btn sec" style="width:auto;flex:none;padding:5px 10px;margin:0;font-size:13px" onclick="doClubRelease(${i},'${isCantera?'cantera':'plantilla'}')">Liberar</button>`:''}
       </div>
+      <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap">
+        ${Object.entries(CLUB_ROLES).filter(([rid])=>!clubRolNo(r,rid,isCantera)).map(([rid,rl])=>`<button class="pz-chip${(r.role||'normal')===rid?' sel':''}" onclick="doClubSetRole('${isCantera?'cantera':'plantilla'}',${i},'${rid}')" style="cursor:pointer;margin:0;${(r.role||'normal')===rid?'border:2px solid var(--acc);background:var(--card)':'border:1px solid var(--line2);background:var(--card)'}">${rl.emoji} ${rl.label}</button>`).join('')}
+      </div>
+      <div class="pz-efectos" style="margin-top:5px"><b>${role.label}:</b> ${role.desc}</div>
     </div>`;
   };
-  const fichable=(r,coste,click,etiq)=>{const ok=d.presupuesto>=coste;
-    return `<div class="pz-fila${ok?' navega':''}" style="${ok?'cursor:pointer':'color:var(--ink3)'}" ${ok?`onclick="${click}"`:''}><span style="font-size:20px">${r.flag}</span>
-      <span class="pz-fila-txt"><b>${esc(r.name)}</b> ${etiq}<div class="pz-efectos">${r.age} años · ${SPEC_LABEL[r.spec]||r.spec} · €${r.salary}/mes</div>${r.bio&&etiq.includes('Joven')?`<div class="pz-efectos" style="font-style:italic">${esc(r.bio)}</div>`:''}${ok?'':motivoHTML('Sin fondos')}</span></div>`;};
+  const fichable=(r,coste,click,etiq,no)=>{const motivo=no||(d.presupuesto>=coste?'':'Sin fondos');
+    return `<div class="pz-fila${motivo?'':' navega'}" style="${motivo?'color:var(--ink3)':'cursor:pointer'}" ${motivo?'':`onclick="${click}"`}><span style="font-size:20px">${r.flag}</span>
+      <span class="pz-fila-txt"><b>${esc(r.name)}</b> ${etiq}<div class="pz-efectos">${r.age} años · ${SPEC_LABEL[r.spec]||r.spec} · €${r.salary}/mes · fichaje €${coste}</div>${stats(r)}${r.bio?`<div class="pz-efectos" style="font-style:italic">${esc(r.bio)}</div>`:''}${motivo?motivoHTML(motivo):''}</span></div>`;};
+  const lleno=d.plantilla.length>=clubMax(d),cantLlena=(d.cantera||[]).length>=CLUB_PLANTILLA.cantera;
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between">
-      <div class="pz-titulo" style="margin:0">Plantilla</div>
-      <button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button>
-    </div>
-    <p class="pz-sub">Salarios <span class="pz-num">€${wages}/mes</span> · €${wages*12}/año · presupuesto <span class="pz-num">€${d.presupuesto}</span></p>
-    <div class="pz-label" style="margin:6px 0">Infraestructura</div>
+    ${clubCab('Plantilla',`Sueldos <span class="pz-num">€${fmtMiles(wages)}/mes</span> · €${fmtMiles(wages*12)}/año, que se pagan al cerrar la temporada · presupuesto <span class="pz-num">${fmtEur(d.presupuesto)}</span>`)}
+    <div class="pz-label" style="margin:6px 0">Obras del club</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${[['gimnasio','🏋️','Gimnasio',500,'Todos los corredores +2 rendimiento'],['clinica','🏥','Clínica',800,'Reduce lesiones -30%'],['residencia','🏠','Residencia',1200,'Permite plantilla de hasta 8 corredores'],['marketingHQ','📣','Marketing HQ',600,'+5 socios automáticos al mes']].map(([id,emoji,label,cost,desc])=>{
-        const owned=d.instalaciones&&d.instalaciones[id];
-        return`<div class="pz-fila"><span style="font-size:16px">${emoji}</span><span class="pz-fila-txt"><b>${label}</b><div class="pz-efectos">${desc}</div></span>
-          ${owned?'<span class="pz-diag mas">Activo</span>':`<button class="pz-btn sec" style="width:auto;padding:5px 10px;margin:0" onclick="doClubBuyInstalacion('${id}',${cost})">€${cost}</button>`}</div>`;
+      ${Object.entries(CLUB_OBRAS).map(([id,o])=>{const owned=d.instalaciones&&d.instalaciones[id],pobre=d.presupuesto<o.cost;
+        return`<div class="pz-fila"><span style="font-size:16px">${o.emoji}</span><span class="pz-fila-txt"><b>${o.label}</b><div class="pz-efectos">${o.desc}</div></span>
+          ${owned?'<span class="pz-diag mas">Hecha</span>':`<button class="pz-btn sec" style="width:auto;padding:5px 10px;margin:0" ${pobre?'disabled':''} onclick="doClubBuyInstalacion('${id}')">${fmtEur(o.cost)}</button>`}</div>`;
       }).join('')}
     </div>
-    <div class="pz-label" style="margin:14px 0 6px">Plantilla principal (${d.plantilla.length})</div>
+    <div class="pz-label" style="margin:14px 0 6px">Corredores (${d.plantilla.length} de ${clubMax(d)})</div>
     ${d.plantilla.map((r,i)=>runnerCard(r,i,false)).join('')}
-    ${(d.cantera||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Cantera (${d.cantera.length})</div>${d.cantera.map((r,i)=>runnerCard(r,i,true)).join('')}`:''}
-    ${available.length>0&&d.plantilla.length<(d.instalaciones&&d.instalaciones.residencia?8:6)?`<div class="pz-label" style="margin:14px 0 6px">Fichar corredor</div>
-      <div class="pz-tarjeta" style="padding:2px 14px">${available.slice(0,4).map(r=>fichable(r,r.salary*3,`doClubSign('${r.id}')`,chip('Potencial '+r.potential,potSt[r.potential]))).join('')}</div>`:''}
-    ${youthAvail.length>0?`<div class="pz-label" style="margin:14px 0 6px">🌱 Cantera disponible</div>
-      <p class="pz-efectos" style="margin-bottom:6px">Jóvenes con potencial alto. Crecen un 50 % más rápido pero rinden menos al inicio.</p>
-      <div class="pz-tarjeta" style="padding:2px 14px">${youthAvail.slice(0,3).map(r=>fichable(r,r.salary*2,`doClubSignYouth('${r.id}')`,chip('🌱 Joven'))).join('')}</div>`:''}
+    ${(d.cantera||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Cantera (${d.cantera.length} de ${CLUB_PLANTILLA.cantera})</div><p class="pz-efectos" style="margin-bottom:6px">Suben a la plantilla desde los 22 años, si llegan a 55 de media y hay sitio.</p>${d.cantera.map((r,i)=>runnerCard(r,i,true)).join('')}`:''}
+    ${(d.mercado||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Quién busca club este año</div>
+      <div class="pz-tarjeta" style="padding:2px 14px">${d.mercado.map(r=>fichable(r,r.salary*3,`doClubSign('${r.id}')`,chip('Potencial '+r.potential,potSt[r.potential]),lleno?`Plantilla completa (${clubMax(d)})`:'')).join('')}</div>`:''}
+    ${(d.juveniles||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">🌱 Jóvenes para la cantera</div>
+      <p class="pz-efectos" style="margin-bottom:6px">Crecen un 50 % más rápido, pero al principio rinden menos.</p>
+      <div class="pz-tarjeta" style="padding:2px 14px">${d.juveniles.map(r=>fichable(r,r.salary*2,`doClubSignYouth('${r.id}')`,'',cantLlena?`Cantera completa (${CLUB_PLANTILLA.cantera})`:'')).join('')}</div>`:''}
   </div>`;
 }
 
-window.doClubSetRole=(pool,idx,role)=>{
-  const d=G.clubModeData;if(!d)return;
-  const arr=pool==='cantera'?d.cantera:d.plantilla;
-  if(!arr||idx<0||idx>=arr.length)return;
-  // Solo un capitán a la vez
-  if(role==='capitan'){
-    d.plantilla.forEach(r=>{if(r.role==='capitan')r.role='normal';});
-    if(d.cantera)d.cantera.forEach(r=>{if(r.role==='capitan')r.role='normal';});
-  }
-  arr[idx].role=role;
-  showToast(`${arr[idx].name.split(' ')[0]}: ${CLUB_ROLES[role].emoji} ${CLUB_ROLES[role].label}`);
-  autoSave();render();
-};
-
-window.doClubBuyInstalacion=(id,cost)=>{
-  const d=G.clubModeData;if(!d)return;
-  if(d.presupuesto<cost){showToast('Presupuesto insuficiente');return;}
-  d.instalaciones[id]=true;
-  d.presupuesto-=cost;
-  showToast(`✅ ${id} — instalación activa`);
-  autoSave();render();
-};
-
-window.doClubSign=id=>{
-  const d=G.clubModeData;if(!d)return;
-  const r=CLUB_RUNNER_POOL.find(x=>x.id===id);if(!r)return;
-  const maxSize=d.instalaciones&&d.instalaciones.residencia?8:6;
-  if(d.plantilla.length>=maxSize){showToast(`Plantilla completa — máx. ${maxSize}`);return;}
-  if(d.presupuesto<r.salary*3){showToast('Presupuesto insuficiente');return;}   // v96: la guarda solo estaba en la tarjeta
-  d.plantilla.push({...r,stats:{...r.stats},currentSalary:r.salary,role:'normal'});
-  d.presupuesto-=r.salary*3;
-  showToast(`${r.name} fichado — coste inicial €${r.salary*3}`);
-  autoSave();render();
-};
-
-window.doClubSignYouth=id=>{
-  const d=G.clubModeData;if(!d)return;
-  const r=CLUB_YOUTH_POOL.find(x=>x.id===id);if(!r)return;
-  if(!d.cantera)d.cantera=[];
-  if(d.cantera.length>=3){showToast('Cantera completa — máx. 3');return;}
-  if(d.presupuesto<r.salary*2){showToast('Presupuesto insuficiente');return;}   // v96
-  d.cantera.push({...r,stats:{...r.stats},currentSalary:r.salary,role:'promesa'});
-  d.presupuesto-=r.salary*2;
-  showToast(`🌱 ${r.name} a la cantera — €${r.salary*2}`);
-  autoSave();render();
-};
-
-window.doClubRelease=idx=>{
-  const d=G.clubModeData;if(!d)return;
-  if(d.plantilla.length<=2){showToast('Necesitas al menos 2 corredores');return;}
-  const r=d.plantilla[idx];
-  if(!confirm(`¿Liberar a ${r.name}?`))return;
-  d.plantilla.splice(idx,1);
-  Object.keys(d.calAssignments||{}).forEach(k=>{
-    if(Array.isArray(d.calAssignments[k]))d.calAssignments[k]=d.calAssignments[k].filter(id=>id!==r.id);
-  });
-  showToast(`${r.name} liberado`);
-  autoSave();render();
-};
 // Paso 6 de la dirección visual (2026-10-30): tipo Lista: una tarjeta por carrera con su nivel
 // en grises y los corredores como chips que se marcan con el acento; bloqueadas con motivo.
 function renderClubCalendar(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
-  const assignments=d.calAssignments||{};
   const M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  const clubRep=d.reputacion||0;
-  const clubSocios=d.socios||8;
-  const unlocked=CLUB_RACES.filter(r=>(r.repReq||0)<=clubRep&&(r.sociosReq||0)<=clubSocios);
-  const locked=CLUB_RACES.filter(r=>(r.repReq||0)>clubRep||(r.sociosReq||0)>clubSocios);
+  const abiertas=CLUB_RACES.filter(r=>clubAbierta(r,d)),cerradas=CLUB_RACES.filter(r=>!clubAbierta(r,d));
+  const total={};abiertas.forEach(r=>clubApuntados(r,d).forEach(x=>{total[x.id]=(total[x.id]||0)+1;}));
+  const aguante=clubAguante(d),pasados=clubTodos(d).filter(r=>(total[r.id]||0)>aguante);
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">Calendario</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>
-    <p class="pz-sub">Asigna de 1 a 4 corredores por carrera. Toca su nombre para añadirlo o quitarlo.</p>
-    ${unlocked.map(race=>{
-      const assigned=assignments[race.id]||[];
-      return`<div class="pz-tarjeta" style="${assigned.length?'border-color:var(--acc)':''}">
+    ${clubCab('Calendario',`Hasta 4 por carrera; paga el premio de vuestro mejor puesto. Cada corredor aguanta ${aguante} carreras al año: desde la siguiente rinde ${CLUB_CANSANCIO.porCarrera} menos por cada una y abandona más.`)}
+    ${pasados.length?`<div class="pz-diag ojo" style="margin-bottom:10px">Cargados de más: ${pasados.map(r=>`${esc(clubNombre(r,d))} (${total[r.id]})`).join(', ')}.</div>`:''}
+    ${abiertas.map(race=>{
+      const van=clubApuntados(race,d),ids=van.map(r=>r.id),lleva=clubLleva(d,race.id),p=CLUB_PERFILES[race.perfil];
+      const cansados=van.filter(r=>clubCansancio(d,lleva[r.id]));
+      const lista=van.length?[`Riesgo de no llegar: ${van.map(r=>`${esc(clubNombre(r,d))} ${Math.round(clubRiesgo(r,race,d,lleva[r.id])*100)} %`).join(', ')}`,cansados.length?`Con cansancio: ${cansados.map(r=>esc(clubNombre(r,d))).join(', ')}`:''].filter(Boolean):[];
+      return`<div class="pz-tarjeta" style="${van.length?'border-color:var(--acc)':''}">
         <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
-          <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(race.name)}</b>${nivelTag(race.tier)}</span>
-            <div class="pz-efectos">${race.km} km · ${M[race.month-1]} · ${race.cost>0?`€${race.cost} inscripción`:'Gratuita'} · premio <span class="pz-num">€${race.prize}</span></div></span>
-          <span class="pz-num">${assigned.length}/4</span>
+          <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(race.name)}</b>${nivelTag(race.tier)}<span class="pz-chip" style="margin:0;border:1px solid var(--line2)">${p.label}</span></span>
+            <div class="pz-efectos">${M[race.month-1]} · ${race.km} km · ${race.cost>0?`€${race.cost} por corredor`:'gratuita'} · premio <span class="pz-num">${fmtEur(race.prize)}</span></div>
+            <div class="pz-efectos">${race.desc}</div></span>
+          <span class="pz-num">${van.length}/4</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px">
-          ${d.plantilla.concat(d.cantera||[]).map(r=>{const isSel=assigned.includes(r.id);const role=CLUB_ROLES[r.role||'normal'];
-            return`<button class="pz-chip" onclick="doClubToggleAssign('${race.id}','${r.id}')" style="cursor:pointer;margin:0;${isSel?'border:2px solid var(--acc);background:var(--card);color:var(--ink)':'border:1px solid var(--line2);background:var(--card);color:var(--ink2)'}">${role.emoji} ${esc(r.name.split(' ')[0])}</button>`;}).join('')}
+          ${clubTodos(d).map(r=>{const isSel=ids.includes(r.id),role=CLUB_ROLES[r.role||'normal'],va=clubLeVa(r,race);
+            return`<button class="pz-chip" onclick="doClubToggleAssign('${race.id}','${r.id}')" style="cursor:pointer;margin:0;${isSel?'border:2px solid var(--acc);background:var(--card);color:var(--ink)':'border:1px solid var(--line2);background:var(--card);color:var(--ink2)'}">${role.emoji} ${esc(clubNombre(r,d))}${va?' ▲':''}</button>`;}).join('')}
         </div>
+        ${lista.length?`<div class="pz-efectos" style="margin-top:6px">${lista.join('<br>')}</div>`:''}
       </div>`;}).join('')}
-    ${locked.length>0?`<div class="pz-label" style="margin:14px 0 6px">Carreras bloqueadas</div>
-      ${locked.map(race=>{const needRep=race.repReq>clubRep;const needSocios=race.sociosReq>clubSocios;
-        return`<div class="pz-opcion pz-bloqueado"><b>${esc(race.name)}</b> ${nivelTag(race.tier)}${motivoHTML([needRep?`Reputación ${race.repReq} (tienes ${clubRep})`:'',needSocios?`${race.sociosReq} socios (tienes ${clubSocios})`:''].filter(Boolean).join(' · '))}</div>`;}).join('')}`:''}
+    <p class="pz-efectos">▲ El recorrido le va.</p>
+    ${cerradas.length>0?`<div class="pz-label" style="margin:14px 0 6px">Todavía no</div>
+      ${cerradas.map(race=>`<div class="pz-opcion pz-bloqueado"><b>${esc(race.name)}</b> ${nivelTag(race.tier)}${motivoHTML([race.repReq>d.reputacion?`Reputación ${race.repReq} (tienes ${d.reputacion})`:'',race.sociosReq>d.socios?`${race.sociosReq} socios (tienes ${d.socios})`:''].filter(Boolean).join(' · '))}</div>`).join('')}`:''}
     <button class="pz-btn" style="margin-top:10px" onclick="G.screen='clubHub';render()">← Volver al hub</button>
   </div>`;
 }
 
-window.doClubToggleAssign=(raceId,runnerId)=>{
-  const d=G.clubModeData;if(!d)return;
-  if(!d.calAssignments)d.calAssignments={};
-  if(!d.calAssignments[raceId])d.calAssignments[raceId]=[];
-  const arr=d.calAssignments[raceId];
-  const idx=arr.indexOf(runnerId);
-  if(idx>=0)arr.splice(idx,1);
-  else if(arr.length<4)arr.push(runnerId);
-  else{showToast('Máximo 4 corredores por carrera');return;}
-  autoSave();render();
-};
-
-// v96 · Objetivos de los sponsors del club. Estaban escritos en CLUB_SPONSORS_POOL
-// (objKey, duration) y nada los leía: el sponsor pagaba entero y para siempre.
-function clubSponsorObjectiveMet(sp,results,d){
-  const devMet=window.devPeek?.('clubSponsorMet');   // DEV: resultado armado desde el panel
-  if(devMet!==undefined)return devMet;
-  const fin=(results||[]).filter(r=>!r.dnf);
-  switch(sp.objKey){
-    case 'top10x3': return fin.filter(r=>r.pos<=10).length>=3;
-    case 'part5':   return (results||[]).length>=5;
-    case 'no_dnf':  return (results||[]).length>0&&results.every(r=>!r.dnf);
-    case 'podio1':  return fin.some(r=>r.pos<=3);
-    case 'top5nat': return fin.some(r=>r.pos<=5&&['nacional','elite'].includes(r.race?.tier));
-    case 'socios50':return (d.socios||0)>=50;
-    default:        return true;
-  }
-}
-
-window.doClubSimulateSeason=()=>{
-  const d=G.clubModeData;if(!d)return;
-  const results=[];
-  const clubRep=d.reputacion||0;
-  const clubSocios=d.socios||8;
-  CLUB_RACES.forEach(race=>{
-    if((race.repReq||0)>clubRep||(race.sociosReq||0)>clubSocios)return; // C4: carrera bloqueada
-    const runnerIds=d.calAssignments[race.id]||[];
-    if(!runnerIds.length)return;
-    const allRunners=[...d.plantilla,...(d.cantera||[])];
-    // Coste de inscripción × número de corredores
-    if(race.cost>0)d.presupuesto-=race.cost*runnerIds.length;
-    runnerIds.forEach(rid=>{
-      const runner=allRunners.find(r=>r.id===rid);
-      if(!runner)return;
-      const res=simClubRace(runner,race,d);
-      if(!res.dnf)d.presupuesto+=res.prize;
-      results.push({race,runner,pos:res.pos,perf:res.perf,prize:res.dnf?0:res.prize,rivals:res.rivals,dnf:res.dnf});
-    });
-  });
-  // C16 Aplicar foco mensual
-  if(d.monthlyFocus==='resultados')results.forEach(r=>{if(!r.dnf)r.pos=Math.max(1,r.pos-1);});
-  if(d.monthlyFocus==='marketing')d.socios=Math.min(999,(d.socios||8)+4);
-  if(d.monthlyFocus==='ahorro')d.presupuesto+=200;
-  d._monthlyFocusBonus=0;   // BUG-14 (v96): el bonus de «Resultados» se gasta en esta simulación
-
-  d.seasonResults=results;
-  d.seasonSimulated=true;
-
-  // Actualizar reputación
-  const podiums=results.filter(r=>r.pos<=3&&!r.dnf).length;
-  const top10=results.filter(r=>r.pos<=10&&!r.dnf).length;
-  d.reputacion=Math.min(100,(d.reputacion||0)+podiums*8+top10*3+(results.length>0?2:0));
-
-  // C6 Cohesión: sube con victorias, baja con DNFs
-  const wins=results.filter(r=>r.pos===1).length;
-  const dnfs=results.filter(r=>r.dnf).length;
-  const capitan=d.plantilla.find(r=>r.role==='capitan');
-  const capBonus=capitan?CLUB_ROLES.capitan.cohesionBonus:0;
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const filBonus=fil?fil.cohesionBonus:0;
-  const staffPsi=d.staff&&d.staff.psicologo?CLUB_STAFF_TYPES.psicologo.cohesionBonus:0;
-  d.cohesion=Math.max(0,Math.min(100,(d.cohesion||50)+wins*4-dnfs*6+capBonus+filBonus+staffPsi));
-
-  // C11 Staff marketing suma socios
-  if(d.staff&&d.staff.marketing)d.socios=Math.min(999,d.socios+CLUB_STAFF_TYPES.marketing.sociosPerMonth*12);
-
-  // Comprobar objetivo de temporada C18
-  if(d.seasonObjective){
-    const obj=d.seasonObjective;
-    const lvl=clubLevelByRep();
-    // RC-40 (v114): el objetivo se guarda entero y JSON se lleva su `check`; al recargar fallaba
-    // siempre. La función se busca en el catálogo por su id.
-    const def=CLUB_OBJECTIVES.find(o=>o.id===obj.id);
-    d.seasonObjectiveMet=!!(def&&def.check(d,lvl));
-  }
-
-  // v96 · Sponsors con objetivo: se cobra el 60 % del contrato de la temporada y el
-  // objetivo se evalúa con los resultados reales. Si se cumple entra el 40 % restante;
-  // si no, −3 de reputación y el sponsor rescinde al cerrar (doClubNextSeason).
-  d.sponsorOutcomes=(d.clubSponsors||[]).map(sp=>{
-    const total=(sp.monthlyIncome||0)*12;
-    const met=clubSponsorObjectiveMet(sp,results,d);
-    const base=Math.round(total*CLUB_SPONSOR_SPLIT.base);
-    const bonus=met?total-base:0;
-    d.presupuesto+=base+bonus;
-    if(!met)d.reputacion=Math.max(0,(d.reputacion||0)-CLUB_SPONSOR_SPLIT.failRep);
-    return {id:sp.id,name:sp.name,objective:sp.objective,met,base,bonus};
-  });
-  window.devTake?.('clubSponsorMet');
-
-  checkAndUnlockAchievements(); // CR-38 (v76)
-  G.screen='clubSimulate';
-  G._clubSimIdx=0;
-  autoSave();   // v114: después de poner la pantalla, o se recargaba en el hub con los resultados sin ver
-  render();
-};
-
-// Paso 6 de la dirección visual (2026-10-30): tipo En directo para el Club: los resultados van
-// entrando uno a uno, con el puesto en grande y franja según el puesto. Sin hex.
+// Paso 6 de la dirección visual (2026-10-30): tipo En directo para el Club, con el puesto en grande y
+// franja según el puesto. v118: carrera a carrera y por fecha, no corredor a corredor.
 function renderClubSimulate(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
   const results=d.seasonResults||[];
-  const idx=G._clubSimIdx||0;
-  const isDone=idx>=results.length;
-  if(isDone){
-    el.innerHTML=`<div class="pz"><div class="pz-franja transicion"><div class="pz-franja-num" style="font-size:40px">Temporada completa</div><div class="pz-franja-sub">Todos los resultados registrados</div></div>
+  const ids=[...new Set(results.map(r=>r.race.id))],idx=G._clubSimIdx||0;
+  if(idx>=ids.length){
+    el.innerHTML=`<div class="pz"><div class="pz-franja transicion"><div class="pz-franja-num" style="font-size:40px">Temporada corrida</div><div class="pz-franja-sub">Queda echar cuentas</div></div>
       <button class="pz-btn" onclick="G.screen='clubSeasonEnd';render()">Ver balance de temporada →</button></div>`;
     return;
   }
-  const r=results[idx];
-  const posIcon=r.pos===1?'🥇':r.pos===2?'🥈':r.pos===3?'🥉':r.pos<=10?'🎯':'🏃';
+  const van=results.filter(r=>r.race.id===ids[idx]).sort((a,b)=>(a.dnf?999:a.pos)-(b.dnf?999:b.pos)),m=van[0];
+  const premio=van.reduce((s,r)=>s+(r.prize||0),0);
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;justify-content:space-between" class="pz-efectos"><span>Resultado ${idx+1} de ${results.length}</span><span>${esc(d.name)}</span></div>
-    <div class="pz-barra" style="margin:6px 0 14px"><div class="pz-relleno" style="width:${Math.round((idx/results.length)*100)}%;background:var(--acc)"></div></div>
-    <div class="pz-franja ${r.pos<=3?'podio':'fuera'}">
-      <div class="pz-franja-sub" style="margin:0 0 4px">${posIcon} ${esc(r.race.name)} · ${clubRaceKm(r.race)} km</div>
-      <div class="pz-franja-num">${r.pos}.º</div>
-      <div class="pz-franja-sub">de ${r.rivals} · ${esc(r.runner.flag)} ${esc(r.runner.name)}</div>
+    <div style="display:flex;justify-content:space-between" class="pz-efectos"><span>Carrera ${idx+1} de ${ids.length}</span><span>${esc(d.name)}</span></div>
+    <div class="pz-barra" style="margin:6px 0 14px"><div class="pz-relleno" style="width:${Math.round((idx/ids.length)*100)}%;background:var(--acc)"></div></div>
+    <div class="pz-franja ${m.dnf?'dnf':m.pos<=3?'podio':'fuera'}">
+      <div class="pz-franja-sub" style="margin:0 0 4px">${esc(m.race.name)} · ${clubRaceKm(m.race)} km</div>
+      <div class="pz-franja-num"${m.dnf?' style="font-size:36px"':''}>${m.dnf?'Nadie llega a meta':m.pos+'.º'}</div>
+      <div class="pz-franja-sub">${m.dnf?'Los vuestros se quedan por el camino':`de ${m.de||m.rivals+1} · ${esc(m.runner.name)}`}</div>
     </div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      <div class="pz-fila"><span class="pz-fila-txt">Rendimiento</span><span class="pz-fila-dato">${r.perf}/100</span></div>
-      ${r.prize>0?`<div class="pz-fila"><span class="pz-fila-txt">Premio</span><span class="pz-fila-dato pz-mas">+€${r.prize}</span></div>`:''}
+      ${van.map(r=>clubFila(`${esc(r.runner.flag)} ${esc(r.runner.name)}`,r.dnf?'No terminó':r.pos+'.º',r.dnf?'pz-menos':r.pos<=3?'pz-mas':'')).join('')}
+      ${premio>0?clubFila('Premio para el club',fmtEur(premio,true),'pz-mas'):''}
     </div>
-    <button class="pz-btn" onclick="G._clubSimIdx=${idx+1};render()">${idx+1<results.length?'Siguiente resultado →':'Ver balance final →'}</button>
+    <button class="pz-btn" onclick="G._clubSimIdx=${idx+1};render()">${idx+1<ids.length?'Siguiente carrera →':'Terminar la temporada →'}</button>
+    ${idx+1<ids.length?`<button class="pz-btn sec" onclick="G.screen='clubSeasonEnd';render()">Ir al balance</button>`:''}
   </div>`;
 }
 
@@ -685,32 +1033,17 @@ function renderClubStaff(){
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">Staff técnico</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>
-    <p class="pz-sub">Contrata personal de apoyo. Cada miembro del staff tiene un coste mensual y mejora un aspecto del club.</p>
-    ${Object.entries(CLUB_STAFF_TYPES).map(([id,st])=>{const hired=d.staff&&d.staff[id];
+    ${clubCab('Staff técnico',`Se paga el año entero al cerrar la temporada, y para contratar hay que tener tres meses en caja. Presupuesto: <span class="pz-num">${fmtEur(d.presupuesto)}</span>.`)}
+    ${Object.entries(CLUB_STAFF_TYPES).map(([id,st])=>{const hired=d.staff&&d.staff[id],pobre=d.presupuesto<st.costMonth*3;
       return`<div class="pz-tarjeta" style="${hired?'border-color:var(--acc);border-width:1.5px':''}">
         <div style="display:flex;align-items:flex-start;gap:10px"><span style="font-size:22px">${st.emoji}</span>
-          <span class="pz-fila-txt"><b>${st.label}</b>${hired?' <span class="pz-chip mas" style="margin:0">Contratado</span>':''}<div class="pz-efectos">${st.desc}</div></span>
-          <span class="pz-num">€${st.costMonth}/mes</span></div>
+          <span class="pz-fila-txt"><b>${st.label}</b>${hired?' <span class="pz-chip mas" style="margin:0">En el club</span>':''}<div class="pz-efectos">${st.desc}</div></span>
+          <span class="pz-num" style="text-align:right">€${st.costMonth}/mes<div class="pz-efectos">€${fmtMiles(st.costMonth*12)}/año</div></span></div>
         ${hired?`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubFireStaff('${id}')">Despedir</button>`
-          :`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubHireStaff('${id}',${st.costMonth})">Contratar — €${st.costMonth}/mes</button>`}
+          :pobre?motivoHTML(`Hacen falta €${st.costMonth*3} en caja`):`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubHireStaff('${id}')">Contratar</button>`}
       </div>`;}).join('')}
   </div>`;
 }
-window.doClubHireStaff=(id,cost)=>{
-  const d=G.clubModeData;if(!d)return;
-  if(d.presupuesto<cost*3){showToast('Presupuesto insuficiente');return;}
-  if(!d.staff)d.staff={};
-  d.staff[id]=true;
-  showToast(`${CLUB_STAFF_TYPES[id].emoji} ${CLUB_STAFF_TYPES[id].label} contratado`);
-  autoSave();render();
-};
-window.doClubFireStaff=(id)=>{
-  const d=G.clubModeData;if(!d)return;
-  if(d.staff)delete d.staff[id];
-  showToast(`${CLUB_STAFF_TYPES[id].label} despedido`);
-  autoSave();render();
-};
 
 // ── PATROCINIO DE CLUB (C13) ───────────────────────────────────────────────
 // Paso 6 de la dirección visual (2026-10-30): tipo Decisión; el objetivo del sponsor como efecto en línea.
@@ -718,260 +1051,150 @@ function renderClubSponsors(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
-  const activeIds=(d.clubSponsors||[]).map(x=>x.id);
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  // Más sponsors disponibles según filosofía comercial
-  const available=CLUB_SPONSORS_POOL.filter(x=>
-    d.reputacion>=(x.tier===2?40:0)&&
-    (fil&&fil.sponsorBonus===x.cat?true:x.tier<=1||(d.clubSponsors||[]).length<2)
-  );
-  const libres=available.filter(x=>!activeIds.includes(x.id));
+  const firmados=d.clubSponsors||[],libres=CLUB_SPONSORS_POOL.filter(x=>!firmados.some(s=>s.id===x.id));
+  const pct=Math.round(CLUB_SPONSOR_SPLIT.base*100),anios=n=>plural(n,'temporada','temporadas');
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">Sponsors del club</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>
-    <p class="pz-sub">Cada sponsor paga el 60 % de su contrato al simular la temporada y el 40 % restante solo si se cumple su objetivo. Si no se cumple, rescinde.</p>
-    ${(d.clubSponsors||[]).length>0?`<div class="pz-label" style="margin:6px 0">Activos</div>
-      ${(d.clubSponsors||[]).map(sp=>`<div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px">
+    ${clubCab('Patrocinadores',`Pagan el ${pct} % del año pase lo que pase y el ${100-pct} % restante si se cumple su objetivo. Si no se cumple, se van, pierdes ${CLUB_SPONSOR_SPLIT.failRep} de reputación y tardan un año en volver a llamar.`)}
+    <div class="pz-label" style="margin:6px 0">Firmados: ${firmados.length} de ${clubSponsorsMax(d)}</div>
+    ${firmados.map(sp=>`<div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px">
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(sp.name)}</b><span class="pz-num">€${sp.monthlyIncome}/mes</span></div>
-        <div class="pz-efectos">Objetivo: ${sp.objective} · ${sp.seasonsLeft||1} temporada${(sp.seasonsLeft||1)!==1?'s':''} de contrato</div>
+        <div class="pz-efectos">Objetivo: ${sp.objective} · ${(sp.seasonsLeft||1)===1?'queda':'quedan'} ${anios(sp.seasonsLeft||1)}</div>
         <button class="pz-btn sec" style="margin-top:8px" onclick="doClubRemoveSponsor('${sp.id}')">Rescindir contrato</button>
-      </div>`).join('')}`:''}
-    <div class="pz-label" style="margin:14px 0 6px">Disponibles</div>
-    ${libres.map(sp=>`<button class="pz-opcion" onclick="doClubAddSponsor('${sp.id}')"><span style="float:right" class="pz-num">€${sp.monthlyIncome}/mes</span><b>${esc(sp.name)}</b><div class="pz-efectos">Objetivo: ${sp.objective} · ${sp.duration||1} temporada${(sp.duration||1)!==1?'s':''} · firmar</div></button>`).join('')
-      ||'<div class="pz-diag">Sin sponsors disponibles aún. Sube tu reputación para desbloquear más.</div>'}
+      </div>`).join('')||'<div class="pz-diag">Ninguno todavía.</div>'}
+    <div class="pz-label" style="margin:14px 0 6px">Los demás</div>
+    ${libres.map(sp=>{const no=clubSponsorNo(sp,d),paga=clubSponsorPaga(sp,d);
+      return `<button class="pz-opcion${no?' pz-bloqueado':''}" ${no?'':`onclick="doClubAddSponsor('${sp.id}')"`}><span style="float:right" class="pz-num">€${paga}/mes</span><b>${esc(sp.name)}</b><div class="pz-efectos">Objetivo: ${sp.objective} · ${anios(sp.duration||1)}${paga>sp.monthlyIncome?' · <span class="pz-mas">encaja con vuestra filosofía y paga un 20 % más</span>':''}</div>${no?motivoHTML(no):''}</button>`;}).join('')}
   </div>`;
 }
-window.doClubAddSponsor=(id)=>{
-  const d=G.clubModeData;if(!d)return;
-  const sp=CLUB_SPONSORS_POOL.find(s=>s.id===id);if(!sp)return;
-  if(!d.clubSponsors)d.clubSponsors=[];
-  d.clubSponsors.push({...sp,seasonsLeft:sp.duration||1});   // v96: el contrato dura lo que dice
-  showToast(`🤝 ${sp.name} — contrato firmado`);
-  autoSave();render();
-};
-window.doClubRemoveSponsor=(id)=>{
-  const d=G.clubModeData;if(!d)return;
-  d.clubSponsors=(d.clubSponsors||[]).filter(s=>s.id!==id);
-  showToast('Contrato rescindido');
-  autoSave();render();
-};
 
 // ── CLUBES RIVALES (C14) ───────────────────────────────────────────────────
 function renderClubRivals(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
-  const lvl=clubLevelByRep();
-  // Rivales crecen con el tiempo
-  const rivals=(d.rivalClubs||[]).map(r=>({
-    ...r,
-    rep:Math.min(100,(r.rep||20)+(d.temporada||1)*3),
-    socios:Math.min(500,(r.socios||10)+(d.temporada||1)*5),
-  }));
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista; tu club con el acento, y quién va por
   // delante como diagnóstico (punto ámbar), no como color de borde.
+  // RC-120 (v118): las cifras son las de verdad; aquí se inflaban con la temporada.
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">Clubes rivales</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>
+    ${clubCab('Clubes rivales')}
     <div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px;margin-top:12px">
       <div class="pz-label">Tu club</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(d.name)}</b><span class="pz-chip" style="margin:0;background:var(--acc-t)">${lvl.label}</span></div>
-      <div class="pz-efectos">Rep. ${d.reputacion}/100 · ${d.socios} socios · cohesión ${d.cohesion}/100</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(d.name)}</b><span class="pz-chip" style="margin:0;background:var(--acc-t)">${clubNivel(d).label}</span></div>
+      <div class="pz-efectos">Reputación ${d.reputacion}/100 · ${d.socios} socios</div>
     </div>
-    ${rivals.map(r=>{const isAhead=r.rep>d.reputacion;
+    ${(d.rivalClubs||[]).map(r=>{const isAhead=r.rep>d.reputacion;
       return`<div class="pz-tarjeta">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(r.name)}</b><span class="pz-diag ${isAhead?'ojo':'mas'}" style="margin:0">${isAhead?'Por delante':'Por detrás'}</span></div>
-        <div class="pz-efectos">Rep. ${r.rep}/100 · ${r.socios} socios · nivel ${r.level}</div>
+        <div class="pz-efectos">Reputación ${r.rep}/100 · ${r.socios} socios · ${clubNivel({reputacion:r.rep,socios:r.socios}).label}</div>
       </div>`;}).join('')}
-    ${consejoHTML('club_rivales','Los rivales crecen cada temporada.','Si uno supera tu reputación puede intentar ficharte corredores.')}
+    ${consejoHTML('club_rivales','Los rivales también crecen.',`Si uno te saca más de ${CLUB_RIVAL_VENTAJA} puntos de reputación, puede intentar llevarse a quien tengas con potencial alto.`)}
   </div>`;
 }
 
-// ── DECISIONES MENSUALES COMPLETAS (C16) ──────────────────────────────────
+// ── PLAN DE LA TEMPORADA (C16) ─────────────────────────────────────────────
 function renderClubMonthly(){
   const el=$main();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
-  const sel=G._monthlySelections||{};
-  const decDefs=[
-    {id:'training',label:'Foco de entrenamiento',icon:'💪',options:[
-      {id:'intensivo',  emoji:'🔥',text:'Intensivo',   desc:'+3 stats a toda la plantilla'},
-      {id:'conservador',emoji:'🛡',text:'Conservador', desc:'+4 cohesión grupal'},
-      {id:'tecnico',    emoji:'⚡',text:'Técnico',     desc:'+5 stat especialidad + 2 cohesión'},
-    ]},
-    {id:'focus',label:'Foco del club',icon:'🎯',options:[
-      {id:'resultados', emoji:'🏆',text:'Resultados',  desc:'+4 rendimiento en próxima simulación'},
-      {id:'marketing',  emoji:'📣',text:'Marketing',   desc:'+4 socios, +3 reputación'},
-      {id:'formacion',  emoji:'🌱',text:'Formación',   desc:'Cantera +2 stats extra'},
-    ]},
-    {id:'budget',label:'Gestión presupuesto',icon:'💶',options:[
-      {id:'invertir',   emoji:'💶',text:'Invertir',    desc:'€200 → +2 cohesión +2 stats',    cost:200},
-      {id:'ahorrar',    emoji:'🏦',text:'Ahorrar',     desc:'+€150 reserva'},
-      {id:'evento',     emoji:'🎪',text:'Evento social',desc:'€100 → +6 cohesión +2 socios',   cost:100},
-    ]},
-  ];
-  const allChosen=decDefs.every(d=>sel[d.id]);
-  // Paso 6 de la dirección visual (2026-10-30): tipo Decisión, una pz-opcion por opción; sin
-  // fondos = bloqueada con su motivo.
+  const sel=G._monthlySelections||{},hecho=d.monthlyDecisionDone;
+  const allChosen=CLUB_PLAN.every(a=>sel[a.id]);
+  // Paso 6 de la dirección visual (2026-10-30): tipo Decisión, una pz-opcion por opción; lo que no se
+  // puede, con su motivo.
   el.innerHTML=`<div class="pz">
-    <div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">Decisión mensual</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>
-    <p class="pz-sub">Elige una opción en cada área y confirma. Nada se aplica hasta confirmar; toca una opción elegida para desmarcarla.${d.monthlyDecisionDone?'<br><b>Ya has decidido esta temporada.</b> La siguiente decisión llega con la próxima temporada.':' Una decisión por temporada.'}</p>
-    ${decDefs.map(dec=>`
-      <div class="pz-label" style="margin:12px 0 6px">${dec.icon} ${dec.label}</div>
-      ${dec.options.map(opt=>{
-        const isSel=sel[dec.id]===opt.id;
-        const sinFondos=!isSel&&!d.monthlyDecisionDone&&clubSinFondos(d,opt.cost);   // BUG-15 (v96)
-        const cerrada=sinFondos||d.monthlyDecisionDone;   // v114: con la decisión tomada se podían seguir tocando, sin que hicieran nada
-        return`<button class="pz-opcion${isSel?' sel':''}${cerrada?' pz-bloqueado':''}" ${cerrada?'':`onclick="clubToggleMonthlySel('${dec.id}','${opt.id}')"`}>
-          <b>${opt.emoji} ${opt.text}</b><div class="pz-efectos">${opt.desc}${opt.cost?` · −€${opt.cost}`:''}</div>${sinFondos?motivoHTML('Sin fondos'):''}
+    ${clubCab('Plan de la temporada',hecho?'<b>El plan de esta temporada ya está decidido.</b> El siguiente, el año que viene.':'Una opción de cada, una vez por temporada. Nada se aplica hasta confirmar; toca lo elegido para quitarlo.')}
+    ${CLUB_PLAN.map(a=>`
+      <div class="pz-label" style="margin:12px 0 6px">${a.label}</div>
+      ${a.options.map(opt=>{
+        const isSel=sel[a.id]===opt.id;
+        const no=hecho||isSel?'':opt.no&&opt.no(d)||(clubSinFondos(d,opt.cost)?'Sin fondos':'');   // BUG-15 (v96)
+        const cerrada=no||hecho;   // v114: con la decisión tomada se podían seguir tocando, sin que hicieran nada
+        return`<button class="pz-opcion${isSel?' sel':''}${cerrada?' pz-bloqueado':''}" ${cerrada?'':`onclick="clubToggleMonthlySel('${a.id}','${opt.id}')"`}>
+          <b>${opt.emoji} ${opt.text}</b><div class="pz-efectos">${opt.desc}${opt.cost?` · −€${opt.cost}`:''}</div>${no?motivoHTML(no):''}
         </button>`;
       }).join('')}`).join('')}
-    ${d.monthlyDecisionDone?`<button class="pz-btn" style="margin-top:12px" onclick="G.screen='clubHub';render()">← Volver al hub</button>`
-      :`<button class="pz-btn" style="margin-top:12px${allChosen?'':';opacity:0.4;pointer-events:none'}" onclick="doClubApplyMonthlyFull()">Confirmar decisiones →</button>`}
+    ${hecho?`<button class="pz-btn" style="margin-top:12px" onclick="G.screen='clubHub';render()">← Volver al hub</button>`
+      :`<button class="pz-btn" style="margin-top:12px" ${allChosen?'':'disabled'} onclick="doClubApplyMonthlyFull()">${allChosen?'Confirmar el plan →':'Elige una opción de cada'}</button>`}
   </div>`;
 }
 
-window.doClubApplyMonthlyFull=()=>{
-  const d=G.clubModeData;if(!d)return;
-  if(d.monthlyDecisionDone){showToast('Ya has tomado la decisión de esta temporada');return;}   // v96: se confirmaba sin límite y cada vez volvía a sumar
-  const sel=G._monthlySelections||{};
-  const costs={invertir:200,evento:100};
-  // BUG-15 (v96): sin presupuesto para la opción elegida se aplicaban igual las otras dos
-  // áreas y se gastaba la decisión de la temporada. Se comprueba antes de aplicar nada.
-  if(clubSinFondos(d,costs[sel.budget])){showToast(`Sin fondos para esa opción (€${costs[sel.budget]}): elige otra`);return;}
-  const effects={
-    training:{
-      intensivo:  (d)=>d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>r.stats[k]=Math.min(95,(r.stats[k]||40)+3))),
-      conservador:(d)=>{d.cohesion=Math.min(100,(d.cohesion||50)+4);},
-      tecnico:    (d)=>{const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;const key=fil?.statGrowthKey;if(key)d.plantilla.forEach(r=>{r.stats[key]=Math.min(95,(r.stats[key]||40)+5);});d.cohesion=Math.min(100,(d.cohesion||50)+2);},
-    },
-    focus:{
-      resultados: (d)=>{d._monthlyFocusBonus=(d._monthlyFocusBonus||0)+4;},
-      marketing:  (d)=>{d.socios=Math.min(999,(d.socios||8)+4);d.reputacion=Math.min(100,(d.reputacion||0)+3);},
-      formacion:  (d)=>{(d.cantera||[]).forEach(r=>Object.keys(r.stats).forEach(k=>r.stats[k]=Math.min(90,(r.stats[k]||30)+2)));},
-    },
-    budget:{
-      invertir:   (d,cost)=>{if(d.presupuesto<cost){showToast('Sin fondos');return false;}d.presupuesto-=cost;d.cohesion=Math.min(100,(d.cohesion||50)+2);d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>r.stats[k]=Math.min(95,(r.stats[k]||40)+2)));},
-      ahorrar:    (d)=>{d.presupuesto=(d.presupuesto||0)+150;},
-      evento:     (d,cost)=>{if(d.presupuesto<cost){showToast('Sin fondos');return false;}d.presupuesto-=cost;d.cohesion=Math.min(100,(d.cohesion||50)+6);d.socios=Math.min(999,(d.socios||8)+2);},
-    },
-  };
-  let msgs=[];
-  ['training','focus','budget'].forEach(area=>{
-    const optId=sel[area];if(!optId)return;
-    const fn=effects[area]?.[optId];if(!fn)return;
-    const result=fn(d,costs[optId]||0);
-    if(result!==false)msgs.push(optId);
-  });
-  G._monthlySelections={};
-  d.monthlyDecisionDone=true;
-  showToast(`✅ Decisiones aplicadas`);
-  autoSave();G.screen='clubHub';render();
-};
-
-// v96 · Recompensa o penalización del objetivo de temporada (CLUB_OBJECTIVES). La calcula
-// la pantalla de balance para enseñarla y la aplica doClubNextSeason() una sola vez.
-// Hasta v96 la pantalla sumaba la reputación al pintarse —cada redibujo, otra vez— y los
-// socios del objetivo se enseñaban pero no se sumaban nunca.
-function clubObjectiveDeltas(d){
-  const obj=d&&d.seasonObjective;
-  if(!obj)return {rep:0,socios:0,cohesion:0};
-  const r=(d.seasonObjectiveMet===true?obj.reward:obj.penalty)||{};
-  return {rep:r.rep||0,socios:r.socios||0,cohesion:r.cohesion||0};
+// RC-126 (v118): la crónica dice lo que ha pasado, con sus números
+function clubCronica(d,c){
+  const n=esc(d.name);
+  if(!c.participaciones)return 'Este año no habéis corrido. El club ha seguido abierto, que no es poco.';
+  if(c.wins>=2)return `Un año para recordar: ${n} ha ganado ${c.wins} de las ${c.carreras} carreras a las que ha ido.`;
+  if(c.wins===1)return c.podiums>1?`Una victoria y ${plural(c.podiums-1,'podio más','podios más')}. El trabajo empieza a dar frutos.`:'Una victoria. Hay años enteros que se recuerdan por una sola mañana.';
+  if(c.podiums>=2)return `Sin victorias, pero con ${c.podiums} podios. El nivel está ahí.`;
+  if(c.podiums===1)return 'Un podio, y muchas mañanas de madrugar para conseguirlo.';
+  if(c.dnfs>=2)return `Un año irregular: ${c.dnfs} abandonos pesan más que cualquier puesto.`;
+  if(d.cohesion>=70)return 'Resultados discretos, pero nadie falta a un entreno.';
+  if(d.cohesion<35)return 'El grupo está roto, y en carrera se nota.';
+  return 'Un año de los que no salen en las fotos. Tocaba correrlo.';
 }
-
-// v98 · Las cuentas del cierre de temporada, fuera de la pantalla. Vivían dentro de
-// renderClubSeasonEnd(), así que el modo dev cerraba con doClubNextSeason(0,0,0): no cobraba
-// cuotas ni pagaba sueldos ni staff, y los socios no crecían (el mismo fallo que H19 en
-// Clásico). Pura: solo lee. Las fórmulas son las de v97, copiadas tal cual.
-function clubSeasonClosing(d){
-  const results=d.seasonResults||[];
-  const podiums=results.filter(r=>r.pos<=3&&!r.dnf).length;
-  const top10=results.filter(r=>r.pos<=10&&!r.dnf).length;
-  const wins=results.filter(r=>r.pos===1&&!r.dnf).length;
-  const dnfs=results.filter(r=>r.dnf).length;
-  const totalPrize=results.reduce((s,r)=>s+(r.prize||0),0);
-  const staffCost=Object.keys(d.staff||{}).reduce((s,k)=>s+(CLUB_STAFF_TYPES[k]?CLUB_STAFF_TYPES[k].costMonth*12:0),0);
-  const sponsorOutcomes=d.sponsorOutcomes||[];
-  const sponsorIncome=sponsorOutcomes.reduce((s,o)=>s+(o.base||0)+(o.bonus||0),0);
-  const raceCosts=results.reduce((s,r)=>s+(r.race?.cost||0),0);
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const wages=clubMonthlyWage()*12;
-  const socioIncome=Math.round(d.socios*CLUB_SOCIO_FEE*12*(fil&&fil.socioBonus?fil.socioBonus:1));
-  // v96: premios, inscripciones y sponsors ya entraron en el presupuesto al simular
-  // (doClubSimulateSeason) y este cierre los volvía a sumar: se cobraban dos veces.
-  // netBalance es el año entero, para enseñarlo; closing es lo que queda por aplicar.
-  const netBalance=socioIncome+totalPrize+sponsorIncome-raceCosts-wages-staffCost;
-  const closing=socioIncome-wages-staffCost;
-  const socioGain=Math.round((podiums*4+top10*1.5+(d.reputacion/20))*Math.max(0,1-d.socios/CLUB_SOCIOS_SOFT_CAP));   // v96: techo blando
-  const socioLoss=results.length===0?3:0;
-  return {podiums,top10,wins,dnfs,totalPrize,staffCost,sponsorIncome,raceCosts,wages,socioIncome,netBalance,closing,socioGain,socioLoss};
-}
-
 function renderClubSeasonEnd(){
   const el=$main();
   hideChrome();
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
-  const results=d.seasonResults||[];
-  const sponsorOutcomes=d.sponsorOutcomes||[];
-  const {podiums,wins,dnfs,totalPrize,staffCost,raceCosts,wages,socioIncome,netBalance,closing,socioGain,socioLoss}=clubSeasonClosing(d);
-
-  // C18 — Resultado del objetivo. v96: esta pantalla solo lo ENSEÑA; se aplica una vez en
-  // doClubNextSeason(). Antes la reputación se sumaba aquí, en cada redibujo.
-  const obj=d.seasonObjective;
-  const objMet=d.seasonObjectiveMet===true;
-  const {rep:objRepDelta,socios:objSociosDelta}=clubObjectiveDeltas(d);
-  const newSocios=Math.max(3,d.socios+socioGain-socioLoss+objSociosDelta);
-
-  // C17 — Narrativa de temporada
-  const correvelacion=results.filter(r=>!r.dnf).sort((a,b)=>a.pos-b.pos)[0];
-  const corrdecepcion=results.filter(r=>r.dnf).sort((a,b)=>b.pos-a.pos)[0];
-  let narrative='';
-  if(wins>=2) narrative=`Un año para recordar. ${esc(d.name)} firmó ${wins} victorias y se consolida como referencia del circuito.`;
-  else if(wins===1) narrative=`Una victoria que cambia la narrativa del club. El trabajo empieza a dar frutos.`;
-  else if(podiums>=3) narrative=`Sin victorias pero con constancia. Tres podios que demuestran que el nivel está ahí.`;
-  else if(dnfs>=2) narrative=`Una temporada irregular. Los abandonos pesaron más que los buenos resultados.`;
-  else if(d.cohesion>=70) narrative=`Resultados discretos, pero el vestuario nunca estuvo tan unido. La cohesión es el activo del año.`;
-  else if(d.cohesion<35) narrative=`El grupo está fragmentado. Sin cohesión interna, los resultados difícilmente pueden mejorar.`;
-  else narrative=`Una temporada de transición. Se siembra ahora para recoger en los próximos años.`;
-
+  const results=d.seasonResults||[],c=clubSeasonClosing(d),f=c.fin,obj=d.seasonObjective,objMet=d.seasonObjectiveMet===true;
+  // v96: esta pantalla solo ENSEÑA. Lo aplica doClubNextSeason(), con las mismas cuentas
+  const llegan=results.filter(r=>!r.dnf).sort((a,b)=>a.pos-b.pos);
+  const mejor=llegan[0],revelacion=llegan.find(r=>r.pos<=10&&!(r.runner.careerPodiums>0)&&r.runner.id!==mejor.runner.id);
+  const mote=[mejor?`Lo mejor: <b>${esc(clubNombre(mejor.runner,d))}</b>, ${mejor.pos}.º en ${esc(mejor.race.name)}`:'',revelacion?`Sorpresa: <b>${esc(clubNombre(revelacion.runner,d))}</b>, ${revelacion.pos}.º en ${esc(revelacion.race.name)}`:''].filter(Boolean).join('<br>');
+  const rDin=(d.cuentas||{}).reputacion||0,deCohObj=c.obj.cohesion-(c.rojo?10:0);
+  const antes=clubNivel({reputacion:d.reputacion,socios:d.socios}),luego=clubNivel(f);
   // Paso 6 de la dirección visual (2026-10-30): tipo Resumen: franja de cierre, la crónica, el
   // objetivo como diagnóstico, cifras y filas de economía. Temporadas en rojo: punto rojo.
-  const fila=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
-  const repFinal=Math.max(0,Math.min(100,(d.reputacion||0)+objRepDelta));
-  const presFinal=d.presupuesto+closing;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja cierre">
-      <div class="pz-franja-sub" style="margin:0 0 4px">${wins>0?'🏆':podiums>0?'🎯':d.cohesion>=70?'🤝':'📋'} ${esc(d.name)}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${esc(d.name)}</div>
       <div class="pz-franja-num" style="font-size:40px">Temporada ${d.temporada}</div>
     </div>
     <div class="pz-tarjeta">
-      <p style="margin:0 0 6px;font-style:italic">«${narrative}»</p>
-      <div class="pz-efectos">${[correvelacion?`⭐ Revelación: <b>${esc(correvelacion.runner.name.split(' ')[0])}</b> (#${correvelacion.pos})`:'',corrdecepcion?`😞 Decepción: <b>${esc(corrdecepcion.runner.name.split(' ')[0])}</b> (DNF)`:'',`🤝 Cohesión final: <b>${d.cohesion}/100</b>`].filter(Boolean).join(' · ')}</div>
+      <p style="margin:0 0 6px;font-style:italic">«${clubCronica(d,c)}»</p>
+      ${mote?`<div class="pz-efectos">${mote}</div>`:''}
     </div>
-    ${obj?`<div class="pz-diag ${objMet?'mas':'menos'}"><b>Objetivo de temporada${objMet?' cumplido':' no cumplido'}:</b> ${obj.label}${objRepDelta?` · <span class="${objRepDelta>0?'pz-mas':'pz-menos'}">${objRepDelta>0?'+':''}${objRepDelta} rep</span>`:''}${objSociosDelta?` · <span class="${objSociosDelta>0?'pz-mas':'pz-menos'}">${objSociosDelta>0?'+':''}${objSociosDelta} socios</span>`:''}</div>`:''}
+    ${obj?`<div class="pz-diag ${objMet?'mas':'menos'}"><b>Objetivo de temporada${objMet?' cumplido':' no cumplido'}:</b> ${obj.label} · ${clubPremio(objMet?obj.reward:obj.penalty)}</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Resultados</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
-      ${[['Carreras',results.length],['Victorias',wins],['Podios',podiums],['DNF',dnfs]].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
+      ${[['Carreras',c.carreras],['Victorias',c.wins],['Podios',c.podiums],['Abandonos',c.dnfs]].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
     </div>
-    <div class="pz-label" style="margin:14px 0 6px">Economía</div>
+    <div class="pz-label" style="margin:14px 0 6px">Dinero</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${fila('Cuotas de socios',fmtEur(socioIncome,true),'pz-mas')}
-      ${fila('Premios en carrera',fmtEur(totalPrize,true),'pz-mas')}
-      ${sponsorOutcomes.map(o=>fila(`${esc(o.name)} · ${esc(o.objective||'')} ${o.met?'✅':'❌ rescinde'}`,fmtEur((o.base||0)+(o.bonus||0),true),'pz-mas')).join('')}
-      ${raceCosts>0?fila('Inscripciones',fmtEur(-raceCosts),'pz-menos'):''}
-      ${fila('Salarios plantilla',fmtEur(-wages),'pz-menos')}
-      ${staffCost>0?fila('Staff técnico',fmtEur(-staffCost),'pz-menos'):''}
-      ${fila('<b>Balance neto</b>',`<b>${fmtEur(netBalance,true)}</b>`,netBalance>=0?'pz-mas':'pz-menos')}
+      ${clubEuros('Cuotas de socios',c.socioIncome)}
+      ${c.totalPrize?clubEuros('Premios en carrera',c.totalPrize):''}
+      ${(d.sponsorOutcomes||[]).map(o=>clubEuros(`${esc(o.name)} · ${esc(o.objective||'')}: ${o.met?'cumplido':'no cumplido, se va'}`,(o.base||0)+(o.bonus||0))).join('')}
+      ${c.raceCosts>0?clubEuros('Inscripciones',-c.raceCosts):''}
+      ${clubEuros('Sueldos de los corredores',-c.wages)}
+      ${c.staffCost>0?clubEuros('Staff',-c.staffCost):''}
+      ${clubFila('<b>El año</b>',`<b>${fmtEur(c.netBalance,true)}</b>`,c.netBalance>=0?'pz-mas':'pz-menos')}
     </div>
-    <div class="pz-label" style="margin:14px 0 6px">Evolución del club</div>
+    <div class="pz-label" style="margin:14px 0 6px">Cómo queda el club</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${fila('Socios',`${d.socios} → <b>${newSocios}</b>${socioGain>0?` <span class="pz-mas">(+${socioGain})</span>`:''}`)}
-      ${fila('Reputación',`<b>${repFinal}/100</b>${objRepDelta?` <span class="${objRepDelta>0?'pz-mas':'pz-menos'}">${objRepDelta>0?'+':''}${objRepDelta}</span>`:''}`)}
-      ${fila('Presupuesto final',`<b>${fmtEur(presFinal)}</b>`,presFinal<0?'pz-menos':'')}
-      ${fila('Cohesión',`<b>${d.cohesion}/100</b>`)}
+      ${clubFila('Presupuesto',`<b>${fmtEur(f.presupuesto)}</b>`,f.presupuesto<0?'pz-menos':'')}
+      ${clubFila(`Socios<div class="pz-efectos">${[c.socioGain?`${c.socioGain} por los resultados`:'',c.socioMkt?`${c.socioMkt} por la prensa`:'',c.socioLoss?`−${c.socioLoss} por no correr`:'',c.obj.socios?`${c.obj.socios} por el objetivo`:''].filter(Boolean).join(' · ')||'Sin cambios'}</div>`,`${d.socios} → <b>${f.socios}</b>`)}
+      ${clubFila(`Reputación<div class="pz-efectos">${[rDin?`${rDin>0?'+':'−'}${Math.abs(rDin)} por resultados y patrocinadores`:'',c.obj.rep?`${c.obj.rep>0?'+':'−'}${Math.abs(c.obj.rep)} por el objetivo`:''].filter(Boolean).join(' · ')||'Sin cambios'}</div>`,`${entre(d.reputacion-rDin,0,100)} → <b>${f.reputacion}</b>`)}
+      ${clubFila(`Cohesión${deCohObj?`<div class="pz-efectos">${[c.obj.cohesion?`${c.obj.cohesion>0?'+':'−'}${Math.abs(c.obj.cohesion)} por el objetivo`:'',c.rojo?'−10 por los números rojos':''].filter(Boolean).join(' · ')}</div>`:''}`,`${deCohObj?`${d.cohesion} → `:''}<b>${f.cohesion}/100</b>`)}
     </div>
-    ${presFinal<0?`<div class="pz-diag menos"><b>Cierras en números rojos:</b> ${(d.redSeasons||0)+1} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas.</div>`:''}
-    <button class="pz-btn" style="margin-top:12px" onclick="doClubNextSeason(${socioGain},${socioLoss},${closing})">Temporada ${d.temporada+1} →</button>
+    ${luego!==antes&&CLUB_LEVELS.indexOf(luego)>(d.nivelInicio??0)?`<div class="pz-diag mas"><b>${luego.icon} Ya sois ${luego.label}.</b></div>`:''}
+    ${c.rojo?`<div class="pz-diag menos"><b>Cierras en números rojos:</b> ${(d.redSeasons||0)+1} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas.</div>`:''}
+    <button class="pz-btn" style="margin-top:12px" onclick="doClubNextSeason()">${d.temporada>=CLUB_ULTIMA_TEMPORADA?'Cerrar la última temporada →':`Temporada ${d.temporada+1} →`}</button>
     <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
+  </div>`;
+}
+
+// RC-68 (v118): quien se retira tiene su momento
+function renderClubDespedida(){
+  const el=$main();hideChrome();
+  const d=G.clubModeData;if(!d||!(d.despedidas||[]).length){G.screen='clubHub';render();return;}
+  const cuenta=r=>[plural(r.temporadas||1,'temporada','temporadas'),r.wins?plural(r.wins,'victoria','victorias'):'',r.podiums?plural(r.podiums,'podio','podios'):''].filter(Boolean).join(' · ');
+  const frase=r=>r.wins>=3?'En el club se hablará de sus carreras mucho después de que nadie recuerde los tiempos.'
+    :r.podiums>=1?'Se lleva algún trofeo pequeño y deja un hueco grande.'
+    :r.temporadas>=4?'Nunca subió a un podio y no faltó casi ningún domingo. De eso está hecho un club.'
+    :'Ha estado poco tiempo. El suficiente para que se le eche de menos.';
+  el.innerHTML=`<div class="pz">
+    <div class="pz-franja transicion"><div class="pz-franja-sub" style="margin:0 0 4px">Fin de la temporada ${d.temporada-1}</div><div class="pz-franja-num" style="font-size:34px">${d.despedidas.length>1?'Cuelgan las zapatillas':'Cuelga las zapatillas'}</div></div>
+    ${d.despedidas.map(r=>`<div class="pz-tarjeta"><div style="display:flex;gap:10px;align-items:center"><span style="font-size:26px">${r.flag}</span><span><b>${esc(r.name)}</b><div class="pz-efectos">${r.age} años${r.capitan?' · capitanía del club':''} · ${cuenta(r)}</div></span></div>
+      <p style="margin:8px 0 0;font-style:italic;line-height:1.55">${frase(r)}</p></div>`).join('')}
+    <button class="pz-btn" onclick="doClubSigue()">Seguir →</button>
   </div>`;
 }
 
@@ -983,221 +1206,75 @@ function renderClubDissolved(){
   const d=G.clubModeData;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja negativo">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏚️ ${esc(d?.name||'Tu club')}${d?` · ${(d.historial||[]).length} temporadas`:''}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">🏚️ ${esc(d?.name||'Tu club')}${d?` · ${plural((d.historial||[]).length,'temporada','temporadas')}`:''}</div>
       <div class="pz-franja-num" style="font-size:36px">El club se disuelve</div>
     </div>
     <div class="pz-diag menos">${CLUB_RED_SEASONS_MAX} temporadas seguidas en números rojos. La junta no encuentra más
-      dinero y el club cierra${d?` con una deuda de <b>€${Math.abs(Math.min(0,d.presupuesto))}</b>`:''}.</div>
+      dinero y el club cierra${d?` con una deuda de <b>${fmtEur(Math.abs(Math.min(0,d.presupuesto)))}</b>`:''}.</div>
     <button class="pz-btn" style="margin-top:12px" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
 }
 
-window.doClubNextSeason=(socioGain,socioLoss,netBalance)=>{
-  const d=G.clubModeData;if(!d)return;
-  // CR-38 (v76): contador acumulado de objetivos cumplidos — logro cm_objective_3
-  if(d.seasonObjectiveMet===true)G._clubObjectivesMet=(G._clubObjectivesMet||0)+1;
-  // v96: el objetivo se aplica aquí, una sola vez (antes, al pintar el balance)
-  const _obj=clubObjectiveDeltas(d);
-  d.reputacion=Math.max(0,Math.min(100,(d.reputacion||0)+_obj.rep));
-  if(_obj.cohesion)d.cohesion=Math.max(0,Math.min(100,(d.cohesion||50)+_obj.cohesion));
-  d.historial.push({
-    temporada:d.temporada,socios:d.socios,
-    reputacion:d.reputacion,presupuesto:d.presupuesto,
-    cohesion:d.cohesion,
-    wins:(d.seasonResults||[]).filter(r=>r.pos===1).length,
-    podiums:(d.seasonResults||[]).filter(r=>r.pos<=3&&!r.dnf).length,
-  });
-  if(G.carreraVida&&G.lifecyclePhase==='club'){G.year++;G.runner.age=(G.runner.age||25)+1;}   // RC-56 (v115)
-  const seasonRes=d.seasonResults||[];
-  d.socios=Math.max(3,d.socios+socioGain-socioLoss+_obj.socios);   // v96: los socios del objetivo por fin se suman
-  // Bonus socios por instalación marketingHQ
-  if(d.instalaciones&&d.instalaciones.marketingHQ)d.socios=Math.min(999,d.socios+60);
-  d.presupuesto=d.presupuesto+netBalance;   // v96: sin suelo en 0. netBalance = cierre pendiente (cuotas − sueldos − staff)
-  // v96 · Sponsors: el que falló su objetivo rescinde; a los evaluados que cumplieron les
-  // baja una temporada de contrato, y al acabar vuelven a la lista de disponibles.
-  const _evaluados=d.sponsorOutcomes||[];
-  d.clubSponsors=(d.clubSponsors||[]).filter(sp=>{
-    const o=_evaluados.find(x=>x.id===sp.id);
-    if(!o)return true;
-    if(!o.met){showToast(`${sp.name} rescinde: objetivo no cumplido`);return false;}
-    sp.seasonsLeft=(sp.seasonsLeft||sp.duration||1)-1;
-    if(sp.seasonsLeft<=0){showToast(`Termina el contrato con ${sp.name}: puedes volver a firmarlo`);return false;}
-    return true;
-  });
-  d.sponsorOutcomes=[];d.monthlyDecisionDone=false;
-  // v96 · Quiebra en cinco temporadas (decisión del 2026-09-15). Cuenta el presupuesto
-  // FINAL negativo en temporadas seguidas, no el neto del año: un club que empieza con
-  // capital puede perder dinero sin estar en rojo. cada una: −10 cohesión · 3.ª: fuera
-  // el staff · 4.ª: se va el corredor más caro · 5.ª: el club se disuelve. Una temporada
-  // cerrada en positivo pone el contador a cero.
-  if(d.presupuesto<0){
-    d.redSeasons=(d.redSeasons||0)+1;
-    if(d.redSeasons>=CLUB_RED_SEASONS_MAX){d.dissolved=true;G.screen='clubDissolved';autoSave();render();return;}
-    d.cohesion=Math.max(0,(d.cohesion||50)-10);
-    if(d.redSeasons>=3&&Object.keys(d.staff||{}).length){d.staff={};showToast('Números rojos: se despide a todo el staff');}
-    if(d.redSeasons===4&&d.plantilla.length>1){
-      const i=d.plantilla.reduce((best,r,j,arr)=>(r.currentSalary||r.salary)>(arr[best].currentSalary||arr[best].salary)?j:best,0);
-      const gone=d.plantilla.splice(i,1)[0];
-      showToast(`Números rojos: ${gone.name} se va del club`);
-    }
-    // BUG-12 (v96): el −10 se aplica en todas, pero el aviso solo salía en las dos primeras.
-    showToast(`Números rojos (${d.redSeasons}/${CLUB_RED_SEASONS_MAX}): ${d.redSeasons<3?'los sueldos llegan tarde':'el vestuario lo nota'}, −10 cohesión`);
-  } else d.redSeasons=0;
-  d.temporada++;
-  d.calAssignments={};d.seasonResults=[];d.seasonSimulated=false;
-  d.pendingEvent=null;d.seasonObjective=null;d.seasonObjectiveMet=null;
+// RC-74 e I-30 (v118): el final del Club. Al llegar a Élite se ofrece, y a la 15.ª temporada llega.
+// Tipo Cierre: quién fuiste antes, qué deja el club y su historia año a año.
+function renderClubFinal(){
+  const el=$main();
+  hideChrome();
+  const fb=document.getElementById('fin-bar');if(fb)fb.style.display='none';
+  const d=G.clubModeData;if(!d||!(d.fin||d.finOferta)){G.screen='clubHub';render();return;}
+  const H=d.historial||[],lvl=clubNivel(d),n=H.length,wins=H.reduce((s,h)=>s+h.wins,0),podios=H.reduce((s,h)=>s+h.podiums,0);
+  const elite=lvl.id==='elite',ini=CLUB_ARCHETYPES[d.archetype]?.socios||8;
+  const texto=elite?`Empezasteis con ${ini} socios. Hoy sois ${d.socios}, y cuando el club se apunta a una carrera los demás miran quién viene.`
+    :lvl.id==='nacional'?`No llegó a Élite. Se quedó en la puerta, corriendo contra los mejores del país, con ${d.socios} socios que antes no estaban.`
+    :lvl.id==='regional'?`Un club de los que sostienen este deporte: ${d.socios} socios, carreras de las de siempre y alguien que abre el local cada tarde.`
+    :`Sigue siendo un club de pueblo. ${plural(d.socios,'socio','socios')}, y cada domingo sale alguien a correr porque existe.`;
+  const gente=[...(d.leyendas||[]),...clubTodos(d).map(r=>({name:r.name,wins:r.careerWins||0,podiums:r.careerPodiums||0,temporadas:r.seasonsInClub||0,sigue:true}))]
+    .filter(r=>r.temporadas>0).sort((a,b)=>b.wins-a.wins||b.podiums-a.podiums||b.temporadas-a.temporadas).slice(0,3);
+  const corre=finishedResults(G.careerHistory||[]),vida=G.carreraVida&&d._coachingHistory;
+  const cifra=(l,v)=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:22px">${v}</div></div>`;
+  el.innerHTML=`<div class="pz">
+    <div class="pz-franja cierre" style="padding-top:30px">
+      <svg class="pz-franja-fondo" viewBox="0 0 300 80" preserveAspectRatio="none" style="height:80%;opacity:.3"><path d="M0 80 L0 60 L50 38 L90 52 L140 20 L190 44 L240 26 L300 40 L300 80Z" style="fill:var(--line2)"/><path d="M0 70 L60 62 L120 48 L180 40 L240 30 L292 22" style="fill:none;stroke:var(--acc);stroke-width:2.5"/><circle cx="292" cy="22" r="4" style="fill:var(--acc)"/></svg>
+      <div class="pz-franja-sub" style="position:relative;margin:0 0 2px">${d.fin==='quince'?`${n} temporadas`:`Temporada ${n}`} · ${lvl.label}</div>
+      <div class="pz-franja-num" style="position:relative;font-size:36px">${esc(d.name)}</div>
+      ${vida?`<div class="pz-franja-sub" style="position:relative">${esc(G.runner.name||'')} · ${G.runner.age} años</div>`:''}
+    </div>
+    <div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px"><div style="font-size:17px;line-height:1.5">${texto}</div>
+      ${d.fin==='quince'?`<p style="margin:8px 0 0;line-height:1.5">${CLUB_ULTIMA_TEMPORADA} años son muchos. Dejas las llaves a gente que llegó cuando ya estaba todo montado.</p>`:d.fin?'<p style="margin:8px 0 0;line-height:1.5">Lo dejas aquí, arriba. El lunes abre el local otra persona.</p>':''}</div>
+    ${vida?`<div class="pz-label" style="margin:6px 0">Antes de esto</div>
+    <div class="pz-tarjeta"><div class="pz-diag"><b>Corriste.</b> ${corre.length?`${plural(corre.length,'carrera terminada','carreras terminadas')}, ${plural(corre.filter(r=>r.pos===1).length,'victoria','victorias')}.`:'Poco, pero lo bastante para saber de qué va.'}</div>
+      <div class="pz-diag"><b>Entrenaste.</b> ${plural(d._coachingHistory.years,'año','años')}, y llegaste a ${d._coachingHistory.coachReputation}/100 de reputación.</div>
+      <div class="pz-diag"><b>Y montaste un club.</b></div></div>`:''}
+    <div class="pz-label" style="margin:6px 0">Lo que deja</div>
+    <div class="pz-tarjeta" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      ${[['Temporadas',n],['Victorias',wins],['Podios',podios],['Socios',d.socios],['Reputación',d.reputacion],['De la cantera',d.ascensos||0]].map(([l,v])=>cifra(l,v)).join('')}
+    </div>
+    ${gente.length?`<div class="pz-label" style="margin:6px 0">Nombres propios</div>
+    <div class="pz-tarjeta" style="padding:2px 14px">${gente.map(r=>clubFila(`<b>${esc(r.name)}</b><div class="pz-efectos">${plural(r.temporadas,'temporada','temporadas')}${r.sigue?'':' · se retiró aquí'}</div>`,r.wins?plural(r.wins,'victoria','victorias'):r.podiums?plural(r.podiums,'podio','podios'):'—')).join('')}</div>`:''}
+    <div class="pz-label" style="margin:6px 0">Año a año</div>
+    <div class="pz-tarjeta" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr>${['Temp.','Reput.','Socios','Victorias','Dinero'].map((x,i)=>`<th class="pz-label" style="text-align:${i?'right':'left'};padding:4px 2px">${x}</th>`).join('')}</tr>
+      ${H.map(h=>`<tr>${[h.temporada,h.reputacion,h.socios,h.wins,fmtEur(h.presupuesto)].map((x,i)=>`<td class="pz-num" style="text-align:${i?'right':'left'};padding:4px 2px;border-top:1px solid var(--line)">${x}</td>`).join('')}</tr>`).join('')}</table></div>
+    ${d.fin?`<button class="pz-btn" style="margin-top:12px" onclick="backToMainMenu()">← Menú principal</button>`
+      :`<button class="pz-btn" style="margin-top:12px" onclick="doClubTrasElite(true)">Dejarlo aquí, en lo más alto</button>
+        <button class="pz-btn sec" onclick="doClubTrasElite(false)">Seguir hasta la temporada ${CLUB_ULTIMA_TEMPORADA}</button>`}
+  </div>`;
+}
 
-  // C7 — Progresión real según potencial, edad y staff
-  const hasEntrenador=d.staff&&d.staff.entrenador;
-  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  // C1: actualizar historial de corredor
-  const growAll=[...d.plantilla,...(d.cantera||[])];
-  growAll.forEach(r=>{
-    r.age=(r.age||20)+1;
-    r.seasonsInClub=(r.seasonsInClub||0)+1;
-    const rWins=seasonRes.filter(x=>x.runner&&x.runner.id===r.id&&x.pos===1&&!x.dnf).length;
-    const rPodiums=seasonRes.filter(x=>x.runner&&x.runner.id===r.id&&x.pos<=3&&!x.dnf).length;
-    const rDnfs=seasonRes.filter(x=>x.runner&&x.runner.id===r.id&&x.dnf).length;
-    r.careerWins=(r.careerWins||0)+rWins;
-    r.careerPodiums=(r.careerPodiums||0)+rPodiums;
-    r.careerDnfs=(r.careerDnfs||0)+rDnfs;
-    const isYouth=r.age<=22;
-    const base=r.potential==='alto'?(isYouth?4:3):r.potential==='medio'?2:0;
-    // RC-41 (v114): ser de la cantera es estar en ella. Se miraba el rol, y un «Promesa» de la
-    // plantilla «subía» otra vez cada año: un corredor repetido más por temporada.
-    const isCantera=(d.cantera||[]).includes(r);
-    const coef=(isCantera||isYouth||(r.role==='promesa'&&r.age<26))?CLUB_ROLES.promesa.growthBonus:1;
-    // Foco «Formación» del hub: la cantera crece un 20 % más rápido. Lo prometía y nada lo leía.
-    const focusCoef=d.monthlyFocus==='formacion'&&(d.cantera||[]).includes(r)?1.2:1;
-    const staffCoef=hasEntrenador?CLUB_STAFF_TYPES.entrenador.growthBonus:1;
-    const cap=r.potential==='alto'?95:r.potential==='medio'?88:82;
-    Object.keys(r.stats).forEach(k=>{
-      let delta=Math.floor(Math.random()*(base+1))*coef*staffCoef*focusCoef;
-      // Filosofía: extra en el stat clave
-      if(fil&&k===fil.statGrowthKey)delta+=1;
-      // Declive para veteranos (+35 años)
-      if(r.age>35)delta-=Math.floor(Math.random()*2);
-      r.stats[k]=Math.max(10,Math.min(cap,(r.stats[k]||40)+Math.round(delta)));
-    });
-    // Promover cantera a plantilla si son suficientemente buenos
-    if(isCantera&&r.age>=22){
-      const avgStat=Object.values(r.stats).reduce((s,v)=>s+v,0)/Object.values(r.stats).length;
-      if(avgStat>=55){
-        d.plantilla.push({...r,role:'normal'});
-        d.cantera=d.cantera.filter(c=>c.id!==r.id);
-        G._clubCanteraPromoted=true; // CR-38 (v76): logro cm_cantera_promote
-        showToast(`🎓 ${r.name} sube a la plantilla principal`);
-      }
-    }
-  });
-
-  // C14 — Rivales crecen y pueden generar eventos
-  if(d.rivalClubs){
-    d.rivalClubs.forEach(r=>{
-      r.rep=Math.min(100,(r.rep||20)+Math.floor(Math.random()*5)+2);
-      r.socios=Math.min(500,(r.socios||10)+Math.floor(Math.random()*8)+3);
-    });
-    // ¿Algún rival intenta llevarse a un corredor?
-    const topRival=d.rivalClubs.find(r=>r.rep>d.reputacion+15);
-    if(topRival&&d.plantilla.length>2&&Math.random()<0.3){
-      const target=d.plantilla.find(r=>r.potential==='alto');
-      if(target){
-        d.pendingEvent={
-          title:`${topRival.name} quiere ficharte a ${target.name}`,
-          options:[
-            {text:`Ofrecerle renovación (+€${Math.round(target.currentSalary*0.2)}/mes)`,repDelta:5,salaryIncrease:true,cost:target.currentSalary*0.2*12},
-            {text:'Dejarle ir — el club no puede retenerle a cualquier precio',repDelta:-8,loseRunner:true},
-          ]
-        };
-      }
-    }
-  }
-
-  // C2: renegociación salarial — corredores con ≥1 temporada en el club
-  if(!d.pendingEvent){
-    const renegCandidates=d.plantilla.filter(r=>(r.seasonsInClub||0)>=1&&(r.careerPodiums||0)>0);
-    const chosen=renegCandidates.length?renegCandidates[Math.floor(Math.random()*renegCandidates.length)]:null;
-    if(chosen&&Math.random()<0.4){
-      const increase=Math.round((chosen.currentSalary||chosen.salary)*0.2/10)*10;
-      const risk=chosen.potential==='alto'?'alto':'medio';
-      d.pendingEvent={
-        title:`${chosen.name.split(' ')[0]} pide una revisión salarial`,
-        body:`Lleva ${chosen.seasonsInClub} temporada${chosen.seasonsInClub>1?'s':''} en el club y ha conseguido ${chosen.careerPodiums} podio${chosen.careerPodiums>1?'s':''}. Pide +€${increase}/mes. Riesgo de marcharse: ${risk}.`,
-        options:[
-          {text:`Aceptar (+€${increase}/mes para ${chosen.name.split(' ')[0]})`,repDelta:3,cohesionDelta:4,salarySpecificIncrease:true,targetId:chosen.id,increaseAmount:increase},
-          {text:`Negociar — solo la mitad (+€${Math.round(increase/2)}/mes)`,   // DS04 (v95): iba entre comillas simples y se pintaba el ${…} literal
-          repDelta:1,cohesionDelta:0,salarySpecificIncrease:true,targetId:chosen.id,increaseAmount:Math.round(increase/2)},
-          {text:'Rechazar — el presupuesto no da para más',repDelta:-3,cohesionDelta:-6,loseRunnerById:chosen.id,loseChance:risk==='alto'?0.5:0.2},
-        ]
-      };
-    }
-  }
-  if(!d.pendingEvent)generateClubEvent();
-  generateClubObjective();
-  checkAndUnlockAchievements(); // CR-38 (v76): logros de Club — antes no se comprobaban nunca en este modo
-  G.screen='clubHub';autoSave();render();
-};
-
-// Paso 6 de la dirección visual (2026-10-30): tipo Evento, familia gente; cada opción con sus
+// Paso 6 de la dirección visual (2026-10-30): tipo Evento, familia gente; cada opción con todos sus
 // efectos en línea (+ verde, − rojo).
 function renderClubEvent(){
   const el=$main();
   const d=G.clubModeData;if(!d||!d.pendingEvent){G.screen='clubHub';render();return;}
   const ev=d.pendingEvent;
-  const ef=(v,txt)=>v>0?`<span class="pz-mas">+${v} ${txt}</span>`:v<0?`<span class="pz-menos">${v} ${txt}</span>`:'';
   el.innerHTML=`<div class="pz">
     <span class="pz-etiqueta fam-gente">📣 Evento del club</span>
     <div class="pz-titulo">${esc(ev.title)}</div>
     ${ev.body?`<p class="pz-sub">${esc(ev.body)}</p>`:''}
+    ${ev.nuevo?`<div class="pz-diag" style="margin-bottom:10px">${SPEC_LABEL[ev.nuevo.spec]||ev.nuevo.spec} · potencial ${ev.nuevo.potential} · ${['Res','Vel','Sub','Baj'].map((k,i)=>k+' '+ev.nuevo.stats[['resistencia','velocidad','subida','bajada'][i]]).join(' · ')}</div>`:''}
     ${ev.options.map((opt,i)=>{const sinFondos=clubSinFondos(d,opt.cost);return`<button class="pz-opcion sin-check${sinFondos?' pz-bloqueado':''}" ${sinFondos?'':`onclick="doClubEvent(${i})"`}>
       <b>${esc(opt.text)}</b>
-      <div class="pz-efectos">${[ef(opt.repDelta,'rep'),ef(opt.sociosDelta,'socios'),opt.cost?`<span class="pz-menos">−€${opt.cost}</span>`:'',opt.income?`<span class="pz-mas">+€${opt.income}</span>`:''].filter(Boolean).join(' · ')}</div>${sinFondos?motivoHTML('Sin fondos'):''}
+      <div class="pz-efectos">${clubEfectos(opt,ev,d)}</div>${sinFondos?motivoHTML('Sin fondos'):''}
     </button>`;}).join('')}
+    <button class="pz-btn sec" onclick="G.screen='clubHub';render()">← Pensarlo</button>
   </div>`;
 }
-
-window.doClubEvent=idx=>{
-  const d=G.clubModeData;if(!d||!d.pendingEvent)return;
-  const ev=d.pendingEvent;
-  const opt=ev.options[idx];if(!opt)return;
-  if(clubSinFondos(d,opt.cost)){showToast('Sin fondos para esa opción');return;}
-  if(opt.repDelta)d.reputacion=Math.max(0,Math.min(100,(d.reputacion||0)+opt.repDelta));
-  if(opt.sociosDelta)d.socios=Math.max(3,(d.socios||8)+opt.sociosDelta);
-  if(opt.cohesionDelta)d.cohesion=Math.max(0,Math.min(100,(d.cohesion||50)+opt.cohesionDelta));
-  // RC-42 (v114): sin suelo en 0. Con él, cualquier evento con dinero borraba la deuda entera.
-  if(opt.cost)d.presupuesto=(d.presupuesto||0)-Math.round(opt.cost);
-  if(opt.income)d.presupuesto=(d.presupuesto||0)+Math.round(opt.income);
-  if(opt.addRunner){
-    const inIds=d.plantilla.map(r=>r.id);
-    const avail=CLUB_RUNNER_POOL.filter(r=>!inIds.includes(r.id));
-    if(avail.length&&d.plantilla.length<6){
-      const newR={...avail[0],stats:{...avail[0].stats},currentSalary:avail[0].salary};
-      d.plantilla.push(newR);
-      showToast(`${newR.name} se une al club`);
-    }
-  }
-  if(opt.salaryIncrease&&d.plantilla.length>0){
-    const leavingIdx=Math.floor(Math.random()*d.plantilla.length);
-    d.plantilla[leavingIdx].currentSalary=(d.plantilla[leavingIdx].currentSalary||d.plantilla[leavingIdx].salary)+50;
-  }
-  if(opt.salarySpecificIncrease&&opt.targetId){
-    const tr=d.plantilla.find(r=>r.id===opt.targetId);
-    if(tr){tr.currentSalary=(tr.currentSalary||tr.salary)+(opt.increaseAmount||0);showToast(`${tr.name.split(' ')[0]}: +€${opt.increaseAmount}/mes`);}
-  }
-  if(opt.loseRunner&&d.plantilla.length>2){
-    const leavingIdx=Math.floor(Math.random()*d.plantilla.length);
-    const leaving=d.plantilla.splice(leavingIdx,1)[0];
-    showToast(`${leaving.name} se va al club rival`);
-  }
-  if(opt.loseRunnerById&&d.plantilla.length>2){
-    if(Math.random()<(opt.loseChance||0.3)){
-      const idx=d.plantilla.findIndex(r=>r.id===opt.loseRunnerById);
-      if(idx>=0){const leaving=d.plantilla.splice(idx,1)[0];showToast(`${leaving.name} se va — no aceptó la oferta`);}
-    }
-  }
-  let toastMsg=opt.repDelta>0?`+${opt.repDelta} reputación`:opt.repDelta<0?`${opt.repDelta} reputación`:'Decisión tomada';
-  showToast(toastMsg);
-  d.pendingEvent=null;
-  autoSave();G.screen='clubHub';render();
-};
-

@@ -7,6 +7,16 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '118':[
+    '~ Club: cada carrera la gana uno solo y paga un premio. Los primeros años se pierde dinero, y luego se vive de ello.',
+    '+ Correr cansa y se puede abandonar. El fisio, la clínica y repartir las carreras sirven para algo.',
+    '+ Cada carrera tiene su terreno: fíjate en a quién le va.',
+    '+ Los corredores se despiden entre los 38 y los 42, y cada año buscan club personas distintas.',
+    '~ Los eventos dicen todo lo que hacen y a quién le pasa, y hay que contestarlos.',
+    '~ Un solo plan por temporada, y los roles, objetivos y patrocinadores explican lo que hacen.',
+    '~ El balance enseña cómo queda el club de verdad.',
+    '+ La historia del club tiene final: al llegar a Élite, si quieres, o en la temporada 15.',
+  ],
   '117':[
     '+ Entrenador: cómo entrenas cuenta. Protector, Ganador, Comunicador, Exigente o Equilibrado, cada uno con su lado bueno y su lado malo.',
     '~ No se elige: sale de lo que haces en tus dos últimas temporadas, y puede cambiar. El balance del año te lo dice.',

@@ -141,7 +141,7 @@
       +[...document.querySelectorAll('#main .sel')].map(e=>e.textContent.trim().slice(0,30)).join('|');   // marcar otra opción también es avanzar
     if(firma===ultFirma)quieto++;else{quieto=0;ultFirma=firma;}
     if(!L.length){
-      if(quieto>25){if(!/^(careerEnd|clubDissolved|proteFin|utFinal)$/.test(G.screen))fallo('SIN SALIDA',G.screen,(document.getElementById('main').innerText||'').slice(0,300));arranca();quieto=0;}
+      if(quieto>25){if(!/^(careerEnd|clubDissolved|clubFinal|proteFin|utFinal)$/.test(G.screen))fallo('SIN SALIDA',G.screen,(document.getElementById('main').innerText||'').slice(0,300));arranca();quieto=0;}
       await espera(40);continue;
     }
     if(quieto>60){fallo('ATASCO',G.screen,L.slice(0,6).map(x=>x[0].textContent.trim().slice(0,40)).join(' | '));quieto=0;arranca();continue;}

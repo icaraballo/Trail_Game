@@ -354,7 +354,7 @@ const ACHIEVEMENTS=[
   // ══ CLUB — FÁCIL (CR-38, v76) ══════════════════════════════
   {id:'cm_found',        rarity:'easy',  mode:'club', label:'Fundador',                 desc:'Fundar tu primer club',                                    check:()=>!!G.clubModeData},
   {id:'cm_socios_20',    rarity:'easy',  mode:'club', label:'Club en crecimiento',       desc:'Alcanzar 20 socios',                                       check:()=>(G.clubModeData?.socios||0)>=20},
-  {id:'cm_season_3',     rarity:'easy',  mode:'club', label:'Tres temporadas al frente', desc:'Completar 3 temporadas dirigiendo el club',                check:()=>(G.clubModeData?.temporada||1)>=3},
+  {id:'cm_season_3',     rarity:'easy',  mode:'club', label:'Tres temporadas al frente', desc:'Completar 3 temporadas dirigiendo el club',                check:()=>(G.clubModeData?.historial||[]).length>=3},
   // ══ CLUB — MEDIA ═══════════════════════════════════════════
   {id:'cm_full_roster',  rarity:'medium',mode:'club', label:'Plantilla completa',        desc:'Llenar la plantilla al máximo',                            check:()=>{const d=G.clubModeData;if(!d)return false;const max=d.instalaciones?.residencia?8:6;return (d.plantilla||[]).length>=max;}},
   {id:'cm_all_facilities',rarity:'medium',mode:'club',label:'Infraestructura completa',  desc:'Construir las 4 instalaciones del club',                   check:()=>{const i=G.clubModeData?.instalaciones;return !!i&&Object.values(i).every(Boolean);}},
@@ -365,7 +365,7 @@ const ACHIEVEMENTS=[
   {id:'cm_rep_90',       rarity:'hard',  mode:'club', label:'Club de referencia',        desc:'Alcanzar 90 de reputación de club',                       check:()=>(G.clubModeData?.reputacion||0)>=90},
   {id:'cm_objective_3',  rarity:'hard',  mode:'club', label:'Objetivos cumplidos',       desc:'Cumplir el objetivo de temporada 3 veces',                 check:()=>(G._clubObjectivesMet||0)>=3},
   // ══ CLUB — LEGENDARIO ══════════════════════════════════════
-  {id:'cm_season_10',    rarity:'legendary',mode:'club',label:'Una década al frente',    desc:'Completar 10 temporadas dirigiendo el mismo club',         check:()=>(G.clubModeData?.temporada||1)>=10},
+  {id:'cm_season_10',    rarity:'legendary',mode:'club',label:'Una década al frente',    desc:'Completar 10 temporadas dirigiendo el mismo club',         check:()=>(G.clubModeData?.historial||[]).length>=10},
   {id:'cm_all_rivals',   rarity:'legendary',mode:'club',label:'Rey del territorio',      desc:'Superar en reputación a los 3 clubes rivales a la vez',    check:()=>{const d=G.clubModeData;if(!d||!(d.rivalClubs||[]).length)return false;return d.rivalClubs.every(r=>(d.reputacion||0)>r.rep);}},
   // ══ ULTRATRAIL Y BACKYARD (2026-10-30) ═════════════════════
   // Leen G.ut (la carrera deportiva) y G.by (la tirada en curso). Se comprueban al cerrar cada
@@ -1708,7 +1708,7 @@ const FAME_THRESHOLDS=[
 //  MODO CLUB — CONSTANTES
 // ══════════════════════════════════════
 const CLUB_RUNNER_POOL=[
-  {id:'cr1', name:'Iker Garmendia',  flag:'🇪🇸', spec:'montanero',  age:24, stats:{resistencia:52,velocidad:44,subida:65,bajada:55}, salary:150, potential:'alto',   bio:'Joven del Pirineo. Sube como un cabra.'},
+  {id:'cr1', name:'Iker Garmendia',  flag:'🇪🇸', spec:'montanero',  age:24, stats:{resistencia:52,velocidad:44,subida:65,bajada:55}, salary:150, potential:'alto',   bio:'Joven del Pirineo. Sube como una cabra.'},
   {id:'cr2', name:'Amaia Etxeberria',flag:'🇪🇸', spec:'fondista',   age:29, stats:{resistencia:68,velocidad:54,subida:50,bajada:48}, salary:180, potential:'medio',  bio:'Fondo sólido. Gana en los tramos largos.'},
   {id:'cr3', name:'Josu Markiegi',   flag:'🇪🇸', spec:'tecnico',    age:32, stats:{resistencia:55,velocidad:58,subida:52,bajada:70}, salary:200, potential:'bajo',   bio:'Veterano del circuito. Bajadas de manual.'},
   {id:'cr4', name:'Nere Iturbe',     flag:'🇪🇸', spec:'todoterreno',age:26, stats:{resistencia:60,velocidad:56,subida:58,bajada:58}, salary:170, potential:'alto',   bio:'Polivalente. Se adapta a cualquier terreno.'},
@@ -1718,7 +1718,7 @@ const CLUB_RUNNER_POOL=[
   {id:'cr8', name:'Leire Ugarte',    flag:'🇪🇸', spec:'todoterreno',age:31, stats:{resistencia:62,velocidad:55,subida:60,bajada:58}, salary:175, potential:'medio',  bio:'Constante y fiable. La capitana ideal.'},
   {id:'cr9', name:'Aritz Agirre',    flag:'🇪🇸', spec:'montanero',  age:27, stats:{resistencia:58,velocidad:50,subida:72,bajada:52}, salary:220, potential:'alto',   bio:'Especialista en vertical. Fuera de serie en rampas.'},
   {id:'cr10',name:'Ane Goikoetxea',  flag:'🇪🇸', spec:'fondista',   age:23, stats:{resistencia:50,velocidad:52,subida:46,bajada:50}, salary:120, potential:'alto',   bio:'Recién llegada al trail. Viene del atletismo de pista.'},
-  {id:'cr11',name:'Txomin Elosegi',  flag:'🇪🇸', spec:'tecnico',    age:36, stats:{resistencia:60,velocidad:55,subida:50,bajada:68}, salary:160, potential:'bajo',   bio:'Alma del club. Nunca abandona. Liderazgo natural.'},
+  {id:'cr11',name:'Txomin Elosegi',  flag:'🇪🇸', spec:'tecnico',    age:36, stats:{resistencia:60,velocidad:55,subida:50,bajada:68}, salary:160, potential:'bajo',   bio:'Lleva media vida en esto y conoce a todo el mundo.'},
   {id:'cr12',name:'Itziar Mendiburu',flag:'🇪🇸', spec:'todoterreno',age:25, stats:{resistencia:55,velocidad:58,subida:62,bajada:60}, salary:155, potential:'alto',   bio:'Talento sin pulir. Necesita disciplina de entreno.'},
   // ── Ampliación T115 (v84): de 12 a 30 corredores ─────────────────────────
   // El pool de 12 dejaba sin candidatos el cruce especialidad × arquetipo.
@@ -1737,53 +1737,55 @@ const CLUB_RUNNER_POOL=[
   {id:'cr22',name:'Nahia Erauskin',    flag:'🇪🇸', spec:'fondista',   age:37, stats:{resistencia:71,velocidad:44,subida:48,bajada:45}, salary:150, potential:'bajo',   bio:'Referente del club en distancias imposibles. Última temporada, dice.'},
   {id:'cr23',name:'Xabier Larrañaga',  flag:'🇪🇸', spec:'tecnico',    age:23, stats:{resistencia:50,velocidad:58,subida:48,bajada:64}, salary:135, potential:'alto',   bio:'Baja sin frenos y sin miedo. Habrá que enseñarle lo segundo.'},
   {id:'cr24',name:'Irati Goñi',        flag:'🇪🇸', spec:'tecnico',    age:25, stats:{resistencia:54,velocidad:60,subida:50,bajada:63}, salary:150, potential:'alto',   bio:'Trialera reconvertida. Lee el terreno antes de pisarlo.'},
-  {id:'cr25',name:'Ander Uribarri',    flag:'🇪🇸', spec:'tecnico',    age:21, stats:{resistencia:45,velocidad:56,subida:46,bajada:60}, salary:100, potential:'alto',   bio:'Diecinueve años en bici de montaña. Dos corriendo.'},
+  {id:'cr25',name:'Ander Uribarri',    flag:'🇪🇸', spec:'tecnico',    age:21, stats:{resistencia:45,velocidad:56,subida:46,bajada:60}, salary:100, potential:'alto',   bio:'Diez años en bici de montaña. Dos corriendo.'},
   {id:'cr26',name:'Saioa Zelaia',      flag:'🇪🇸', spec:'tecnico',    age:34, stats:{resistencia:58,velocidad:57,subida:51,bajada:69}, salary:190, potential:'bajo',   bio:'Descensos de otra época. Las rodillas ya avisan.'},
   {id:'cr27',name:'Peru Etxaniz',      flag:'🇪🇸', spec:'todoterreno',age:22, stats:{resistencia:49,velocidad:52,subida:53,bajada:54}, salary:110, potential:'alto',   bio:'Sirve para todo y no destaca en nada. Todavía.'},
   {id:'cr28',name:'Amets Larrea',      flag:'🇪🇸', spec:'todoterreno',age:24, stats:{resistencia:54,velocidad:55,subida:56,bajada:55}, salary:145, potential:'alto',   bio:'Cabeza fría, piernas obedientes. El perfil que todo club busca.'},
   {id:'cr29',name:'Ainhoa Berasategi', flag:'🇪🇸', spec:'todoterreno',age:32, stats:{resistencia:63,velocidad:56,subida:59,bajada:59}, salary:205, potential:'medio',  bio:'Diez temporadas sin una sola retirada. Fiabilidad pura.'},
-  {id:'cr30',name:'Iñaki Olabarria',   flag:'🇪🇸', spec:'todoterreno',age:36, stats:{resistencia:61,velocidad:52,subida:57,bajada:56}, salary:170, potential:'bajo',   bio:'Fue capitán en tres clubes distintos. Hace mejor a quien corre a su lado.'},
+  {id:'cr30',name:'Iñaki Olabarria',   flag:'🇪🇸', spec:'todoterreno',age:36, stats:{resistencia:61,velocidad:52,subida:57,bajada:56}, salary:170, potential:'bajo',   bio:'Ha llevado el brazalete en tres clubes distintos.'},
 ];
 
 // ── Roles de plantilla (C8) ────────────────────────────────────────────────
-// BUG-16 (v96): los textos dicen lo que hace simClubRace(). crewBonus y dnfShield no los
-// lee nadie; el +6 del especialista cuenta cuando su especialidad es la del club.
+// BUG-16 (v96): los textos dicen lo que hace clubCorre(). crewBonus y dnfShield no los lee
+// nadie (idea aparcada: roles con personalidad).
 const CLUB_ROLES={
   capitan:    {label:'Capitán',    emoji:'⭐',
-    desc:'Sube la cohesión del equipo en +5 por temporada y rinde +4 en carrera.',
+    desc:'Rinde +4 en carrera y sube la cohesión +5 por temporada. Solo hay uno, y es de la plantilla.',
     cohesionBonus:5, perfBonus:4, crewBonus:true},
   promesa:    {label:'Promesa',    emoji:'🌱',
-    desc:'Progresa un 50% más rápido que el resto. Solo menores de 26 años.',
+    desc:'Progresa un 50 % más rápido. Solo hasta los 25 años.',
     growthBonus:1.5, perfBonus:0},
   especialista:{label:'Especialista',emoji:'🎯',
-    desc:'+10 de rendimiento en carrera, y +6 más si su especialidad es la del club.',
+    desc:'+10 en las carreras que le van (▲ en el calendario), y +6 más si su especialidad es la del club (+3 en un club mixto).',
     perfBonus:10, specBonus:true},
   gregario:   {label:'Gregario',  emoji:'🤝',
     desc:'Corredor de apoyo: rinde −3 en carrera.',
     perfBonus:-3, dnfShield:true},
   normal:     {label:'Corredor',  emoji:'🏃',
-    desc:'Sin bonus especial.',
+    desc:'Sin efecto especial.',
     perfBonus:0},
 };
+const CLUB_PROMESA_EDAD=26;   // desde esta edad ya no se es promesa
 
 // ── Filosofía del club (C9) ────────────────────────────────────────────────
+// RC-123 (v118): cada una hace lo que dice, y la Estratégica tiene algo suyo (`aguante`).
 const CLUB_FILOSOFIAS={
   montanero:  {label:'Montañero',  emoji:'🏔️',
-    desc:'Especialistas en desnivel. Corredores de subida crecen más rápido.',
+    desc:'Los montañeros rinden +5 y todos mejoran en subida. +3 en carreras regionales y nacionales.',
     specBonus:'montanero', raceBonus:['regional','nacional'], sponsorBonus:'material',
     statGrowthKey:'subida', cohesionBonus:2},
   tecnico:    {label:'Técnico',   emoji:'⚡',
-    desc:'Precisión en descensos técnicos. Más eventos de visibilidad mediática.',
+    desc:'Los técnicos rinden +5 y todos mejoran en bajada. +3 en carreras locales y regionales, y el doble de reportajes.',
     specBonus:'tecnico', raceBonus:['local','regional'], sponsorBonus:'tecnologia',
-    statGrowthKey:'bajada', cohesionBonus:0},
+    statGrowthKey:'bajada', cohesionBonus:0, mediaBonus:2},
   estrategico:{label:'Estratégico',emoji:'🧠',
-    desc:'Menos lesiones. Mejor gestión de carga y calendario.',
+    desc:'Un 30 % menos de abandonos, cada corredor aguanta dos carreras más al año sin cansarse y +3 de cohesión.',
     specBonus:null, raceBonus:[], sponsorBonus:'nutricion',
-    injuryReduction:0.3, cohesionBonus:3},
+    injuryReduction:0.3, aguante:2, cohesionBonus:3},
   comercial:  {label:'Comercial', emoji:'💰',
-    desc:'Más patrocinadores disponibles. Ingresos de socios +20%.',
+    desc:'Cuotas de socios +20 % y sitio para un tercer patrocinador.',
     specBonus:null, raceBonus:[], sponsorBonus:'local',
-    socioBonus:1.2, cohesionBonus:0},
+    socioBonus:1.2, sponsorsMax:3, cohesionBonus:0},
 };
 
 // ── Arquetipos de club (T115, v84) ─────────────────────────────────────────
@@ -1795,7 +1797,7 @@ const CLUB_ARCHETYPES={
     desc:'Tres jóvenes con poco rodaje y mucho techo. Salarios bajos y presupuesto holgado, pero los resultados tardan.',
     ageMax:26, potential:['alto'],           presupuesto:1100, socios:8,  cohesion:45},
   veteranos:{   label:'Veteranos',   emoji:'🧓',
-    desc:'Tres corredores hechos. Compiten desde el primer día, pero cobran más y se te caen en tres o cuatro temporadas.',
+    desc:'Tres corredores hechos. Compiten desde el primer día, pero cobran más y se te van en tres o cuatro temporadas.',
     ageMin:30, potential:['bajo','medio'],   presupuesto:600,  socios:12, cohesion:60},
   equilibrado:{ label:'Equilibrado', emoji:'⚖️',
     desc:'Una plantilla mezclada, sin extremos. La opción neutra.',
@@ -1805,46 +1807,77 @@ const CLUB_ARCHETYPES={
 // ── Staff técnico (C11) ────────────────────────────────────────────────────
 const CLUB_STAFF_TYPES={
   fisio:      {label:'Fisioterapeuta',emoji:'🧑‍⚕️',costMonth:200,
-    desc:'Reduce lesiones en un 40% y acelera recuperación.',
-    injuryReduction:0.4},
+    desc:'Un 40 % menos de abandonos, y cada corredor aguanta una carrera más al año sin cansarse.',
+    injuryReduction:0.4, aguante:1},
   entrenador: {label:'Entrenador',   emoji:'🧑‍🏫',costMonth:300,
-    desc:'Todos los corredores progresan un 30% más rápido.',
-    growthBonus:1.3},
+    desc:'Quien está en edad de mejorar progresa un 30 % más rápido, y todos rinden +3 en carrera.',
+    growthBonus:1.3, perfBonus:3},
   marketing:  {label:'Marketing',    emoji:'📣',costMonth:150,
-    desc:'+3 socios automáticos al mes. Mejora visibilidad en eventos.',
+    desc:'+3 socios al mes. Menos cuanto más grande es el club.',
     sociosPerMonth:3},
   psicologo:  {label:'Psicólogo',    emoji:'🧠',costMonth:180,
-    desc:'Cohesión grupal +8 por temporada. Reduce conflictos internos.',
-    cohesionBonus:8},
+    desc:'+8 de cohesión por temporada, y la mitad de conflictos.',
+    cohesionBonus:8, menosConflictos:0.5},
+};
+// Obras del club: una vez y para siempre
+const CLUB_OBRAS={
+  gimnasio:   {emoji:'🏋️',label:'Gimnasio',    cost:500, desc:'Todos rinden +2 en carrera', perfBonus:2},
+  clinica:    {emoji:'🏥',label:'Clínica',     cost:800, desc:'Un 30 % menos de abandonos', injuryReduction:0.3},
+  residencia: {emoji:'🏠',label:'Residencia',  cost:1200,desc:'Sitio para 8 corredores en vez de 6'},
+  marketingHQ:{emoji:'📣',label:'Oficina de prensa',cost:600, desc:'+3 socios al mes. Menos cuanto más grande es el club', sociosPerMonth:3},
 };
 
 // ── Pool de patrocinadores de club (C13) ───────────────────────────────────
 const CLUB_SPONSORS_POOL=[
   {id:'cs1',name:'TrailShop Local',    cat:'material',  tier:1, monthlyIncome:150,
-   objective:'Top 10 en 3 carreras',   objKey:'top10x3', duration:1},
+   objective:'Tres puestos entre los 10 primeros', objKey:'top10x3', duration:1},
   {id:'cs2',name:'Turismo Activo',     cat:'turismo',   tier:1, monthlyIncome:120,
-   objective:'Participar en 5 carreras',objKey:'part5',   duration:1},
+   objective:'Cinco participaciones', objKey:'part5',   duration:1},
   {id:'cs3',name:'NutriTrail',         cat:'nutricion', tier:1, monthlyIncome:100,
-   objective:'Sin abandonos colectivos',objKey:'no_dnf',  duration:1},
+   objective:'Ningún abandono',       objKey:'no_dnf',  duration:1},
   {id:'cs4',name:'Brújula Club',        cat:'tecnologia',tier:2, monthlyIncome:280,
-   objective:'Un podio de equipo',     objKey:'podio1',  duration:2},
+   objective:'Un podio',              objKey:'podio1',  duration:2},
   {id:'cs5',name:'Sendero Team',       cat:'material',  tier:2, monthlyIncome:350,
-   objective:'Top 5 en carrera nacional',objKey:'top5nat',duration:2},
+   objective:'Top 5 en carrera nacional o élite',objKey:'top5nat',duration:2},
   {id:'cs6',name:'Diputación Foral',   cat:'local',     tier:2, monthlyIncome:400,
-   objective:'50+ socios activos',     objKey:'socios50',duration:2},
+   objective:'50 socios o más',       objKey:'socios50',duration:2},
 ];
+// RC-122 (v118): cuántos caben, lo que paga de más el que encaja con tu filosofía y lo que espera el que rescinde
+const CLUB_SPONSOR_REGLAS={max:2,repTier2:40,afin:1.2,espera:1};
 
-// v96 · Economía del Club (decisión del 2026-09-15). Con la cuota a €25 un club recién
-// creado perdía ~€4.000 por temporada y el suelo en 0 del presupuesto lo escondía.
-// Cifras de partida: se miden jugando y se tocan aquí, nunca en la lógica.
-// v96 (tras el playtest): con €45 el club era rentable desde el primer año y el presupuesto
-// crecía sin techo (más de €200.000 en siete temporadas). Con €25 y el techo blando de
-// socios, un club pierde dinero de una a tres temporadas antes de despegar: «una empresa de
-// base pierde dinero hasta que es rentable». Se mide jugando.
-const CLUB_SOCIO_FEE=25;                          // €/socio/mes
+// v96 · Economía del Club (decisión del 2026-09-15). Cifras medidas con tests/simula-club.js: se
+// tocan aquí, nunca en la lógica. RC-07 (v118): la cuota es NETA, lo que queda al club de cada socio
+// (con €25 se ganaba dinero desde el primer año y sobraban cientos de miles).
+const CLUB_SOCIO_FEE=10;                          // €/socio/mes, ya quitados los gastos
 const CLUB_SOCIOS_SOFT_CAP=120;                   // los socios que dan los resultados se reducen al acercarse: a 60, la mitad
+const CLUB_SOCIOS_TECHO_MKT=180;                  // RC-25 (v118): lo mismo para los de marketing y la oficina de prensa
 const CLUB_SPONSOR_SPLIT={base:0.6,failRep:3};    // 60 % al simular; el 40 % restante solo si se cumple el objetivo
 const CLUB_RED_SEASONS_MAX=5;                     // temporadas seguidas cerrando en negativo hasta disolverse
+// RC-07 (v118): carreras al año sin cansarse y lo que rinde de menos cada una de más
+const CLUB_CANSANCIO={gratis:4,porCarrera:3};
+// RC-24 (v118): riesgo de no terminar. Nadie abandonaba nunca: fisio, clínica y «menos lesiones» no servían.
+const CLUB_ABANDONO={base:0.02,porKm:0.0008,cansancio:0.03,edad:36,porEdad:0.02,max:0.4};
+// RC-07 (v118): reputación por resultados. Cada carrera cuenta una vez, por tu mejor puesto, y su nivel
+// tiene techo: ganar la del pueblo no te hace nacional.
+const CLUB_REP={gana:3,podio:2,top10:1,techo:{local:25,regional:50,nacional:78,elite:100},max:8};
+const CLUB_PLANTILLA={max:6,conResidencia:8,cantera:3,min:2};
+// RC-68 (v118): desde los 38 puede avisar de que es su última temporada; a los 42, seguro
+const CLUB_RETIRO={38:0.25,39:0.4,40:0.6,41:0.8,42:1};
+const CLUB_DECLIVE_EDAD=33;
+// RC-74 (v118): el club se despide al llegar a Élite o al acabar esta temporada (Iñigo, 24-12-2026)
+const CLUB_ULTIMA_TEMPORADA=15;
+
+// Quien llega al mercado de fichajes sin estar en la lista de arriba (RC-125, v118). Nombres inventados.
+const CLUB_NOMBRES={
+  nombre:['Eneko','Naia','Ibai','Uxue','Jokin','Garazi','Mattin','Alazne','Telmo','Izaro','Nora','Oihan','Ainara','Bixente','Elaia','Zuriñe','Lander','Maddi'],
+  apellido:['Urkiza','Larrondo','Bidegain','Sagastume','Etxegoien','Zabalegi','Garaizar','Berrueta','Ibargoien','Lizaso','Zelaieta','Olaskoaga','Arretxe','Mendiola','Txoperena','Gaztelurrutia'],
+};
+const CLUB_BIOS={
+  montanero:['Sube al monte antes de ir a trabajar.','Donde los demás andan, sigue corriendo.'],
+  fondista:['Las carreras cortas le aburren.','Nunca parece tener prisa, y casi nunca se para.'],
+  tecnico:['Cuanto peor está el suelo, mejor le va.','Aprendió a bajar persiguiendo ovejas.'],
+  todoterreno:['No se queja del recorrido, sea cual sea.','Corre lo que le pongan.'],
+};
 
 // ── Cantera juvenil — pool de jóvenes fichables (C12) ────────────────────
 const CLUB_YOUTH_POOL=[
@@ -1856,43 +1889,61 @@ const CLUB_YOUTH_POOL=[
 ];
 
 // ── Objetivos de temporada del club (C18) ─────────────────────────────────
+// RC-67 (v118): se miran con las cifras del cierre (`f`, de clubSeasonClosing), no antes de pagar
+// sueldos y sumar socios. `cabe` dice si tiene sentido pedirlo este año: ni regalado ni imposible.
 const CLUB_OBJECTIVES=[
   {id:'subir_nivel',  label:'Subir de nivel de club',
-   desc:'Conseguir suficientes socios para el siguiente nivel.',
-   check:(d,lvl)=>d.socios>lvl.sociosMax,
-   reward:{rep:15,socios:10}, penalty:{rep:-5}},
-  {id:'ganar_circuito',label:'Ganar una carrera del circuito',
-   desc:'Al menos un corredor del club en el primer puesto.',
-   check:(d)=>(d.seasonResults||[]).some(r=>r.pos===1),
-   reward:{rep:12,socios:6}, penalty:{rep:-3}},
-  {id:'tres_podios',  label:'3 podios en la temporada',
-   desc:'El club acumula tres podios entre todos sus corredores.',
-   check:(d)=>(d.seasonResults||[]).filter(r=>r.pos<=3).length>=3,
-   reward:{rep:10,socios:5}, penalty:{rep:-4}},
-  {id:'socios_30',    label:'Llegar a 30 socios activos',
-   desc:'Crecer la base social del club.',
-   check:(d)=>d.socios>=30,
-   reward:{rep:8,socios:8}, penalty:{rep:-2}},
-  {id:'socios_80',    label:'Llegar a 80 socios activos',
-   desc:'Consolidarse como club regional.',
-   check:(d)=>d.socios>=80,
-   reward:{rep:15,socios:12}, penalty:{rep:-5}},
-  {id:'no_abandono',  label:'Temporada sin abandonos colectivos',
-   desc:'Ningún corredor del club abandona este año.',
-   check:(d)=>!(d.seasonResults||[]).some(r=>r.dnf),
-   reward:{rep:8,cohesion:10}, penalty:{rep:-3,cohesion:-5}},
-  {id:'presupuesto',  label:'Cerrar la temporada en positivo',
-   desc:'El presupuesto del club no baja de cero.',
-   check:(d)=>d.presupuesto>0,
-   reward:{rep:5,socios:3}, penalty:{rep:-8}},
+   desc:'Reputación y socios para el siguiente nivel.',
+   cabe:d=>{const n=clubSiguienteNivel(d);return !!n&&n.repReq-d.reputacion<=12&&n.sociosReq-d.socios<=15;},
+   check:(f,d)=>CLUB_LEVELS.indexOf(clubNivel(f))>(d.nivelInicio??0),   // con el que empezó el año: correr ya sube la reputación
+   reward:{rep:6,socios:8}, penalty:{rep:-2}},
+  {id:'ganar_circuito',label:'Ganar una carrera',
+   desc:'Alguien del club, en el primer puesto.',
+   cabe:()=>true,
+   check:f=>f.wins>0,
+   reward:{rep:4,socios:6}, penalty:{rep:-1}},
+  {id:'tres_podios',  label:'Tres podios en la temporada',
+   desc:'Contando los de todos sus corredores.',
+   cabe:()=>true,
+   check:f=>f.podiums>=3,
+   reward:{rep:4,socios:5}, penalty:{rep:-2}},
+  {id:'socios_30',    label:'Llegar a 30 socios',
+   desc:'Contados al cerrar la temporada.',
+   cabe:d=>d.socios>=15&&d.socios<30,
+   check:f=>f.socios>=30,
+   reward:{rep:3,socios:8}, penalty:{rep:-1}},
+  {id:'socios_80',    label:'Llegar a 80 socios',
+   desc:'Contados al cerrar la temporada.',
+   cabe:d=>d.socios>=58&&d.socios<80,
+   check:f=>f.socios>=80,
+   reward:{rep:4,socios:10}, penalty:{rep:-2}},
+  {id:'no_abandono',  label:'Temporada sin abandonos',
+   desc:'Al menos cuatro participaciones, y que lleguen todos.',
+   cabe:()=>true,
+   check:f=>f.participaciones>=4&&f.dnfs===0,
+   reward:{rep:3,cohesion:10}, penalty:{rep:-1,cohesion:-5}},
+  {id:'presupuesto',  label:'Cerrar en positivo',
+   desc:'Con el año pagado, que el presupuesto quede por encima de cero.',
+   cabe:d=>d.presupuesto<6000,
+   check:f=>f.presupuesto>0,
+   reward:{rep:3,socios:3}, penalty:{rep:-3}},
 ];
 
+// El nivel pide las dos cosas, reputación y socios (v118): los socios no se heredan ni se compran.
 const CLUB_LEVELS=[
-  {id:'local',    label:'Club Local',    icon:'🏘️', sociosMin:0,   sociosMax:30,  presupuestoBase:800,    repReq:0},
-  {id:'regional', label:'Club Regional', icon:'🏔️', sociosMin:31,  sociosMax:100, presupuestoBase:2000, repReq:40},
-  {id:'nacional', label:'Club Nacional', icon:'🏅', sociosMin:101, sociosMax:300, presupuestoBase:5000, repReq:70},
-  {id:'elite',    label:'Club Élite',    icon:'🌟', sociosMin:301, sociosMax:999, presupuestoBase:12000, repReq:90},
+  {id:'local',    label:'Club Local',    icon:'🏘️', sociosReq:0,   repReq:0},
+  {id:'regional', label:'Club Regional', icon:'🏔️', sociosReq:25,  repReq:40},
+  {id:'nacional', label:'Club Nacional', icon:'🏅', sociosReq:60,  repReq:70},
+  {id:'elite',    label:'Club Élite',    icon:'🌟', sociosReq:100, repReq:90},
 ];
+// Los tres de siempre. `tope`: hasta dónde llega cada uno (RC-120, v118: el nacional se iba a 100 y no
+// se le podía superar). `level` es el nivel con el que empezaron: lo usan los logros.
+const CLUB_RIVALES=[
+  {name:'Club Montaña Oria',    rep:20,socios:15, level:'local',    tope:55},
+  {name:'Pirineos Trail Team',  rep:45,socios:55, level:'regional', tope:75},
+  {name:'Euskadi Trail Elite',  rep:75,socios:120,level:'nacional', tope:92},
+];
+const CLUB_RIVAL_VENTAJA=15;   // reputación de más que tiene que sacarte para intentar llevarse a alguien
 
 // ── Incidentes de rivales (T32, v85) ───────────────────────────────────────
 // Los rivales no resuelven eventos como el jugador: sufren incidentes con un
@@ -1922,104 +1973,105 @@ const CLUB_TIER_FIELD={
   elite:    {rivals:110, mean:78, k:4},
 };
 
+// RC-119 (v118): por orden de fecha, que es como se corren. `perfil` manda en qué piernas pesan y a
+// quién favorece: la bajada pesaba igual en un kilómetro vertical que en todo lo demás.
+const CLUB_PERFILES={
+  vertical:{label:'Vertical',pesos:{resistencia:0.3, velocidad:0.15,subida:0.5, bajada:0.05},bono:{montanero:4,todoterreno:1}},
+  tecnica: {label:'Técnica', pesos:{resistencia:0.25,velocidad:0.2, subida:0.2, bajada:0.35},bono:{tecnico:4,todoterreno:2}},
+  larga:   {label:'Larga',   pesos:{resistencia:0.5, velocidad:0.1, subida:0.25,bajada:0.15},bono:{fondista:4,montanero:1,todoterreno:1}},
+  mixta:   {label:'Mixta',   pesos:{resistencia:0.35,velocidad:0.2, subida:0.25,bajada:0.2}, bono:{todoterreno:4,montanero:1,fondista:1,tecnico:1}},
+};
 const CLUB_RACES=[
-  // Locales — siempre disponibles
-  {id:'clr1', name:'Trail Local de Primavera',  km:  21, month:4, cost:0,  tier:'local',    prize:300,  repReq:0,  sociosReq:0,  desc:'Carrera de club. Ambiente familiar.'},
-  {id:'clr8', name:'Kilómetro Vertical Otoño',  km:  8,  month:11,cost:50, tier:'local',    prize:200,  repReq:0,  sociosReq:0,  desc:'Cierre de temporada. Corto pero letal.'},
-  // Regionales — se desbloquean con rep ≥15
-  {id:'clr2', name:'Circuito del Norte de Trail',      km:  28, month:5, cost:80, tier:'regional', prize:600,  repReq:15, sociosReq:0,  desc:'Circuito con varios clubes del norte.'},
-  {id:'clr3', name:'Vertical de la Cruz',       km:  12, month:6, cost:60, tier:'regional', prize:400,  repReq:15, sociosReq:0,  desc:'Vertical de referencia. Sube sin parar.'},
-  {id:'clr5', name:'Vuelta al Pico Agudo',        km:  35, month:8, cost:90, tier:'regional', prize:700,  repReq:25, sociosReq:15, desc:'Clásica del Goierri. Mucho desnivel.'},
-  {id:'clr6', name:'Copa de Clubes del Norte', km:  42, month:9, cost:0,  tier:'regional', prize:800,  repReq:30, sociosReq:20, desc:'Puntos para el ranking de clubes regional.'},
-  // Nacionales — se desbloquean con rep ≥45
-  {id:'clr4', name:'Ultra de la Sierra Verde',              km:  50, month:7, cost:120,tier:'nacional',  prize:1200, repReq:45, sociosReq:30, desc:'Ultra exigente. Solo los mejores del club.'},
-  {id:'clr7', name:'Marathon de Montaña',       km:  44, month:10,cost:100,tier:'nacional',  prize:1500, repReq:45, sociosReq:30, desc:'Nacional. Clasifica para el ranking anual.'},
-  // Élite — se desbloquean con rep ≥70
-  {id:'clr9', name:'Campeonato Nacional de Trail',km:  60,month:6, cost:200,tier:'elite',    prize:3000, repReq:70, sociosReq:60, desc:'Lo más alto del trail nacional. Invitación por méritos.'},
-  {id:'clr10',name:'Maratón de Harrigorri Open',      km:  42, month:5, cost:150,tier:'elite',    prize:2500, repReq:80, sociosReq:80, desc:'La carrera más mítica del País Vasco. Pocas plazas de club.'},
+  {id:'clr1', name:'Trail Local de Primavera',  km:  21, month:4, cost:0,  tier:'local',    perfil:'mixta',    prize:300,  repReq:0,  sociosReq:0,  desc:'Carrera de club. Ambiente familiar.'},
+  {id:'clr10',name:'Maratón de Harrigorri Open',      km:  42, month:5, cost:150,tier:'elite',    perfil:'tecnica',  prize:2500, repReq:80, sociosReq:80, desc:'La carrera más mítica del País Vasco. Pocas plazas de club.'},
+  {id:'clr2', name:'Circuito del Norte de Trail',      km:  28, month:5, cost:80, tier:'regional', perfil:'tecnica',  prize:600,  repReq:15, sociosReq:0,  desc:'Circuito con varios clubes del norte.'},
+  {id:'clr3', name:'Vertical de la Cruz',       km:  12, month:6, cost:60, tier:'regional', perfil:'vertical', prize:400,  repReq:15, sociosReq:0,  desc:'Vertical de referencia. Sube sin parar.'},
+  {id:'clr9', name:'Campeonato Nacional de Trail',km:  60,month:6, cost:200,tier:'elite',    perfil:'larga',    prize:3000, repReq:70, sociosReq:60, desc:'Lo más alto del trail nacional.'},
+  {id:'clr4', name:'Ultra de la Sierra Verde',              km:  50, month:7, cost:120,tier:'nacional',  perfil:'larga',    prize:1200, repReq:45, sociosReq:30, desc:'Ultra exigente. No todos los que salen llegan.'},
+  {id:'clr5', name:'Vuelta al Pico Agudo',        km:  35, month:8, cost:90, tier:'regional', perfil:'mixta',    prize:700,  repReq:25, sociosReq:15, desc:'Clásica del Goierri. Mucho desnivel.'},
+  {id:'clr6', name:'Copa de Clubes del Norte', km:  42, month:9, cost:0,  tier:'regional', perfil:'larga',    prize:800,  repReq:30, sociosReq:20, desc:'La que se corre contra los clubes de al lado.'},
+  {id:'clr7', name:'Marathon de Montaña',       km:  44, month:10,cost:100,tier:'nacional',  perfil:'mixta',    prize:1500, repReq:45, sociosReq:30, desc:'Nacional. Se nota quién ha entrenado en verano.'},
+  {id:'clr8', name:'Kilómetro Vertical Otoño',  km:  8,  month:11,cost:50, tier:'local',    perfil:'vertical', prize:200,  repReq:0,  sociosReq:0,  desc:'Cierre de temporada. Corto pero letal.'},
 ];
 
+// ── Eventos del club ───────────────────────────────────────────────────────
+// RC-69 (v118): todo lo que hace una opción está en sus campos y la pantalla los pinta todos. Quién es
+// se decide al crear el evento (clubPreparaEvento): {quien}, {otro}, {nuevo}, {edad} y {patro}.
+//   repDelta · sociosDelta · cohesionDelta · cost · income · sueldo (€/mes a {quien}) · seVa ({quien} se
+//   va) · entra ({nuevo} ficha) · dejaPatro ({patro} se va) · recorte (parte del staff que no se paga este
+//   año) · abre (carrera que se puede correr este año aunque no llegues)
+// `pide`: lo que hace falta para que venga a cuento. `tipo`: conflicto (el psicólogo los reduce) y
+// medios (la filosofía Técnica atrae el doble).
 const CLUB_EVENTS=[
   {id:'cle1', title:'Un socio organiza un taller de nutrición para el club',
-   options:[{text:'Apoyarlo públicamente — cohesión del club (+rep, +socios)',repDelta:8,sociosDelta:3},{text:'Dejarlo hacer sin implicarte',repDelta:0,sociosDelta:1}]},
-  {id:'cle2', title:'El ayuntamiento os ofrece un espacio para entrenar gratuitamente',
-   options:[{text:'Aceptar — base de entrenamiento del club (−€200 acondicionamiento, +rep)',repDelta:12,cost:200,sociosDelta:5},{text:'Rechazar — no tenéis recursos ahora',repDelta:-3}]},
-  {id:'cle3', title:'Un corredor local con potencial os contacta para unirse al club',
-   options:[{text:'Ficharlo — suma a la plantilla (−€100/mes salario)',repDelta:5,addRunner:true},{text:'No tenemos hueco ahora',repDelta:0}]},
-  {id:'cle4', title:'Hay tensión entre dos corredores de la plantilla',
-   options:[{text:'Mediar y resolver (+cohesión, +rep)',repDelta:10},{text:'Ignorarlo — que lo resuelvan solos',repDelta:-5,sociosDelta:-1}]},
-  {id:'cle5', title:'Os invitan a participar en una carrera benéfica',
-   options:[{text:'Mandar a dos corredores (+visibilidad, +socios)',repDelta:6,sociosDelta:4,cost:80},{text:'No podemos permitírnoslo este mes',repDelta:-2}]},
-  {id:'cle6', title:'Un patrocinador local ofrece materiales a cambio de llevar su logo',
-   options:[{text:'Aceptar — €300 en material gratis',repDelta:3,income:300},{text:'Prefiero mantener la imagen limpia',repDelta:2}]},
-  {id:'cle7', title:'Una revista de trail quiere hacer un reportaje sobre el club',
-   options:[{text:'Sí — visibilidad nacional (+rep, +socios)',repDelta:15,sociosDelta:8},{text:'Aún no estamos listos',repDelta:0}]},
-  {id:'cle8', title:'Uno de tus corredores quiere irse a un club rival',
-   options:[{text:'Ofrecerle una mejora salarial (+€50/mes) para retenerle',repDelta:5,salaryIncrease:true},{text:'Dejarle ir — el club no puede forzar a nadie',repDelta:-4,loseRunner:true}]},
+   options:[{text:'Apoyarlo delante de todos',repDelta:2,sociosDelta:3,cohesionDelta:3},{text:'Dejarle hacer sin implicarte',sociosDelta:1}]},
+  {id:'cle2', title:'El ayuntamiento os cede un local para entrenar, si lo arregláis',
+   options:[{text:'Aceptar y acondicionarlo',repDelta:4,cost:200,sociosDelta:5},{text:'Rechazarlo: ahora no hay recursos',repDelta:-1}]},
+  {id:'cle3', title:'{nuevo}, de {edad} años, quiere correr con vosotros', pide:'sitio',
+   options:[{text:'Ficharle',repDelta:1,entra:true},{text:'Decirle que ahora no hay hueco'}]},
+  {id:'cle4', title:'Hay tensión entre {quien} y {otro}', tipo:'conflicto', pide:'dos',
+   options:[{text:'Sentarte a mediar',repDelta:2,cohesionDelta:6},{text:'Que lo arreglen entre ellos',cohesionDelta:-5,sociosDelta:-1}]},
+  {id:'cle5', title:'Os invitan a una carrera benéfica',
+   options:[{text:'Ir y pagar los dorsales del club',repDelta:3,sociosDelta:4,cost:80},{text:'No podéis permitíroslo este año',repDelta:-1}]},
+  {id:'cle6', title:'Una tienda del pueblo quiere su logo en vuestra camiseta',
+   options:[{text:'Aceptar',repDelta:1,income:300},{text:'Dejar la camiseta limpia',repDelta:2}]},
+  {id:'cle7', title:'Una revista de trail quiere hacer un reportaje sobre el club', tipo:'medios',
+   options:[{text:'Abrirles la puerta',repDelta:4,sociosDelta:6},{text:'Aún no estáis para fotos'}]},
+  {id:'cle8', title:'{quien} tiene una oferta de otro club', tipo:'conflicto', pide:'sobra',
+   options:[{text:'Subirle el sueldo para que se quede',repDelta:1,sueldo:50},{text:'Dejarle ir',repDelta:-2,seVa:true}]},
 
-  // ── C3: Eventos condicionales según estado del club ──────────────────────
-
-  // Cohesión baja (< 35)
-  {id:'cle_tension1', title:'Dos corredores de la plantilla han dejado de hablarse',
-   minCohesion:0, maxCohesion:34,
+  // Cohesión baja
+  {id:'cle_tension1', title:'{quien} y {otro} han dejado de hablarse', tipo:'conflicto', pide:'dos', maxCohesion:34,
    options:[
-     {text:'Reunión de equipo urgente — encaras el conflicto (+cohesión, −€150)',repDelta:4,cohesionDelta:12,cost:150},
-     {text:'Dejarles resolver el conflicto solos — puede empeorar',repDelta:0,cohesionDelta:-5},
+     {text:'Reunión de equipo, con alguien de fuera',repDelta:1,cohesionDelta:12,cost:150},
+     {text:'Esperar a que se les pase',cohesionDelta:-5},
    ]},
-  {id:'cle_tension2', title:'El ambiente en los entrenos es muy malo. Nadie habla.',
-   minCohesion:0, maxCohesion:34,
+  {id:'cle_tension2', title:'El ambiente en los entrenos es muy malo. Nadie habla.', tipo:'conflicto', maxCohesion:34,
    options:[
-     {text:'Organizar una salida de equipo (−€200, +cohesión, +rep)',repDelta:6,cohesionDelta:15,cost:200},
-     {text:'Ignorarlo — el rendimiento es lo primero',repDelta:-2,cohesionDelta:-3},
+     {text:'Llevaros a todos un fin de semana al monte',repDelta:2,cohesionDelta:15,cost:200},
+     {text:'Seguir como si nada: aquí se viene a correr',repDelta:-1,cohesionDelta:-3},
    ]},
-  {id:'cle_tension3', title:'Un corredor amenaza con no presentarse a la siguiente carrera por el mal ambiente',
-   minCohesion:0, maxCohesion:30,
+  {id:'cle_tension3', title:'{quien} dice que así no corre más', tipo:'conflicto', pide:'sobra', maxCohesion:30,
    options:[
-     {text:'Hablar con él personalmente (+confianza, +cohesión)',repDelta:5,cohesionDelta:10},
-     {text:'Decirle que es su responsabilidad presentarse',repDelta:-3,cohesionDelta:-4,loseRunner:true},
+     {text:'Hablar con calma y escuchar',repDelta:1,cohesionDelta:10},
+     {text:'Decirle que es su responsabilidad presentarse',repDelta:-2,cohesionDelta:-4,seVa:true},
    ]},
 
-  // Cohesión alta (> 70)
-  {id:'cle_buena1', title:'El buen ambiente del club ha llegado a oídos de un talento local',
-   minCohesion:70,
+  // Cohesión alta
+  {id:'cle_buena1', title:'El buen ambiente se comenta: {nuevo}, de {edad} años, pregunta si hay sitio', pide:'sitio', minCohesion:70,
    options:[
-     {text:'Invitarle a entrenar con vosotros — posible fichaje',repDelta:8,addRunner:true},
-     {text:'No tenemos hueco ahora mismo',repDelta:0},
+     {text:'Que venga',repDelta:2,entra:true},
+     {text:'Ahora mismo no hay hueco'},
    ]},
-  {id:'cle_buena2', title:'Un medio deportivo quiere hacer un reportaje sobre vuestra cohesión de equipo',
-   minCohesion:70,
+  {id:'cle_buena2', title:'Un medio deportivo quiere contar cómo os lleváis tan bien', tipo:'medios', minCohesion:70,
    options:[
-     {text:'Aceptar — visibilidad enorme (+rep, +socios)',repDelta:18,sociosDelta:10},
-     {text:'Preferimos pasar desapercibidos',repDelta:0},
+     {text:'Aceptar',repDelta:5,sociosDelta:8},
+     {text:'Preferís pasar desapercibidos',cohesionDelta:2},
    ]},
 
-  // Reputación alta (> 50) — oportunidades de nivel superior
-  {id:'cle_rep1', title:'Una federación regional os invita a un circuito de élite el próximo año',
-   minRep:50,
+  // Reputación alta
+  {id:'cle_rep1', title:'La federación os invita este año al Campeonato Nacional de Trail', pide:'sin_nacional', minRep:50,
    options:[
-     {text:'Aceptar — compromiso de participar (−€300 inscripción, +rep)',repDelta:14,cost:300},
-     {text:'No estamos preparados aún',repDelta:-2},
+     {text:'Aceptar la plaza',repDelta:3,cost:300,abre:'clr9'},
+     {text:'Todavía no estáis para eso',repDelta:-1},
    ]},
-  {id:'cle_rep2', title:'Una empresa tecnológica quiere patrocinaros por vuestra imagen de club serio',
-   minRep:55,
+  {id:'cle_rep2', title:'Una empresa tecnológica quiere usar vuestra imagen este año', minRep:55,
    options:[
-     {text:'Firmar el acuerdo (€600/año, compromiso de imagen)',repDelta:8,income:600},
-     {text:'Preferimos mantener nuestra independencia',repDelta:2},
+     {text:'Firmar',repDelta:1,income:600},
+     {text:'Decir que no: el club no es un anuncio',cohesionDelta:4},
    ]},
 
-  // Presupuesto bajo (< 500)
-  {id:'cle_crisis1', title:'El club no llega a fin de mes. Hay que tomar decisiones difíciles.',
-   maxPresupuesto:500,
+  // Sin dinero
+  {id:'cle_crisis1', title:'El club no llega a fin de mes', maxPresupuesto:500,
    options:[
-     {text:'Organizar una carrera popular para recaudar fondos (+€800, tiempo de prep)',repDelta:5,income:800,sociosDelta:3},
-     {text:'Pedir ayuda al ayuntamiento (trámite lento, +€400)',repDelta:2,income:400},
-     {text:'Reducir el salario del staff temporalmente',repDelta:-5,cohesionDelta:-4},
+     {text:'Organizar una carrera popular',repDelta:2,income:800,sociosDelta:3},
+     {text:'Pedir ayuda al ayuntamiento',income:400},
+     {text:'Recortar el sueldo del staff este año',repDelta:-1,cohesionDelta:-4,recorte:0.4},
    ]},
-  {id:'cle_crisis2', title:'Un patrocinador amenaza con retirarse si los resultados no mejoran',
-   maxPresupuesto:600,
+  {id:'cle_crisis2', title:'{patro} amenaza con marcharse si no hay resultados', pide:'patro', maxPresupuesto:600,
    options:[
-     {text:'Negociar un plazo — comprometerse a resultados',repDelta:0,cohesionDelta:-2},
-     {text:'Dejarle ir y buscar otro — más libertad, menos ingresos',repDelta:-3,income:-300},
+     {text:'Prometer resultados y apretar a la plantilla',cohesionDelta:-3},
+     {text:'Dejarles ir',repDelta:-1,cohesionDelta:3,dejaPatro:true},
    ]},
 ];
 // Clona el esquema completo de una carrera real de RACES_DB (segs, km, desnivel,

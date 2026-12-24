@@ -438,6 +438,7 @@ function screenRoutes(){
     clubRivals:renderClubRivals,
     clubPlantilla:renderClubPlantilla,clubCalendar:renderClubCalendar,
     clubSimulate:renderClubSimulate,clubSeasonEnd:renderClubSeasonEnd,clubDissolved:renderClubDissolved,
+    clubDespedida:renderClubDespedida,clubFinal:renderClubFinal,
     clubEvent:renderClubEvent,
     lifeAthleteOffer:renderLifeAthleteOffer,
     overlapHub:renderOverlapHub,

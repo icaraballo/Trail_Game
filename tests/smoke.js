@@ -28,7 +28,7 @@ const {T,ctx,src}=build(['freshState','modeCfg','currentWorkPct','setWorkPct','g
   'injuryRacesBlocked','injuryBlockText','INJURY_BLOCK_SEASON','overlapRunnerScreen',
   'applyInjuryStatPenalty','recoverInjurySequel','INJURY_SEQUEL_RECOVERY','recordDNF','careerAgg','ACHIEVEMENTS',
   'CLUB_SOCIO_FEE','CLUB_RED_SEASONS_MAX','clubSponsorObjectiveMet','clubObjectiveDeltas',
-  'coachViewActive','initClubModeData','simClubRace','CLUB_RACES','CLUB_ROLES','TOAST_QUEUE',
+  'coachViewActive','initClubModeData','simClubRace','CLUB_RACES','CLUB_ROLES','CLUB_YOUTH_POOL','TOAST_QUEUE',
   'LIFE_EXTRA_ATHLETES','CLUB_SOCIOS_SOFT_CAP',
   'DEV','DAY_CONDITIONS','MAX_IMPORT_CHARS','MONTHLY_EVENTS_POOL','BETWEEN_EVENTS','TRAINING_EVENTS_POOL',
   'COACH_INJURY_TYPES','EXPRESS_TIMED_EVENTS','clubSeasonClosing','applyCoachInjury','CLASSIC_MID_RACE_EVENTS','MID_RACE_RESOLVERS','COACH_ATHLETE_POOL',
@@ -525,7 +525,6 @@ t('doStartRaces no vacía una temporada empezada',
   /if\(G\.raceResults\.length>0\|\|G\.currentRaceIdx>0\)\{goNextRace\(\);autoSave\(\);return;\}\s*G\.raceResults=\[\];G\.currentRaceIdx=0;/.test(src['render-clasico.js']));
 
 console.log('\n── v96 · decisiones del Club con vuelta atrás ──');
-t('el foco mensual se puede quitar antes de simular', /window\.clearClubMonthlyFocus=/.test(src['club.js'])&&/onclick="clearClubMonthlyFocus\(\)"/.test(src['club.js']));
 t('la opción elegida se desmarca al tocarla', /if\(sel\[decId\]===optId\)delete sel\[decId\]/.test(src['club.js'])&&/onclick="clubToggleMonthlySel\(/.test(src['club.js']));
 
 console.log('\n── v96 · lesión: la baja acaba con la temporada, secuela recuperable y fisio ──');
@@ -584,7 +583,7 @@ console.log('\n── v96 · los DNF entran en el historial del corredor ──'
 }
 
 console.log('\n── v96 · economía del Club ──');
-t('la cuota de socio es €25 y sale de la constante', T.CLUB_SOCIO_FEE===25&&!/socios\*25\*12/.test(src['club.js']));
+t('la cuota de socio es €10 netos y sale de la constante (v118)', T.CLUB_SOCIO_FEE===10&&!/socios\*\d+\*12/.test(src['club.js']));
 {
   const R=[{pos:2,dnf:false,race:{tier:'local'}},{pos:8,dnf:false,race:{tier:'regional'}},{pos:9,dnf:false,race:{tier:'local'}},
     {pos:null,dnf:true,race:{tier:'local'}},{pos:4,dnf:false,race:{tier:'nacional'}}];
@@ -598,12 +597,12 @@ t('la cuota de socio es €25 y sale de la constante', T.CLUB_SOCIO_FEE===25&&!/
 t('al simular se cobra el 60 % y el 40 % solo si se cumple',
   /const base=Math\.round\(total\*CLUB_SPONSOR_SPLIT\.base\);\s*const bonus=met\?total-base:0;/.test(src['club.js']));
 t('el cierre ya no vuelve a sumar premios ni sponsors',
-  /onclick="doClubNextSeason\(\$\{socioGain\},\$\{socioLoss\},\$\{closing\}\)"/.test(src['club.js'])&&/const closing=socioIncome-wages-staffCost;/.test(src['club.js']));
+  /onclick="doClubNextSeason\(\)"/.test(src['club.js'])&&/const closing=socioIncome-wages-staffCost;/.test(src['club.js']));
 t('el presupuesto ya no tiene suelo en 0 al cerrar', !/d\.presupuesto=Math\.max\(0,d\.presupuesto\+netBalance\)/.test(src['club.js']));
 t('cinco temporadas seguidas en rojo disuelven el club', T.CLUB_RED_SEASONS_MAX===5
   &&/if\(d\.redSeasons>=CLUB_RED_SEASONS_MAX\)\{d\.dissolved=true;G\.screen='clubDissolved'/.test(src['club.js'])
   &&/clubDissolved:renderClubDissolved/.test(src['render-core.js']));
-t('una decisión mensual por temporada', /if\(d\.monthlyDecisionDone\)\{showToast/.test(src['club.js'])&&/d\.sponsorOutcomes=\[\];d\.monthlyDecisionDone=false;/.test(src['club.js']));
+t('una decisión mensual por temporada', /if\(d\.monthlyDecisionDone\)\{showToast/.test(src['club.js'])&&/sponsorOutcomes:\[\],monthlyDecisionDone:false,_monthlyFocusBonus:0/.test(src['club.js']));
 
 console.log('\n── v96 · el objetivo de temporada del Club se aplica una vez ──');
 {
@@ -615,7 +614,7 @@ console.log('\n── v96 · el objetivo de temporada del Club se aplica una vez
   const pintar=src['club.js'].slice(src['club.js'].indexOf('function renderClubSeasonEnd'),src['club.js'].indexOf('window.doClubNextSeason'));
   t('la pantalla de balance ya no toca reputación ni cohesión', !/d\.reputacion=|d\.cohesion=/.test(pintar));
   t('doClubNextSeason aplica reputación y socios del objetivo',
-    /d\.reputacion=Math\.max\(0,Math\.min\(100,\(d\.reputacion\|\|0\)\+_obj\.rep\)\)/.test(src['club.js'])&&/socioLoss\+_obj\.socios\)/.test(src['club.js']));
+    /Object\.assign\(d,c\.fin\)/.test(src['club.js'])&&/socios\+obj\.socios/.test(src['club.js'])&&/d\.reputacion\+obj\.rep/.test(src['club.js']));
 }
 
 console.log('\n── v96 · Canicross se puede cerrar en marzo ──');
@@ -681,7 +680,9 @@ console.log('\n── Tanda del playtest v96 ──');
     ctx.Math=_M;
     t('Club: «Resultados» de la decisión mensual sube el rendimiento', con>sin, sin+' → '+con);
   }
-  t('Club: el foco «Formación» del hub acelera la cantera', /const focusCoef=d\.monthlyFocus==='formacion'/.test(src['club.js'])&&/\*coef\*staffCoef\*focusCoef;/.test(src['club.js']));
+  {setG({gameMode:'club'});const dc=T.initClubModeData('Test','mixto','montanero','equilibrado');T.getG().clubModeData=dc;dc.cantera=[{...T.CLUB_YOUTH_POOL[0],stats:{...T.CLUB_YOUTH_POOL[0].stats},role:'promesa'}];const v0=dc.cantera[0].stats.velocidad;
+  T.getG()._monthlySelections={training:'conservador',focus:'formacion',budget:'ahorrar'};ctx.doClubApplyMonthlyFull();
+  t('Club: «Formación» mejora a la cantera', dc.cantera[0].stats.velocidad===v0+4, v0+' → '+dc.cantera[0].stats.velocidad);}
 
   // BUG-16
   t('Club: el Capitán ya no promete bonus a los compañeros', !/corredores cercanos/.test(T.CLUB_ROLES.capitan.desc));
@@ -800,8 +801,7 @@ console.log('\n── Carrera de Vida: de Entrenador a Club · economía del Clu
     setG({gameMode:'club'});
     const dd=T.initClubModeData('Eco','mixto','montanero','equilibrado');
     dd.socios=socios;dd.reputacion=10;dd.seasonResults=res;T.getG().clubModeData=dd;
-    const h=pinta(()=>ctx.renderClubSeasonEnd());
-    return +((h.match(/doClubNextSeason\((-?[\d.]+),/)||[])[1]);
+    return T.clubSeasonClosing(dd).socioGain;
   };
   const g0=ganancia(0),g60=ganancia(60),g120=ganancia(120);
   t('socios por resultados: a 60 la mitad, a 120 ninguno', T.CLUB_SOCIOS_SOFT_CAP===120&&g0>0&&g60===Math.round(g0/2)&&g120===0, g0+' · '+g60+' · '+g120);
@@ -855,11 +855,10 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     ctx.doClubSimulateSeason();
     const c=T.clubSeasonClosing(d);
     const h=pinta(()=>ctx.renderClubSeasonEnd());
-    const m=h.match(/doClubNextSeason\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)/)||[];
-    t('clubSeasonClosing da las cifras que pasa la pantalla', +m[1]===c.socioGain&&+m[2]===c.socioLoss&&+m[3]===c.closing, m.slice(1).join(',')+' vs '+[c.socioGain,c.socioLoss,c.closing]);
+    t('el balance enseña las cifras de clubSeasonClosing', h.includes('→ <b>'+c.fin.socios+'</b>')&&h.includes('→ <b>'+c.fin.reputacion+'</b>'), JSON.stringify(c.fin));
     const antes=d.presupuesto;
     ctx.devClubClose();
-    t('devClubClose aplica el cierre al presupuesto (antes, doClubNextSeason(0,0,0))', T.getG().clubModeData.presupuesto===antes+c.closing&&c.closing!==0, antes+' + '+c.closing+' → '+T.getG().clubModeData.presupuesto);
+    t('devClubClose aplica el cierre al presupuesto (antes, doClubNextSeason(0,0,0))', T.getG().clubModeData.historial[0].presupuesto===antes+c.closing&&c.closing!==0, antes+' + '+c.closing+' → '+T.getG().clubModeData.presupuesto);
     ctx.Math=_M;
   }
 

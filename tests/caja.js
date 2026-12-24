@@ -87,24 +87,30 @@ console.log('\n── Clásico · con €0 nada de pago sale gratis ──');
 console.log('\n── Club · una temporada entera ──');
 {
   const club=n=>{semilla(ctx,n);const g=setG({gameMode:'club',screen:'clubHub'});const d=g.clubModeData=ctx.initClubModeData('Club','montanero','montanero','equilibrado');
-    d.presupuesto=3000;d.reputacion=60;d.socios=60;d.staff={entrenador:true,fisio:true};d.monthlyFocus=null;d.seasonObjective=null;
+    d.presupuesto=3000;d.reputacion=60;d.socios=60;d.staff={entrenador:true,fisio:true};d.seasonObjective=null;
     d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>r.stats[k]=88));
     T.CLUB_RACES.forEach(c=>d.calAssignments[c.id]=d.plantilla.map(r=>r.id));return d;};
   let d=club(31);const ini=d.presupuesto;ctx.doClubSimulateSeason();
-  const c=ctx.clubSeasonClosing(d);G().clubModeData.pendingEvent={title:'x',options:[]};
   const premios=suma(d.seasonResults,r=>r.dnf?0:r.prize),inscrip=suma(d.seasonResults,r=>r.race.cost);
   const nominas=suma(d.plantilla,r=>r.currentSalary||r.salary)*12,staff=suma(Object.keys(d.staff),k=>T.CLUB_STAFF_TYPES[k].costMonth)*12;
   const cuotas=Math.round(d.socios*T.CLUB_SOCIO_FEE*12*(T.CLUB_FILOSOFIAS[d.filosofia]?.socioBonus||1));
   t('la temporada tiene carreras y premios', d.seasonResults.length>10&&premios>0, d.seasonResults.length);
   t('al simular solo entran premios y salen inscripciones', d.presupuesto===ini+premios-inscrip, `${d.presupuesto} y tocaban ${ini+premios-inscrip}`);
-  ctx.doClubNextSeason(c.socioGain,c.socioLoss,c.closing);
+  ctx.doClubNextSeason();
   t('al cerrar entran las cuotas y salen sueldos y staff, una vez', G().clubModeData.presupuesto===ini+premios-inscrip+cuotas-nominas-staff, `${G().clubModeData.presupuesto} y tocaban ${ini+premios-inscrip+cuotas-nominas-staff}`);
   d=club(31);ctx.doClubSimulateSeason();
   const porCarrera={};d.seasonResults.forEach(r=>{if(r.pos===1&&!r.dnf)porCarrera[r.race.id]=(porCarrera[r.race.id]||0)+1;});
   const dobles=Object.values(porCarrera).filter(n=>n>1).length;
-  pend('RC-07','cada carrera la gana uno solo',dobles===0,dobles+' carreras con varios ganadores del club');
+  t('cada carrera la gana uno solo (RC-07)', dobles===0, dobles+' carreras con varios ganadores del club');
   const antes=ctx.clubSeasonClosing(d).closing;d.staff={};
-  pend('RC-64','despedir al staff después de la temporada no ahorra su año',ctx.clubSeasonClosing(d).closing===antes,`+€${ctx.clubSeasonClosing(d).closing-antes}`);
+  t('despedir al staff después de la temporada no ahorra su año (RC-64)', ctx.clubSeasonClosing(d).closing===antes, `+€${ctx.clubSeasonClosing(d).closing-antes}`);
+  // v118: el plan, las obras, los fichajes y los eventos mueven lo que dicen y no salen sin dinero
+  d=club(33);d.pendingEvent=null;ctx.clubAbreTemporada(d);d.pendingEvent=null;const p0=d.presupuesto,f=d.mercado[0],j=d.juveniles[0];
+  ctx.doClubSign(f.id);ctx.doClubSignYouth(j.id);ctx.doClubBuyInstalacion('gimnasio');G()._monthlySelections={training:'intensivo',focus:'resultados',budget:'invertir'};ctx.doClubApplyMonthlyFull();
+  t('fichar, cantera, obra y plan cuestan lo que dicen', d.presupuesto===p0-f.salary*3-j.salary*2-500-300, `${d.presupuesto} y tocaban ${p0-f.salary*3-j.salary*2-800}`);
+  d=club(34);ctx.clubAbreTemporada(d);d.pendingEvent=null;d.presupuesto=0;const g0=JSON.stringify([d.plantilla.length,d.instalaciones,d.staff]);d.staff={entrenador:true,fisio:true};
+  ctx.doClubSign(d.mercado[0].id);ctx.doClubSignYouth(d.juveniles[0].id);ctx.doClubBuyInstalacion('clinica');ctx.doClubHireStaff('marketing');
+  t('con €0 no se ficha, ni se construye, ni se contrata', d.presupuesto===0&&d.cantera.length===0&&JSON.stringify([d.plantilla.length,d.instalaciones,d.staff])===g0);
 }
 
 // ── Entrenador ─────────────────────────

@@ -121,9 +121,9 @@ console.log('\n── RC-40, 41, 42 y 66 · Club ──');
   g=club({presupuesto:-1,pendingEvent:{...T.CLUB_EVENTS.find(e=>e.options.some(o=>o.cost))}});g.screen='clubEvent';
   t('lo que no puedes pagar sale con candado y su motivo', /pz-bloqueado/.test(html())&&/Sin fondos/.test(html()));
   g=club({presupuesto:-1});g.screen='clubMonthly';const h=html();
-  t('con €1 de deuda solo se bloquea lo que cuesta dinero', h.split('pz-bloqueado').length-1===2, (h.split('pz-bloqueado').length-1)+' bloqueadas');
+  t('con €1 de deuda solo se bloquea lo que cuesta dinero (y Formación, sin cantera)', h.split('pz-bloqueado').length-1===3, (h.split('pz-bloqueado').length-1)+' bloqueadas');
   g._monthlySelections={training:'conservador',focus:'marketing',budget:'ahorrar'};ctx.doClubApplyMonthlyFull();
-  t('y la decisión gratis se aplica', d().monthlyDecisionDone===true&&d().presupuesto===149, d().presupuesto);
+  t('y la decisión gratis se aplica', d().monthlyDecisionDone===true&&d().presupuesto===299, d().presupuesto);
 }
 
 console.log('\n── RC-91 · Canicross sin dinero ──');

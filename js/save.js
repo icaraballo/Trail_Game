@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=117; // incrementar con cada versión del juego
+const GAME_BUILD=118; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -340,8 +340,8 @@ function sanitizeState(raw){
   if(s.club&&typeof s.club==='object')s.club.name=cut(s.club.name,40);
   if(s.clubModeData&&typeof s.clubModeData==='object'){
     s.clubModeData.name=cut(s.clubModeData.name,40);
-    if(Array.isArray(s.clubModeData.runners))
-      s.clubModeData.runners.forEach(r=>{if(r&&typeof r==='object')r.name=cut(r.name,30);});
+    // v118: miraba `runners`, que no existe
+    ['plantilla','cantera','mercado','juveniles'].forEach(k=>{if(Array.isArray(s.clubModeData[k]))s.clubModeData[k].forEach(r=>{if(r&&typeof r==='object')r.name=cut(r.name,30);});});
   }
   s.clubCompanion=cut(s.clubCompanion,40);
   if(s.coachAthlete&&typeof s.coachAthlete==='object')s.coachAthlete.name=cut(s.coachAthlete.name,30);
@@ -651,6 +651,8 @@ function slotLabel(data){
   // Ultratrail no tiene ranking ni especialidad: su línea es temporada, edad y ultras terminadas
   const linea=s.gameMode==='ultratrail'&&s.ut?(s.ut.retirado?`Carrera deportiva cerrada · ${s.ut.temporada||1} temporadas · ${s.runner?.age||'—'} años`
     :`Temporada ${s.ut.temporada||1} · ${s.runner?.age||'—'} años · ${(s.ut.historial||[]).filter(h=>h&&h.kind==='finisher').length} terminadas`)
+    // RC-127 (v118): ni el Club; salían todas «Corredor · Año 1»
+    :s.clubModeData&&(s.gameMode==='club'||s.lifecyclePhase==='club')?`${esc(s.clubModeData.name||'Club')} · ${s.clubModeData.dissolved?'disuelto':s.clubModeData.fin?'historia cerrada':`temporada ${s.clubModeData.temporada||1}`} · reputación ${s.clubModeData.reputacion??0}`
     // Canicross tampoco: salía «Año 1 · Global —» en todas
     :s.gameMode==='canicross'&&s.prote?(s.prote.fin?'La protectora · cerrada tu etapa':`La protectora · año ${s.prote.anio} · ${s.prote.perros.filter(d=>d.estado==='acogido').length} perros`)
     :s.gameMode==='canicross'?`Temporada ${s.cnSeason||1}${(d=>d?' · con '+esc(d.name):'')((s.dogs||[]).find(d=>d.id===s.activeDogId))}`:null;

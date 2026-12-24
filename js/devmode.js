@@ -272,7 +272,7 @@ window.devJumpToClub=()=>{
   G.carreraVida=true;G.lifecyclePhase='club';
   // BUG-19 (v96): el club de pruebas arrancaba sin evento inicial ni objetivo de temporada,
   // con otras cuentas que el creado desde el menú. Lo mismo que doClubCreate().
-  if(nuevo){generateClubEvent();generateClubObjective();}
+  if(nuevo)clubAbreTemporada(G.clubModeData);
   G.screen='clubHub';G.activeTab='game';
   showToast('DEV: saltado a Club');
   render();
@@ -483,7 +483,7 @@ window.devSimulateCanicrossSeasons=(n)=>{
 // sueldos ni staff, ni crecían los socios. Ahora pasa las mismas cifras que la pantalla.
 function devClubClose(){
   const c=clubSeasonClosing(G.clubModeData);
-  doClubNextSeason(c.socioGain,c.socioLoss,c.closing);
+  doClubNextSeason();   // v118: hace las mismas cuentas por dentro
   return c;
 }
 window.devClubClose=devClubClose;
@@ -498,15 +498,14 @@ window.devSimulateClubSeasons=(n)=>{
   try{
     for(let i=0;i<n;i++){
       const dd=G.clubModeData;if(!dd)break;
-      const clubRep=dd.reputacion||0,clubSocios=dd.socios||8;
+      if(dd.finOferta)doClubTrasElite(false);
+      if(dd.dissolved||dd.fin)break;
+      // v118: con un evento sin contestar no se corre; se toma la primera opción que se pueda pagar
+      if(dd.pendingEvent)doClubEvent(Math.max(0,dd.pendingEvent.options.findIndex(o=>!clubSinFondos(dd,o.cost))));
       dd.calAssignments={};
-      CLUB_RACES.forEach(race=>{
-        if((race.repReq||0)>clubRep||(race.sociosReq||0)>clubSocios)return;
-        dd.calAssignments[race.id]=dd.plantilla.map(r=>r.id);
-      });
-      doClubSimulateSeason();
+      CLUB_RACES.forEach(race=>{if(clubAbierta(race,dd))dd.calAssignments[race.id]=dd.plantilla.slice(0,4).map(r=>r.id);});
+      if(!dd.seasonSimulated)doClubSimulateSeason();
       devClubClose();
-      if(G.screen==='clubDissolved')break;
     }
     showToast('DEV: '+n+' temporada(s) de Club simuladas');
   }catch(e){
@@ -728,7 +727,7 @@ const DEV_EVENT_GROUPS=[
   {id:'club',label:'Club',mode:'club',when:'ya',
     items:()=>CLUB_EVENTS.map(e=>({id:e.id,title:e.title})),
     canLaunch:()=>G.clubModeData?null:'Necesita un club fundado (usa «Ir a Club»)',
-    launch:id=>{G.clubModeData.pendingEvent=CLUB_EVENTS.find(e=>e.id===id);G.screen='clubEvent';}},
+    launch:id=>{const ev=clubPreparaEvento(CLUB_EVENTS.find(e=>e.id===id),G.clubModeData);if(!ev)throw new Error('Ese evento no viene a cuento ahora (sin sitio, sin patrocinadores, poca gente…)');G.clubModeData.pendingEvent=ev;G.screen='clubEvent';}},
   {id:'cn',label:'Canicross',mode:'canicross',when:'tramo',armKey:'cnEvent',provisional:true,
     items:()=>devCnPool().map(e=>({id:e.id,title:(e.text||e.id).replace('[DOG]','el perro').replace('[KM]','X')})),
     canArm:()=>cnActiveDog()?null:'Necesita un perro (usa «Ir a Canicross»)'},
@@ -1617,14 +1616,13 @@ function devClubBody(){
   let h='<div class="dev-note">Plantilla ('+d.plantilla.length+'):</div>';
   h+=d.plantilla.map((r,i)=>`<div class="dev-ev"><span class="t">${esc(r.name)} <small>${esc(r.spec||'')} · ${esc(r.role||'normal')} · €${r.currentSalary||r.salary}/mes</small></span>${devBtn('Quitar',()=>{
     if(d.plantilla.length<=2)throw new Error('Club necesita al menos 2 corredores');
-    const gone=d.plantilla.splice(i,1)[0];
-    Object.keys(d.calAssignments||{}).forEach(k=>{d.calAssignments[k]=(d.calAssignments[k]||[]).filter(x=>x!==gone.id);});
+    clubQuita(d,r.id);
   },{cls:'dev-sm dev-danger',act:'Club · quitar '+r.name})}</div>`).join('');
   h+=`<div class="dev-row"><select id="dev-club-add" class="dev-in" style="flex:1">${avail.map(r=>`<option value="${r.id}">${esc(r.name)} · €${r.salary}/mes (fichaje €${r.salary*3})</option>`).join('')}</select>${devBtn('Fichar',()=>doClubSign(devVal('dev-club-add')),{when:'ya',need:()=>avail.length?null:'No quedan corredores libres en CLUB_RUNNER_POOL'})}</div>
     <div class="dev-note">Ficha con doClubSign(), el flujo real: cobra 3 meses de sueldo y respeta el tope de plantilla. Quitar no pide confirmación (doClubRelease sí) y lo saca también del calendario.</div>`;
   h+=`<div class="dev-note">Objetivo de temporada: <b>${esc(d.seasonObjective?d.seasonObjective.label:'—')}</b> · ahora: ${d.seasonObjectiveMet===true?'cumplido':d.seasonObjectiveMet===false?'fallido':'sin evaluar'}</div>
     <div class="dev-row">${devBtn('✅ Marcar cumplido',()=>{d.seasonObjectiveMet=true;},{when:'temporada'})}${devBtn('❌ Marcar fallido',()=>{d.seasonObjectiveMet=false;},{when:'temporada'})}</div>
-    <div class="dev-note">Lo lee el cierre (doClubNextSeason). Ojo: simular la temporada lo vuelve a calcular.</div>
+    <div class="dev-note">Lo lee el cierre (doClubNextSeason). Ojo: correr la temporada lo vuelve a calcular.</div>
     <div class="dev-row">${devBtn('Sponsors: todos cumplen',()=>{devArm('clubSponsorMet',true);},{raw:true,when:'temporada'})}${devBtn('Sponsors: todos rescinden',()=>{devArm('clubSponsorMet',false);},{raw:true,when:'temporada'})}</div>`;
   return h;
 }
@@ -2113,7 +2111,7 @@ function devBreakdownBody(){
       <tr><td><b>Balance del año</b></td><td class="r"><b>€${c.netBalance}</b></td></tr>
       <tr><td>Pendiente al cerrar (closing = cuotas − sueldos − staff)</td><td class="r">€${c.closing}</td></tr>
       <tr><td>Presupuesto ahora → al cerrar</td><td class="r">€${d.presupuesto} → €${d.presupuesto+c.closing}</td></tr>
-      <tr><td>Socios</td><td class="r">${d.socios} +${c.socioGain} −${c.socioLoss}</td></tr></table>`;
+      <tr><td>Socios</td><td class="r">${d.socios} → ${c.fin.socios} (resultados ${c.socioGain}, prensa ${c.socioMkt}, sin correr −${c.socioLoss}, objetivo ${c.obj.socios})</td></tr></table>`;
   }
   if(G._lastRaceResult&&(am==='coach'||G.coachAthlete)){
     const r=G._lastRaceResult;
@@ -2712,6 +2710,12 @@ const DEV_RECIPES=[
   {id:'club_red5',label:'Club a punto de disolverse',sesion:'6',casilla:'Quiebra del Club en 5 temporadas',
     pasos:()=>{devJumpToClub();const d=G.clubModeData;d.temporada=5;d.redSeasons=4;d.presupuesto=-6000;},
     luego:'Simula la temporada y ciérrala en rojo: el club se disuelve.'},
+  {id:'club_elite',label:'Club a un paso de Élite',sesion:'C5',casilla:'El final del Club al llegar a Élite',
+    pasos:()=>{devJumpToClub();const d=G.clubModeData;d.temporada=Math.max(9,d.temporada);d.reputacion=88;d.socios=110;d.presupuesto=9000;d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>{r.stats[k]=90;}));},
+    luego:'Apunta gente a las nacionales y de élite, corre y cierra: con 90 de reputación y 100 socios sale el final. Se puede seguir.'},
+  {id:'club_15',label:'Club en la temporada 15',sesion:'C5',casilla:'El final del Club en la temporada 15',
+    pasos:()=>{devJumpToClub();const d=G.clubModeData;d.presupuesto=5000;d.temporada=15;d.historial=Array.from({length:14},(_,i)=>({temporada:i+1,socios:8+i*4,reputacion:10+i*3,presupuesto:500*i,cohesion:55,wins:i%3,podiums:i%4}));},
+    luego:'Corre la temporada y ciérrala: es la última.'},
   {id:'expres3',label:'Exprés, año 3, carrera en curso',sesion:'7',casilla:'Eventos con contador de Exprés',
     pasos:()=>{devRecipeClassic('expres');G.year=3;devRecipeStartRace(devRecipeRaces(5),0);},
     luego:'Arma un evento con contador (Eventos · Exprés con contador), corre un tramo y deja que el contador expire: se elige la opción por defecto.'},
