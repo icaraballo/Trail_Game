@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '121':[
+    '~ Clásico: las ligas se pueden ganar y dan todo su premio. Antes de unirte ves con cuántas carreras cuentas.',
+    '~ Tus seguidores dan lo que dice la pantalla: inscripciones más baratas, marcas antes de tiempo y, arriba del todo, cualquier carrera.',
+    '~ La gráfica del ranking es la tuya, carrera a carrera.',
+    '~ El entrenador del Club Élite entrena. Lo que ya pone tu club no te deja pagarlo dos veces.',
+    '~ Abandonar tiene precio: las marcas pagan menos durante dos temporadas. Se dice antes de hacerlo.',
+    '~ Las marcas enseñan los puntos que te suman, y qué sube o baja lo que te pagan.',
+    '~ Quedarte en casa con molestias descansa de verdad, y un bloque interrumpido estropea solo ese.',
+    '~ Lo que pasaba sin avisar, ahora se cuenta: el estrés de la deuda y lo que cuesta llegar a cero.',
+    '~ Exprés: si no cumples con tu patrocinador, sale en el balance y se cobra ese año.',
+  ],
   '120':[
     '~ Al elegir ritmo ves lo que vas a gastar de verdad: energía, hidratación y piernas. En rojo, lo que te deja en reserva.',
     '~ El puesto que ves al final de la carrera es el que te dan. Tu especialidad cuenta tramo a tramo, y te lo dice antes de salir.',

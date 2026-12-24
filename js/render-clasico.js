@@ -41,7 +41,7 @@ function renderClubSetup(){
     ${CLUBS.filter(c=>c.id==='none'||(c.minYear||1)<=G.year).map(c=>{
       const isActive=currentClub.id===c.id;
       const bonuses=Object.entries(c.statBonus).map(([k,v])=>`${k.charAt(0).toUpperCase()+k.slice(1)} <span class="pz-mas">+${v}</span>`).join(' · ');
-      const perks=[c.hasFisio?'Fisio incluido':'',c.hasEntrenador?'Entrenador incluido':''].filter(Boolean);
+      const perks=[c.hasFisio?'Fisio incluido':'',c.hasEntrenador?'Entrenador incluido: los bloques rinden un 20 % más':''].filter(Boolean);
       return `<div class="pz-opcion${isActive?' sel':''}" ${isActive?'':`onclick="selectClub('${c.id}')"`}>
         <span style="float:right;text-align:right">${c.cost>0?`<span class="pz-num" style="font-size:16px">€${c.cost}/mes</span><div class="pz-efectos">€${c.cost*12}/año</div>`:'<span class="pz-efectos">Gratis</span>'}</span>
         <b>${c.name}</b>${isActive?' <span class="pz-chip" style="background:var(--soft);margin:0">Actual</span>':''}
@@ -89,9 +89,9 @@ window.selectClub=id=>{
 // seguidores). Mismo distintivo en la pestaña, la selección de inicio y la de mitad de temporada.
 function inviteBadge(r){
   const ev=(G.selectedRaces||[]).some(s=>s.id===r.id&&s._invite);
-  const rep=(G.repInvitations||[]).some(i=>i.id===r.id);
+  const rep=(G.repInvitations||[]).find(i=>i.id===r.id);
   if(!ev&&!rep)return '';
-  return `<span class="pz-chip mas" style="margin:0">📩 ${ev?'Invitación del organizador':'Invitación por reputación'}</span>`;
+  return `<span class="pz-chip mas" style="margin:0">📩 ${ev?'Invitación del organizador':rep.inviteType==='liga'?'Premio de liga':'Invitación por reputación'}</span>`;
 }
 // Paso 6 de la dirección visual (2026-10-30): pestaña Calendario, tipo Lista (solo lectura):
 // trimestres en tarjeta, carreras en filas con casilla y nivel en grises. Sin hex.
@@ -227,6 +227,7 @@ function renderFinancesTab(){
       ${F('Gastos fijos (12 meses)',A.fijos)}
       ${A.club<0?F('Club',A.club):''}
       ${A.jornada<0?F('Cambios bruscos de jornada',A.jornada):''}
+      ${A.multas<0?F('Objetivos de patrocinador sin cumplir',A.multas):''}
       ${A.inscripciones<0?F('Inscripciones',A.inscripciones):''}
       ${A.staff<0?F('Staff (12 meses, para la que viene)',A.staff):''}
       ${T('Queda por cobrar y pagar',netAfterRaces)}
@@ -324,8 +325,8 @@ function renderRunnerTab(){
       })()}
     </div>`:''}
 
-    ${injurySequelText()?`<div class="note" style="margin-bottom:12px">🩹 <strong>Secuela de lesión</strong>: ${injurySequelText()}. Se recupera con cada carrera, en pretemporada y con las sesiones de recuperación; el fisio lo acelera.</div>`:''}
-    ${G.careerHistory.length>0?`<div class="card">
+    ${injurySequelText()?`<div class="note" style="margin-bottom:12px">🩹 <strong>Secuela de lesión</strong>: ${injurySequelText()}. Se recupera con cada carrera (si llegas a la siguiente con menos del ${lt.warningLevel2} % de carga), en pretemporada y con las sesiones de recuperación; el fisio lo acelera.</div>`:''}
+    ${getRankingHistory().length>0?`<div class="card">
       <div class="sec-title">Evolución ranking</div>
       ${renderRankingChart()}
     </div>`:''}
@@ -377,7 +378,7 @@ function renderRunnerTab(){
                 <span style="font-weight:600;font-size:14px">${sp.name}</span>
                 ${nivelTag(sp.tier,tierLabel[sp.tier]||'')}
               </div>
-              <div style="font-size:12px;color:var(--ink3)">${sp.bonus}</div>
+              <div style="font-size:12px;color:var(--ink3)">${sp.bonus} · ${statsSponsorHTML(sp)}</div>
             </div>
             <div class="right-col">
               <div style="font-size:13px;font-weight:600;color:var(--pos)">+€${sponsorPaga(sp)}/año</div>
@@ -549,14 +550,15 @@ function renderExpresSponsors(){
     <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · temporada ${G.year}/3</div>
     <div class="pz-titulo">Patrocinador de temporada</div>
     <p class="pz-sub">Elige uno o sigue sin patrocinador.</p>
+    ${sponsorsMultHTML()}
     ${curSponsors.length>0?`<div class="pz-diag" style="margin-bottom:10px">Ya tienes patrocinador activo — puedes cambiarlo o continuar.</div>`:''}
     ${pool.map(sp=>{
       const isCur=Object.values(G.sponsors).some(x=>x?.id===sp.id);
       return `<button class="pz-opcion${isCur?' sel':''}" onclick="selectExpressSponsor('${sp.id}','${sp.cat}')">
         <span style="float:right;text-align:right"><span class="pz-num" style="font-size:17px">€${sponsorPaga(sp)}</span><div class="pz-efectos">/año</div></span>
         <b>${sp.name}</b><div class="pz-efectos">${sp.bonus}</div>
-        <div class="pz-efectos">${Object.entries(sp.statBonus).map(([k,v])=>k.charAt(0).toUpperCase()+k.slice(1)+' <span class="pz-mas">+'+v+'</span>').join(' · ')}</div>
-        <div class="pz-efectos">🎯 ${sp.objective}</div>
+        <div class="pz-efectos">${statsSponsorHTML(sp)}</div>
+        <div class="pz-efectos">🎯 ${sp.objective} · si fallas, <span class="pz-menos">−€${Math.round(sp.salary*sp.penaltyPct)}</span></div>
       </button>`;}).join('')}
     <button class="pz-btn sec" onclick="G._expressSponsorPool=null;G.screen='expresPrep';render()">Sin patrocinador esta temporada</button>
   </div>`;
@@ -664,7 +666,6 @@ function renderExpresSeasonBalance(){
   const el=$main();
   const A=cuentaAnual(),cc=cuentasDelCierre(A.cierre);
   const sponsorIncome=A.patrocinio,raceIncome=A.premios,yearNet=A.resultado;
-  const pen=(G.sponsorPenalties||[]).filter(p=>p.year===G.year).reduce((a,p)=>a+p.amount,0);
   const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">⚡ Temporada ${G.year}/${modeCfg().maxYears} completada${G.year>=modeCfg().maxYears?' · la última 🏁':''}</div>
@@ -679,7 +680,7 @@ function renderExpresSeasonBalance(){
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${sponsorIncome>0?F('Patrocinios',sponsorIncome):''}
       ${raceIncome>0?F('Premios de carrera',raceIncome):''}
-      ${pen>0?F('Penalizaciones sponsor',-pen):''}
+      ${A.multas<0?F('Objetivo de patrocinador sin cumplir',A.multas):''}
       <div class="pz-fila" style="font-weight:600"><span class="pz-fila-txt">Resultado del año</span><span class="pz-fila-dato ${yearNet>=0?'pz-mas':'pz-menos'}">${fmtEur(yearNet,true)}</span></div>
     </div>
     <div class="pz-tarjeta"><div class="pz-label" style="margin-bottom:8px">Stats finales</div>${Object.entries(G.runner.stats).map(([k,v])=>srow(k.charAt(0).toUpperCase()+k.slice(1),v)).join('')}</div>
@@ -840,7 +841,7 @@ function renderCalendar(){
   function raceCard(r,isSpec){
     const sel=selIds.includes(r.id);
     const locked=!canAccess(r);
-    const noMoney=!sel&&(spent+r.cost>budget);
+    const cost=costeCarrera(r),noMoney=!sel&&(spent+cost>budget);
     const inCirc=isInCircuit(r.id);
     const circPts=inCirc?circuitPoints(3,15):0;
     const clic=!locked&&!(noMoney&&!sel);
@@ -854,7 +855,7 @@ function renderCalendar(){
         ${locked?motivoHTML(r.zegamaSpecial?'Invitación Top 20 o clasificación por tiempo (corte 4h20)':'Ranking #'+r.reqRanking+' requerido'):''}
         ${noMoney&&!sel?motivoHTML('Sin presupuesto'):''}
       </span>
-      <span style="text-align:right"><div class="pz-num">€${premioMax(r)}</div><div class="pz-efectos">${r.cost>0?'€'+r.cost+' inscr.':'sin inscripción'}</div></span>
+      <span style="text-align:right"><div class="pz-num">€${premioMax(r)}</div><div class="pz-efectos">${cost>0?'€'+cost+' inscr.':'sin inscripción'}</div></span>
     </div>`;
   }
 
@@ -919,6 +920,13 @@ window.toggleSpecQ=q=>{
 };
 
 // ── SPONSORS ───────────────────────────
+// Por qué te pagan más o menos de lo que marca el contrato (RC-86, v121)
+function sponsorsMultHTML(){
+  const f=followersSponsorMult(),n=abandonosRecientes(),s=solidariaMult();
+  const x=[f>1?`<div class="pz-diag mas">+${Math.round((f-1)*100)} % por tus seguidores</div>`:'',s>1?`<div class="pz-diag mas">+${Math.round((s-1)*100)} % por la carrera solidaria</div>`:'',
+    n?`<div class="pz-diag menos">−${Math.round((1-abandonoSponsorMult(n))*100)} % por ${n} abandono${n>1?'s':''} en dos temporadas</div>`:''].join('');
+  return x?`<div class="pz-tarjeta"><div class="pz-label" style="margin-bottom:4px">Lo que mueve tus contratos</div>${x}</div>`:'';
+}
 // Paso 6 de la dirección visual (2026-10-30): tipo Decisión, referencia «Entreno» (§ 2): una
 // opción por categoría; objetivo y penalización como efectos en línea; tier en escala de
 // grises; bloqueados con su motivo. Sin hex.
@@ -927,16 +935,14 @@ function renderSponsors(){
   const cats=['zapatillas','ropa','nutricion','tecnologia'];
   const catLabel={zapatillas:'Zapatillas',ropa:'Ropa',nutricion:'Nutrición',tecnologia:'Tecnología GPS'};
   const tierLabel=TIER_LABEL_SPONSOR;
-  const avail=SPONSORS_DB.filter(s=>{
-    if(s.reqYear&&G.year<s.reqYear)return false;
-    if(s.reqRanking&&G.ranking>s.reqRanking)return false;
-    return true;
-  });
+  const avail=SPONSORS_DB.filter(s=>!sponsorNo(s));
   const locked=SPONSORS_DB.filter(s=>!avail.includes(s));
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · año ${G.year}</div>
     <div class="pz-titulo">Patrocinios <button class="tip-btn" onclick="showTip('Patrocinios','Cada sponsor tiene un <strong>objetivo</strong> que se mira al cerrar cada temporada (puestos o carreras terminadas). Si no lo cumples pagas una <strong>penalización</strong> del porcentaje indicado sobre tu salario anual.<br><br>Romper el contrato antes de tiempo cuesta el <strong>40% del valor restante</strong>. Los contratos de varios años pagan más pero el compromiso es mayor.')">ⓘ</button></div>
     <p class="pz-sub">Ingresos actuales <span class="pz-mas">+€${sponsorAnnual()}/año</span></p>
+    ${premioLiga('patrocinio')?'<div class="pz-diag mas" style="margin-bottom:10px">🏆 Ganaste la Copa Trail España: esta temporada las marcas nacionales te fichan aunque te falte año o ranking.</div>':''}
+    ${sponsorsMultHTML()}
 
     ${G.sponsorPenalties&&G.sponsorPenalties.length>0?`<div class="pz-tarjeta">
       <div class="pz-diag menos" style="margin-bottom:6px"><b>Penalizaciones por incumplimiento</b></div>
@@ -957,7 +963,8 @@ function renderSponsors(){
             <div class="pz-fila-txt">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(cur.name)}</b>${nivelTag(cur.tier,tierLabel[cur.tier]||'?')}</div>
               <div class="pz-diag ${objMet?'mas':'ojo'}">${objMet?'Objetivo cumplido':'Objetivo pendiente'}: ${cur.objective}</div>
-              <div class="pz-efectos">${cur.duration} temporada${cur.duration!==1?'s':''} restante${cur.duration!==1?'s':''}${!objMet?` · si no cumples, <span class="pz-menos">−€${Math.round(cur.salary*cur.penaltyPct)}</span>`:''}${followersSponsorMult()>1?` · 📱 <span class="pz-mas">+${Math.round((followersSponsorMult()-1)*100)} %</span> por reputación`:''}</div>
+              <div class="pz-efectos">${cur.duration} temporada${cur.duration!==1?'s':''} restante${cur.duration!==1?'s':''}${!objMet?` · si no cumples, <span class="pz-menos">−€${Math.round(cur.salary*cur.penaltyPct)}</span>`:''}</div>
+              <div class="pz-efectos">${statsSponsorHTML(cur)}</div>
             </div>
             <button class="pz-btn sec" style="width:auto;padding:6px 10px;line-height:1.3" onclick="breakSponsorContract('${cat}')">Romper<br><span class="pz-menos" style="font-size:12px">−€${Math.round(cur.salary*cur.duration*0.4)}</span></button>
           </div>
@@ -969,10 +976,10 @@ function renderSponsors(){
           return `<button class="pz-opcion${isPending?' sel':''}" onclick="selectSponsor('${cat}','${x.id}')">
             <span style="float:right;text-align:right"><span class="pz-num" style="font-size:17px">€${sponsorPaga(x)}</span><div class="pz-efectos">/año</div></span>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${x.name}</b>${nivelTag(x.tier,tierLabel[x.tier])}</div>
-            <div class="pz-efectos">${x.bonus}</div>
+            <div class="pz-efectos">${x.bonus} · ${statsSponsorHTML(x)}</div>
             <div class="pz-efectos">Objetivo: ${x.objective}${x.duration>1?` · contrato de ${x.duration} temporadas`:''} · si fallas, <span class="pz-menos">−€${Math.round(x.salary*x.penaltyPct)}</span></div>
           </button>`;}).join(''):''}
-        ${lockedOffers.slice(0,1).map(x=>`<div class="pz-opcion pz-bloqueado"><b>${x.name}</b> ${nivelTag(x.tier,tierLabel[x.tier])}${motivoHTML([x.reqYear?'Disponible desde el año '+x.reqYear:'',x.reqRanking?'Ranking #'+x.reqRanking:''].filter(Boolean).join(' · '))}</div>`).join('')}
+        ${lockedOffers.slice(0,1).map(x=>`<div class="pz-opcion pz-bloqueado"><b>${x.name}</b> ${nivelTag(x.tier,tierLabel[x.tier])}${motivoHTML(sponsorNo(x))}</div>`).join('')}
         ${offers.length===0&&lockedOffers.length===0?`<div class="pz-efectos">Sin ofertas esta temporada.</div>`:''}`;}).join('')}
     ${Object.keys(G._pendingSponsors||{}).length>0?`
     <div class="pz-diag ojo" style="margin:12px 0"><span><b>Tienes selecciones sin confirmar.</b> Toca un sponsor elegido para quitarlo, o confirma para firmar los contratos.</span></div>
@@ -1185,7 +1192,7 @@ function renderPreRacePrep(){
   if(!race){G.screen='preRace';render();return;}
   const isUltra=race.km>=40;
   const rep=getReputationBonus(race.id);
-  const abandon=getAbandonPenalty();
+  const abandon=abandonoTexto(abandonosRecientes());
   const altPenalty=getAltitudePenalty(race);
   const sel=cenaPosible(),geles=gelesPosibles();   // RC-98 (v119): solo lo que puedes pagar
   const bag=G.dropbagItems||[];
@@ -1195,8 +1202,8 @@ function renderPreRacePrep(){
     <div class="pz-titulo">Preparación previa</div>
     <p class="pz-sub">${esc(race.name)} · ${race.type}</p>
     ${rep||abandon||altPenalty>0?`<div class="pz-tarjeta pz-estado">
-      ${rep?`<div class="pz-linea"><span class="pz-diag mas"><b>${rep.label}</b> — +${rep.statBonus.mental} Mental esta carrera${rep.sponsorBonus?' · Sponsors lo valoran':''}</span></div>`:''}
-      ${abandon?`<div class="pz-linea"><span class="pz-diag ojo">${abandon.label} — los sponsors reducen sus ofertas (×${abandon.sponsorMult})</span></div>`:''}
+      ${rep?`<div class="pz-linea"><span class="pz-diag mas"><b>${rep.label}</b> — +${rep.statBonus.mental} Mental esta carrera</span></div>`:''}
+      ${abandon?`<div class="pz-linea"><span class="pz-diag ojo">${abandon}</span></div>`:''}
       ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">${altitudTexto(altPenalty)}</span></div>`:''}
     </div>`:''}
     ${G.injuryType?`<div class="pz-tarjeta">
@@ -1270,7 +1277,7 @@ function renderMidSeasonCalendar(){
     const isDone=doneIds.includes(r.id),pasada=!isDone&&!carreraPorDelante(r);
     const isSel=selIds.includes(r.id);
     const locked=!canAccess(r);
-    const noMoney=!isSel&&(spent+r.cost>G.money);
+    const cost=costeCarrera(r),noMoney=!isSel&&(spent+cost>G.money);
     if(isDone)return `<div class="pz-fila" style="color:var(--ink3);border-top:1px solid var(--line);border-bottom:none"><input type="checkbox" class="pz-casilla" checked disabled tabindex="-1" aria-hidden="true"><span class="pz-fila-txt"><s>${esc(r.name)}</s><div class="pz-efectos">${r.monthName} · ya pasó</div></span><span class="pz-diag mas">hecha</span></div>`;
     const clic=isSel||!(locked||pasada||noMoney);
     return `<div class="pz-fila${clic?'':' pz-bloqueado'}" style="cursor:${clic?'pointer':'default'};align-items:flex-start;border:none;border-top:1px solid var(--line)" ${clic?`onclick="toggleRaceMid('${r.id}')"`:''}>
@@ -1278,7 +1285,7 @@ function renderMidSeasonCalendar(){
       <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${nivelTag(r.tier)}${inviteBadge(r)}</span>
         <div class="pz-efectos">${r.monthName} · ${r.type} · ${raceDesnivel(r)}</div>
         ${isSel?'':pasada?motivoHTML('Ya ha pasado este año'):locked?motivoHTML(r.zegamaSpecial?'Invitación Top 20 o clasificación por tiempo (corte 4h20)':'Ranking #'+r.reqRanking+' requerido'):noMoney?motivoHTML('Sin presupuesto'):''}</span>
-      <span style="text-align:right"><div class="pz-num">€${premioMax(r)}</div><div class="pz-efectos">${r.cost>0?'€'+r.cost+' inscr.':'sin inscripción'}</div></span>
+      <span style="text-align:right"><div class="pz-num">€${premioMax(r)}</div><div class="pz-efectos">${cost>0?'€'+cost+' inscr.':'sin inscripción'}</div></span>
     </div>`;
   }
   el.innerHTML=`<div class="pz">
@@ -1335,19 +1342,22 @@ function renderCircuits(){
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-carrera">${icono('reputacion')}Carrera · ligas</div>
     <div class="pz-titulo">Circuitos y ligas</div>
-    <p class="pz-sub">Únete a un circuito para ganar puntos extra y premios al final del año.</p>
+    <p class="pz-sub">Tres carreras, una clasificación y un premio al cerrar el año. Ganar da ${circuitPoints(1,15)} puntos; el segundo, ${circuitPoints(2,15)}; el tercero, ${circuitPoints(3,15)}; hasta el quinto, ${circuitPoints(5,15)}.</p>
     ${CIRCUITS_DB.map(c=>{
       const joined=G.joinedCircuits.includes(c.id);
       const locked=c.reqRanking&&G.ranking>c.reqRanking;
       const pts=G.circuitPoints[c.id]||0;
-      const raceNames=c.raceIds.map(id=>{const r=[...RACES_DB,...getSpecRaces()].find(x=>x.id===id);return r?r.name:id;});
+      const rs=c.raceIds.map(id=>RACES_DB.find(x=>x.id===id));
+      // RC-128 (v121): dejaba unirse sin decir que con las que puedes correr no llegas
+      const abiertas=rs.filter(canAccessRace).length,tope=abiertas*circuitPoints(1,15);
       const pct=Math.min(100,Math.round(pts/c.pointsForPrize*100));
       return `<div class="pz-opcion${joined?' sel':''}${locked?' pz-bloqueado':''}" ${locked?'':`onclick="toggleCircuit('${c.id}')"`}>
         <b>${c.name}</b>${joined?' <span class="pz-chip mas" style="margin:0 0 0 4px">Unido</span>':''}
         <div class="pz-efectos">${c.desc}</div>
         ${locked?motivoHTML('Ranking #'+c.reqRanking+' requerido'):''}
-        <div class="pz-efectos" style="margin-top:6px">Carreras: ${raceNames.map(esc).join(' · ')}</div>
-        <div class="pz-efectos">Premio: ${c.prize}</div>
+        <div class="pz-efectos" style="margin-top:6px">Carreras: ${rs.map(r=>esc(r.name)+(canAccessRace(r)?'':` (ranking #${r.reqRanking})`)).join(' · ')}</div>
+        <div class="pz-efectos">Premio, con ${c.pointsForPrize} puntos: ${c.prize}.</div>
+        ${temporadaEmpezada()||abiertas===rs.length?'':`<div class="pz-diag ${tope<c.pointsForPrize?'ojo':''}">Hoy puedes correr ${abiertas} de las ${rs.length}: ${tope} puntos como mucho.${tope<c.pointsForPrize?' Para el premio tienes que subir en el ranking durante el año.':''}</div>`}
         ${joined?`<div style="display:flex;justify-content:space-between;margin:8px 0 4px" class="pz-efectos"><span>Puntos</span><span class="pz-num" style="color:var(--ink)">${pts} / ${c.pointsForPrize}</span></div>
         <div class="pz-barra"><div class="pz-relleno" style="width:${pct}%;background:var(--carrera)"></div></div>`:''}
       </div>`;}).join('')}
@@ -1367,7 +1377,7 @@ function renderFameTab(){
   const el=$main();
   const f=G.followers||0;
   const level=fameLevel();
-  const nextLevel=FAME_THRESHOLDS.find(t=>t.followers>f);
+  const nextLevel=FAME_THRESHOLDS.find(t=>t.followers>f),ventajas=ventajasFama(nivelesFama());
   const availH=availableFameHours();
   const hasRecentRace=G.raceResults.length>0;
   const hasSponsor=Object.values(G.sponsors).some(Boolean);
@@ -1381,10 +1391,11 @@ function renderFameTab(){
     <div class="pz-tarjeta">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div><div class="pz-label">Seguidores</div><div class="pz-num" style="font-size:28px">${fmtMiles(f)}</div></div>
-        <div><div class="pz-label">Nivel</div><div style="font-weight:600;font-size:16px">${level?level.label:'Desconocido'}</div><div class="pz-efectos">${level?level.benefit:''}</div></div>
+        <div><div class="pz-label">Nivel</div><div style="font-weight:600;font-size:16px">${level?level.label:'Desconocido'}</div></div>
       </div>
       <div class="pz-barra" style="margin:10px 0 6px"><div class="pz-relleno" style="width:${nextLevel?Math.min(100,Math.round(f/nextLevel.followers*100)):100}%;background:var(--gente)"></div></div>
-      ${nextLevel?`<div class="pz-efectos">Próximo nivel: <b>${nextLevel.label}</b> a <span class="pz-num">${fmtMiles(nextLevel.followers-f)}</span> seguidores</div>`:''}
+      ${nextLevel?`<div class="pz-efectos">Próximo nivel: <b>${nextLevel.label}</b> a <span class="pz-num">${fmtMiles(nextLevel.followers-f)}</span> seguidores${nextLevel.frase?'':'. '+ventajasFama([nextLevel]).join('. ')}.</div>`:''}
+      ${ventajas.length?`<div class="pz-label" style="margin:10px 0 4px">Lo que te da</div>${ventajas.map(v=>`<div class="pz-diag${level.frase?'':' mas'}">${v}</div>`).join('')}`:''}
     </div>
     <div class="pz-tarjeta pz-estado">
       <div class="pz-linea"><span class="pz-fila-txt">Horas para reputación<div class="pz-efectos">Lo que dejan libre el trabajo y el entreno, de media en los cuatro trimestres: ${repH} h · usadas ${G.fameHoursUsed||0} h</div></span><span class="pz-num ${availH<=2?'pz-menos':availH<=5?'pz-ojo':''}" style="font-size:20px">${availH} h</span></div>
@@ -1392,7 +1403,7 @@ function renderFameTab(){
     </div>
     ${(G.repInvitations||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">📩 Invitaciones esta temporada</div>
       <div class="pz-tarjeta" style="padding:2px 14px">${G.repInvitations.map(r=>{const ya=G.selectedRaces.some(s=>s.id===r.id),pasada=!ya&&!carreraPorDelante(r);
-        return `<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(r.name)}</b><div class="pz-efectos">${TIER_LABEL_RACE[r.tier]||''} · ${r.monthName||''} · inscripción €${r.cost||0}</div>${pasada?motivoHTML('Ya ha pasado este año'):''}</span>${ya?'<span class="pz-diag mas">En tu calendario</span>':pasada?'':`<button class="pz-btn sec" style="width:auto;padding:6px 12px" onclick="addRepInvitation('${r.id}')">Añadir</button>`}</div>`;}).join('')}</div>`:''}
+        return `<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(r.name)}</b><div class="pz-efectos">${TIER_LABEL_RACE[r.tier]||''} · ${r.monthName||''} · ${costeCarrera(r)>0?'inscripción €'+costeCarrera(r):'sin inscripción'}${r.inviteType==='liga'?' · premio de liga':''}</div>${pasada?motivoHTML('Ya ha pasado este año'):''}</span>${ya?'<span class="pz-diag mas">En tu calendario</span>':pasada?'':`<button class="pz-btn sec" style="width:auto;padding:6px 12px" onclick="addRepInvitation('${r.id}')">Añadir</button>`}</div>`;}).join('')}</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Acciones</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
     ${FAME_ACTIONS.map(a=>{
@@ -1401,12 +1412,13 @@ function renderFameTab(){
       const noHours=availH<a.hours;
       const noSponsor=a.reqSponsor&&!hasSponsor;
       const noRace=a.reqLastRace&&!hasRecentRace;
-      const disabled=onCooldown||noHours||noSponsor||noRace;
-      const reason=onCooldown?'Límite de esta temporada alcanzado':noSponsor?'Necesitas un sponsor activo':noRace?'Necesitas haber corrido una carrera primero':noHours?'Sin horas disponibles':'';
+      const caro=!puedePagar(a.cost);
+      const disabled=onCooldown||noHours||noSponsor||noRace||caro;
+      const reason=onCooldown?'Límite de esta temporada alcanzado':noSponsor?'Necesitas un sponsor activo':noRace?'Necesitas haber corrido una carrera primero':noHours?'Sin horas disponibles':caro?'Sin presupuesto':'';
       return `<div class="pz-fila${disabled?'':' navega'}" style="align-items:flex-start;${disabled?'color:var(--ink3)':'cursor:pointer'}" ${disabled?'':`onclick="doFameAction('${a.id}')"`}>
         <span style="font-size:18px">${a.icon}</span>
         <span class="pz-fila-txt"><b>${a.label}</b><div class="pz-efectos">${a.desc}</div>
-          <div class="pz-efectos">${a.hours} h · <span class="pz-mas">+${a.followers}</span> seguidores${a.income?` · <span class="pz-mas">+€${a.income}</span>`:''} · ${done}/${a.cooldown} usadas</div>
+          <div class="pz-efectos">${a.hours} h · <span class="pz-mas">+${a.followers}</span> seguidores${a.income?` · <span class="pz-mas">+€${a.income}</span>`:''}${a.cost?` · <span class="pz-menos">−€${a.cost}</span>`:''} · ${done}/${a.cooldown} usadas</div>
           ${reason?motivoHTML(reason):''}</span>
       </div>`;}).join('')}
     </div>
@@ -1416,6 +1428,8 @@ window.doFameAction=id=>{
   const a=FAME_ACTIONS.find(x=>x.id===id);if(!a)return;
   const availH=availableFameHours();
   if(availH<a.hours){alert('Sin horas disponibles.');return;}
+  if(!puedePagar(a.cost)){showToast('Sin presupuesto');return;}
+  G.money-=a.cost;   // RC-86 (v121): la carrera solidaria llevaba €30 en los datos y no los cobraba
   G.fameHoursUsed=(G.fameHoursUsed||0)+a.hours;
   addFollowers(a.followers);
   G.fameActionsThisSeason[id]=(G.fameActionsThisSeason[id]||0)+1;
@@ -1560,7 +1574,7 @@ window.selectYearObjective=(objId)=>{
 
 window.selectSponsor=(cat,spId)=>{
   const sp=SPONSORS_DB.find(s=>s.id===spId);
-  if(!sp)return;
+  if(!sp||sponsorNo(sp))return;
   const cur=G.sponsors[cat];
   if(cur){
     if(cur.id===spId){showToast('Ya es tu sponsor activo — rompe el contrato para cambiarlo');return;}
@@ -1688,8 +1702,11 @@ function applyTraining(){
 // seasonYearNet(), por adelantado, y no deja contratar si eso te lleva a números
 // rojos: endeudarse comprando sigue sin estar permitido (T29). Con la jornada
 // forzosa tampoco: la crisis acaba de cancelar el staff.
+// RC-83 (v121): el entrenador del Club Élite no entrenaba. Ahora sí, así que pagar otro aparte no suma nada
+function loPoneElClub(id){return id==='fisio'?!!G.club?.hasFisio:id==='entrenador'?!!G.club?.hasEntrenador:false;}
 window.toggleSpend=id=>{
   if(G.spending[id]){G.spending[id]=false;render();return;}
+  if(loPoneElClub(id)){showToast('Ya lo pone tu club');return;}
   if(G.forcedFullTime){showToast('Con la jornada forzosa por deuda no puedes contratar staff');return;}
   const cost=(STAFF_COSTS[id]||0)*12;
   if(cost>(G.money||0)+seasonYearNet()){alert('No te llega: contratarlo te dejaría en números rojos al cerrar la temporada.');return;}
@@ -1720,7 +1737,7 @@ window.handleEv=(evId,choiceIdx)=>{
   switch(choice.effect){
     case'skip':G.skipNext=true;break;case'legs_penalty':G.legsPenalty=true;break;
     case'train_emergency':G.trainingEff=Math.min(G.trainingEff,0.8);break;
-    case'train_penalty':G.trainingEff=Math.min(G.trainingEff,0.65);break;
+    case'train_penalty':G.trainingEff=Math.min(G.trainingEff,0.65);G.bodyLoad=Math.max(0,(G.bodyLoad||0)-8);break;
     case'special_train':G.specialPrep=true;break;   // RC-20 (v119): se nota en la salida (initRace)
     case'change_block':G.pendingEvent=null;G.screen='training';render();return;
     // T109 + T110 (v93) — la misma línea escondía dos bugs.

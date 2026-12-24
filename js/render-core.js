@@ -763,7 +763,7 @@ function renderModeSelect(){
     {id:'hardcore', label:'Hardcore', desc:'Material importa · fractura = temporada perdida · sin red de seguridad'},
   ];
   const otherModes=[
-    {id:'expres',        icon:'⚡',  label:'Carrera Exprés',  desc:'3 temporadas · sin jornada laboral · ganancias ×1.5', available:true,  lockable:false},
+    {id:'expres',        icon:'⚡',  label:'Carrera Exprés',  desc:'3 temporadas · sin jornada laboral · inscripciones gratis', available:true,  lockable:false},
     {id:'infinite_prog', icon:'📈',  label:'Modo infinito',   desc:'Dificultad progresiva · sin techo · próximamente',   available:false, lockable:false},
     {id:'coach',         icon:'📋',  label:'Entrenador',      desc:'Lleva un atleta ajeno · honorarios + bonus',          available:true,  lockable:true},
     {id:'club',          icon:'🏕️', label:'Club',            desc:'Gestiona un club · plantilla · presupuesto',          available:true,  lockable:true},
@@ -919,7 +919,7 @@ function renderIntro(){
     <div class="pz-etiqueta acento">Nueva partida · v${GAME_BUILD}</div>
     <div class="pz-titulo">Crea tu corredor</div>
     <p class="pz-sub">Y empieza tu carrera deportiva.</p>
-    ${G.gameMode==='expres'?`<div class="pz-diag" style="margin-bottom:12px">⚡ <b>Carrera Exprés</b> — 3 temporadas · sin gestión de jornada · ganancias de entrenamiento ×1.5</div>`:''}
+    ${G.gameMode==='expres'?`<div class="pz-diag" style="margin-bottom:12px">⚡ <b>Carrera Exprés</b> — 3 temporadas · sin jornada laboral · inscripciones gratis · te preparas antes de cada carrera</div>`:''}
     ${G.gameMode==='canicross'?`<div class="pz-diag" style="margin-bottom:12px">🐕 <b>Modo Canicross</b> — A continuación crearás tu perro y eliges raza.</div>`:''}
     <label class="pz-label" for="runname" style="display:block;margin-bottom:6px">Nombre de la partida</label>
     <input id="runname" type="text" placeholder="Ej: Temporada del reto, Sin trabajo año 1..." value="${esc(G.runName||'')}" maxlength="30" style="margin-bottom:14px"/>

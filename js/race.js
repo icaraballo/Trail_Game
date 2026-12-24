@@ -207,7 +207,7 @@ function effForWork(quarter,pct){
   const promotionPenalty=G.trainingHPenalty||0; // 2h/sem por ascenso laboral aceptado
   const h=Math.max(0,(wo?.trainingH||5)+vacBonus-brandH-promotionPenalty);
   const overlapMult=(G.carreraVida&&G.lifecyclePhase==='overlap')?lifeAthleteEffMult(G.lifeAthleteHours||0):1.0;
-  return trainingEffFromH(h)*(G.spending.entrenador?1.2:1.0)*G.trainingEff*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
+  return trainingEffFromH(h)*(hasClubEntrenador()?1.2:1.0)*(q===trainingNextQuarter()?G.trainingEff:1)*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
 }
 // DS09 (v95): solo devuelve nieve, barro, seco o bueno. Tres eventos preguntaban
 // además por 'tecnico', que no existe: esas ramas nunca se cumplían y se quitaron.
@@ -278,16 +278,10 @@ function getRaceReputation(raceId){
 }
 function getReputationBonus(raceId){
   const rep=getRaceReputation(raceId);
-  // Each completion of same race gives small mental/sponsor bonus
-  if(rep.finished>=3)return {label:'Finisher veterano ×'+rep.finished,statBonus:{mental:2},sponsorBonus:true};
-  if(rep.finished>=2)return {label:'Finisher repetido ×'+rep.finished,statBonus:{mental:1},sponsorBonus:false};
+  // Conocer la carrera da algo de Mental ese día. Decía que las marcas «lo valoran», y no (RC-86, v121)
+  if(rep.finished>=3)return {label:'Finisher veterano ×'+rep.finished,statBonus:{mental:2}};
+  if(rep.finished>=2)return {label:'Finisher repetido ×'+rep.finished,statBonus:{mental:1}};
   return null;
-}
-function getAbandonPenalty(){
-  const abandoned=G.raceAbandonedCount||0;
-  if(abandoned===0)return null;
-  if(abandoned>=3)return {label:'Historial de abandonos ('+abandoned+')',sponsorMult:0.8};
-  return {label:'Abandonos previos ('+abandoned+')',sponsorMult:0.95};
 }
 function initRace(){
   const race=G.selectedRaces[G.currentRaceIdx];
@@ -964,7 +958,7 @@ window.doPace=p=>{
       G.bodyLoad=Math.min(100,G.bodyLoad+5);
       recordDNF(race2,'abandono');   // v96: el abandono forzado no dejaba fila en ningún historial
       // Paso 6 (dirección visual) · T122: el resultado se guarda como datos, no como HTML
-      G._raceResult={kind:'abandono',raceName:race2.name,km:kmHechos(),
+      G._raceResult={kind:'abandono',raceName:race2.name,km:kmHechos(),marcas:abandonoTexto(abandonosRecientes()),
         inj:{label:injData.label,desc:injData.desc},baja:bajaTexto()};
       endRaceCleanup();   // RC-78 (v114): el calentamiento seguía puesto hasta la siguiente salida
       G.screen='raceResult';
@@ -2262,8 +2256,7 @@ window.doAbandon=()=>{
     <div class="note">
       <div style="font-weight:600;margin-bottom:6px">✅ Si abandonas ahora</div>
       <div style="font-size:13px;line-height:1.8">
-        · Carga corporal reducida — llegas mejor a la siguiente<br>
-        · Piernas y energía se recuperan parcialmente<br>
+        · La carga corporal baja ${ABANDONO.carga}, y no te llevas la de la carrera<br>
         · Si ya acumulas lesiones, proteger el cuerpo tiene sentido
       </div>
     </div>
@@ -2273,7 +2266,8 @@ window.doAbandon=()=>{
         · Sin puntos de ranking en esta carrera<br>
         · Sin premio económico<br>
         ${sponsorPenalty?'· Puede afectar al cumplimiento del objetivo de sponsor<br>':''}
-        ${G.raceAbandonedCount>=2?`· Historial de ${G.raceAbandonedCount} abandonos — sponsors lo valoran negativamente<br>`:''}
+        · Con este, ${abandonoTexto(abandonosRecientes()+1)}<br>
+        ${G.club&&G.club.id!=='none'?`· −${ABANDONO.club} de reputación en tu club<br>`:''}
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
@@ -2282,6 +2276,7 @@ window.doAbandon=()=>{
     </div>`;
 };
 
+const ABANDONO={carga:8,club:10};
 window.doAbandonConfirmed=()=>{
   const race=G.selectedRaces[G.currentRaceIdx];
   if(!race){G.screen='seasonBalance';render();return;}
@@ -2297,13 +2292,15 @@ window.doAbandonConfirmed=()=>{
   if(!G.careerRaceHistory)G.careerRaceHistory={};
     raceHistoryFor(race.id).abandoned++;
   recordDNF(race,'abandono');   // v96: el abandono no dejaba fila en ningún historial
-  if(G.club&&G.club.id!=='none')changeClubRep(-10);
+  const conClub=G.club&&G.club.id!=='none';
+  if(conClub)changeClubRep(-ABANDONO.club);
   // Small body load reduction (stopped early)
-  G.bodyLoad=Math.max(0,G.bodyLoad-8);
+  G.bodyLoad=Math.max(0,G.bodyLoad-ABANDONO.carga);
   // RC-78 (v114): el abandono era un cartel escrito encima de la carrera. Con tocar una pestaña
   // seguías corriendo, y la carrera salía dos veces: «No terminó» y tu puesto, con premio. Ahora es
   // la pantalla de resultado, como el abandono forzado, y se guarda.
   G._raceResult={kind:'retirada',raceName:race.name,km:kmHechos(),
+    marcas:abandonoTexto(abandonosRecientes()),club:conClub?ABANDONO.club:0,carga:ABANDONO.carga,
     inj:inj?{label:inj.label}:null,baja:inj?bajaTexto():''};
   G.screen='raceResult';G.activeTab='game';
   autoSave();render();
@@ -2420,7 +2417,9 @@ function renderRaceResult(){
       <p class="pz-sub">Es una decisión legítima: proteger el cuerpo es parte del trail.</p>
       <div class="pz-tarjeta pz-estado">
         <div class="pz-linea"><span class="pz-diag menos">Sin premio ni puntos de ranking.</span></div>
-        <div class="pz-linea"><span class="pz-diag mas">Menos carga: llegas mejor a la siguiente.</span></div>
+        <div class="pz-linea"><span class="pz-diag mas">La carga baja ${R.carga||ABANDONO.carga}: llegas mejor a la siguiente.</span></div>
+        ${R.marcas?`<div class="pz-linea"><span class="pz-diag menos">${R.marcas}.</span></div>`:''}
+        ${R.club?`<div class="pz-linea"><span class="pz-diag menos">−${R.club} de reputación en tu club.</span></div>`:''}
         ${R.inj?`<div class="pz-linea"><span class="pz-diag menos">Te retiras con ${esc(R.inj.label)}. ${R.baja||''}</span></div>`:''}
       </div>
       <button class="pz-btn" onclick="afterRace()">Continuar →</button>
@@ -2439,8 +2438,8 @@ function renderRaceResult(){
       </div>
       <div class="pz-label" style="margin:6px 0">Lo que pierdes</div>
       <div class="pz-tarjeta pz-estado">
-        ${R.kind==='abandono'?`<div class="pz-linea"><span class="pz-diag ojo">Sin premio ni puntos de ranking. ${R.baja||''}</span></div>`
-          :`<div class="pz-linea"><span class="pz-diag ojo">La inscripción (<span class="pz-num">€${R.cost||0}</span>) y el posible premio de hasta <span class="pz-num">€${R.prize||0}</span>.</span></div>`}
+        ${R.kind==='abandono'?`<div class="pz-linea"><span class="pz-diag ojo">Sin premio ni puntos de ranking. ${R.baja||''}</span></div>${R.marcas?`<div class="pz-linea"><span class="pz-diag menos">${R.marcas}.</span></div>`:''}`
+          :`<div class="pz-linea"><span class="pz-diag ojo">${R.cost>0?`La inscripción (<span class="pz-num">€${R.cost}</span>) y el`:'El'} posible premio de hasta <span class="pz-num">€${R.prize||0}</span>.</span></div>`}
       </div>
       ${R.kind==='abandono'?raceStats():''}
       <button class="pz-btn" onclick="${R.kind==='baja'?'skipInjuredRace()':'afterRace()'}">Continuar →</button>
@@ -2460,6 +2459,7 @@ function renderRaceResult(){
     ${R.consequence?`<div class="pz-tarjeta"><div class="pz-diag menos" style="font-size:16px"><b>${R.consequence.icon} ${R.consequence.label}</b></div>
       <div class="pz-efectos">${R.consequence.desc}</div>
       ${R.consequence.fameBonus?`<div class="pz-efectos" style="margin-top:6px">❤️ <span class="pz-mas">+${R.consequence.fameBonus}</span> seguidores — la comunidad del trail está contigo</div>`:''}</div>`:''}
+    ${R.vacio?`<div class="pz-diag menos" style="margin-bottom:10px">Has llegado a cero: ${G.gameMode==='expres'?'el próximo entrenamiento intenso te da la mitad':'el bloque de entreno que tienes a medias rinde la mitad'}.</div>`:''}
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${R.top.map((x,i)=>`<div class="pz-fila" style="${x.me?'font-weight:600':''}"><span class="pz-num" style="width:26px">${i+1}.º</span><span class="pz-fila-txt">${x.flag?`<span title="${esc(x.country||'')}">${x.flag}</span> `:''}${esc(x.name)}${x.me?' ◀':''}</span><span class="pz-fila-dato">${fmt(x.time)}</span></div>`).join('')}
       ${R.pos>5?`<div class="pz-fila" style="font-weight:600"><span class="pz-num" style="width:26px">${R.pos}.º</span><span class="pz-fila-txt">${esc(G.runner.name||'Tú')} ◀</span><span class="pz-fila-dato">${fmt(R.time)}</span></div>`:''}
@@ -2555,7 +2555,7 @@ function applyPostRaceTracking(race,res){
     G.zegamaQualNext=true;
     showToast('¡Bajo el corte de Harrigorri! Clasificado para el año que viene 🏔️');
   }
-  G.careerHistory.push({name:race.name,year:G.year,time:G.time,pos,dnf:false,prize,catPos,catTotal,catName:playerCat.label});
+  G.careerHistory.push({name:race.name,year:G.year,time:G.time,pos,dnf:false,prize,catPos,catTotal,catName:playerCat.label,ranking:G.ranking});
   G.money+=prize;
 
   // Nemesis tracking
@@ -2675,7 +2675,7 @@ function finishRace(){
   G._raceResult={kind:'final',raceName:race.name,pos,total,time:G.time,
     top:all.slice(0,5).map(x=>({name:x.name,flag:x.flag||'',country:x.country||'',time:x.time,me:!!x.me})),
     prize,statGains:statGains.map(({k,v})=>({k,v})),cat:catTotal>1?{label:playerCat.label,pos:catPos,total:catTotal}:null,
-    ranking:G.ranking,firstWin:pos===1&&wins===1,
+    ranking:G.ranking,firstWin:pos===1&&wins===1,vacio:!!G.raceResults[G.raceResults.length-1]?.zeroedOut,
     consequence:pc?{icon:pc.icon,label:pc.label,desc:pc.desc,fameBonus:pc.fameBonus||0}:null,
     injury:G.injuryType?{type:G.injuryType,baja:bajaTexto()}:G.injuryStatus==='leve'?{leve:true}:null};
   updateFinBar();
@@ -2727,9 +2727,15 @@ function goNextRace(){
   const isExpres=G.gameMode==='expres';
   const nextScreen=isExpres?'expresPreRacePrep':'preRacePrep';
   const balanceScreen=isExpres?'expresSeasonBalance':'seasonBalance';
-  if(G.skipNext){G.skipNext=false;G.currentRaceIdx++;
+  // RC-131 (v121): no dejaba rastro ni descansaba. Es una baja como las demás, y cuenta como carrera que pasa
+  if(G.skipNext){G.skipNext=false;
+    recordDNF(G.selectedRaces[G.currentRaceIdx],'lesion',{injured:true,injuryLabel:'Tendinitis en la rodilla',descanso:true});
+    G.bodyLoad=Math.max(0,(G.bodyLoad||0)-15);recoverInjurySequel(INJURY_SEQUEL_RECOVERY.perRace);
+    showToast('Te quedas en casa: carga −15');
+    G.currentRaceIdx++;
     if(G.currentRaceIdx>=G.selectedRaces.length){endSeasonRaces(balanceScreen);} // T25 (v89)
     else G.screen=nextScreen;
+    autoSave();
   }else G.screen=nextScreen;
   render();
 }

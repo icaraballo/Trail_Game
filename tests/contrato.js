@@ -23,7 +23,6 @@ const PENDIENTE={
     _sponsorRenewals:'RC-33',_xpAllTimedInARace:'RC-33',_xpPerfectTimedRace:'RC-33',_xpNoAnswerRace:'RC-33',
   },
   claves:{
-    'CIRCUITS_DB.unlockElite':'RC-35','CIRCUITS_DB.followerBonus':'RC-35',
     'CLUB_ROLES.crewBonus':'idea: roles con personalidad','CLUB_ROLES.dnfShield':'idea: roles con personalidad',
     'AID_OPTIONS.col':'resto',
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',

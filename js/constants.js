@@ -436,7 +436,7 @@ function clubRaceKm(race){return (race&&(race.km??race.dist))??0;}
 const RACES_DB=[
   {id:'pinar',    name:'Trail de la Sierra Alta',             type:'20K local',   km:20, cost:30,  prize:60,   reqRanking:999,weather_risk:0.10, month:1, monthName:'Enero',      quarter:1, tier:'local',
    segs:[{name:'Llano Salida',km:4,type:'flat',gain:0,base:1100},{name:'Subida Pinar',km:5,type:'climb',gain:600,base:1900},{name:'Cresta',km:4,type:'flat',gain:0,base:1300,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1300},{name:'Sprint',km:3,type:'flat',gain:0,base:800}]},
-  {id:'febrero',  name:'Trail de los Canchos',        type:'25K regional',km:25, cost:40,  prize:80,   reqRanking:999,weather_risk:0.25, month:2, monthName:'Febrero',     quarter:1, tier:'local',
+  {id:'febrero',  name:'Trail de los Canchos',        type:'25K local',km:25, cost:40,  prize:80,   reqRanking:999,weather_risk:0.25, month:2, monthName:'Febrero',     quarter:1, tier:'local',
    segs:[{name:'Salida',km:3,type:'flat',gain:0,base:1200},{name:'Subida Granito',km:7,type:'climb',gain:700,base:2200},{name:'Cuerda Larga',km:2,type:'flat',gain:0,base:1400,aid:true},{name:'Subida Cogolludo',km:3,type:'climb',gain:600,base:2400},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2000,aid:true},{name:'Meta',km:2,type:'flat',gain:0,base:1000}]},
   {id:'copa',     name:'Copa Regional de Trail',  type:'30K regional',km:30, cost:70,  prize:200,  reqRanking:999,weather_risk:0.20, month:3, monthName:'Marzo',       quarter:1, tier:'regional',
    segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Primera Subida',km:5,type:'climb',gain:600,base:2100},{name:'Collado',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1600},{name:'Ribera',km:5,type:'flat',gain:0,base:1700},{name:'Segundo Repecho',km:5,type:'climb',gain:600,base:2000},{name:'Meta',km:4,type:'descent',gain:-500,base:1200}]},
@@ -473,7 +473,7 @@ const TRAINING_BLOCKS=[
   {id:'recuperacion',name:'Recuperación activa',desc:'Sin forzar, consolidas lo aprendido.',detail:'Bueno tras lesión o temporada dura.',hours:6,
    effects:{resistencia:3,velocidad:2,subida:2,bajada:2,nutricion:3,mental:5},
    flavor:['Sin forzar, sin cronómetro. El cuerpo absorbe lo que lleva meses aprendiendo.','Rodajes suaves al atardecer. La mente se despeja. El cuerpo consolida.','Ritmo conversacional, piernas sueltas. A veces lo mejor que puedes hacer es no hacer nada.']},
-  {id:'taper',name:'Descarga / Tapering',desc:'Bajas el volumen, dejas que el cuerpo se active.',detail:'Ningún stat sube — llegas fresco y con las piernas listas.',hours:4,
+  {id:'taper',name:'Descarga / Tapering',desc:'Bajas el volumen, dejas que el cuerpo se active.',detail:'Solo sube algo la cabeza — llegas fresco y con las piernas listas.',hours:4,
    effects:{resistencia:0,velocidad:0,subida:0,bajada:0,nutricion:0,mental:2},
    taperBlock:true,
    flavor:['Salidas cortas, muy cortas. El cuerpo agradece el respiro y acumula frescura.','Una semana sin forzar. Los músculos se activan de otra manera.','Ritmo tranquilo, cabeza despejada. Reservas llenas. Ya está todo hecho.']},
@@ -535,7 +535,7 @@ const SPONSORS_DB=[
   // ── TIER 3 — Nacional (año 4+) ──────────────────────────────────
   {id:'summit',      cat:'zapatillas',name:'Summit Elite',         tier:3,reqYear:4,reqRanking:50,
    bonus:'Máximo rendimiento en montaña', statBonus:{subida:5,bajada:4,resistencia:2},
-   objective:'Top 5 en una carrera nacional', objKey:'top5nacional',
+   objective:'Top 5 en una carrera regional o superior', objKey:'top5regional',   // A-38 (v121): con ranking 31-50 no hay ninguna nacional abierta
    salary:200, duration:2, penaltyPct:0.20},
   {id:'skyline',     cat:'ropa',      name:'Skyline Race Wear',    tier:3,reqYear:4,reqRanking:50,
    bonus:'Aerodinámica y protección',   statBonus:{velocidad:3,mental:5},
@@ -572,20 +572,20 @@ const SPONSORS_DB=[
 const CLUBS=[
   {id:'none',   name:'Sin club',              desc:'Independiente. Sin costes ni beneficios.',                                      cost:0,   statBonus:{},                        hasFisio:false, hasEntrenador:false, minYear:1,
    companions:[]},
-  {id:'local',  name:'Club Local Trail',      desc:'Buen ambiente. Entrenas mejor en grupo.',                                       cost:20,  statBonus:{mental:3},               hasFisio:false, hasEntrenador:false, minYear:1,
+  {id:'local',  name:'Club Local Trail',      desc:'Buen ambiente y gente con la que salir.',                                       cost:20,  statBonus:{mental:3},               hasFisio:false, hasEntrenador:false, minYear:1,
    companions:['Mikel','Ane','Josu','Leire','Gorka']},
-  {id:'montana',name:'Club de Alta Montaña',  desc:'Acceso a altitud. Fisio incluido. Rivales más duros.',                          cost:60,  statBonus:{subida:4},               hasFisio:true,  hasEntrenador:false, minYear:1,
+  {id:'montana',name:'Club de Alta Montaña',  desc:'Entrenas en altura: arriba pierdes un 3 %, no un 10 %.',                          cost:60,  statBonus:{subida:4},               hasFisio:true,  hasEntrenador:false, minYear:1,
    companions:['Ibón','Nekane','Aitor','Miren','Txomin']},
-  {id:'elite',  name:'Club Élite Trail',      desc:'Lo mejor del circuito. Fisio + entrenador incluidos. Acceso a dorsales VIP.',   cost:120, statBonus:{subida:5,mental:3},      hasFisio:true,  hasEntrenador:true,  minYear:3,
+  {id:'elite',  name:'Club Élite Trail',      desc:'Lo mejor del circuito. También entrenas en altura.',   cost:120, statBonus:{subida:5,mental:3},      hasFisio:true,  hasEntrenador:true,  minYear:3,
    companions:['Eneko','Amaia','Urtzi','Nerea','Beñat']},
 ];
 
 // Nombres de compañero aleatorio al unirse a un club
 const BETWEEN_EVENTS=[
   {id:'injury',title:'Lesión leve',desc:'Tendinitis en la rodilla. Llevas días sin poder entrenar bien.',
-   choices:[{text:'Descansar y recuperar (saltas la próxima carrera)',effect:'skip'},{text:'Correr igualmente (sales con las piernas al 82 %)',effect:'legs_penalty'}]},
-  {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te han dejado completar el bloque.',
-   choices:[{text:'Entrenamiento de emergencia (bloque al 80%)',effect:'train_emergency'},{text:'Asumir que llegas más justo (bloque al 65%)',effect:'train_penalty'}]},
+   choices:[{text:'Descansar: te pierdes la próxima carrera y su inscripción, y la carga baja 15',effect:'skip'},{text:'Correr igualmente (sales con las piernas al 82 %)',effect:'legs_penalty'}]},
+  {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te dejan completar el bloque que tienes a medias.',
+   choices:[{text:'Recuperar lo que puedas: este bloque rinde al 80 %',effect:'train_emergency'},{text:'Dejarlo y descansar: este bloque rinde al 65 % y la carga baja 8',effect:'train_penalty'}]},
   {id:'extreme_weather',title:'Condiciones extremas anunciadas',desc:'La próxima carrera tiene previsión de calor extremo o tormenta. Esta vez la previsión no falla.',
    choices:[{text:'Mantener el plan: habrá mal tiempo y beberás mucho más',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenar una semana en el terreno (€150 · +5 Velocidad, Subida y Bajada en esa carrera)',effect:'special_train',cost:150}]},
   {id:'invite',title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera que no tenías en el calendario.',
@@ -1652,27 +1652,30 @@ function allRacesByName(){
   return _ALL_RACES_BY_NAME;
 }
 
+// RC-22, RC-35, RC-128 (v121): ganar una carrera son 50 puntos, así que tres dan 150. La Copa pedía 150 (las tres
+// victorias, «para el top 3») y Alta Montaña, 180: imposible. Y del premio solo llegaba el dinero.
+// 90 está medido: en Medio, con 90 en todo, la Copa sale el 87 % de los años y Alta Montaña, el 26 % (con 120, nunca).
 const CIRCUITS_DB=[
   {id:'copa_trail',name:'Copa Trail España',
-   desc:'Liga nacional con 3 pruebas clave. Acumula puntos para el podio final.',
-   prize:'€500 + patrocinio garantizado para el top 3',
+   desc:'Liga nacional con 3 pruebas clave.',
+   prize:'€500 y, la temporada siguiente, las marcas nacionales te fichan aunque te falte año o ranking',
    raceIds:['copa','junio','sierra'],
-   pointsForPrize:150,
-   reward:{money:500,sponsorBonus:true}},
+   pointsForPrize:90,
+   reward:{money:500,patrocinio:3}},   // nivel de patrocinador que se abre
   {id:'circuito_montana', // T140 (v92): llevaba ñ, y los ids son claves de objeto que acaban en localStorage
    name:'Circuito de Alta Montaña',
    desc:'3 pruebas de montaña exigentes. Solo para los mejores.',
-   prize:'€800 + acceso directo al Monte Perdido',
-   raceIds:['agosto','sm2','sm3'],
-   pointsForPrize:180,
+   prize:'€800 y, la temporada siguiente, plaza sin inscripción en el Trail del Monte Olvidado',
+   raceIds:['agosto','sierra','monteperdido'],   // sm2 y sm3 solo existen para montañeros
+   pointsForPrize:90,
    reqRanking:25,
-   reward:{money:800,unlockElite:true}},
+   reward:{money:800,plaza:'monteperdido'}},
   {id:'liga_local',name:'Liga Local Trail',
    desc:'Perfecta para el año 1. 3 pruebas accesibles con buena recompensa.',
-   prize:'€200 + visibilidad ante sponsors locales',
+   prize:'€200 y 500 seguidores',
    raceIds:['pinar','febrero','octubre'],
    pointsForPrize:80,
-   reward:{money:200,followerBonus:500}},
+   reward:{money:200,seguidores:500}},
 ];
 
 const FAME_ACTIONS=[
@@ -1689,25 +1692,28 @@ const FAME_ACTIONS=[
    desc:'Más currado. Necesitas haber corrido recientemente.',
    hours:4, followers:600, cost:0,  cooldown:2, reqLastRace:true},
   {id:'solidaria', label:'Carrera solidaria',             icon:'🤝',
-   desc:'Imagen pública. Seguidores + reputación con sponsors.',
-   hours:6, followers:900, cost:30, cooldown:4, sponsorBonus:true},
+   desc:'Pones €30 y la cara. Este año tus patrocinadores pagan un 5 % más, la hagas una vez o cuatro.',
+   hours:6, followers:900, cost:30, cooldown:4, sponsorBonus:0.05},
   {id:'anuncio',   label:'Rodar anuncio con marca',       icon:'📺',
    desc:'Solo si tienes sponsor activo. Ingresos extra.',
    hours:8, followers:1200, cost:0,  cooldown:3, reqSponsor:true, income:150},
 ];
 
-// Seguidores necesarios para desbloquear beneficios
+// Lo que abre cada nivel de seguidores (RC-30, v121). Es la única tabla: de aquí salen lo que se aplica y el texto que
+// lo cuenta (ventajasFama). Antes el texto iba aparte y prometía descuentos, patrocinios y accesos que no existían.
+//   sueldo: por cuánto se multiplica lo que pagan las marcas · inscripcion: por cuánto, lo que cuestan las carreras
+//   invita: una carrera más de ese nivel cada temporada · patrocinio: ese nivel de marca, desde ese año · libre: sin ranking
 const FAME_THRESHOLDS=[
-  {followers:200,   label:'Cara conocida',        benefit:'Los rivales te reconocen en la salida'},
-  {followers:500,   label:'Conocido local',        benefit:'Los eventos locales te mencionan'},
-  {followers:1000,  label:'Micro-influencer',      benefit:'+10% salario sponsors · sponsors locales te contactan primero'},
-  {followers:2500,  label:'Voz del trail',         benefit:'+15% salario · descuento inscripciones -10%'},
-  {followers:5000,  label:'Conocido en el circuito', benefit:'+20% salario · 1 invitación regional/temporada · sponsors tier 2 antes de año 3'},
-  {followers:10000, label:'Referente regional',    benefit:'+28% salario · 1 invitación nacional/temporada · sponsors hacen ofertas sin buscarlas'},
-  {followers:15000, label:'Figura nacional',       benefit:'+35% salario · 2 invitaciones nacionales/temporada · sponsors tier 3 antes de año 4'},
-  {followers:25000, label:'Embajador del trail',   benefit:'+42% salario · 1 invitación élite/temporada'},
-  {followers:50000, label:'Leyenda mediática',     benefit:'+52% salario · 2 invitaciones élite/temporada · sponsors tier 4 desde año 3'},
-  {followers:100000,label:'Icono del trail',       benefit:'+65% salario · acceso libre a cualquier carrera · marca propia se desbloquea antes'},
+  {followers:200,   label:'Cara conocida',        frase:'Los rivales te reconocen en la salida. De momento, nada más.'},
+  {followers:500,   label:'Conocido local',        frase:'Tu nombre suena en los pueblos. De momento, nada más.'},
+  {followers:1000,  label:'Micro-influencer',      sueldo:1.10},
+  {followers:2500,  label:'Voz del trail',         sueldo:1.15, inscripcion:0.9},
+  {followers:5000,  label:'Conocido en el circuito', sueldo:1.20, invita:'regional'},
+  {followers:10000, label:'Referente regional',    sueldo:1.28, invita:'nacional'},
+  {followers:15000, label:'Figura nacional',       sueldo:1.35, invita:'nacional', patrocinio:{tier:3,year:3}},
+  {followers:25000, label:'Embajador del trail',   sueldo:1.42, invita:'elite'},
+  {followers:50000, label:'Leyenda mediática',     sueldo:1.52, invita:'elite', patrocinio:{tier:4,year:3}},
+  {followers:100000,label:'Icono del trail',       sueldo:1.65, libre:true},
 ];
 // ══════════════════════════════════════
 //  MODO CLUB — CONSTANTES
@@ -2107,7 +2113,7 @@ const TRAINING_EVENTS_POOL=[
   {id:'plateau',    prob:0.14, type:'bad',
    title:'Estancamiento',
    desc:'Mismo estímulo, mismo plateau. El cuerpo ya no responde igual a este bloque.',
-   effMult:0.6, icon:'📉'},
+   effMult:0.6, icon:'📉', racha:2},   // A-40 (v121): pide repetir bloque
   {id:'group_run',  prob:0.15, type:'good',
    title:'Entreno en grupo improvisado',
    desc:'Te cruzas con tres corredores locales y entrenáis juntos. La competitividad saca algo extra.',
@@ -2119,7 +2125,7 @@ const TRAINING_EVENTS_POOL=[
   {id:'heat_week',  prob:0.10, type:'bad',
    title:'Semana de calor extremo',
    desc:'Las temperaturas se disparan. Entrenas igual pero el rendimiento cae.',
-   effMult:0.7, icon:'🌡'},
+   effMult:0.7, icon:'🌡', trimestres:[2,3]},   // A-40 (v121): salía en enero
   {id:'minor_tweak',prob:0.10, type:'bad',
    title:'Molestia en el entreno',
    desc:'Te haces daño leve en una serie. Decides parar dos días. Carga baja pero el bloque rinde menos.',

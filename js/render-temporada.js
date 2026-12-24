@@ -39,12 +39,12 @@ function renderSeasonBalance(){
       ${G.joinedCircuits.map(cid=>{const c=CIRCUITS_DB.find(x=>x.id===cid);if(!c)return '';
         const pts=G.circuitPoints[cid]||0;const completed=G.circuitCompleted.includes(cid)||pts>=c.pointsForPrize;
         return `<div class="pz-tarjeta"><div style="display:flex;justify-content:space-between"><b>${c.name}</b><span class="pz-num">${pts} / ${c.pointsForPrize}</span></div>
-          ${completed?`<div class="pz-diag mas">🏆 Circuito completado — premio <span class="pz-num">+€${c.reward.money}</span></div>`:`<div class="pz-efectos">Faltan ${c.pointsForPrize-pts} puntos para el premio</div>`}</div>`;}).join('')}`:''}
+          ${completed?`<div class="pz-diag mas">🏆 Circuito completado: ${c.prize}.</div>`:`<div class="pz-efectos">Faltan ${c.pointsForPrize-pts} puntos para el premio</div>`}</div>`;}).join('')}`:''}
 
     <div class="pz-label" style="margin:14px 0 6px">Carreras</div>
     ${G.raceResults.length===0?'<p class="pz-efectos" style="margin-bottom:14px">Sin carreras completadas.</p>':
       `<div class="pz-tarjeta" style="padding:2px 14px">${G.raceResults.map(r=>{
-        if(isDNF(r))return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num pz-menos" style="width:30px">DNF</span><span class="pz-fila-txt">${r.name}<div class="pz-efectos">${r.dnfReason==='lesion'?(r.injuryLabel||'Lesión')+' — baja forzada':dnfLabel(r)+' — sin clasificación'} · €0</div></span><span class="pz-efectos">${r.dnfReason==='lesion'?'No participó':'No clasificado'}</span></div>`;
+        if(isDNF(r))return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num pz-menos" style="width:30px">DNF</span><span class="pz-fila-txt">${r.name}<div class="pz-efectos">${r.dnfReason==='lesion'?(r.injuryLabel||'Lesión')+(r.descanso?' — te quedaste en casa':' — baja forzada'):dnfLabel(r)+' — sin clasificación'} · €0</div></span><span class="pz-efectos">${r.dnfReason==='lesion'?'No participó':'No clasificado'}</span></div>`;
         return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num" style="width:30px">${r.pos}.º</span><span class="pz-fila-txt">${r.name}
           ${r.catPos&&r.catTotal>1?`<div class="pz-efectos">${r.catName} ${r.catPos}.º / ${r.catTotal}</div>`:''}
           ${r.injuryType?`<div class="pz-diag menos" style="font-size:12.5px">${r.injuryLabel||r.injuryType}${r.kmAtInjury?' (km '+r.kmAtInjury+')':''} · stats: ${Object.entries(INJURY_TYPES[r.injuryType]?.statPenalty||{}).map(([k,v])=>v+' '+k).join(', ')}</div>`:''}</span>
@@ -61,6 +61,7 @@ function renderSeasonBalance(){
       ${A.inscripciones<0?F('Inscripciones y viajes',A.inscripciones):''}
       ${ultima?'':[['fisio','Fisioterapeuta'],['entrenador','Entrenador'],['suplementos','Suplementos']].map(([k,l])=>G.spending[k]?F(l+' (la temporada que viene)',-STAFF_COSTS[k]*12):'').join('')}
       ${A.jornada<0?F('Cambios bruscos de jornada',A.jornada):''}
+      ${A.multas<0?F('Objetivos de patrocinador sin cumplir',A.multas):''}
       <div class="pz-fila" style="font-weight:600"><span class="pz-fila-txt">Resultado del año</span><span class="pz-fila-dato ${yearNet>=0?'pz-mas':'pz-menos'}" style="font-size:18px">${fmtEur(yearNet,true)}</span></div>
     </div>
     ${alCerrarHTML(cc)}
@@ -75,8 +76,8 @@ function renderSeasonBalance(){
     ${ultima?'':`<div class="pz-label" style="margin:14px 0 6px">¿En qué inviertes para la próxima temporada?</div>
     <p class="pz-efectos" style="margin-bottom:8px">El staff se paga ahora, por la temporada que empieza.</p>
     <div class="pz-tarjeta" style="padding:2px 14px">
-    ${[['fisio','Fisioterapeuta','Reduce riesgo de lesión. Recuperación más rápida.'],['entrenador','Entrenador personal','Bloques de entrenamiento +20% efectivos.'],['suplementos','Suplementos y nutrición','+3 Nutrición.']].map(([id,l,d])=>`
-      <label class="pz-fila" style="cursor:pointer"><input type="checkbox" class="pz-casilla" ${G.spending[id]?'checked':''} onchange="toggleSpend('${id}')"><span class="pz-fila-txt"><b>${l}</b><div class="pz-efectos">${d}</div></span><span class="pz-fila-dato">€${STAFF_COSTS[id]}/mes</span></label>`).join('')}
+    ${[['fisio','Fisioterapeuta','Reduce riesgo de lesión. Recuperación más rápida.'],['entrenador','Entrenador personal','Bloques de entrenamiento +20% efectivos.'],['suplementos','Suplementos y nutrición','+3 Nutrición.']].map(([id,l,d])=>{const club=loPoneElClub(id);return `
+      <label class="pz-fila" style="cursor:pointer"><input type="checkbox" class="pz-casilla" ${G.spending[id]?'checked':club?'disabled':''} onchange="toggleSpend('${id}')"><span class="pz-fila-txt"><b>${l}</b><div class="pz-efectos">${d}</div>${club?motivoHTML(G.spending[id]?'Ya lo pone tu club: lo pagas dos veces':'Ya lo pone tu club'):''}</span><span class="pz-fila-dato">€${STAFF_COSTS[id]}/mes</span></label>`;}).join('')}
     </div>`}
 
     ${ultima?'':eventoDelMesHTML()}
@@ -93,7 +94,8 @@ function renderSeasonBalance(){
 function alCerrarHTML(cc){
   const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
   const x=[cc.circuitos?F('Premio de liga',cc.circuitos):'',cc.objetivo?F('Objetivo de temporada',cc.objetivo):'',cc.vencidas?F('Penalizaciones vencidas',-cc.vencidas):'',
-    cc.staffFuera?F('No te llega para el staff: se cancela',cc.staffFuera):'',cc.pago?F('Va a pagar deuda',-cc.pago):'',cc.interes?F('Intereses de la deuda',-cc.interes):''].join('');
+    cc.staffFuera?F('No te llega para el staff: se cancela',cc.staffFuera):'',cc.pago?F('Va a pagar deuda',-cc.pago):'',cc.interes?F('Intereses de la deuda',-cc.interes):'',
+    cc.deuda>0&&!esUltimaTemporada()&&G.year<modeCfg().maxYears?`<div class="pz-fila"><span class="pz-fila-txt">El estrés de cerrar con deuda</span><span class="pz-fila-dato pz-menos">Mental −${DEUDA_MENTAL}</span></div>`:''].join('');
   return x?`<div class="pz-label" style="margin:14px 0 6px">Al cerrar el año</div><div class="pz-tarjeta" style="padding:2px 14px">${x}</div>`:'';
 }
 // RC-85 (v119): el primero sin contestar (si había otro delante, no salía), con todo lo que hace cada opción
@@ -115,6 +117,7 @@ function eventoDelMesHTML(){
 
 function renderRankingChart(){
   const hist=getRankingHistory();
+  if(!hist.length)return '';
   const maxRank=Math.max(...hist.map(h=>h.ranking),100);
   const minRank=Math.min(...hist.map(h=>h.ranking),1);
   const w=320,h=140,padL=38,padR=10,padT=16,padB=26;
@@ -127,8 +130,8 @@ function renderRankingChart(){
   const yTicksHtml=yTicks.map(v=>`<text x="${padL-4}" y="${(ty(v)+4).toFixed(1)}" text-anchor="end" font-size="10" style="fill:var(--ink3)">#${v}</text>`).join('');
   // X axis labels (first and last race)
   const xTicksHtml=`
-    <text x="${padL}" y="${h-6}" text-anchor="middle" font-size="10" style="fill:var(--ink3)">${hist[0].race}</text>
-    <text x="${tx(hist.length-1).toFixed(1)}" y="${h-6}" text-anchor="middle" font-size="10" style="fill:var(--ink3)">${hist[hist.length-1].race}</text>`;
+    <text x="${padL}" y="${h-6}" text-anchor="start" font-size="10" style="fill:var(--ink3)">${esc(hist[0].race)}</text>
+    ${hist.length>1?`<text x="${tx(hist.length-1).toFixed(1)}" y="${h-6}" text-anchor="end" font-size="10" style="fill:var(--ink3)">${esc(hist[hist.length-1].race)}</text>`:''}`;
   // Dot on last point
   const lastX=tx(hist.length-1),lastY=ty(hist[hist.length-1].ranking);
   return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;border-radius:8px;background:var(--soft)">
@@ -255,13 +258,14 @@ function cierraCuentasDelAnio(yearNet,retiro){
   else G.workSeasonCount.seasons++;
 
   if(!G.sponsorPenalties)G.sponsorPenalties=[];
+  // Las que se cobran en esta misma cuenta (cuentaAnual) no se apuntan para el año que viene
+  const multas=multasDelAnio(),ya=multasYa(retiro);
   Object.keys(G.sponsors).forEach(cat=>{
     const sp=G.sponsors[cat];if(!sp)return;
-    const met=checkSponsorObjective(sp);
-    if(met&&!G._firstSponsorObjMet)G._firstSponsorObjMet=true;
-    if(!met){
-      const penalty=Math.round(sp.salary*(sp.penaltyPct||0.15));
-      G.sponsorPenalties.push({id:sp.id+'_'+G.year,name:sp.name,amount:penalty,cat,year:G.year});
+    const multa=multas.find(m=>m.id===sp.id);
+    if(!multa&&!G._firstSponsorObjMet)G._firstSponsorObjMet=true;
+    if(multa){
+      if(!ya)G.sponsorPenalties.push({id:sp.id+'_'+G.year,name:sp.name,amount:multa.amount,cat,year:G.year});
       // tracking logro 'joke_broke_sponsor' — sponsors distintos incumplidos
       if(!G._distinctPenaltySponsorIds)G._distinctPenaltySponsorIds=[];
       if(!G._distinctPenaltySponsorIds.includes(sp.id))G._distinctPenaltySponsorIds.push(sp.id);
@@ -270,7 +274,7 @@ function cierraCuentasDelAnio(yearNet,retiro){
   });
   // v119: todo el dinero del cierre, de una vez y con la cuenta que enseña el balance
   if(!G.circuitCompleted)G.circuitCompleted=[];
-  circuitosGanados().forEach(c=>G.circuitCompleted.push(c.id));
+  const ligas=circuitosGanados();ligas.forEach(c=>G.circuitCompleted.push(c.id));
   G.money=cc.dinero;G.debt=cc.deuda;
   G.debtInterestTotal=(G.debtInterestTotal||0)+cc.interes;
   G.sponsorPenalties=G.sponsorPenalties.filter(p=>p.year>=G.year);
@@ -283,8 +287,7 @@ function cierraCuentasDelAnio(yearNet,retiro){
   if(!G._seasonTrainingDone)G._noTrainSeasonDone=true;
   G._seasonTrainingDone=false;
   // ── Achievement tracking: temporada sin penalización de sponsor ──
-  {const thisSeason=(G.sponsorPenalties||[]).filter(p=>p.year===G.year).length;
-  if(thisSeason===0&&Object.values(G.sponsors||{}).some(Boolean)){G._cleanSponsorSeason=true;}}
+  {if(!multas.length&&Object.values(G.sponsors||{}).some(Boolean)){G._cleanSponsorSeason=true;}}
   // ── Achievement tracking: club loyalty ──
   {const curClubId=(G.club?.id)||'none';
   if(G._clubLoyaltyId&&G._clubLoyaltyId===curClubId){G._clubLoyaltyStreak=(G._clubLoyaltyStreak||0)+1;}
@@ -297,6 +300,11 @@ function cierraCuentasDelAnio(yearNet,retiro){
   if(_finishedRaces===0)applyRepDecay('no_races');
   else if(_fameActCount===0)applyRepDecay('season_inactive');
   if((G.injuryRacesLeft||0)>=4)applyRepDecay('injury_long');
+  // RC-35 (v121): lo demás que prometen las ligas. Los seguidores, ahora; la marca y la plaza, la temporada que viene
+  const suma=ligas.reduce((a,c)=>a+(c.reward.seguidores||0),0);
+  if(suma){addFollowers(suma);checkFollowerThresholds();}
+  const patrocinio=ligas.map(c=>c.reward.patrocinio).find(Boolean)||null,plaza=ligas.map(c=>c.reward.plaza).find(Boolean)||null;
+  G.premiosLiga=patrocinio||plaza?{year:G.year+1,patrocinio,plaza}:null;
 }
 window.doNextYear=yearNet=>{
   if(esUltimaTemporada()){doRetire();return;}
@@ -624,7 +632,7 @@ function generateDiaryEntry(yearNet){
   const injuries=(G.injuryHistory||[]).filter(i=>i.year===G.year);
   const sentences=[];
 
-  if(G.year===1)sentences.push(`Primera temporada completa.`);
+  if(G.year===1)sentences.push(racesRun?`Primera temporada completa.`:`Primera temporada, sin terminar ninguna carrera.`);
   else if(wins>1)sentences.push(`Una temporada brillante: ${wins} victorias.`);
   else if(wins===1)sentences.push(`Una temporada para recordar.`);
   else if(racesRun===0)sentences.push(`Un año difícil, sin poder competir.`);
@@ -779,7 +787,7 @@ function renderClubOffer(){
 window.confirmClubOffer=()=>{
   const athlete=G.coachAthlete;
   G._clubFromLife=true;
-  G._clubNameDraft=`Club Trail ${G.runner?.name?.split(' ').slice(-1)[0]||'Monte Perdido'}`;
+  G._clubNameDraft=`Club Trail ${G.runner?.name?.split(' ').slice(-1)[0]||'Monte Olvidado'}`;
   G._clubSpecDraft=['montanero','fondista','tecnico'].includes(athlete?.spec)?athlete.spec:'mixto';   // «todoterreno» no es especialidad de club
   G._clubFilDraft='montanero';G._clubArqDraft='equilibrado';
   G.screen='clubCreate';
@@ -965,7 +973,7 @@ function renderLifeRetirement(){
     </div>
     <div class="pz-label" style="margin:12px 0 6px">Trayectoria completa</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-      ${[['Temporadas',yearsActive],['Ranking final',G.ranking+'.º'],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>cifra(l,v)).join('')}
+      ${[['Temporadas',yearsActive],['Ranking final',rankingTxt()],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>cifra(l,v)).join('')}
     </div>
     <p style="margin:14px 0"><b>Legado:</b> ${legacy}</p>
     <p style="font-style:italic;line-height:1.6;border-left:3px solid var(--acc-entrenador);padding-left:12px">«${transitionText}»</p>
@@ -1073,11 +1081,13 @@ function debtPanel(){
   // Paso 6 de la dirección visual (2026-10-30): la deuda como tarjeta de estado con la cifra y
   // un diagnóstico, y la amortización como botones secundarios. Sin hex.
   const btn=(lbl,val,dis)=>`<button class="pz-btn sec" style="margin:0" ${dis?'disabled':''} onclick="doPayDebt(${val})">${lbl}</button>`;
+  // RC-134 (v121): el −3 de Mental pasaba sin decirlo
   return `<div class="pz-tarjeta pz">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="pz-label">Deuda pendiente</span><span class="pz-num pz-menos" style="font-size:22px">${fmtEur(-G.debt)}</span></div>
       <div class="pz-diag ${frozen?'ojo':'menos'}">${frozen
           ?'Intereses congelados mientras estés a jornada completa. Todo lo que ganes va aquí.'
           :`Al cerrar la temporada se amortiza el ${Math.round((cfg.minPay??0.25)*100)} % de tu saldo y el resto genera <span class="pz-num">€${nextInt}</span> de intereses (${Math.round((cfg.interest||0.12)*100)} %).`}</div>
+      <div class="pz-diag menos">Cada temporada que cierres con deuda te quita ${DEUDA_MENTAL} de Mental.</div>
       ${frozen?'':`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         ${btn('−€100',100,(G.money||0)<100)}
         ${btn('−€500',500,(G.money||0)<500)}
@@ -1138,7 +1148,7 @@ function renderCareerEnd(){
     ${G.debtInterestTotal>0?`<div class="pz-diag ojo" style="margin-bottom:12px">Intereses pagados a lo largo de la carrera: <span class="pz-num">€${G.debtInterestTotal}</span>.</div>`:''}
     <div class="pz-label" style="margin:6px 0">Trayectoria</div>
     <div class="pz-tarjeta" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-      ${[['Temporadas',Math.max(0,G.year-1)],['Ranking final',G.ranking<900?'#'+G.ranking:'—'],['Carreras',hist.length],['Victorias',totalWins],['Podios',totalPodiums],['Km totales',Math.round(G.totalCareerKm||0)+' km']].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:22px">${v}</div></div>`).join('')}
+      ${[['Temporadas',Math.max(0,G.year-1)],['Ranking final',rankingTxt()],['Carreras',hist.length],['Victorias',totalWins],['Podios',totalPodiums],['Km totales',Math.round(G.totalCareerKm||0)+' km']].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:22px">${v}</div></div>`).join('')}
     </div>
     <button class="pz-btn" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
@@ -1182,7 +1192,7 @@ function renderRetirement(){
     <div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px"><div class="pz-label">Legado</div><div style="font-size:17px;line-height:1.5;margin-top:4px">${legacy}</div></div>
     <div class="pz-label" style="margin:6px 0">Trayectoria</div>
     <div class="pz-tarjeta" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-      ${[['Temporadas',yearsActive],['Ranking final','#'+G.ranking],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:24px">${v}</div></div>`).join('')}
+      ${[['Temporadas',yearsActive],['Ranking final',rankingTxt()],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:24px">${v}</div></div>`).join('')}
     </div>
     ${(G.seasonDiary||[]).length>0?`<div class="pz-label" style="margin:6px 0">📓 Diario</div>
     <div class="pz-tarjeta" style="padding-left:24px;position:relative">

@@ -52,6 +52,7 @@ function freshState(){
     fameActionsThisSeason:{},
     fameHoursUsed:0,
     joinedCircuits:[],
+    premiosLiga:null,            // {year, patrocinio, plaza}: lo que dan las ligas la temporada siguiente (v121)
     circuitPoints:{},
     circuitCompleted:[],
     openQuarters:{cal:[],mid:[],tab:[]},
@@ -397,7 +398,9 @@ function cambioJornada(q,pct){
 // Quien se retira no paga el staff de una temporada que no va a correr.
 function cuentaAnual(retiro){
   const premios=(G.raceResults||[]).reduce((a,r)=>a+(r.prize||0),0);
-  const L=G.gameMode==='expres'?{patrocinio:sponsorAnnual()}:{
+  // RC-90 (v121): sin temporada siguiente en la que cobrarla, la multa va en esta cuenta. En Exprés, siempre
+  const multas=multasYa(retiro)?-multasDelAnio().reduce((a,m)=>a+m.amount,0):0;
+  const L=G.gameMode==='expres'?{patrocinio:sponsorAnnual(),multas}:{multas,
     trabajo:sumaTrimestres(monthlyWorkIncome),patrocinio:sponsorAnnual(),marca:marcaAnual(),
     fijos:-FIXED_COSTS.total*12,club:-clubAnual(),
     inscripciones:-(G.selectedRaces||[]).reduce((a,r)=>a+(r.cost||0),0),
@@ -406,6 +409,11 @@ function cuentaAnual(retiro){
   const cierre=Object.values(L).reduce((a,b)=>a+b,0);
   return {...L,premios,cierre,resultado:cierre+premios};
 }
+// Los contratos cuyo objetivo no se ha cumplido, con lo que cuesta
+function multasDelAnio(){
+  return Object.values(G.sponsors||{}).filter(sp=>sp&&!checkSponsorObjective(sp)).map(sp=>({id:sp.id,name:sp.name,cat:sp.cat,amount:Math.round(sp.salary*(sp.penaltyPct||0.15))}));
+}
+function multasYa(retiro){return G.gameMode==='expres'||!!retiro||esUltimaTemporada();}
 function circuitosGanados(){
   return (G.joinedCircuits||[]).map(id=>CIRCUITS_DB.find(c=>c.id===id)).filter(c=>c&&(G.circuitPoints?.[c.id]||0)>=c.pointsForPrize&&!(G.circuitCompleted||[]).includes(c.id));
 }
@@ -440,22 +448,52 @@ function cuentasDelCierre(yearNet,retiro){
 function curWorkOpt(quarter){
   return WORK_OPTIONS.find(o=>o.pct===currentWorkPct(quarter))||WORK_OPTIONS[0];
 }
-function followersSponsorMult(){
-  const f=G.followers||0;
-  if(f>=100000)return 1.65;
-  if(f>=50000) return 1.52;
-  if(f>=25000) return 1.42;
-  if(f>=15000) return 1.35;
-  if(f>=10000) return 1.28;
-  if(f>=5000)  return 1.20;
-  if(f>=2500)  return 1.15;
-  if(f>=1000)  return 1.10;
-  return 1.0;
+// ── LO QUE DAN LOS SEGUIDORES (RC-30, v121) ──
+function nivelesFama(){return FAME_THRESHOLDS.filter(t=>(G.followers||0)>=t.followers);}
+function followersSponsorMult(){return nivelesFama().reduce((a,t)=>t.sueldo||a,1);}
+function descuentoInscripcion(){return nivelesFama().reduce((a,t)=>t.inscripcion||a,1);}
+// Lo que cuesta apuntarse. Si ya la tienes en el calendario, lo que pagaste; si te han invitado, lo de la invitación.
+function costeCarrera(r){
+  const ya=(G.selectedRaces||[]).find(s=>s.id===r.id);if(ya)return ya.cost||0;
+  const inv=(G.repInvitations||[]).find(i=>i.id===r.id);
+  return Math.round(((inv||r).cost||0)*descuentoInscripcion());
 }
+// Lo que dan esos niveles juntos: los que ya tienes, o solo el próximo. Sale de la misma tabla que se aplica.
+function ventajasFama(niveles){
+  if(!niveles.length)return [];
+  const pct=x=>Math.round((x-1)*100),ult=k=>niveles.reduce((a,t)=>t[k]||a,null),out=[];
+  if(ult('sueldo'))out.push(`Tus patrocinadores pagan un ${pct(ult('sueldo'))} % más`);
+  if(ult('inscripcion'))out.push(`Las inscripciones te cuestan un ${-pct(ult('inscripcion'))} % menos`);
+  const n=t=>niveles.filter(x=>x.invita===t).length;
+  const inv=[['regional','regional','regionales'],['nacional','nacional','nacionales'],['elite','de élite','de élite']].filter(([t])=>n(t)).map(([t,uno,mas])=>n(t)+' '+(n(t)>1?mas:uno));
+  if(inv.length)out.push('Cada temporada te invitan sin mirar tu ranking: '+inv.join(', '));
+  niveles.filter(t=>t.patrocinio).forEach(t=>out.push(`Marcas de nivel ${TIER_LABEL_SPONSOR[t.patrocinio.tier].toLowerCase()} desde el año ${t.patrocinio.year}`));
+  if(ult('libre'))out.push('Puedes correr cualquier carrera, tengas el ranking que tengas');
+  return out.length?out:[niveles[niveles.length-1].frase];
+}
+// ── LO QUE PAGAN LAS MARCAS ──
+// RC-86 (v121): los abandonos de esta temporada y la anterior. Se avisaba de que «reducen sus ofertas» y cobrabas lo
+// mismo; y contaba toda la vida, así que el aviso no se iba nunca.
+function abandonosRecientes(){const a=G._abandonsByYear||{};return (a[G.year]||0)+(a[G.year-1]||0);}
+function abandonoSponsorMult(n){return n>=3?0.8:n>=1?0.95:1;}
+function solidariaMult(){return 1+((G.fameActionsThisSeason||{}).solidaria?FAME_ACTIONS.find(a=>a.id==='solidaria').sponsorBonus:0);}
+function sponsorsMult(){return followersSponsorMult()*abandonoSponsorMult(abandonosRecientes())*solidariaMult();}
+function abandonoTexto(n){return n>0?`${n} abandono${n>1?'s':''} en dos temporadas: tus patrocinadores pagan un ${Math.round((1-abandonoSponsorMult(n))*100)} % menos`:'';}
+// Por qué no puedes firmar con una marca, o '' si puedes. La fama adelanta el año, y la Copa Trail abre las nacionales.
+function sponsorNo(s){
+  if((premioLiga('patrocinio')||0)>=s.tier)return '';
+  const fama=FAME_THRESHOLDS.find(t=>t.patrocinio?.tier===s.tier),desde=fama&&(G.followers||0)>=fama.followers?Math.min(s.reqYear,fama.patrocinio.year):s.reqYear||1;
+  if(G.year>=desde&&(!s.reqRanking||G.ranking<=s.reqRanking))return '';
+  return [G.year<desde?'Disponible desde el año '+desde+(fama&&desde>fama.patrocinio.year?` (el ${fama.patrocinio.year} con ${fmtMiles(fama.followers)} seguidores)`:''):'',
+    s.reqRanking&&G.ranking>s.reqRanking?'Ranking #'+s.reqRanking:''].filter(Boolean).join(' · ');
+}
+function statsSponsorHTML(s){return Object.entries(s.statBonus||{}).map(([k,v])=>k.charAt(0).toUpperCase()+k.slice(1)+' <span class="pz-mas">+'+v+'</span>').join(' · ');}
+// Lo que las ligas del año pasado te dan este (RC-35, v121)
+function premioLiga(que){return G.premiosLiga&&G.premiosLiga.year===G.year?G.premiosLiga[que]:null;}
 // RC-84 (v119): lo que paga de verdad cada marca, con tu dificultad y tus seguidores
-function sponsorPaga(sp){return Math.round((sp?.salary||0)*(modeCfg().sponsorMult||1)*followersSponsorMult());}
+function sponsorPaga(sp){return Math.round((sp?.salary||0)*(modeCfg().sponsorMult||1)*sponsorsMult());}
 function premioMax(r){return Math.round((r?.prize||0)*PRIZE_TABLE[0]*(modeCfg().sponsorMult||1));}
-function monthlySponsorIncome(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)/12*(modeCfg().sponsorMult||1)*(followersSponsorMult()));}
+function monthlySponsorIncome(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)/12*(modeCfg().sponsorMult||1)*sponsorsMult());}
 function followersFromRaceResult(pos,tier,dnf){
   if(dnf)return 0;
   const tierMult={local:1,regional:1.6,nacional:2.6,elite:4}[tier]||1;
@@ -471,9 +509,7 @@ function followersFromRaceResult(pos,tier,dnf){
 }
 function applyRepDecay(cause){
   const decays={
-    dnf_important:0.15,
     season_inactive:0.10,
-    sabotaje:0.25,
     injury_long:0.08,
     no_races:0.20,
     bad_result:0.05,
@@ -491,16 +527,13 @@ function applyRepDecay(cause){
 // que sí lo llevaban). Aplicarlo a los cinco es equivalente y quita el caso
 // especial. Verificado comparando la salida contra la versión anterior con
 // shuffle determinista, sobre todos los umbrales y varios calendarios.
-const REP_INVITE_TIERS=[
-  {min:5000,  tier:'regional'},
-  {min:10000, tier:'nacional'},
-  {min:15000, tier:'nacional'},
-  {min:25000, tier:'elite'},
-  {min:50000, tier:'elite'},
-];
+const REP_INVITE_TIERS=FAME_THRESHOLDS.filter(t=>t.invita).map(t=>({min:t.followers,tier:t.invita}));
 function calcRepInvitations(){
   const f=G.followers||0;
   const invites=[];
+  // La plaza del Circuito de Alta Montaña es una invitación más, y no se paga (RC-35, v121)
+  const plaza=RACES_DB.find(r=>r.id===premioLiga('plaza'));
+  if(plaza)invites.push({...plaza,cost:0,inviteType:'liga'});
   for(const nivel of REP_INVITE_TIERS){
     if(f<nivel.min)continue;
     const libres=RACES_DB.filter(r=>r.tier===nivel.tier
@@ -562,6 +595,7 @@ function legsTrainingMult(k){
 // en las demás vistas. addRepInvitation ya evita duplicados.
 function canAccessRace(r){
   if(!r)return false;
+  if(nivelesFama().some(t=>t.libre))return true;   // RC-30 (v121)
   if(r.zegamaSpecial)return G.ranking<=20||!!G.zegamaQual;
   if((G.repInvitations||[]).some(i=>i.id===r.id))return true;
   return r.reqRanking>=G.ranking||r.reqRanking===999;
@@ -616,7 +650,7 @@ function monthlyNet(){
 function seasonYearNet(retiro){return cuentaAnual(retiro).cierre;}
 // T27 (v88): el anual ignoraba followersSponsorMult(), que el mensual sí aplica.
 // Con 100.000 seguidores el desfase era del 65 % a favor del mensual.
-function sponsorAnnual(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)*(modeCfg().sponsorMult||1)*followersSponsorMult());}
+function sponsorAnnual(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)*(modeCfg().sponsorMult||1)*sponsorsMult());}
 function curSegs(){return G.selectedRaces[G.currentRaceIdx]?.segs||[];}
 function checkSponsorObjective(sp){
   if(!sp)return true;
@@ -632,9 +666,9 @@ function checkSponsorObjective(sp){
   // T104 (v88): se cruzaba por nombre. Dos carreras homónimas, o un rename en los
   // datos, y los objetivos de sponsor dejaban de contar. Los ids existen; se usan.
   // El fallback por nombre cubre los resultados guardados antes de v88.
-  const nacionales=races.filter(r=>{
+  const deNivel=(...tiers)=>races.filter(r=>{
     const rd=(G.selectedRaces||[]).find(x=>r.id!=null?x.id===r.id:x.name===r.name);
-    return rd&&(rd.tier==='nacional'||rd.tier==='elite');
+    return rd&&tiers.includes(rd.tier);
   });
   switch(sp.objKey){
     case'finish2':      return finished>=2;
@@ -650,8 +684,8 @@ function checkSponsorObjective(sp){
     case'top10x4':      return top10>=4;
     case'top5x2':       return top5>=2;
     case'top5x3':       return top5>=3;
-    case'top5nacional': return nacionales.filter(r=>r.pos<=5).length>=1;
-    case'podioNacional':return nacionales.filter(r=>r.pos<=3).length>=1;
+    case'top5regional': return deNivel('regional','nacional','elite').some(r=>r.pos<=5);
+    case'podioNacional':return deNivel('nacional','elite').some(r=>r.pos<=3);
     case'podiox2':      return podio>=2;
     default:            return true;
   }
@@ -674,10 +708,11 @@ function carreraPorDelante(r){
 function apuntaCarrera(race){
   if(G.selectedRaces.some(r=>r.id===race.id))return 'Ya la tienes en el calendario';
   if(!carreraPorDelante(race))return 'Esa carrera ya ha pasado';
-  if(G.selectedRaces.reduce((a,r)=>a+(r.cost||0),0)+(race.cost||0)>(G.money||0)&&race.cost>0)return 'Sin presupuesto para esta inscripción';
+  const cost=costeCarrera(race);
+  if(cost>0&&G.selectedRaces.reduce((a,r)=>a+(r.cost||0),0)+cost>(G.money||0))return 'Sin presupuesto para esta inscripción';
   let i=temporadaEmpezada()?G.currentRaceIdx+1:0;
   while(i<G.selectedRaces.length&&G.selectedRaces[i].month<=race.month)i++;
-  G.selectedRaces.splice(i,0,{...race});
+  G.selectedRaces.splice(i,0,{...race,cost});
   return null;
 }
 function quitaCarrera(id){
@@ -798,16 +833,17 @@ window.doPayDebt=(amount)=>{
 
 // T29 (v86): tres escalones. Nadie debería perder una partida sin haber
 // ignorado antes dos avisos claros.
-//   1 · Números rojos  — deuda visible y −3 mental por temporada (estrés).
+//   1 · Números rojos  — deuda visible y −3 mental por temporada (estrés). Se dice en debtPanel() y en el balance.
 //   2 · Vuelta forzosa — jornada al 100% y staff cancelado hasta saldar.
 //   3 · Retiro forzoso — solo Difícil/Hardcore, y solo si YA estás en el
 //       escalón 2: si trabajas a tope y sigues hundiéndote, no hay salida.
+const DEUDA_MENTAL=3;
 function checkDebtEscalation(){
   const cfg=modeCfg().bankruptcy||{soft:500,hard:null};
 
   if((G.debt||0)>0){
     G.debtSeasons=(G.debtSeasons||0)+1;
-    G.runner.stats.mental=Math.max(25,(G.runner.stats.mental||50)-3);
+    G.runner.stats.mental=Math.max(25,(G.runner.stats.mental||50)-DEUDA_MENTAL);
   } else {
     G.debtSeasons=0;
     if(G.forcedFullTime){
@@ -992,7 +1028,7 @@ function recordDNF(race,reason,extra){
   if(!race)return;
   G.raceResults.push({id:race.id,name:race.name||'',time:0,pos:null,dnf:true,dnfReason:reason,prize:0,all:[],statGains:[],...(extra||{})});
   if(!Array.isArray(G.careerHistory))G.careerHistory=[];
-  G.careerHistory.push({name:race.name||'',year:G.year,time:0,pos:null,dnf:true,dnfReason:reason,prize:0});
+  G.careerHistory.push({name:race.name||'',year:G.year,time:0,pos:null,dnf:true,dnfReason:reason,prize:0,ranking:G.ranking});
 }
 // T18 (v83): el fisio ya no da inmunidad. Protege bien con el cuerpo fresco y
 // pierde efecto conforme sube la carga corporal, hasta dejar de cubrirte en los
@@ -1133,7 +1169,8 @@ function applyQuarterBlock(q){
   const gains=trainingBlockGains(b,q);   // antes de marcarlo: lleva el ×0,5 si toca
   G.trainingApplied[q]=true;
   G.zeroedOutThisRace=false;
-  const tev=G.trainingEvent||getTrainingEvent(b.id);
+  G.trainingEff=1;   // RC-131 (v121): «este bloque» es este; castigaba todos los que quedaban del año
+  const tev=G.trainingEvent||getTrainingEvent(b.id,q);
   G.trainingEvent=null;
   const before={...G.runner.stats};
   if(tev){
@@ -1193,7 +1230,7 @@ function getSeasonEffects(month){
     otoño:{label:'Otoño 🍂',trainingMod:-0.03,note:'Días más cortos, algo menos de efectividad.'},
   }[s];
 }
-function getTrainingEvent(blockId){
+function getTrainingEvent(blockId,q){
   const ft=window.devTake?.('trainingEvent');   // DEV: evento armado desde el panel
   if(ft)return TRAINING_EVENTS_POOL.find(e=>e.id===ft)||null;
   // ~1 por temporada: se tira el dado en cada trimestre aplicado
@@ -1207,7 +1244,9 @@ function getTrainingEvent(blockId){
   }
   const total=pool.reduce((a,e)=>a+e.prob,0);
   let r=Math.random()*total;
-  for(const ev of pool){if((r-=ev.prob)<=0)return ev;}
+  // A-40 (v121): el calor extremo salía en enero y «mismo estímulo», la primera vez. Si no viene a cuento, no pasa nada
+  const cabe=e=>!(q&&e.trimestres&&!e.trimestres.includes(q))&&!(q&&e.racha&&!(momentum?.blockId===blockId&&momentum.count>=e.racha));
+  for(const ev of pool){if((r-=ev.prob)<=0)return cabe(ev)?ev:null;}
   return null;
 }
 function seasonWeatherMultiplier(month){
@@ -1295,18 +1334,12 @@ function checkYearObjectiveMet(ahorro){
   }
 }
 
+// RC-31 (v121): el ranking que tenías al acabar cada carrera. Se inventaba: partía de «tu puesto de hoy + 100» y le
+// restaba puntos hasta en los abandonos, y acababa en un puesto que no era el tuyo.
 function getRankingHistory(){
-  // Generar histórico de ranking basado en careerHistory
-  const history=[{race:'Inicio',ranking:G.ranking>500?999:Math.max(1,G.ranking+100)}];
-  G.careerHistory.forEach(r=>{
-    const pos=r.pos;
-    const rankPts=getRankPts(pos);
-    const prevRank=history[history.length-1].ranking;
-    const newRank=Math.max(1,Math.min(999,prevRank-rankPts));
-    history.push({race:r.name.substring(0,12),ranking:newRank});
-  });
-  return history;
+  return (G.careerHistory||[]).filter(r=>Number.isFinite(r.ranking)&&r.ranking<900).map(r=>({race:String(r.name||'').substring(0,12),ranking:r.ranking}));
 }
+function rankingTxt(){return G.ranking<900?'#'+G.ranking:'—';}   // 999 = sin ranking
 
 // T126 (v93): `current` acumulaba el negativo de verdad pero se pintaba
 // Math.max(0,current), así que una economía en caída libre se dibujaba como una
