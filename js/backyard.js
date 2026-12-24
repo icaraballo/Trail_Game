@@ -98,9 +98,12 @@ const BY_ALUCINACIONES=[
 // ── Utilidades ─────────────────────────
 const byClamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 function byNormal(m,sd){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return m+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
-// Hora del día al salir a la vuelta n (la 1 sale a las 7:00).
+// Hora del día al salir a la vuelta n (la 1 sale a las 7:00). El backyard de otoño de Ultratrail se corre en
+// noviembre: catorce horas de noche, no diez.
+const BY_LUZ=[21,7],BY_LUZ_OTONO=[18,8];
 function byHora(n){return (7+n-1)%24;}
-function byEsNoche(n){const h=byHora(n);return h>=21||h<7;}
+function byLuz(){return G.by?.ut?BY_LUZ_OTONO:BY_LUZ;}
+function byEsNoche(n){const h=byHora(n),[cae,sale]=byLuz();return h>=cae||h<sale;}
 function byVivos(){return (G.by?.rivals||[]).filter(r=>!r.out);}
 function byNocheAhora(){
   const b=G.by;if(!b||typeof G.screen!=='string'||!G.screen.startsWith('by'))return false;
@@ -131,15 +134,15 @@ function byStart({corredor,dificultad,ultra,tenso}){
   const llueve=Math.random()<0.5;
   const rainFrom=6+Math.floor(Math.random()*35);
   const circuitos=[
-    {id:'corrible',label:'Corrible, sin apenas desnivel',base:-0.8,piernas:0.95},
-    {id:'tecnico', label:'Técnico, con raíces y una cuesta seria',base:1.2,piernas:1.1},
+    {id:'corrible',label:'Corrible, sin apenas desnivel: vueltas rápidas y poca pierna',base:-0.8,piernas:0.95},
+    {id:'tecnico', label:'Técnico, con raíces y una cuesta seria: un minuto más por vuelta, y las piernas lo pagan',base:1.2,piernas:1.1},
     {id:'mixto',   label:'Pista y sendero a partes iguales',base:0,piernas:1},
   ];
   const circ=circuitos[Math.floor(Math.random()*3)];
   G.by={
     v:1, dif:dificultad in BY_EVENTOS?dificultad:'local',
     corredor:c.id, arq:c.arq, name:c.name, flag:c.flag, st:{...c.st},
-    lap:0, piernas:100, energia:100, lucidez:100, pies:0, animo:70,
+    lap:0, piernas:ultra?.piernas??100, energia:100, lucidez:100, pies:0, animo:70,
     esfuerzo:'medio', lastLap:0, corral:0, corralUsado:[],
     rivals, cayeronUltima:0,
     meteo:{llueve,rainFrom,rainTo:rainFrom+3+Math.floor(Math.random()*8)},
@@ -147,7 +150,7 @@ function byStart({corredor,dificultad,ultra,tenso}){
     dia:Math.round((Math.random()*2-1)*10)/10,
     inv:Object.fromEntries(Object.entries(BY_PALANCAS).map(([k,p])=>[k,p.usos])),
     musicaHasta:0, cafeDeuda:[], pacto:null,
-    farol:{tarde:false,fuerte:false,sentado:null},
+    farol:{fuerte:false,sentado:null,vista:0}, faroles:0,   // vista: la última vuelta en que te sentaste a la vista
     rutina:null, aviso:null, bitacora:null,
     log:[], phase:'bell', result:null, solo:false,
     // Desde Ultratrail: la base aeróbica decide cuántas vueltas antes de que se hunda la energía
@@ -157,7 +160,10 @@ function byStart({corredor,dificultad,ultra,tenso}){
   };
   G.by.animo=byClamp(70+G.by.dia*-8);
   byLog(`${BY_ORGANIZADOR} toca el cencerro en ${BY_LUGAR}. ${ev.n} corredores en la línea.`);
-  if(G.by.circ.asfaltoNoche)byLog('Este año, como siempre: anillo de monte de día y de asfalto de noche.');
+  // El circuito decide mucho y no se decía en ningún sitio (RC-154)
+  byLog(`El circuito de este año: ${circ.label.charAt(0).toLowerCase()+circ.label.slice(1)}.`);
+  if(G.by.circ.asfaltoNoche)byLog('Por la noche, el anillo de asfalto: más rápido, y más duro para las piernas.');
+  if(G.by.piernas<100)byLog('Llegas con las piernas cargadas de otras carreras.');
   byGuardar();
 }
 
@@ -181,7 +187,11 @@ function byGuardarRecord(){
 }
 
 // ── La vuelta ──────────────────────────
-// Lo que tardarías hoy con este esfuerzo, sin el azar. La pantalla de campana lo enseña.
+// El ánimo (RC-15): por debajo de 45 frena, hasta dos minutos largos por vuelta. Antes no hacía nada, y había
+// cinco acciones para subirlo.
+const BY_ANIMO_BAJO=45;
+function byFrenoAnimo(){return Math.max(0,BY_ANIMO_BAJO-G.by.animo)*0.05;}
+// Lo que tardarías hoy con este esfuerzo, sin el azar. La pantalla de salida lo enseña.
 function byTiempoPrevisto(esf){
   const b=G.by,e=BY_ESFUERZO[esf]||BY_ESFUERZO.medio,n=b.lap+1,noche=byEsNoche(n);
   let t=e.base-(b.st.vel-50)*0.04+b.circ.base+b.dia;
@@ -192,6 +202,7 @@ function byTiempoPrevisto(esf){
   if(b.piernas<25)t+=(25-b.piernas)*0.35;
   if(b.energia<20)t+=(20-b.energia)*0.3;
   if(b.lucidez<15)t+=(15-b.lucidez)*0.25;
+  t+=byFrenoAnimo();
   if(b.pacto)t+=1.5;   // correr acompañado: los dos más lentos
   return t;
 }
@@ -210,26 +221,28 @@ function byCorrerVuelta(esf){
   // El mismo gesto repetido cuesta cada vez más (§ 26, encaje muscular): ×2 hacia la vuelta 60
   let pierna=e.piernas*res*(1+n/160)*b.circ.piernas*(noche&&b.circ.asfaltoNoche?1.2:1)*(b.pies>=2?1.15:1);
   if(b.pacto)pierna*=0.85;
-  if(b.farol.fuerte)pierna+=5;
+  if(b.farol.fuerte)pierna+=2;
   b.piernas=byClamp(b.piernas-pierna);
   b.energia=byClamp(b.energia-e.energia*(1.3-b.st.est/200)*(b.base!=null?1.25-b.base/200:1));
   b.lucidez=byClamp(b.lucidez-(noche?6*(1.3-b.st.mente/100):1.5)-n*0.015);
   if(Math.random()<0.06+(llueve?0.12:0)+n*0.002)b.pies=Math.min(3,b.pies+1);
-  // Ánimo: la noche y la lluvia lo bajan; la compañía lo sostiene
+  // Ánimo: las horas, la noche y la lluvia lo bajan; la compañía lo sostiene, y una cabeza fuerte aguanta
+  b.animo-=(1.2+n*0.04)*(1.5-b.st.mente/100);
   if(noche&&!b.pacto)b.animo-=2;
   if(llueve)b.animo-=2;
   if(b.pacto)b.animo+=3;
   if(b.musicaHasta>=n)b.animo+=5;
   if(b.arq==='mental'&&byVivos().length<=2)b.animo-=4;
-  if(byHora(n)===7&&n>1){b.animo+=12;b.lucidez=byClamp(b.lucidez+8);byLog('Amanece. Hay algo en la luz que te devuelve a la carrera.');}
-  if(byHora(n)===21)byLog('Anochece. Se encienden los frontales.');
+  if(byHora(n)===byLuz()[1]&&n>1){b.animo+=12;b.lucidez=byClamp(b.lucidez+8);byLog('Amanece. Hay algo en la luz que te devuelve a la carrera.');}
+  if(byHora(n)===byLuz()[0])byLog('Anochece. Se encienden los frontales.');
   if(llueve&&n===b.meteo.rainFrom)byLog('Empieza a llover. El barro va a durar.');
   b.animo=byClamp(b.animo);
   // La cafeína se cobra con intereses
   b.cafeDeuda=b.cafeDeuda.filter(d=>{if(d.lap===n){b.lucidez=byClamp(b.lucidez-12);byLog('El café ya no hace nada. Al contrario.');return false;}return true;});
-  b.farol={tarde:false,fuerte:false,sentado:b.farol.sentado};
+  if(n===1)byLog(b.dia>0.4?'No es tu mejor día: las piernas pesan desde el principio.':b.dia<-0.4?'Hoy vas suelto. De estos días hay pocos.':'Un día normal: ni alas ni plomo.');
+  b.farol={...b.farol,fuerte:false};
   if(t>=60){
-    b.result={kind:'dnf',laps:b.lap,why:`No llegaste a la campana: vuelta ${n} en ${byMinSeg(t)}.`};
+    b.result={kind:'dnf',laps:b.lap,why:`No llegaste al cencerro: vuelta ${n} en ${byMinSeg(t)}.`};
     byLog(`Llegas a la línea en ${byMinSeg(t)}. El cencerro ya ha sonado.`);
     return false;
   }
@@ -252,7 +265,7 @@ function byCampanaRivales(){
     h+=Math.min(0.08,0.5*b.cayeronUltima/Math.max(1,quedan+b.cayeronUltima));   // el contagio es real (§ 21), por proporción del campo
     if(quedan<=4)h*=0.6;                           // nadie quiere ser el penúltimo
     if(r.arq==='mental'&&quedan<=2)h*=1.8;         // se hunde cuando se queda contigo
-    if(r.animo<40)h*=1.3;
+    h*=1+(70-r.animo)/50;                          // los faroles cuentan siempre, no solo bajo 40 (RC-154)
     if(b.pacto&&b.pacto.id===r.id)h*=0.7;
     if(b.farol.sentado&&b.farol.sentado.id===r.id&&b.farol.sentado.cuela)h*=1.4;
     h*=1-r.terq*0.3;
@@ -260,9 +273,9 @@ function byCampanaRivales(){
   });
   caen.forEach(r=>{r.out=true;r.outLap=b.lap;});
   b.cayeronUltima=caen.length;
-  // Los que siguen: el ánimo sube al ver caer gente y baja de noche
-  byVivos().forEach(r=>{r.animo=byClamp(r.animo+caen.length*2-(noche?2:0));});
-  if(caen.length){b.animo=byClamp(b.animo+Math.min(8,caen.length*2));}
+  // Los que siguen: el ánimo sube al ver caer gente (hasta donde empezó) y baja de noche
+  byVivos().forEach(r=>{r.animo=Math.max(0,Math.max(r.animo-(noche?1:0),Math.min(70,r.animo+caen.length*2-(noche?1:0))));});
+  if(caen.length)b.animo=byClamp(b.animo+Math.min(3,caen.length));
   if(b.pacto&&caen.some(r=>r.id===b.pacto.id)){byLog(`${b.pacto.name} no sale. Se acaba el pacto.`);b.animo=byClamp(b.animo-6);b.pacto=null;}
   b.farol.sentado=null;
   byMaterializar();
@@ -308,7 +321,8 @@ function byHacer(id){
   b.corral-=a.min;b.corralUsado.push(id);
   const est=b.st.est/70*Math.max(0.4,1-b.lap/150);   // con las horas, el estómago absorbe menos
   if(id==='comer')b.energia=byClamp(b.energia+22*est);
-  if(id==='gel')b.energia=byClamp(b.energia+7);
+  // Desde el segundo gel del mismo corral, la mitad: era mejor que comer, sin límite (RC-171)
+  if(id==='gel')b.energia=byClamp(b.energia+(b.corralUsado.filter(x=>x==='gel').length>1?3.5:7));
   if(id==='pies'){b.pies=Math.max(0,b.pies-1);b.animo=byClamp(b.animo+2);}
   if(id==='estirar')b.piernas=byClamp(b.piernas+(b.corralUsado.filter(x=>x==='estirar').length>1?0.3:0.8));
   if(id==='siesta'){b.lucidez=byClamp(b.lucidez+18*Math.max(0.35,1-b.lap/140));b.piernas=byClamp(b.piernas+0.5);}   // la deuda de sueño se acumula
@@ -321,7 +335,8 @@ function byHacer(id){
       byLog('Te sientas un momento. Cuando quieres darte cuenta, el cencerro ya ha sonado.');
       return 'silla';
     }
-    b.piernas=byClamp(b.piernas+1.5);b.energia=byClamp(b.energia+3);b.lucidez=byClamp(b.lucidez+3);b.animo=byClamp(b.animo+3);
+    // RC-15: con +1,5 y +3, sentarse en cada vuelta ganaba hasta el Mundial
+    b.piernas=byClamp(b.piernas+0.4);b.energia=byClamp(b.energia+2);b.lucidez=byClamp(b.lucidez+2);b.animo=byClamp(b.animo+1);
   }
   byGuardar();   // dejarlo a medias en el corral y volver en el mismo minuto
   return true;
@@ -331,7 +346,7 @@ function byPalanca(id){
   b.inv[id]--;b.corral-=p.min;
   if(id==='musica'){b.musicaHasta=b.lap+3;byLog('Te pones los cascos. El mundo se queda fuera, y los rivales también.');}
   if(id==='cafeina'){b.lucidez=byClamp(b.lucidez+25);b.cafeDeuda.push({lap:b.lap+4});}
-  if(id==='llamada'){b.animo=byClamp(b.animo+35);byLog('Llamas a casa. Dos minutos que valen por diez vueltas.');}
+  if(id==='llamada'){b.animo=byClamp(b.animo+35);byLog('Llamas a casa. Cuatro minutos que valen por diez vueltas.');}
   if(id==='ropa'){b.pies=0;b.animo=byClamp(b.animo+15);byLog('Ropa limpia entera. Como si empezaras otra carrera.');}
   byGuardar();
   return true;
@@ -352,24 +367,25 @@ function byRomperPacto(){
   b.pacto=null;
   return true;
 }
-// Faroleo (§ 23). Capa 1, desde 5 en pie: golpea a todos.
+// Faroleo (§ 23). Capa 1, desde 5 en pie: golpea a todos. El primero impresiona; cada uno, menos que el
+// anterior. Entrar tarde cuesta descanso de verdad: hacen falta cuatro minutos que gastar.
+const BY_TARDE_MIN=4;
+function byGolpeFarol(v){const b=G.by,x=v/Math.pow(1.6,b.faroles||0);b.faroles=(b.faroles||0)+1;byVivos().forEach(r=>{r.animo=byClamp(r.animo-x);});}
 function byFarolTarde(){
-  const b=G.by;if(byVivos().length+1<5)return false;
-  b.corral=0;b.farol.tarde=true;
-  byVivos().forEach(r=>{r.animo=byClamp(r.animo-10);});
-  byLog('Te presentas en la línea 40 segundos antes del cencerro, como si no te hiciera falta descansar.');
+  const b=G.by;if(byVivos().length+1<5||b.corral<BY_TARDE_MIN)return false;
+  b.corral=0;byGolpeFarol(24);
+  byLog(b.faroles>1?'Otra vez el último a la línea. Ya se lo saben, pero alguno mira.':'Te presentas en la línea 40 segundos antes del cencerro, como si no te hiciera falta descansar.');
   return true;
 }
 function byFarolFuerte(){
   const b=G.by;if(byVivos().length+1<5)return false;
-  b.farol.fuerte=true;
-  byVivos().forEach(r=>{r.animo=byClamp(r.animo-8);});
+  b.farol.fuerte=true;byGolpeFarol(20);
   return true;
 }
-// Capa 2, desde 2: sentarte a la vista para que se confíe.
+// Capa 2, desde 2: sentarte a la vista para que se confíe. Una vez por corral (RC-171).
 function byFarolSentado(){
-  const b=G.by,v=byVivos();if(v.length!==1||!byAccionCabe(2))return false;
-  b.corral-=2;
+  const b=G.by,v=byVivos();if(v.length!==1||b.farol.vista===b.lap||!byAccionCabe(2))return false;
+  b.corral-=2;b.farol.vista=b.lap;
   const cuela=Math.random()<0.4+b.lucidez/250;
   b.farol.sentado={id:v[0].id,cuela};
   if(!cuela){b.animo=byClamp(b.animo-6);byLog(`${v[0].name} te ve sentado y sonríe. No cuela.`);}

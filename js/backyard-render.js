@@ -9,7 +9,7 @@ const byBarra=(label,v)=>`<div style="display:flex;align-items:center;gap:8px;ma
   <span class="pz-efectos" style="width:70px">${label}</span>
   <div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${Math.round(v)}%;background:${v<20?'var(--neg)':v<40?'var(--avi-bar)':'var(--acc)'}"></div></div>
   <span class="pz-num" style="width:28px;text-align:right">${Math.round(v)}</span></div>`;
-function byAnimoTxt(a){return a>=70?'🙂 Con ganas':a>=45?'😐 Aguantando':a>=25?'😞 Ánimo bajo':'😶 Hundido';}
+function byAnimoTxt(a){const f=byFrenoAnimo();return (a>=70?'🙂 Con ganas':a>=BY_ANIMO_BAJO?'😐 Aguantando':a>=25?'😞 Ánimo bajo':'😶 Hundido')+(f>=0.25?`: ${byMinSeg(f)} más por vuelta`:'');}
 function byHoraTxt(n){return String(byHora(n)).padStart(2,'0')+':00';}
 
 // Entrada al modo: continuar la tirada guardada o empezar de cero (§ 18, reanudación).
@@ -74,13 +74,14 @@ function renderByBell(){
     ${fichaHTML('by_corral')}
     ${b.aviso?`<div class="pz-diag ojo"><b>${b.aviso}</b></div>`:''}
     ${b.bitacora?`<div class="pz-diag">${b.bitacora}</div>`:''}
+    ${b.lap===0?b.log.slice(1).map(x=>`<div class="narrative-item">${esc(x.t)}</div>`).join(''):`<div class="pz-efectos">El circuito: ${b.circ.label.charAt(0).toLowerCase()+b.circ.label.slice(1)}.</div>`}
     ${solo?`<div class="pz-diag menos"><b>Ya no sale nadie más.</b> Si completas esta vuelta, ganas. Si no la completas, este año no gana nadie.</div>`:''}
     <p style="margin:10px 0 6px">${BY_ORGANIZADOR} levanta el cencerro.</p>
     <div class="pz-label" style="margin:10px 0 6px">Esfuerzo de la vuelta</div>
     ${Object.entries(BY_ESFUERZO).map(([k,e])=>{const m=t(k);
       return`<button class="pz-opcion${b.esfuerzo===k?' sel':''}" onclick="G.by.esfuerzo='${k}';render()"><span style="float:right" class="pz-num ${m>=58?'pz-menos':''}">~${byMinSeg(m)}</span><b>${e.label}</b>
-        <div class="pz-efectos">${m>=60?'<span class="pz-menos">No llegarías a la campana</span>':`Descanso de unos ${Math.max(0,Math.floor(60-m))} min`}</div></button>`;}).join('')}
-    ${vivos.length+1>=5?`<button class="pz-opcion sin-check${b.farol.fuerte?' sel':''}" onclick="${b.farol.fuerte?'':'byFarolFuerte();render()'}"><b>Salir fuerte delante de ellos</b><div class="pz-efectos">Que te vean irte · <span class="pz-mas">les baja el ánimo</span> · <span class="pz-menos">−5 piernas</span>${b.farol.fuerte?' · hecho':''}</div></button>`:''}
+        <div class="pz-efectos">${m>=60?'<span class="pz-menos">No llegarías al cencerro</span>':`Descanso de unos ${Math.max(0,Math.floor(60-m))} min`}</div></button>`;}).join('')}
+    ${vivos.length+1>=5?`<button class="pz-opcion sin-check${b.farol.fuerte?' sel':''}" onclick="${b.farol.fuerte?'':'byFarolFuerte();render()'}"><b>Salir fuerte delante de ellos</b><div class="pz-efectos">Que te vean irte · <span class="pz-mas">les baja el ánimo${b.faroles?', cada vez menos':''}</span> · <span class="pz-menos">−2 piernas</span>${b.farol.fuerte?' · hecho':''}</div></button>`:''}
     <button class="pz-btn" style="margin-top:12px;font-size:20px;padding:18px" onclick="byBotonSalir()">VUELTA ${n} — SALIR</button>
     ${b.rutina&&!solo?`<button class="pz-btn sec" onclick="byBotonRutina()">Encadenar con la rutina (${BY_ESFUERZO[b.rutina.esfuerzo].label.toLowerCase()} + ${byRutinaMin()} min de corral)</button>`:''}
     <button class="pz-btn sec" style="${grande?'':'font-size:13px;padding:8px;color:var(--ink3);border-color:var(--line)'}" onclick="byBotonNoSalgo()">No salgo</button>
@@ -126,17 +127,17 @@ function renderByCorral(){
       ${byBarra('Piernas',b.piernas)}${byBarra('Energía',b.energia)}${byBarra('Lucidez',b.lucidez)}
       <div class="pz-efectos" style="margin-top:4px">🦶 ${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}${musica?' · 🎧 con música':''}${b.pacto?` · 🤝 con ${esc(b.pacto.name)}`:''}</div>
     </div>
-    ${BY_ACCIONES.map(a=>accion(a,`byBotonAccion('${a.id}')`,usado(a.id)?`hecho ×${usado(a.id)}`:'')).join('')}
+    ${BY_ACCIONES.map(a=>accion(a,`byBotonAccion('${a.id}')`,[a.id==='equipo'?'+6 de ánimo':a.id==='gel'&&usado('gel')?'otro ya alimenta la mitad':'',usado(a.id)?`hecho ×${usado(a.id)}`:''].filter(Boolean).join(' · '))).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Palancas</div>
-    ${Object.entries(BY_PALANCAS).map(([id,p])=>accion(p,`byBotonPalanca('${id}')`,`quedan ${b.inv[id]}${id==='musica'?' · sube el ánimo, pero dejas de leer a los rivales':id==='cafeina'?' · sube la lucidez y luego la cobra':''}`,b.inv[id])).join('')}
+    ${Object.entries(BY_PALANCAS).map(([id,p])=>accion(p,`byBotonPalanca('${id}')`,`quedan ${b.inv[id]}${id==='musica'?' · sube el ánimo, pero dejas de leer a los rivales':id==='cafeina'?' · sube la lucidez y luego la cobra':id==='llamada'?' · +35 de ánimo':id==='ropa'?' · pies como nuevos y +15 de ánimo':''}`,b.inv[id])).join('')}
     ${vivos.some(r=>r.name)&&!b.pacto?`<div class="pz-label" style="margin:14px 0 6px">Correr acompañado</div>
       ${vivos.filter(r=>r.name).slice(0,3).map(r=>`<button class="pz-opcion sin-check" style="padding:10px 14px" onclick="byPactar('${r.id}');render()"><b>Pactar con ${esc(r.name)}</b><div class="pz-efectos">Los dos más lentos (+1,5 min de vuelta) · <span class="pz-mas">ánimo y piernas</span></div></button>`).join('')}`:''}
     ${b.pacto?`<button class="pz-opcion sin-check" style="padding:10px 14px" onclick="byRomperPacto();render()"><b>Romper el pacto con ${esc(b.pacto.name)}</b><div class="pz-efectos"><span class="pz-menos">−8 ánimo</span> · a él le duele más</div></button>`:''}
-    ${quedan>=5&&b.corral>0?`<button class="pz-opcion sin-check" style="padding:10px 14px" onclick="byFarolTarde();render()"><b>Entrar tarde y entero</b><div class="pz-efectos">Te gastas todo el descanso · <span class="pz-mas">les baja el ánimo a todos</span></div></button>`:''}
-    ${quedan===2?accion({label:'Sentarte a la vista',min:2},'byFarolSentado();render()','Fingir que estás peor para que se confíe. Si no cuela, lo pagas tú.'):''}
+    ${quedan>=5&&b.corral>=BY_TARDE_MIN?`<button class="pz-opcion sin-check" style="padding:10px 14px" onclick="byFarolTarde();render()"><b>Entrar tarde y entero</b><div class="pz-efectos">Te gastas todo el descanso · <span class="pz-mas">les baja el ánimo a todos${b.faroles?', cada vez menos':''}</span></div></button>`:''}
+    ${quedan===2?b.farol.vista===b.lap?`<div class="pz-diag">${b.farol.sentado?.cuela?'Te ha visto sentado y se confía.':'Te ha visto sentado y no se lo cree.'}</div>`:accion({label:'Sentarte a la vista',min:2},'byFarolSentado();render()','Fingir que estás peor para que se confíe. Una vez por corral. Si no cuela, lo pagas tú: −6 de ánimo.'):''}
     <div class="pz-label" style="margin:14px 0 6px">${quedan===1?'Solo tú':quedan===2?'El duelo':`Quedan ${quedan} corredores`}</div>
     ${musica?`<div class="pz-diag">Con la música puesta no oyes quién entra al corral.</div>`
-      :vivos.length&&vivos.length<=20?`<div class="pz-tarjeta" style="padding:2px 14px">${vivos.slice(0,8).map(r=>`<div class="pz-fila"><span class="pz-fila-txt">${r.flag||''} ${esc(r.name||'—')}<div class="pz-efectos">${esc(r.bio||'')}</div></span><span class="pz-efectos">${r.animo<40?'tocado':''}</span></div>`).join('')}${vivos.length>8?`<div class="pz-efectos" style="padding:6px 0">y ${vivos.length-8} más</div>`:''}</div>`
+      :vivos.length&&vivos.length<=20?`<div class="pz-tarjeta" style="padding:2px 14px">${vivos.slice(0,8).map(r=>`<div class="pz-fila"><span class="pz-fila-txt">${r.flag||''} ${esc(r.name||'—')}<div class="pz-efectos">${esc(r.bio||'')}</div></span><span class="pz-efectos">${r.animo<50?'tocado':''}</span></div>`).join('')}${vivos.length>8?`<div class="pz-efectos" style="padding:6px 0">y ${vivos.length-8} más</div>`:''}</div>`
       :vivos.length?`<div class="pz-diag">Una masa de frontales y sillas plegables. Aún no conoces a nadie.</div>`:''}
     <button class="pz-btn" style="margin-top:14px" onclick="byALaLinea()">A la línea →</button>
     <button class="pz-btn sec" onclick="byFijarRutina();render()">Fijar esta rutina (${BY_ESFUERZO[b.esfuerzo].label.toLowerCase()} + ${b.corralUsado.length?b.corralUsado.map(id=>BY_ACCIONES.find(a=>a.id===id).label.toLowerCase()).join(', '):'nada'})</button>
@@ -184,6 +185,7 @@ function renderByEnd(){
       <div class="pz-franja-sub">${r.laps===1?'vuelta':'vueltas'} · ${Math.round(r.laps*BY_KM_VUELTA)} km · ${gana?'último en pie':'DNF'}</div>
     </div>
     <p style="line-height:1.6">${esc(r.why)}</p>
+    <div class="pz-efectos">El circuito: ${b.circ.label.charAt(0).toLowerCase()+b.circ.label.slice(1)}.${gana&&b.rivals.length?` El último rival se quedó en la ${Math.max(...b.rivals.map(x=>x.outLap||0))}.`:''}</div>
     ${b.record?`<div class="pz-diag mas"><b>Nuevo récord personal</b> en un backyard ${BY_EVENTOS[b.dif].label.toLowerCase()}.</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Lo último</div>
     <div class="pz-tarjeta">${b.log.slice(-5).map(x=>`<div class="pz-efectos" style="margin-bottom:3px">${esc(x.t)}</div>`).join('')}</div>

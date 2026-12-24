@@ -770,7 +770,7 @@ function renderModeSelect(){
     {id:'protectora',    icon:'🏠',  label:'La Protectora',   desc:prLegadoTxt(), available:true, lockable:true, motivo:'Retira a tu primer perro en Canicross para desbloquear'},
     {id:'canicross',     icon:'🐕',  label:'Canicross',       desc:'Corres con tu perro · el perro no tiene barra, tiene gestos', available:true, lockable:false},
     {id:'backyard',      icon:'🔔',  label:'Backyard',        desc:'Una vuelta cada hora en punto · gana el último en pie · reto suelto', available:true, lockable:false},
-    {id:'ultratrail',    icon:'🏔',  label:'Ultratrail',      desc:'Quince temporadas de ultras con trabajo · objetivos, noches y barreras · en pruebas', available:true, lockable:false},
+    {id:'ultratrail',    icon:'🏔',  label:'Ultratrail',      desc:'Unas quince temporadas de ultras con trabajo · objetivos, noches y barreras · en pruebas', available:true, lockable:false},
   ];
   // Leer desbloqueos del localStorage
   let unlocked={coach:false,club:false,protectora:false};

@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '123':[
+    '~ Ultratrail: el terreno decide el ritmo. Cada botón dice lo que tardarás y lo que gastas, y «Fijo» ya no es siempre lo mejor.',
+    '+ Con las piernas rotas o la cabeza ida te puedes caer. Y los días de calor, haberlo entrenado se nota.',
+    '~ Los finales cuentan lo que pasó: tu última carrera sale en el resumen, y «La grande, a tu manera» se puede hacer.',
+    '~ La chaqueta que compras en la salida te la pones. Y si no puedes o no quieres salir, puedes no presentarte.',
+    '~ Recuperar dura lo que dice, y volver mal sale peor que descansar. Entrenar sube velocidad, subida y bajada hasta los 38.',
+    '~ Si tienes dorsal para la grande, te lo dice y lo pides desde el plan. De voluntario, uno cada cuatro años.',
+    '~ Las piedras salen de lo dura que es cada carrera. Reconocer cuesta su tiempo, y nada cae la misma semana.',
+    '~ Backyard: el circuito se dice, el ánimo bajo frena y los faroles se notan. Sentarse en cada vuelta ya no lo gana todo.',
+    '+ El backyard de otoño: quien gana uno recibe la invitación del siguiente, y puede volver al anterior.',
+  ],
   '122':[
     '~ Canicross: repartir las horas del mes se nota. Se entrena más, y quien solo descansa se queda atrás.',
     '~ Una lesión son uno o dos meses de baja, no el resto del año, y el veterinario la acorta de verdad.',

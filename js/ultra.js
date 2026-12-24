@@ -125,7 +125,7 @@ const ULTRA_RACES=[
   // Emergente (§ 3): aparece en el año 4. De invierno: sale de madrugada y acaba de noche.
   {id:'hielo', name:'Ultra del Hielo', km:100, dplus:5000, salida:6, dia:1, cierre:25, month:3,
    tipo:'100k', aparicion:'emergente', desde:4, semana:10, inscripcion:110, viaje:120, noches:1,
-   desc:'100 km de invierno por el puerto helado y el circo blanco. Nueva: aparece en el año 4.',
+   desc:'100 km de invierno por el puerto helado y el circo blanco. Sale de noche y acaba de noche.',
    bloques:[
      {km:[0,8],   dplus:400, dminus:100, tipo:'subida',  sector:'el embalse',           fin:'avituallamiento'},
      {km:[8,16],  dplus:700, dminus:100, tipo:'subida',  sector:'el puerto helado',     fin:'avituallamiento'},
@@ -182,6 +182,16 @@ const ULTRA_CORREDORES=[
 // Ritmo por bloque: los mismos ritmos de race.js (PACE_COSTS) menos «a tope», que en ultra no
 // tiene sentido sostenido.
 const ULTRA_RITMOS=['conservar','steady','push'];
+// RC-192 (v123): el terreno decide qué ritmo compensa. «Fijo» era siempre lo mejor. Multiplica lo que
+// da PACE_COSTS (tiempo, energía, piernas): subir andando casi no pierde tiempo, en el llano se corre
+// barato y bajar deprisa se paga con las piernas. El ritmo fijo no se toca: es la vara de medir.
+const ULTRA_TERRENO={
+  conservar:{climb:{tm:0.88,e:0.8,l:0.8},flat:{tm:1,e:1,l:1},descent:{tm:0.96,e:1,l:0.6}},
+  push:{climb:{tm:1.05,e:1.2,l:1.1},flat:{tm:0.95,e:0.65,l:0.65},descent:{tm:0.95,e:0.6,l:1.2}},
+};
+const ULTRA_TERRENO_TXT={subida:'Cuesta arriba, andar pierde poco y guarda mucho. Apretar es lo que más vacía.',
+  llano:'Terreno para correr: aquí apretar sale barato.',bajada:'Bajar deprisa gana tiempo y se paga con las piernas.',
+  crestas:'Sube, llanea y baja: aprieta solo si vas con cuerpo de sobra.'};
 // Avituallamiento normal (minutos de parada) y bolsa de vida (§ 14, momento 2).
 const ULTRA_AVITUALLA=[
   {id:'beber',   label:'Beber y rellenar bidones', min:1},
@@ -218,13 +228,20 @@ const ULTRA_FRONTAL={normal:7,bueno:12};   // horas de luz (§ 12)
 // El parte (meteorología): el calor lo pone el motor de race.js (G.weather 'soleado' gasta más
 // agua); lluvia, tormenta y frío son capa ultra. En Ultratrail lo decide la víspera (con la
 // variante: la tormenta trae el recorrido alternativo); suelta, se sortea al salir.
+// rival: lo que frena a los demás. Antes, el mal tiempo solo te frenaba a ti.
 const ULTRA_TIEMPO={
-  nublado: {label:'Nublado',  txt:'Cielo cubierto y fresco. El mejor día posible.'},
-  calor:   {label:'Calor',    txt:'Calor desde por la mañana: el agua se va el doble de rápido.'},
-  lluvia:  {label:'Lluvia',   txt:'Lluvia toda la noche: bajadas de barro y pies mojados.'},
-  tormenta:{label:'Tormenta', txt:'Tormenta en las crestas: todo cuesta más, y sin chaqueta se pasa frío.'},
-  frio:    {label:'Frío',     txt:'Helada de noche: sin chaqueta, la noche entera es frío.'},
+  nublado: {label:'Nublado',  rival:1,   txt:'Cielo cubierto y fresco. El mejor día posible.'},
+  calor:   {label:'Calor',    rival:1.03,txt:'Calor mientras haya sol: el agua se va mucho antes y beber repone menos. Hoy cuenta la térmica.'},
+  lluvia:  {label:'Lluvia',   rival:1.02,txt:'Lluvia para todo el día: bajadas de barro y pies mojados.'},
+  tormenta:{label:'Tormenta', rival:1.05,txt:'Tormenta en las crestas: todo cuesta más, y sin chaqueta se pasa frío.'},
+  frio:    {label:'Frío',     rival:1.01,txt:'Helada de noche: sin chaqueta, la noche entera es frío.'},
 };
+// Con sol: lo que cuesta en tiempo ir corto de térmica, el agua de más y lo que repone beber (32 un día normal)
+const ULTRA_CALOR={tiempo:0.15,agua:1.2,beber:22};
+// Horas de luz (RC-117): cuándo cae la noche y cuándo amanece, por mes. Era de 21:30 a 7:00 los doce.
+const ULTRA_LUZ={1:[18,8.5],2:[18.5,8],3:[19.5,7],4:[20.5,7],5:[21.25,6.5],6:[21.75,6.5],7:[21.75,6.5],8:[21,7],9:[20,7.5],10:[19.5,8],11:[18,8],12:[17.75,8.5]};
+function ultraLuz(month){return ULTRA_LUZ[month]||[21.5,7];}
+function ultraHorasNoche(month){const [cae,sale]=ultraLuz(month);return 24-cae+sale;}
 function ultraSortearTiempo(month){
   const x=Math.random();
   if([12,1,2,3].includes(month))return x<0.5?'frio':x<0.7?'lluvia':'nublado';
@@ -243,16 +260,14 @@ function ultraTramos(race){
       const tipo=b.tipo==='subida'?'climb':b.tipo==='bajada'?'descent':b.tipo==='llano'?'flat':['climb','flat','descent'][i%3];
       const kmT=km/n,dp=b.dplus/n,dm=b.dminus/n;
       out.push({name:`${b.sector.charAt(0).toUpperCase()+b.sector.slice(1)} ${i+1}/${n}`,km:kmT,type:tipo,
-        gain:Math.round(dp-dm),base:Math.round(kmT*390+dp*4.8+dm*1.0),bloque:bi,
-        aid:i===n-1&&b.fin!=='meta'});
+        base:Math.round(kmT*390+dp*4.8+dm*1.0),bloque:bi,aid:i===n-1&&b.fin!=='meta'});
     }
   });
   return out;
 }
 
 // ── Reloj ──────────────────────────────
-function ultraHora(c){return (c.salida+(G.time||0)/3600)%24;}
-function ultraEsNoche(c,t){const h=(c.salida+(t??G.time??0)/3600)%24;return h>=21.5||h<7;}
+function ultraEsNoche(c,t){const h=(c.salida+(t??G.time??0)/3600)%24,[cae,sale]=ultraLuz(c.month);return h>=cae||h<sale;}
 function ultraHoraTxt(c,t){const h=(c.salida+(t??G.time??0)/3600),d=Math.floor(h/24)+(c.dia||0),hh=Math.floor(h%24),mm=Math.floor((h%1)*60);
   return `${['vie','sáb','dom','lun'][d]||''} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;}
 function ultraDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return `${h}h ${String(m).padStart(2,'0')}m`;}
@@ -267,17 +282,20 @@ MODE_STATE.ultra=()=>({ut:null,_utPre:null});   // _utPre: lo elegido antes de l
 // Prepara la carrera sobre el motor de race.js: G.selectedRaces/G.currentRaceIdx/G.runner son
 // lo que leen calcPaceCosts() y getEffStat(). En Ultratrail corre tu corredor (G.runner) y la
 // carrera se guarda dentro de la carcasa; suelta, se elige uno de los tres de ULTRA_CORREDORES.
-function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales}){
+// sinRivales y objetivo (segundos): el tiempo de referencia del epílogo. Solo contra el reloj: sin
+// controles, sin barreras y sin puesto (RC-116).
+function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales,objetivo}){
   const enModo=G.gameMode==='ultratrail'&&!!G.ut;
   const def0=(enModo?utDef(carrera):null)||ULTRA_RACES.find(r=>r.id===carrera)||ULTRA_RACES[0];
   // En el modo, con la variante de recorrido decidida la víspera (ultratrail.js, utVispera)
   const variante=enModo&&G.ut.vispera?.id===def0.id?G.ut.vispera.variante:'completo';
-  const def=enModo?utRaceVariante(def0,variante):def0;
+  const def1=enModo?utRaceVariante(def0,variante):def0;
+  const def=sinRivales?{...def1,cierre:objetivo?objetivo/3600:def1.cierre,bloques:def1.bloques.map(b=>{const x={...b};delete x.barrera;return x;})}:def1;
   const co=enModo?null:(ULTRA_CORREDORES.find(x=>x.id===corredor)||ULTRA_CORREDORES[0]);
   const race={...def,ultra:true,tier:'nacional',segs:ultraTramos(def),weather_risk:0.15};
   G.selectedRaces=[race];G.currentRaceIdx=0;G.seg=0;G.time=0;G.paceLog=[];
-  // En el modo llegas con la carga que traigas: por encima de 40, las piernas salen gastadas (§ 6)
-  G.runner=enModo?{...G.runner,energy:100,hydration:100,legs:Math.round(100-Math.max(0,(G.ut.carga||0)-40)*0.6)}
+  // En el modo llegas con la carga que traigas y con lo que te quede por recuperar (utPiernasSalida)
+  G.runner=enModo?{...G.runner,energy:100,hydration:100,legs:utPiernasSalida()}
     :{...G.runner,name:co.name,age:34,stats:{...co.stats},energy:100,hydration:100,legs:100};
   if(!def.noches)repuesto='sin';   // de día no hace falta frontal
   // El parte: la víspera en el modo; suelta, ahora
@@ -288,24 +306,24 @@ function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales}){
   // Sin rivales: el proyecto personal del epílogo (§ 16), solo contra el reloj
   // Una docena con nombre (inventados, los del Backyard): de esos se cuenta quién se retira (§ 14)
   const conNombre=shuffle(BY_NOMBRES).slice(0,12);
-  for(let i=0;i<(sinRivales?0:60);i++)rivales.push({id:'u'+i,mult:0.82+Math.random()*0.42,aguante:0.4+Math.random()*0.6,time:0,out:false,motivo:null,km:0,
+  for(let i=0;i<(sinRivales?0:60);i++)rivales.push({id:'u'+i,mult:0.80+Math.random()*0.42,aguante:0.4+Math.random()*0.6,time:0,out:false,motivo:null,km:0,
     name:i<conNombre.length?conNombre[i][0]:null});
   const carreraNueva={
-    id:race.id,name:race.name,salida:race.salida,dia:race.dia||0,cierre:race.cierre,km:race.km,noches:race.noches??1,
+    id:race.id,name:race.name,salida:race.salida,month:race.month,solo:!!sinRivales,dia:race.dia||0,cierre:race.cierre,km:race.km,noches:race.noches??1,
     corredor:co?co.id:null,lucidez:100,estomago:0,pies:0,
     // bolsas: en las de dos noches dejas otra batería en la segunda bolsa de vida (§ 12)
     frontal:{horas:enModo&&G.ut.material?.frontal?ULTRA_FRONTAL.bueno:ULTRA_FRONTAL.normal,repuesto,repuestoCogido:repuesto==='mochila',bolsas:[]},
-    bloque:0,ritmo:'steady',parada:0,paradaUsada:[],log:[],rivales,
-    enBolsa:false,bolsaN:0,sueno:false,fin:null,despistes:0,
+    bloque:0,ritmo:'steady',paradaUsada:[],log:[],rivales,
+    enBolsa:false,bolsaN:0,sueno:false,fin:null,despistes:0,caidas:0,nochesVistas:ultraEsNoche(race,0)?1:0,
     // Preparaciones contra lo que pide la carrera (ultratrail.js, utDeficit): positivo, vas corto.
     // Y las secuelas, que no se van (§ 15). Fuera del modo, neutro.
     def:enModo?utDeficit(def):{base:0,encaje:0,estomago:0,nocturna:0,termica:0},
     secuelas:enModo?(G.ut.secuelas||[]).length:0,
     // Material (§ 12): bastones y chaqueta si los tienes y los llevas; zapatillas gastadas.
-    // Control de material en uno o dos avituallamientos al azar, en las que piden chaqueta.
+    // En las que piden chaqueta puede haber control de material en algún avituallamiento.
     material:enModo?{bastones:!!bastones&&G.ut.material.bastones,chaqueta:!!chaqueta&&G.ut.material.chaqueta,
       gastadas:G.ut.material.zapatillasKm>=UT_ZAPAS_VIDA,obligatoria:utChaquetaObligatoria(def)}:null,
-    controles:enModo&&utChaquetaObligatoria(def)?ultraControles(def):[],
+    controles:enModo&&!sinRivales&&utChaquetaObligatoria(def)?ultraControles(def):[],
     // Reconocimiento por sectores (§ 5): lo que conoces de cada uno. Fuera del modo, nada.
     reco:enModo?{...(G.ut.reco[def.id]||{})}:null,sectoresVistos:[],
     variante,
@@ -323,6 +341,61 @@ function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales}){
 }
 function ultraLog(t){const c=ultraCarrera();c.log.push({bloque:c.bloque,t});if(c.log.length>40)c.log.splice(0,c.log.length-40);}
 
+// ── Lo que cuesta un tramo ─────────────
+// Lo que conoces del sector (§ 5): lo que ya has pasado en esta misma carrera, al menos lo has visto.
+function ultraReco(c,sector){return c.reco?Math.max(c.reco[sector]||0,(c.sectoresVistos||[]).some(x=>x.sector===sector)?1:0):null;}
+// La cuenta entera de un tramo, sin azar y sin tocar la partida: la usan la carrera y la previsión que
+// enseña cada botón de ritmo (ultraPrevision), para que no puedan decir cosas distintas.
+function ultraCosteTramo(c,s,nReco,p,log,t,luz){
+  const x=calcPaceCosts(p,s,log),aj=(ULTRA_TERRENO[p]||{})[s.type]||{tm:1,e:1,l:1},m=c.material,d=c.def||{};
+  const noche=ultraEsNoche(c,t),baja=s.type==='descent',sol=c.tiempo==='calor'&&!noche,hora=(c.salida+t/3600)%24;
+  const tm=x.tm*aj.tm;let mult=tm;
+  if(noche)mult*=luz?(baja?1.12:1.04):1.5;   // de noche, y sin luz casi no se avanza
+  if(c.frontal.repuesto==='mochila'&&c.frontal.repuestoCogido&&!c.frontal.usado)mult*=1.02;   // el repuesto pesa
+  if(c.estomago===2)mult*=1.06;
+  // Ir corto de preparación también cuesta tiempo (§ 6): la base siempre, el encaje en las bajadas, la
+  // nocturna de noche y la térmica solo con calor (RC-161). Ir sobrado da un poco (hasta −0,15).
+  mult*=1+(d.base||0)*0.1+(baja?(d.encaje||0)*0.25:0)+(noche?(d.nocturna||0)*0.15:0)+(sol?0.03+(d.termica||0)*ULTRA_CALOR.tiempo:0);
+  if(m){
+    if(m.bastones)mult*=s.type==='climb'?0.95:s.type==='flat'?1.01:1;   // bastones: subir mejor
+    if(m.chaqueta)mult*=1.01;                                          // la chaqueta pesa
+  }
+  if(nReco!=null)mult*=[1.03,1.01,1,0.98][nReco];
+  // El parte: la lluvia hace barro en las bajadas; la tormenta lo encarece todo
+  if(c.tiempo==='lluvia'&&baja)mult*=1.06;
+  if(c.tiempo==='tormenta')mult*=s.type==='flat'?1.03:1.08;
+  if(c.pies>=2)mult*=1.04;
+  // Sin chaqueta, la madrugada se paga (2-6 h): más gasto y la cabeza más lenta. Con helada, la noche
+  // entera; con tormenta, el doble de frío
+  const frio=m&&!m.chaqueta&&noche&&(c.tiempo==='frio'||(hora>=2&&hora<6))?(c.tiempo==='tormenta'?2:1):0;
+  // El motor de race.js gasta más agua con sol todo el día; de noche no hay sol
+  const agua=c.tiempo!=='calor'?1:sol?ULTRA_CALOR.agua*(1+Math.max(0,d.termica||0)*0.8):1/(WEATHER_HYD_MULT.soleado*seasonWeatherMultiplier(c.month||6));
+  // Las preparaciones (§ 6): base → energía, encaje → piernas (más en bajada)
+  return {seg:Math.round(s.base*mult),luzH:s.base*tm/3600,noche,frio,motor:x,
+    energy:x.ec*aj.e*ULTRA_GASTO.energy*(c.estomago===2?1.3:1)*(1+(d.base||0)*0.8)*(1+0.08*frio),
+    hydration:x.hc*ULTRA_GASTO.hydration*agua,
+    legs:x.lc*aj.l*ULTRA_GASTO.legs*(1+(d.encaje||0)*(baja?1.3:0.7))*(1+0.03*(c.secuelas||0))*(m&&m.gastadas?1.08:1)};
+}
+// Lo que costaría el bloque que viene con cada ritmo: segundos, energía, agua y piernas.
+function ultraPrevision(p){
+  const c=ultraCarrera(),race=G.selectedRaces[0],b=race.bloques[c.bloque],log=[...(G.paceLog||[])],f=c.frontal,o={seg:0,energy:0,hydration:0,legs:0};
+  let t=G.time,luz=f.horas,rep=f.repuestoCogido&&!f.usado;
+  race.segs.filter(s=>s.bloque===c.bloque).forEach(s=>{
+    log.push(p);
+    if(ultraEsNoche(c,t)&&luz<=0&&rep){luz=ULTRA_FRONTAL.normal;rep=false;}
+    const x=ultraCosteTramo(c,s,ultraReco(c,b.sector),p,log,t,luz>0);
+    if(x.noche)luz=Math.max(0,luz-x.luzH);
+    t+=x.seg;o.seg+=x.seg;['energy','hydration','legs'].forEach(k=>{o[k]+=x[k];});
+  });
+  return o;
+}
+// Una caída (RC-169): bajando con las piernas rotas, la cabeza ida, sin luz o a lo loco. La
+// veteranía ayuda, y aflojar también. Devuelve la probabilidad en este tramo.
+function ultraRiesgoCaida(c,p,luz){
+  const x=(p==='push'?0.012:0)+(G.runner.legs<25?0.04:0)+(c.lucidez<30?0.03:0)+(luz?0:0.03);
+  return x*(['lluvia','tormenta'].includes(c.tiempo)?1.5:1)*(p==='conservar'?0.4:1)*(1-(c.vet||0)/250);
+}
+
 // ── Un bloque ──────────────────────────
 // Se elige ritmo para el bloque entero y se resuelve tramo a tramo con el motor de race.js.
 function ultraCorrerBloque(ritmo){
@@ -332,75 +405,57 @@ function ultraCorrerBloque(ritmo){
   const r=G.runner,t0=G.time;
   const sm=getEffStat('mental');
   const nocheIni=ultraEsNoche(c);
-  c.sectoresVistos=c.sectoresVistos||[];c.sectoresVistos.push({sector:b.sector,noche:nocheIni});
   // Lo que conoces del sector (§ 5): sabértelo ahorra; no haberlo pisado nunca cuesta
-  const nReco=c.reco?(c.reco[b.sector]||0):null;
-  const m=c.material;
+  const nReco=ultraReco(c,b.sector);
+  c.sectoresVistos=c.sectoresVistos||[];c.sectoresVistos.push({sector:b.sector,noche:nocheIni});
   while(G.seg<segs.length&&segs[G.seg].bloque===c.bloque){
     const s=segs[G.seg];
     // Con la lucidez baja, el ritmo elegido se te va de las manos (error de dosificación)
     let p=ritmo;
     if(c.lucidez<35&&p!=='push'&&Math.random()<(35-c.lucidez)/80*(1-(c.vet||0)/150))p=p==='conservar'?'steady':'push';
     G.paceLog.push(p);
-    const {tm,ec,hc,lc,alloutStreak,sb,injuryRiskBase}=calcPaceCosts(p,s,G.paceLog);
-    const {descentFall,midRaceInjury}=checkSegInjury(p,s,alloutStreak,sb,injuryRiskBase);
-    let mult=tm;
-    const noche=ultraEsNoche(c);
-    const luz=noche?ultraGastarLuz(c,s.base*tm/3600):true;
-    if(noche)mult*=luz?(s.type==='descent'?1.12:1.04):1.5;   // de noche, y sin luz casi no se avanza
-    if(c.frontal.repuesto==='mochila'&&c.frontal.repuestoCogido&&!c.frontal.usado)mult*=1.02;   // el repuesto pesa
-    if(c.estomago===2)mult*=1.06;
-    // Ir corto de preparación también cuesta tiempo (§ 6): la base siempre, el encaje en las
-    // bajadas y la nocturna de noche. Ir sobrado da un poco (el déficit baja hasta −0,15).
-    const dp=c.def||{};
-    mult*=1+(dp.base||0)*0.1+(s.type==='descent'?(dp.encaje||0)*0.25:0)+(noche?(dp.nocturna||0)*0.15:0)+(dp.termica||0)*0.04;
-    if(m){
-      if(m.bastones)mult*=s.type==='climb'?0.95:s.type==='flat'?1.01:1;   // bastones: subir mejor
-      if(m.chaqueta)mult*=1.01;                                          // la chaqueta pesa
-    }
-    if(nReco!=null)mult*=[1.03,1.01,1,0.98][nReco];
-    // El parte: la lluvia hace barro en las bajadas; la tormenta lo encarece todo
-    if(c.tiempo==='lluvia'&&s.type==='descent')mult*=1.06;
-    if(c.tiempo==='tormenta')mult*=s.type==='flat'?1.03:1.08;
-    if(c.pies>=2)mult*=1.04;
-    G.time+=Math.round(s.base*mult);
-    // Las preparaciones (§ 6): base → energía, encaje → piernas (más en bajada), térmica → agua
-    const d=c.def||{};
-    // Sin chaqueta, la madrugada se paga (2-6 h): más gasto y la cabeza más lenta
-    // Con helada, la noche entera; con tormenta, el doble de frío
-    const frio=m&&!m.chaqueta&&noche&&(c.tiempo==='frio'||(ultraHora(c)>=2&&ultraHora(c)<6));
-    const frioX=c.tiempo==='tormenta'?2:1;
-    drain(r,'energy',ec*ULTRA_GASTO.energy*(c.estomago===2?1.3:1)*(1+(d.base||0)*0.8)*(frio?1+0.08*frioX:1));
-    drain(r,'hydration',hc*ULTRA_GASTO.hydration*(1+(d.termica||0)*0.6));
-    drain(r,'legs',lc*ULTRA_GASTO.legs*(1+(d.encaje||0)*(s.type==='descent'?1.3:0.7))*(1+0.03*(c.secuelas||0))*(m&&m.gastadas?1.08:1));
-    if(frio)c.lucidez=Math.max(0,c.lucidez-s.base*tm/3600*frioX);
+    const noche=ultraEsNoche(c),d=c.def||{},x0=ultraCosteTramo(c,s,nReco,p,G.paceLog,G.time,true);
+    const luz=noche?ultraGastarLuz(c,x0.luzH):true;
+    const x=luz?x0:ultraCosteTramo(c,s,nReco,p,G.paceLog,G.time,false);
+    const {midRaceInjury}=checkSegInjury(p,s,x.motor.alloutStreak,x.motor.sb,x.motor.injuryRiskBase);
+    G.time+=x.seg;
+    drain(r,'energy',x.energy);drain(r,'hydration',x.hydration);drain(r,'legs',x.legs);
+    if(x.frio)c.lucidez=Math.max(0,c.lucidez-x.luzH*x.frio);
     // Lucidez: se va de noche y con las horas (§ 14, momento 3); la mental la frena
-    const horas=s.base*mult/3600;
+    const horas=x.seg/3600;
     const deuda=G.time>24*3600?1.8:1;   // segunda noche: el cuerpo pide dormir (§ 12)
     c.lucidez=Math.max(0,c.lucidez-(horas*(noche?7*deuda*(1+(d.nocturna||0)*1.2):1.5)*(1.25-sm/100)+horas*G.time/3600*0.08)*(1-(c.vet||0)/250));
     // Estómago (§ 6): sin entrenarlo, se cierra antes
     if(p==='push'&&Math.random()<0.10+Math.max(0,d.estomago||0)*0.15)c.estomago=Math.min(2,c.estomago+1);
-    else if(Math.random()<horas*Math.max(0,d.estomago||0)*0.05)c.estomago=Math.min(2,c.estomago+1);
+    else if(Math.random()<horas*Math.max(0,d.estomago||0)*0.15)c.estomago=Math.min(2,c.estomago+1);
+    else if(p==='conservar'&&c.estomago>0&&Math.random()<0.12)c.estomago--;   // aflojar asienta el estómago
     if(Math.random()<0.03*horas*(1+G.time/36000)*(c.tiempo==='lluvia'||c.tiempo==='tormenta'?1.6:1))c.pies=Math.min(3,c.pies+1);
-    if(descentFall){drain(r,'legs',12);G.time+=120;ultraLog(`Resbalón en la bajada de ${b.sector}. Las piernas lo notan.`);}
-    if(midRaceInjury){
+    let lesion=midRaceInjury?INJURY_TYPES[midRaceInjury].label:null;
+    if(s.type==='descent'&&Math.random()<ultraRiesgoCaida(c,p,luz)){
+      const por=c.lucidez<30?'No viste la piedra':r.legs<25?'Las piernas ya no frenan':!luz?'Ibas sin luz':'Ibas deprisa';
+      c.caidas=(c.caidas||0)+1;drain(r,'legs',8);G.time+=180;
+      ultraLog(`Te caes en la bajada ${utDe(b.sector)}. ${por}. Tres minutos en el suelo.`);
+      if(Math.random()<0.08)lesion='El tobillo';
+    }
+    if(lesion){
       c.fin={kind:'dnf',motivo:'lesion',km:Math.round(b.km[0]+(G.seg-segs.findIndex(x=>x.bloque===c.bloque)+1)*s.km),
-        why:`${INJURY_TYPES[midRaceInjury].label} en ${b.sector}. No se puede seguir.`};
+        why:`${lesion}, en ${b.sector}. No se puede seguir.`};
       ultraLog(c.fin.why);G.seg++;return 'fin';
     }
     G.seg++;
   }
   // Te pierdes justo donde no habías estado (§ 5): de noche, por sector
-  if(nReco!=null&&nocheIni&&Math.random()<0.05*[2,1.4,0.8,0.4][nReco]*(1-(c.vet||0)/200)){G.time+=720;c.despistes++;ultraLog(nReco?`Dudas en un cruce de ${b.sector}. Doce minutos.`:`Te pierdes en ${b.sector}: no lo habías pisado nunca. Doce minutos.`);}
+  if(nReco!=null&&nocheIni&&Math.random()<0.05*[2,1.4,0.8,0.4][nReco]*(1-(c.vet||0)/200)){G.time+=720;c.despistes++;ultraLog(nReco?`Dudas en un cruce ${utDe(b.sector)}. Doce minutos.`:`Te pierdes en ${b.sector}: no lo habías pisado nunca. Doce minutos.`);}
   // Despiste de ruta con la cabeza ida (−12 min, § 14)
   if(c.lucidez<30&&Math.random()<0.45*(1-(c.vet||0)/200)){G.time+=720;c.despistes++;ultraLog(`Te pasas un cruce en ${b.sector}. Doce minutos para volver a la cinta.`);}
   if(ultraGradoAlucina(c)>=3&&Math.random()<0.4)ultraLog(['Alguien te adelanta sin frontal. Cuando miras, no hay nadie.','Oyes a tu grupo hablando detrás. Vas solo desde hace horas.'][Math.floor(Math.random()*2)]);
   if(c.lucidez<25&&ultraEsNoche(c)&&Math.random()<0.5)ultraLog(['Una roca con forma de perro te mira desde la cuneta.','Oyes a alguien detrás. No hay nadie.','Las balizas se mueven cuando no las miras.'][Math.floor(Math.random()*3)]);
   // Amanecer: recuperas lucidez de golpe (§ 14, momento 4)
-  const hIni=(c.salida+t0/3600),hFin=(c.salida+G.time/3600);
-  for(let h=Math.ceil(hIni);h<=hFin;h++){
-    if(h%24===7){c.lucidez=Math.min(100,c.lucidez+25);c.frontal.apagado=true;ultraLog('Amanece. Apagas el frontal y la cabeza vuelve.');}
-    if(h%24===22&&h>c.salida&&c.noches){ultraLog(h-c.salida<24&&c.salida<21?'Cae la noche. Frontal.':'Cae la noche otra vez. Frontal.');c.frontal.apagado=false;}   // si sale de noche, la primera es la salida
+  const hIni=(c.salida+t0/3600),hFin=(c.salida+G.time/3600),[cae,sale]=ultraLuz(c.month);
+  for(let dia=0;dia<4;dia++){
+    const alba=dia*24+sale,ocaso=dia*24+cae;
+    if(alba>hIni&&alba<=hFin){c.lucidez=Math.min(100,c.lucidez+25);ultraLog('Amanece. Apagas el frontal y la cabeza vuelve.');}
+    if(ocaso>hIni&&ocaso<=hFin){ultraLog(c.nochesVistas?'Cae la noche otra vez. Frontal.':'Cae la noche. Frontal.');c.nochesVistas=(c.nochesVistas||0)+1;}
   }
   ultraLog(`${b.sector.charAt(0).toUpperCase()+b.sector.slice(1)}: km ${b.km[1]} en ${ultraDur(G.time-t0)} (${PACE_COSTS[ritmo].label.toLowerCase()}).`);
   ultraRivalesBloque(t0);
@@ -410,14 +465,15 @@ function ultraCorrerBloque(ritmo){
     ultraLog(c.fin.why);return 'fin';
   }
   if(b.fin==='meta'){
-    if(G.time>c.cierre*3600){c.fin={kind:'dnf',motivo:'barrera',km:b.km[1],why:`Cruzas la meta en ${ultraDur(G.time)}, fuera del cierre de ${c.cierre} h.`};return 'fin';}
+    if(c.solo){c.fin={kind:'finisher',pos:null,finishers:null,why:`Llegas en ${ultraDur(G.time)}. No hay arco ni nadie esperando.`};ultraLog(`Llegas. ${ultraDur(G.time)}.`);return 'fin';}
+    if(G.time>c.cierre*3600){c.fin={kind:'dnf',motivo:'barrera',km:b.km[1],why:`Cruzas la meta en ${ultraDur(G.time)}, fuera del cierre de ${String(c.cierre).replace('.',',')} h.`};return 'fin';}
     const pos=c.rivales.filter(x=>!x.out&&x.time<G.time).length+1;
     c.fin={kind:'finisher',pos,finishers:c.rivales.filter(x=>!x.out).length+1,why:`Meta en ${ultraDur(G.time)}.`};
     ultraLog(`Meta. ${ultraDur(G.time)}.`);return 'fin';
   }
-  // Control de material (§ 12): sin la chaqueta obligatoria, una hora de penalización
+  // Control de material (§ 12): sin la chaqueta obligatoria, media hora de penalización
   if((c.controles||[]).includes(c.bloque)){
-    if(c.material&&!c.material.chaqueta){G.time+=3600;ultraLog(`Control de material en el km ${b.km[1]}: sin chaqueta. Una hora de penalización.`);}
+    if(c.material&&!c.material.chaqueta){G.time+=ULTRA_CASTIGO*60;ultraLog(`Control de material en el km ${b.km[1]}: sin chaqueta. Media hora de penalización.`);}
     else ultraLog(`Control de material en el km ${b.km[1]}: todo en orden.`);
   }
   c.bloque++;
@@ -427,10 +483,12 @@ function ultraCorrerBloque(ritmo){
   if(c.noches>=2&&c.lucidez<=10&&!c.sueno){c.sueno=true;ultraLog('Te duermes andando. Das dos pasos fuera del sendero sin darte cuenta. Hay que dormir.');}
   return c.enBolsa?'bolsa':'avituallamiento';
 }
-// Uno o dos avituallamientos al azar con control de material (§ 12).
+// Control de material (§ 12): cuatro de cada diez veces, ninguno; si no, uno o dos avituallamientos al
+// azar. Antes había siempre, y dejar la chaqueta no era una decisión (RC-168).
+const ULTRA_CASTIGO=30;
 function ultraControles(def){
   const ids=def.bloques.map((b,i)=>b.fin!=='meta'?i:-1).filter(i=>i>0);
-  const out=[];const n=Math.random()<0.5?1:2;
+  const out=[],x=Math.random(),n=x<0.4?0:x<0.7?1:2;
   while(out.length<n&&ids.length)out.push(ids.splice(Math.floor(Math.random()*ids.length),1)[0]);
   return out;
 }
@@ -449,7 +507,7 @@ function ultraRivalesBloque(t0){
   let caen=0;const nombres=[];
   c.rivales.filter(x=>!x.out).forEach(x=>{
     const desgaste=1+(1-x.aguante)*prog*prog*0.6;
-    x.time+=Math.round(blockBase*x.mult*desgaste*(0.95+Math.random()*0.1)*(ultraEsNoche(c,x.time)?1.06:1));
+    x.time+=Math.round(blockBase*x.mult*desgaste*ULTRA_TIEMPO[c.tiempo||'nublado'].rival*(0.95+Math.random()*0.1)*(ultraEsNoche(c,x.time)?1.06:1));
     x.km=b.km[1];
     const pDrop=0.006+(1-x.aguante)*prog*0.03+(ultraEsNoche(c,x.time)?0.005:0);
     if(Math.random()<pDrop){x.out=true;x.motivo='abandono';caen++;}
@@ -495,7 +553,7 @@ function ultraParar(id){
   c.paradaUsada.push(id);
   G.time+=a.min*60;
   const abs=[1,0.5,0.15][c.estomago]*(0.7+getEffStat('nutricion')/170)*(1+(c.vet||0)/300);
-  if(id==='beber'){r.hydration=Math.min(100,r.hydration+32);if(c.estomago>0&&Math.random()<0.3)c.estomago--;}
+  if(id==='beber'){r.hydration=Math.min(100,r.hydration+(c.tiempo==='calor'&&!ultraEsNoche(c)?ULTRA_CALOR.beber:32));if(c.estomago>0&&Math.random()<0.3)c.estomago--;}
   if(id==='comer'){r.energy=Math.min(100,r.energy+(c.enBolsa?40:24)*abs);if(c.enBolsa&&c.estomago>0)c.estomago--;}
   if(id==='gel'){r.energy=Math.min(100,r.energy+10*abs);if(Math.random()<0.15)c.estomago=Math.min(2,c.estomago+1);}
   if(id==='sentarse'){r.legs=Math.min(100,r.legs+3);c.lucidez=Math.min(100,c.lucidez+3);}
@@ -521,6 +579,6 @@ function ultraBateriaEnBolsa(c){
 }
 function ultraRetirarse(){
   const c=ultraCarrera(),b=G.selectedRaces[0].bloques[c.bloque-1];
-  c.fin={kind:'dnf',motivo:'abandono',km:b?b.km[1]:0,why:`Te retiras en el km ${b?b.km[1]:0}. Entregas el dorsal.`};
+  c.fin={kind:'dnf',motivo:'abandono',km:b?b.km[1]:0,why:c.solo?`Lo dejas en el km ${b?b.km[1]:0}. Bajas andando al pueblo.`:`Te retiras en el km ${b?b.km[1]:0}. Entregas el dorsal.`};
   return 'fin';
 }

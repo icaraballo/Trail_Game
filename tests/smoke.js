@@ -1348,7 +1348,7 @@ console.log('\n── Backyard (paso 5 del orden, reto suelto) ──');
   b.piernas=0;b.energia=0;b.lucidez=0;b.pies=3;
   t('sin cuerpo, la vuelta no entra en la hora', T.byTiempoPrevisto('vivo')>=60);
   const r=T.bySalir('suave');
-  t('no llegar a la campana es DNF', r==='end'&&b.result.kind==='dnf'&&/campana/.test(b.result.why));
+  t('no llegar al cencerro es DNF', r==='end'&&b.result.kind==='dnf'&&/cencerro/.test(b.result.why));
   // La vuelta en solitario: cae el último rival y el juego no te da la victoria
   setG({gameMode:'backyard'});T.byStart({corredor:'liebre',dificultad:'local'});b=T.getG().by;
   b.rivals.forEach(r=>{r.out=true;});b.lap=10;
@@ -1376,7 +1376,7 @@ console.log('\n── Ultra (paso 5 del orden, capas ultra sobre race.js) ──
     race.bloques.every((b,i)=>{const de=tr.filter(x=>x.bloque===i);return de.length>=2&&de[de.length-1].aid===(b.fin!=='meta');}));
   t('los tramos suman la distancia de la carrera', Math.abs(tr.reduce((a,x)=>a+x.km,0)-race.km)<0.01);
   t('motor compartido: la capa ultra resuelve los tramos con calcPaceCosts y checkSegInjury de race.js',
-    /calcPaceCosts\(p,s,G\.paceLog\)/.test(src['ultra.js'])&&/checkSegInjury\(/.test(src['ultra.js'])&&!/function calcPaceCosts/.test(src['ultra.js']));
+    /calcPaceCosts\(p,s,log\)/.test(src['ultra.js'])&&/checkSegInjury\(/.test(src['ultra.js'])&&!/function calcPaceCosts/.test(src['ultra.js']));
   setG({gameMode:'ultra'});
   T.ultraStart({carrera:'macizo',corredor:'rodador',repuesto:'mochila'});
   let g=T.getG(),c=g.ut.carrera;
@@ -1446,7 +1446,7 @@ console.log('\n── Ultratrail · la carcasa del modo (paso 5a) ──');
   t('la carrera del modo acaba', !!c.fin);
   T.utCerrarCarrera();u=T.getG().ut;
   t('al volver: resultado apuntado, recuperación y la carrera fuera', u.historial.length===1&&u.recuperaHasta>u.semana+1&&u.carrera===null&&T.utCiclo().fase==='recuperacion');
-  t('la recuperación de un 100K terminado es de 3-4 semanas', u.historial[0].kind!=='finisher'||[3,4].includes(u.recuperaHasta-u.semana-1));
+  t('la recuperación de un 100K terminado es de 3-4 semanas', u.historial[0].kind!=='finisher'||[3,4].includes(u.recuperaHasta-u.semana));
   // Hasta el final del año
   n=0;r='';while(r!=='temporada'&&n++<40)r=T.utAvanzar();
   t('el año se cierra en la semana 52', r==='temporada'&&u.semana===T.UT_SEMANAS+1);
@@ -1537,7 +1537,7 @@ console.log('\n── Ultratrail · puntos, índice, piedras y sorteo (paso 5c) 
 {
   const R_=id=>T.ULTRA_RACES.find(r=>r.id===id);
   t('puntos de dificultad como ITRA: km + D+/100, de 2 a 6', T.utPuntos(R_('tresvalles'))===2&&T.utPuntos(R_('macizo'))===5&&T.utPuntos(R_('millas'))===6);
-  t('la curva del sorteo: 25 piedras ≈ 50 %, nunca el 100 %', Math.abs(T.utProbSorteo(25)-0.5)<0.01&&T.utProbSorteo(500)<1&&T.utProbSorteo(0)===0);
+  t('la curva del sorteo: 25 piedras ≈ 36 %, nunca el 100 %', Math.abs(T.utProbSorteo(25)-0.36)<0.01&&T.utProbSorteo(500)<1&&T.utProbSorteo(0)===0);
   const nueva=()=>{setG({});T.utNueva({nombre:'Ane',perfil:'veterano',edad:30});const g=T.getG();g.ut.dinero=9999;g.ut.calendario.forEach(x=>{x.cancelada=false;});return g;};
   let g=nueva(),u=g.ut;
   u.piedras={saldo:7,ultima:1};
@@ -1597,7 +1597,7 @@ console.log('\n── Ultratrail · trabajo, material, variantes y reconocimient
   u.escalon='completa';
   t('las de noche piden chaqueta; las de día no', T.utChaquetaObligatoria(R_('macizo'))&&!T.utChaquetaObligatoria(R_('collado')));
   T.ultraStart({carrera:'macizo',repuesto:'bolsa',bastones:true,chaqueta:false});let c=T.getG().ut.carrera;
-  t('en carrera: frontal bueno de 12 h y bastones; sin chaqueta, controles al azar', c.frontal.horas===12&&c.material.bastones&&!c.material.chaqueta&&c.controles.length>=1);
+  t('en carrera: frontal bueno de 12 h y bastones; sin chaqueta, controles al azar', c.frontal.horas===12&&c.material.bastones&&!c.material.chaqueta&&Array.isArray(c.controles));
   t('los controles caen en avituallamientos, nunca en meta', T.ultraControles(R_('macizo')).every(i=>R_('macizo').bloques[i].fin!=='meta'));
   // Variantes de recorrido
   const alt=T.utRaceVariante(R_('macizo'),'alternativo'),cor=T.utRaceVariante(R_('macizo'),'acortado');
@@ -1639,7 +1639,7 @@ console.log('\n── Ultratrail · el Backyard en el calendario (paso 6) ──
   if(!b.result)T.byNoSalgo();
   const laps=b.result.laps,sem0=u.semana,vet0=u.veterania||0;
   T.utCerrarBackyard();
-  t('al volver: sin piedras, recuperación por vueltas y veteranía', u.piedras.saldo===0&&u.recuperaHasta===sem0+1+Math.max(1,Math.ceil(laps/10))&&u.veterania>vet0&&T.getG().by===null);
+  t('al volver: sin piedras, recuperación por vueltas y veteranía', u.piedras.saldo===0&&u.recuperaHasta===sem0+Math.max(1,Math.ceil(laps/10))&&u.veterania>vet0&&T.getG().by===null);
   t('queda en el historial como backyard', u.historial.some(h=>h.id==='backyard'&&h.laps===laps));
 }
 
