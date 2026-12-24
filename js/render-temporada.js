@@ -97,8 +97,8 @@ function renderSeasonBalance(){
     ${ultima?`<div class="pz-diag" style="margin-top:14px"><b>Tu última temporada.</b> A los ${G.runner.age} años cuelgas el dorsal. El monte sigue ahí; lo que se acaba es competir.</div>
     <button class="pz-btn" style="margin-top:10px" onclick="doRetire()">Colgar el dorsal →</button>`
     :`<button class="pz-btn" style="margin-top:14px" onclick="doNextYear(${yearNet})">${G.gameMode==='expres'&&G.year>=modeCfg().maxYears?'Ver resumen final →':`Temporada ${G.year+1} →`}</button>`}
-    ${!ultima&&(G.runner.age||25)>=42&&G.gameMode!=='expres'?`<button class="pz-btn sec" onclick="doRetire()">Retirarse — ver resumen de carrera</button>`:''}
-    ${G.carreraVida&&G.lifecyclePhase==='overlap'&&(G.runner.age||25)<42?`<button class="pz-btn sec" onclick="doRetire()">Dejar la competición — pasar a entrenador</button>`:''}
+    ${!ultima&&(G.runner.age||25)>=42&&G.gameMode!=='expres'?`<button class="pz-btn sec" onclick="pideRetiro()">Retirarse — ver resumen de carrera</button>`:''}
+    ${G.carreraVida&&G.lifecyclePhase==='overlap'&&(G.runner.age||25)<42?`<button class="pz-btn sec" onclick="pideRetiro()">Dejar la competición — pasar a entrenador</button>`:''}
     ${G.gameMode==='expres'&&G.year>=2?`<button class="pz-btn sec" onclick="doRetire()">Retiro anticipado — ver resumen</button>`:''}
   </div>`;
 }
@@ -390,7 +390,9 @@ function atletaVida(){
 // Al pasar el corredor de año en el solapamiento: las horas que dedicaste y el año del atleta.
 function pasaAnioAtletas(anio,edad){
   if(!(G.carreraVida&&G.lifecyclePhase==='overlap'))return;
-  const a=atletaVida(),h=G.lifeAthleteHours||0;
+  // C-19 (v116): la media de las horas de cada trimestre. Contaban solo las del último momento.
+  const hq=Object.values(G.trainingLog||{}).map(l=>l&&l.horasAtleta).filter(Number.isFinite);
+  const a=atletaVida(),h=hq.length?Math.round(hq.reduce((x,y)=>x+y,0)/hq.length):G.lifeAthleteHours||0;
   if(a&&h>0){
     const gain=lifeAthleteSeasonGain(h);
     const sube=x=>{const st=x.currentStats||(x.currentStats={...x.baseStats});picks.forEach(k=>{st[k]=Math.min(100,(st[k]||50)+1);});};
@@ -401,7 +403,7 @@ function pasaAnioAtletas(anio,edad){
     G.seasonDiary=G.seasonDiary||[];
     G.seasonDiary.push({
       year:anio, age:edad,
-      text:`${a.name.split(' ')[0]}: ${h}h a la semana dedicadas. ${gain===3?'Progresa bien.':gain===2?'Va mejorando.':'Poco tiempo, pero algo es algo.'}`,
+      text:`${a.name.split(' ')[0]}: ${h} h a la semana de media. ${gain===3?'Progresa bien.':gain===2?'Va mejorando.':'Poco tiempo, pero algo es algo.'}`,
       highlight:'Atleta a tu cargo',
     });
   }
@@ -487,7 +489,7 @@ function renderLifeAthleteOffer(){
     ${(()=>{
       const limitYear={facil:15,medio:13,dificil:10,hardcore:8}[G.gameMode||'medio']||13;
       if(retirada)return `<button class="pz-btn sec" onclick="rejectLifeAthlete()">← Volver al resumen de tu carrera</button>`;
-      const forced=!enCoach&&G.year>=limitYear;
+      const forced=!enCoach&&G.year>=limitYear&&(G.runner.age||25)>=35;   // con 27 años no lo pide el cuerpo
       return forced
         ? `<div class="pz-diag ojo" style="margin-top:10px">El cuerpo te lo pide. Ha llegado el momento de pasar el testigo.</div>`
         : `<button class="pz-btn sec" onclick="rejectLifeAthlete()">Ahora no — puede que aparezca alguien más adelante</button>`;
@@ -582,31 +584,19 @@ window.goToCoachFromOverlap=()=>{
   if(!Array.isArray(G.coachRaceResults))G.coachRaceResults=[];
   if(G.coachRaceIdx==null)G.coachRaceIdx=0;
   if(G.coachSeason==null)G.coachSeason=1;
-  G.screen=G.coachTrainerStyle?'coachHome':'coachStyleSelect';   // RC-109: el estilo no se preguntaba nunca
-  G.activeTab='game';render();
+  G.screen=!G.coachTrainerStyle?'coachStyleSelect':G.coachRaceData?'coachRace':'coachHome';   // RC-109: el estilo no se preguntaba nunca · v116: la carrera a medias sigue
+  G.activeTab='game';render();reanudaCarreraAtleta();
 };
-
-function forceAbandonCoachRace(){
-  const data=G.coachRaceData;
-  if(data){
-    if(!Array.isArray(G.coachRaceResults))G.coachRaceResults=[];
-    G.coachRaceResults.push({pos:null,dnf:true,dnfReason:'abandono',prize:0,coachCut:0,raceName:data.race?.name||''}); // T45 (v89)
-    G.coachTrust=Math.max(0,Math.min(100,(G.coachTrust||50)-5));
-    G.coachBodyLoad=Math.max(0,(G.coachBodyLoad||0)-8);
-    G.coachRaceIdx=(G.coachRaceIdx||0)+1;
-  }
-  clearCoachRaceTimer();clearCoachRadioPause();G.coachRadioWindowOpen=false;
-}
 
 window.switchOverlapMode=()=>{
   if(!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete))return;
   const onCoachSide=G.screen.startsWith('coach');
   const midRace=onCoachSide
-    ?['coachRace','coachEvent'].includes(G.screen)
+    ?G.screen==='coachRace'&&!!G.coachRaceData
     :['segment','aid','midRaceEvent'].includes(G.screen);
   if(midRace){
     if(!confirm('Vas a abandonar esta carrera y quedarás último (DNF). ¿Seguro que quieres cambiar de modo ahora?'))return;
-    if(onCoachSide)forceAbandonCoachRace();
+    if(onCoachSide)coachAbandona('cambio');
     else{doAbandonConfirmed();afterRace();}
   }
   if(onCoachSide){goToRunnerFromOverlap();return;}
@@ -723,6 +713,8 @@ function getAgeCategory(age){
   return      {id:'master_c',      label:'Máster C (M60+)'};
 }
 
+// C-29 (v116): cierra el año y no tiene vuelta atrás, así que se pregunta
+window.pideRetiro=()=>{if(confirm('Se cierra esta temporada y ya no podrás volver a competir. ¿Lo dejas?'))doRetire();};
 window.doRetire=()=>{
   const vida=G.carreraVida&&(G.lifecyclePhase==='runner'||G.lifecyclePhase==='overlap');
   if(vida&&!confirmaRezagados(G.year+1))return;
@@ -738,8 +730,8 @@ function checkClubOffer(){
   if(!G.carreraVida||G.lifecyclePhase!=='coach')return;
   if(G._clubOfferSeen)return;
   if((G.coachReputation||0)<60)return;
-  if((G.coachSeason||1)<3)return;
-  if(G._clubOfferDelay&&(G.coachSeason||1)<G._clubOfferDelay)return;
+  if(coachAnios()<3)return;   // RC-114 (v116): contaba solo los años con el último atleta
+  if(G._clubOfferDelay&&coachAnios()<G._clubOfferDelay)return;
   G._coachClubOfferReceived=true; // CR-38 (v76): logro coach_club_offer
   checkAndUnlockAchievements();
   G.screen='clubOffer';
@@ -760,7 +752,7 @@ function renderClubOffer(){
     ? `La oferta vuelve. Siguen creyendo en ti. La inversión inicial no ha cambiado — si acaso, la oportunidad es más clara que antes.`
     : `Suena el teléfono un martes por la mañana. Al otro lado, alguien que gestiona un club de trail en el Pirineo. Llevan tiempo siguiendo tu trabajo con ${athleteName}. Quieren que lo lleves al siguiente nivel. Quieren que lo lleves tú.`;
 
-  const coachSeasons=G.coachSeason||1;
+  const coachSeasons=coachAnios();
   const rosterCount=(G.coachRoster||[]).filter(s=>s&&s.coachAthlete).length;
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Momento; llega sin aviso y es decisión
@@ -813,7 +805,7 @@ function applyLifeClubFounding(){
   // tuvieras abierto y los demás desaparecían sin una palabra.
   const tuyos=(G.coachRoster||[]).filter(s=>s&&s.coachAthlete).sort((a,b)=>(b.coachTrust||0)-(a.coachTrust||0)).map(s=>s.coachAthlete);
   // Heredar trayectoria como entrenador como bonus de reputación de club (70% de coachReputation)
-  const coachingYears=(G.coachSeason||1);
+  const coachingYears=coachAnios();
   const coachRep=(G.coachReputation||0);
   const repSeeding=Math.floor(coachRep*0.7);
   G.clubModeData.reputacion=Math.min(100,10+repSeeding);
@@ -849,7 +841,7 @@ function renderClubIntro(){
   const clubFil=d?d.filosofia:'montanero';
 
   // Historial de coaching
-  const coachingYears=(d&&d._coachingHistory?d._coachingHistory.years:G.coachSeason||1);
+  const coachingYears=(d&&d._coachingHistory?d._coachingHistory.years:coachAnios());
   const coachRep=(d&&d._coachingHistory?d._coachingHistory.coachReputation:G.coachReputation||0);
 
   const specLabel={montanero:'🏔️ Montaña',fondista:'🏃 Fondo',tecnico:'⚡ Técnico',mixto:'🌐 Mixto'}[clubSpec]||clubSpec;
@@ -881,7 +873,7 @@ function renderClubIntro(){
 
 window.rejectClubOffer=()=>{
   G._clubFromLife=false;   // por si volvió atrás desde la fundación
-  G._clubOfferDelay=(G.coachSeason||1)+2;
+  G._clubOfferDelay=coachAnios()+2;
   showToast('Les dices que no de momento. Volverán a llamar.');
   G.screen='coachHome';
   autoSave();render();
@@ -961,9 +953,10 @@ function renderLifeRetirement(){
   const athleteFirst=a?esc(a.name.split(' ')[0]):null;
 
   // Texto narrativo de transición según si tiene atleta o no
+  const cuerpo=age>=38?'El cuerpo ha dado todo lo que tenía.':age>=30?'Podrías seguir, pero has decidido que es ahora.':'Lo dejas pronto, con piernas para muchos años más.';   // RC-114 (v116)
   const transitionText=a
-    ? `El cuerpo ha dado todo lo que tenía. ${athleteFirst} sale en pocas semanas al Monte Perdido. Todavía tienes trabajo pendiente, pero de otro tipo.`
-    : `El cuerpo ha dado todo lo que tenía. Hay gente joven ahí fuera que necesita a alguien que entienda lo que es correr de verdad. Alguien como tú.`;
+    ? `${cuerpo} ${athleteFirst} compite dentro de pocas semanas. Todavía tienes trabajo pendiente, pero de otro tipo.`
+    : `${cuerpo} Hay gente joven ahí fuera que necesita a alguien que entienda lo que es correr de verdad. Alguien como tú.`;
 
   const btnText=a
     ? `Continuar como entrenador de ${athleteFirst} →`

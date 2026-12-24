@@ -123,9 +123,12 @@ function freshState(){
     coachTrait:null,          // rasgo emergente calculado automáticamente
     _lastRaceResult:null,     // datos de la última carrera para pantalla post-carrera
     coachSeason:1,            // temporada con el atleta actual
+    coachTemporadas:0,        // v116: años que llevas de entrenador, con quien sea (Carrera de Vida)
     coachYear:null,           // Carrera de Vida (v115): año en que corre esa temporada; null = el año en curso
     coachTrust:60,            // 0-100 confianza del atleta
-    coachEarnings:0,          // ingresos acumulados esta temporada
+    coachEarnings:0,          // lo cobrado con este atleta
+    coachEarningsIni:0,       // v116: lo que llevaba cobrado al empezar la temporada
+    coachLiquidada:false,     // v116: temporada ya cobrada y objetivo ya contado
     coachSelectedRaces:[],    // carreras elegidas para la temporada
     coachRaceIdx:0,           // índice de la próxima carrera
     coachRaceResults:[],      // resultados de carreras esta temporada
@@ -153,6 +156,7 @@ function freshState(){
     // ── Coach opciones A ──
     coachSeasonObjective:null,
     coachInjury:null,
+    coachInjurySequel:{},     // v116: {stat: puntos que faltan por volver} tras una lesión
     coachSponsors:[],
     coachSponsorPool:null,
     coachRadioWindowOpen:false,  // ventana de radio abierta (sobrevive render)
@@ -873,15 +877,17 @@ function applyInjuryStatPenalty(type){
   });
 }
 function recoverInjurySequel(frac){
-  const s=G.injurySequel;
-  if(!s||typeof s!=='object'||!(frac>0))return 0;
-  const f=Math.min(1,frac*(hasFisio()?INJURY_SEQUEL_RECOVERY.fisioMult:1));
+  if(!G.injurySequel||typeof G.injurySequel!=='object'||!(frac>0))return 0;
+  return devuelveSecuela(G.injurySequel,G.runner.stats,Math.min(1,frac*(hasFisio()?INJURY_SEQUEL_RECOVERY.fisioMult:1)));
+}
+// Devuelve a `stats` la parte `f` de lo que queda en la secuela `s`. También la usa Entrenador (v116).
+function devuelveSecuela(s,stats,f){
   let total=0;
   Object.keys(s).forEach(k=>{
     const pend=s[k]||0;
     if(pend>0){
       const give=Math.min(pend,Math.max(1,Math.round(pend*f)));
-      G.runner.stats[k]=Math.min(100,(G.runner.stats[k]||50)+give);
+      stats[k]=Math.min(100,(stats[k]||50)+give);
       s[k]=pend-give;total+=give;
     }
     if(!(s[k]>0))delete s[k];
@@ -1061,6 +1067,7 @@ function applyQuarterBlock(q){
   Object.keys(G.runner.stats).forEach(k=>{if(G.runner.stats[k]!==before[k])deltas[k]=[before[k],G.runner.stats[k]];});
   if(!G.trainingLog)G.trainingLog={};
   G.trainingLog[q]={block:b.id,event:tev?.id||null,deltas};
+  if(G.lifecyclePhase==='overlap')G.trainingLog[q].horasAtleta=G.lifeAthleteHours||0;   // v116: cuentan las de cada trimestre
   (G.trainingNews=G.trainingNews||[]).push(q);
 }
 function applyTrainingUpTo(q){for(let i=1;i<q;i++)applyQuarterBlock(i);}

@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=115; // incrementar con cada versión del juego
+const GAME_BUILD=116; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -245,6 +245,9 @@ function migrateState(saved){
   if(saved.ownBrand)     merged.ownBrand={...saved.ownBrand};
   if(saved.cnRaceState)  merged.cnRaceState={...saved.cnRaceState};
   if(saved.coachAthlete) merged.coachAthlete={...saved.coachAthlete};
+  // v116: una carrera de Entrenador a medias de antes no vale para el motor nuevo; se vuelve a empezar
+  [merged,...merged.coachRoster].forEach(x=>{if(x&&x.coachRaceData&&!x.coachRaceData.sale)x.coachRaceData=null;});
+  if(merged.screen==='coachRace'&&!merged.coachRaceData)merged.screen='coachHome';
   if(saved.lifeAthlete)  merged.lifeAthlete={...base.lifeAthlete,...saved.lifeAthlete};
   if(saved.trainingMomentum) merged.trainingMomentum={...base.trainingMomentum,...saved.trainingMomentum};
   // Entreno trimestral (2026-11-01): el bloque anual ya no existe. Sin migración (no hay

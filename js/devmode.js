@@ -383,12 +383,12 @@ window.devSimulateClasicoSeasons=(n)=>{
 // carrera — lo sobreescribimos y dejamos que la función real haga el resto.
 window.devWinCoachRace=()=>{
   if(!G.coachRaceData){showToast('DEV: no hay carrera de Entrenador en curso');return;}
-  G.coachRaceData.finalPos=1;
+  G.coachRaceData.finalPos=1;G.coachRaceData.dnfEn=null;
   doCoachRaceFinish();
 };
 window.devLoseCoachRace=()=>{
   if(!G.coachRaceData){showToast('DEV: no hay carrera de Entrenador en curso');return;}
-  G.coachRaceData.finalPos=G.coachRaceData.totalParticipants||99;
+  G.coachRaceData.finalPos=G.coachRaceData.totalParticipants||99;G.coachRaceData.dnfEn=null;
   doCoachRaceFinish();
 };
 
@@ -416,6 +416,7 @@ window.devSimulateCoachSeasons=(n)=>{
         doCoachRaceFinish();
       });
       doCoachNextSeason();
+      if(!G.coachAthlete)break;   // v116: a los 40 se retira y toca elegir a otro
     }
     showToast('DEV: '+n+' temporada(s) de Entrenador simuladas');
   }catch(e){
@@ -1674,7 +1675,7 @@ function devHealthRunner(){
 function devHealthCoach(){
   if(!G.coachAthlete)return `<div class="dev-empty">Aún no hay atleta. ${devBtn('Ir a Entrenador',()=>devJumpToCoach(),{when:'ya'})}</div>`;
   let h=`<div class="dev-note">Ahora: <b>${G.coachInjury?esc(G.coachInjury.label)+' · '+G.coachInjury.racesLeft+' carrera(s)':'sin lesión'}</b></div>
-    <div class="dev-row">${COACH_INJURY_TYPES.map(inj=>devBtn(esc(inj.label),()=>applyCoachInjury(inj),{when:'ya',cls:'dev-sm'})).join('')}${devBtn('Quitar lesión',()=>{G.coachInjury=null;},{when:'ya',cls:'dev-sm'})}</div>
+    <div class="dev-row">${COACH_INJURY_TYPES.map(inj=>devBtn(esc(inj.label),()=>applyCoachInjury(inj),{when:'ya',cls:'dev-sm'})).join('')}${devBtn('Quitar lesión',()=>{G.coachInjury=null;devuelveSecuela(G.coachInjurySequel||{},G.coachAthlete.currentStats,1);},{when:'ya',cls:'dev-sm'})}</div>
     <div class="dev-note">Quitar no devuelve los stats que quitó la lesión (el juego tampoco lo hace al curarse).</div>`;
   h+=devFieldsBlock('salud-coach');
   return h;

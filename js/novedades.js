@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '116':[
+    '~ Entrenador: el puesto depende de tu atleta. Entrenar, los geles, la radio y los consejos cambian la carrera.',
+    '+ Resistencia cuida las piernas, Nutrición la energía y Mental los malos momentos. Quien va vacío puede no llegar.',
+    '~ Se propone un entreno por carrera. Si delegas, no gana y os da la mitad de confianza y de nombre.',
+    '+ Con una lesión puedes saltarte la carrera, y los puntos que quita vuelven poco a poco.',
+    '~ Tu atleta ya no corre contra sí mismo, nadie sale repetido y su rival está siempre.',
+    '+ Los atletas se retiran a los 40, con su despedida.',
+    '~ El balance del año dice lo que ha pasado, y el dinero cuadra: doce meses, premios y patrocinadores según cumplan.',
+    '~ Los objetivos se comparan con lo que hizo ese atleta, y ya no hay ninguno imposible ni regalado.',
+    '~ Todo lo que haces como entrenador se guarda, también a mitad de una carrera.',
+  ],
   '115':[
     '~ Carrera de Vida: al retirarte pasas a entrenador de verdad, con todos tus atletas y la confianza que os habíais ganado.',
     '~ Tu última temporada también cuenta: se cobra y sale en el diario.',

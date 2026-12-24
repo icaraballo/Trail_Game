@@ -407,7 +407,9 @@ const objG=T.getG().coachSeasonObjective;
 t('el objetivo es solo datos: no lleva funciones', !!objG&&Object.values(objG).every(v=>typeof v!=='function'));
 const objJ=JSON.parse(JSON.stringify(T.serializableState().coachSeasonObjective));
 t('tras guardar conserva el id y se puede evaluar', objJ.id===objG.id&&typeof T.coachObjectiveMet(objJ,[])==='boolean');
-t('el balance de Entrenador aplica la confianza del objetivo una sola vez',/if\(!obj\.trustApplied\)G\.coachTrust=/.test(src['coach.js'])&&/trustApplied:true\}/.test(src['coach.js']));
+setG({coachAthlete:{name:'Ane Uriarte',monthlyFee:250},coachTrust:50,coachSeasonObjective:{id:'two_races',reward:6,penalty:-3},coachRaceResults:[{pos:4,dnf:false},{pos:9,dnf:false}]});
+ctx.liquidaTemporada();const conf1=T.getG().coachTrust;ctx.liquidaTemporada();
+t('el balance de Entrenador aplica la confianza del objetivo una sola vez', conf1===56&&T.getG().coachTrust===56, [conf1,T.getG().coachTrust].join());
 t('«primer podio» se cumple con un 3.º', T.coachObjectiveMet({id:'first_podio'},[{pos:3,dnf:false}])===true);
 t('«superar tu mejor puesto» usa el prevBest guardado',
   T.coachObjectiveMet({id:'beat_pb',prevBest:8},[{pos:6,dnf:false}])===true&&T.coachObjectiveMet({id:'beat_pb',prevBest:8},[{pos:9,dnf:false}])===false);
@@ -764,7 +766,7 @@ console.log('\n── Carrera de Vida: de Entrenador a Club · economía del Clu
   const ane={id:'ane',name:'Ane Prueba',flag:'🇪🇸',spec:'todoterreno',personality:'obediente',age:24,baseStats:{...base},currentStats:{...base}};
   let err='',g;
 
-  setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachAthlete:{...ane},coachSeason:2,coachReputation:70,coachRaceResults:[],coachTrainerStyle:'x',money:10000});
+  setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachAthlete:{...ane},coachTemporadas:1,coachReputation:70,coachRaceResults:[],coachTrainerStyle:'x',money:10000});
   try{ctx.doCoachNextSeason();}catch(e){err=e.message;}
   t('Entrenador en Carrera de Vida: al cerrar la 3.ª temporada llega la oferta de club', !err&&T.getG().screen==='clubOffer', err||T.getG().screen);
 
@@ -1797,7 +1799,7 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   juego({screen:'clubHub',clubModeData:{},_saveSlot:0});ctx.backToMainMenu();
   t('con ranura no se molesta', preguntas===0);
 
-  const vida=()=>{const x=juego({_saveSlot:0,gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachReputation:80,coachSeason:4,money:1000,coachAthlete:atleta()});return x;};
+  const vida=()=>{const x=juego({_saveSlot:0,gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',coachReputation:80,coachTemporadas:3,money:1000,coachAthlete:atleta()});return x;};
   vida();ctx.confirmClubOffer();g=recarga();
   t('recargar en la fundación no pierde la herencia', g.screen==='clubCreate'&&g._clubFromLife===true&&!!g._clubNameDraft);
   ctx.doClubCreate();g=T.getG();const cap=g.clubModeData.plantilla[0];
@@ -1806,9 +1808,9 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   delete cap.potential;delete cap.age;g=recarga();
   t('un club ya fundado con el capitán sin potencial se arregla al cargar', T.CLUB_POTENTIALS.includes(g.clubModeData.plantilla[0].potential)&&g.clubModeData.plantilla[0].age>0);
   t('el potencial no baja a quien ya corre por encima del techo', T.clubPotentialOf({age:40,stats:{subida:90}})==='alto'&&T.clubPotentialOf({age:40,stats:{subida:85}})==='medio'&&T.clubPotentialOf({age:40,stats:{subida:60}})==='bajo');
-  vida();ctx.rejectClubOffer();g=recarga();g.coachSeason=5;T.checkClubOffer();
+  vida();ctx.rejectClubOffer();g=recarga();g.coachTemporadas=4;T.checkClubOffer();
   t('rechazar la oferta y recargar: espera sus dos temporadas', g.screen!=='clubOffer');
-  g.coachSeason=6;T.checkClubOffer();
+  g.coachTemporadas=5;T.checkClubOffer();
   t('y entonces vuelve', g.screen==='clubOffer');
 
   juego({_saveSlot:0,screen:'seasonStart',_seasonTrainingDone:true,_recoveryUsed:true,_raceInitialized:true});g=recarga();

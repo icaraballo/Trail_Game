@@ -1134,15 +1134,15 @@ function renderAthleteHoursBlock(){
   const opts=[0,2,5,10];
   return `
     <div style="border-top:1px solid var(--line);margin:16px 0 14px;padding-top:14px">
-      <div style="font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:8px">Horas para ${first} esta semana</div>
+      <div style="font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:8px">Horas a la semana para ${first}</div>
       <div style="display:flex;gap:8px;margin-bottom:10px">
         ${opts.map(v=>{
           const sel=h===v;
           return `<div onclick="setAthleteHours(${v})" style="flex:1;text-align:center;padding:8px 4px;border-radius:8px;border:1.5px solid ${sel?'var(--acc-entrenador)':'var(--line)'};background:${sel?'var(--acc-entrenador-t)':'var(--card)'};cursor:pointer;font-size:13px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc-entrenador)':'var(--ink2)'};transition:all .15s">${v}h</div>`;
         }).join('')}
       </div>
-      ${h>0?`<div style="font-size:12px;color:var(--avi)">–${h}h para ti · +${h}h para ${first} · tu entrenamiento al <strong>${effPct}%</strong> · al cerrar la temporada, ${first} +1 en ${lifeAthleteSeasonGain(h)} stat${lifeAthleteSeasonGain(h)>1?'s':''}</div>`
-           :`<div style="font-size:12px;color:var(--ink3)">Sin horas asignadas — entrenas al 100%</div>`}
+      ${h>0?`<div style="font-size:12px;color:var(--avi)">–${h}h para ti · +${h}h para ${first} · tu entrenamiento al <strong>${effPct}%</strong> · sus entrenos rinden al ${Math.round(coachHorasEff()*100)}% · al cerrar la temporada, +1 en ${lifeAthleteSeasonGain(h)} stat${lifeAthleteSeasonGain(h)>1?'s':''} (cuenta la media del año)</div>`
+           :`<div style="font-size:12px;color:var(--ink3)">Sin horas: entrenas al 100% y los entrenos de ${first} rinden la mitad</div>`}
     </div>`;
 }
 // Mejora del atleta al cerrar la temporada según las horas semanales: +1 en 1, 2 o 3 stats.

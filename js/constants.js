@@ -337,7 +337,7 @@ const ACHIEVEMENTS=[
   {id:'joke_cn_preseason_nothing',rarity:'joke',mode:'cn',label:'Sin preparación',   desc:'Llegar a la primera carrera sin hacer ninguna actividad de pretemporada',check:()=>!!(G._cnPreseasonNothing)},
   // ══ ENTRENADOR — FÁCIL (CR-38, v76) ═══════════════════════
   {id:'coach_first_athlete',rarity:'easy',  mode:'coach',label:'Primer pupilo',         desc:'Aceptar tu primer atleta como entrenador',                 check:()=>!!G.coachAthlete||(G.coachAthleteHistory||[]).length>=1},
-  {id:'coach_season_3',  rarity:'easy',  mode:'coach',label:'Tres temporadas guiando',  desc:'Completar 3 temporadas con el mismo atleta',               check:()=>(G.coachSeason||1)>=3},
+  {id:'coach_season_3',  rarity:'easy',  mode:'coach',label:'Tres temporadas guiando',  desc:'Completar 3 temporadas con el mismo atleta',               check:()=>(G.coachAthleteHistory||[]).some((h,_,l)=>l.filter(x=>x.name===h.name).length>=3)},
   {id:'coach_trust_80',  rarity:'easy',  mode:'coach',label:'Confianza plena',          desc:'Alcanzar 80 de confianza con tu atleta',                   check:()=>(G.coachTrust||0)>=80},
   // ══ ENTRENADOR — MEDIA ═════════════════════════════════════
   {id:'coach_wins_10',   rarity:'medium',mode:'coach',label:'Diez victorias en el banquillo',desc:'Sumar 10 victorias entrenando (todos tus atletas)',   check:()=>(G.coachAthleteHistory||[]).reduce((s,h)=>s+(h.wins||0),0)>=10},
@@ -996,6 +996,33 @@ const HIJOS_NOMBRES={
   '🇳🇿':[['Tane','Finn','Nikau'],['Aroha','Isla','Maia']],
   '🇬🇧':[['Callum','Rory','Alfie'],['Freya','Isla','Poppy']],
 };
+// RC-74 (v116): los atletas de Entrenador corren su última temporada a esta edad (Iñigo, 24-12-2026).
+const EDAD_RETIRO_ATLETA=40;
+// RC-14 (v116): un bloque por carrera, y da esta parte de lo que en Clásico da el año entero. El estilo del
+// entrenador sube o baja un cuarto lo suyo.
+const COACH_ENTRENO={escala:0.4,estilo:0.25};
+// RC-110 (v116): lo que quita una lesión vuelve, como en Clásico
+const COACH_SECUELA={porCarrera:0.15,invierno:0.5};
+// RC-01 y RC-111 (v116): la carrera del atleta. Cifras de partida, medidas en TG-coach § La carrera.
+//   gasto: lo que se va de cada depósito en la carrera, [fijo, por km]; el stat que lo cuida lo mueve de ×1,3 (0) a ×0,7 (100)
+//   flojo: por debajo de `tope` el tiempo sube hasta `castigo`, y Mental lo alivia igual
+//   nivel y abanico: ritmo de los rivales según la carrera, nunca según tu atleta
+const COACH_CARRERA={
+  rivales:20,ritmo:0.9,abanico:[0.86,0.36],
+  nivel:{local:1.035,regional:0.975,nacional:0.92,elite:0.88},
+  gasto:{energia:[74,0.75],piernas:[64,0.75],agua:[60,0.5]},
+  peso:{energia:{climb:1.4,descent:0.8,flat:1},piernas:{climb:1.2,descent:1.3,flat:0.8}},
+  flojo:{energia:{tope:30,castigo:0.3},piernas:{tope:25,castigo:0.3},agua:{tope:20,castigo:0.12}},
+  avituallamiento:{agua:15,energia:3},
+  ahorro:{gasto:0.75,tiempo:1.025},   // «Baja el ritmo», hasta el siguiente avituallamiento
+};
+// RC-57 (v116): el pelotón. Nadie repetido y ninguno se llama como un atleta que puedas llevar.
+const COACH_PELOTON=['Oriol Puig','Laia Bonell','Xavi Gómez','Sara Mateu','Iker Zubiaurre','Claire Dubois','Marta Soler','Jordi Vidal','Ana Roca',
+  'Mikel Etxebarria','Elena Camps','David Muñoz','Neus Planell','Tomàs Mas','Carla Vidal','Raúl Pérez','Sílvia Bové','Marc Pou','Laura Gil',
+  'Berta Cañellas','Quim Serradell','Nerea Urbieta','Julen Arregi','Beñat Olaiz','Amaia Legorburu','Rubén Cordero','Lucía Pedrosa','Adrián Valcárcel',
+  'Noelia Barrios','Sergio Lobato','Irene Cuadrado','Pablo Requena','Tamara Quintero','Guillem Rocabert','Mariona Estany','Íñigo Basterra',
+  'Ainhoa Zugasti','Hodei Arrizabalaga','Andoni Muguruza','Clément Fabrègues','Élodie Garnier','Matteo Brusadin','Giulia Ferraris','Tiago Queirós',
+  'Inês Valadares','Stefan Riedl','Katrin Wessel','Duarte Sampaio','Nil Casadesús','Elsa Bragado'];
 const COACH_ATHLETE_POOL=[
   {id:'marc',  name:'Marc Puig',      flag:'🇪🇸',spec:'montanero',  personality:'rebelde',  age:24,rivalName:'Oriol Puig',
    bio:'Joven promesa del Pirineo. Talento bruto, pero le cuesta acatar consignas.',
@@ -1027,27 +1054,27 @@ const COACH_ATHLETE_POOL=[
 ];
 // ── Pool de atletas para el arco narrativo (Carrera de Vida) ──────────────────
 const LIFE_ATHLETE_POOL=[
-  {id:'txus',  name:'Txus Olaizola',   flag:'🇪🇸', spec:'montanero',   personality:'rebelde',
+  {id:'txus',  name:'Txus Olaizola',   rivalName:'Eneko Larralde',flag:'🇪🇸', spec:'montanero',   personality:'rebelde',
    age:22, potential:'bruto',
    bio:'Pastoreaba ovejas en el Pirineo navarro hasta los 20 años. Físico excepcional, cero técnica. Nadie le ha dicho todavía que puede ser bueno.',
    baseStats:{resistencia:60,velocidad:48,subida:70,bajada:44,nutricion:32,mental:52}},
-  {id:'noa',   name:'Noa Ferragut',    flag:'🇪🇸', spec:'fondista',    personality:'motivado',
+  {id:'noa',   name:'Noa Ferragut',    rivalName:'Paula Ventosa',flag:'🇪🇸', spec:'fondista',    personality:'motivado',
    age:21, potential:'prometedor',
    bio:'Campeona de cross universitario. Quiere dar el salto al trail pero no conoce a nadie del mundillo.',
    baseStats:{resistencia:62,velocidad:58,subida:50,bajada:48,nutricion:50,mental:65}},
-  {id:'kepa',  name:'Kepa Etxeberria', flag:'🇪🇸', spec:'todoterreno', personality:'obediente',
+  {id:'kepa',  name:'Kepa Etxeberria', rivalName:'Gaizka Ormaetxe',flag:'🇪🇸', spec:'todoterreno', personality:'obediente',
    age:23, potential:'talento_oculto',
    bio:'Ciclista de XCO reconvertido. Sus datos de potencia son los mejores que has visto en un aficionado. Él no lo sabe.',
    baseStats:{resistencia:55,velocidad:65,subida:62,bajada:56,nutricion:58,mental:48}},
-  {id:'celia', name:'Celia Bravo',     flag:'🇪🇸', spec:'tecnico',     personality:'perfeccionista',
+  {id:'celia', name:'Celia Bravo',     rivalName:'Rocío Almansa',flag:'🇪🇸', spec:'tecnico',     personality:'perfeccionista',
    age:24, potential:'prometedor',
    bio:'Trabaja de fisio. Conoce su cuerpo mejor que nadie. Analiza todo, confía en poco. Necesita a alguien que entienda su forma de pensar.',
    baseStats:{resistencia:52,velocidad:50,subida:52,bajada:68,nutricion:64,mental:44}},
-  {id:'unai',  name:'Unai Goikoetxea', flag:'🇪🇸', spec:'montanero',  personality:'quemado',
+  {id:'unai',  name:'Unai Goikoetxea', rivalName:'Joseba Intxausti',flag:'🇪🇸', spec:'montanero',  personality:'quemado',
    age:20, potential:'talento_oculto',
    bio:'Ganó tres carreras juveniles y desapareció. Algo pasó ese último año. Tiene ganas de volver pero no sabe si puede confiar en un entrenador.',
    baseStats:{resistencia:58,velocidad:52,subida:66,bajada:58,nutricion:46,mental:28}},
-  {id:'mireia',name:'Mireia Puigdomènech',flag:'🇪🇸',spec:'fondista', personality:'motivado',
+  {id:'mireia',name:'Mireia Puigdomènech',rivalName:'Judit Carbonell',flag:'🇪🇸',spec:'fondista', personality:'motivado',
    age:21, potential:'bruto',
    bio:'Llega del atletismo de pista. Resistente como pocas, pero el monte le da vértigo todavía. Aprende rápido.',
    baseStats:{resistencia:68,velocidad:60,subida:44,bajada:40,nutricion:52,mental:58}},
@@ -1059,19 +1086,19 @@ const LIFE_POTENTIAL_LABEL={
 };
 
 const LIFE_EXTRA_ATHLETES=[
-  {id:'aritz', name:'Aritz Zubeldia',  flag:'🇪🇸', spec:'montanero',  personality:'perfeccionista',
+  {id:'aritz', name:'Aritz Zubeldia',  rivalName:'Ibon Sagarzazu',flag:'🇪🇸', spec:'montanero',  personality:'perfeccionista',
    age:20, potential:'talento_oculto',
    bio:'Lo descubres en una carrera local. Lleva cuatro meses entrenando. Ya gana a gente con diez años de experiencia.',
    baseStats:{resistencia:52,velocidad:50,subida:68,bajada:50,nutricion:35,mental:55}},
-  {id:'laia',  name:'Laia Sistach',    flag:'🇪🇸', spec:'fondista',   personality:'motivado',
+  {id:'laia',  name:'Laia Sistach',    rivalName:'Marina Tudela',flag:'🇪🇸', spec:'fondista',   personality:'motivado',
    age:22, potential:'prometedor',
    bio:'Maratoniana reconvertida. Su agente te llama directamente — algo no cuadra con el anterior entrenador.',
    baseStats:{resistencia:66,velocidad:62,subida:46,bajada:44,nutricion:58,mental:60}},
-  {id:'bixente',name:'Bixente Larrañaga',flag:'🇪🇸',spec:'tecnico', personality:'rebelde',
+  {id:'bixente',name:'Bixente Larrañaga',rivalName:'Peio Etcheverry',flag:'🇪🇸',spec:'tecnico', personality:'rebelde',
    age:19, potential:'bruto',
    bio:'Su padre fue trail runner en los 90. El chico tiene el físico pero ninguna de la disciplina.',
    baseStats:{resistencia:58,velocidad:56,subida:58,bajada:70,nutricion:28,mental:48}},
-  {id:'sara2', name:'Sara Mas',        flag:'🇪🇸', spec:'todoterreno',personality:'obediente',
+  {id:'sara2', name:'Sara Mas',        rivalName:'Olga Santacana',flag:'🇪🇸', spec:'todoterreno',personality:'obediente',
    age:24, potential:'prometedor',
    bio:'Guardabosques. Pasa más horas en el monte que nadie. Solo necesita que alguien le ponga estructura.',
    baseStats:{resistencia:64,velocidad:52,subida:60,bajada:58,nutricion:55,mental:62}},
@@ -1090,7 +1117,7 @@ const EMOTIONAL_STATES={
   fresco:    {label:'Fresco',emoji:'💙',desc:'Motivado, sin desgaste acumulado.'},
   confiado:  {label:'Confiado',emoji:'💚',desc:'Resultados positivos. Rinde mejor en carrera.'},
   dudoso:    {label:'Dudoso',emoji:'🟡',desc:'Incertidumbre. Necesita un resultado o un gesto de confianza.'},
-  quemado:   {label:'Quemado',   emoji:'🩶',desc:'Agotado emocionalmente. Riesgo de no renovar.'},
+  quemado:   {label:'Quemado',   emoji:'🩶',desc:'Agotado emocionalmente. Con menos de 50 de confianza no renueva.'},
   recuperado:{label:'Recuperado',emoji:'💜',desc:'Volvió de un bache. Comprometido y agradecido.'},
 };
 
@@ -1111,7 +1138,7 @@ const TRAINER_STYLES={
     reactionBad:'Los atletas emocionales necesitan más que datos.'},
   conservador: {label:'Conservador', emoji:'🛡',
     desc:'Menos lesiones, progresión lenta pero segura.',
-    trustMod:+3, bodyLoadMod:-10, perfMod:-3,
+    trustMod:+3, bodyLoadMod:-10, perfMod:-1,
     trainingBonus:null, trainingPenalty:'velocidad',
     reactionGood:'"Me siento protegido. No me has quemado."',
     reactionBad:'Algunos atletas necesitan ser empujados más.'},
@@ -1143,56 +1170,33 @@ const TRAINER_TRAITS=[
    condition:(log)=>log.filter(d=>d.positive).length>=4&&log.filter(d=>!d.positive).length<=1},
 ];
 
+// RC-73 (v116): según cómo va (el depósito más bajo), y «grupo de cabeza» solo si va entre los cinco primeros
 const COACH_NARRATIVES={
-  climb:[
-    'Sube con fluidez, respetando el esfuerzo.',
-    'La subida empieza a costar, pero mantiene el paso.',
-    'Va en el grupo de cabeza. Subida controlada.',
-    'Pierde algo de terreno en la rampa más dura.',
-    'Se ve el esfuerzo, pero gestiona bien el ritmo.',
-    'Cadencia corta, brazos activos. Sube bien.',
-    'La pendiente máxima se acerca. Aguanta.',
-    'Zancada recortada, mirada al suelo. Modo supervivencia.',
-    'Se para dos segundos a regular la respiración. Luego sigue.',
-    'Alcanza a dos rivales en la parte empinada. Buen trabajo.',
-    'El último tramo de la subida lo hace en silencio total.',
-    'Brazos que acompañan, caderas bajas. Técnica de montaña.',
-    'La cabeza cae un momento. Luego vuelve a mirar arriba.',
-    'Coge un bastón imaginario de un compañero. Subida solidaria.',
-    'Marca diferencias en el empinado. Aquí es donde gana tiempo.',
-  ],
-  descent:[
-    'Bajada técnica. Se mueve con confianza.',
-    'Recupera posiciones en la bajada.',
-    'Sólido en el descenso. Se nota el trabajo técnico.',
-    'Pierde algo de tiempo en el terreno más suelto.',
-    'Bajada cautelosa — ahorra piernas para el final.',
-    'Vuela en la bajada. El entrenamiento da frutos.',
-    'Piedras, raíces, barro. Se adapta a todo sin parar.',
-    'Deja ir los frenos mentales. Fluye en el descenso.',
-    'Un par de apoyos dudosos, pero nada grave.',
-    'Los cuádriceps están finos. Cada zancada, un segundo ganado.',
-    'Pasa a tres corredores en la bajada larga.',
-    'La confianza en el terreno se nota. Descenso limpio.',
-    'Ajusta la línea en el último momento. Buen instinto.',
-    'Frena antes de una curva ciega. Decisión correcta.',
-  ],
-  flat:[
-    'Ritmo de crucero. Sin alarmas.',
-    'Buen paso en llano. El grupo se fragmenta.',
-    'Mantiene el ritmo pactado. Sin sorpresas.',
-    'Se nota algo de fatiga acumulada, pero sigue adelante.',
-    'Aprovecha el llano para recuperarse antes del siguiente repecho.',
-    'Ritmo regular. Economía de movimientos impecable.',
-    'Trote suave, respiración acompasada. Modo ahorro.',
-    'Se coloca en el grupo. Zona de confort por ahora.',
-    'El llano le pesa. Mejor en terreno vertical.',
-    'Saca los auriculares imaginarios. Desconecta y fluye.',
-    'Toma un sorbo de agua. Sin perder el paso.',
-    'Se cruza con espectadores — un gesto de cabeza y sigue.',
-    'El kilómetro más plano de la carrera. Lo gestiona bien.',
-    'Revisa el reloj. Sigue dentro del plan.',
-  ],
+  climb:{
+    cabeza:['Va en el grupo de cabeza. Subida controlada.','Arriba solo van los buenos, y ahí está.'],
+    bien:['Sube con fluidez, respetando el esfuerzo.','Cadencia corta, brazos activos. Sube bien.','Brazos que acompañan, caderas bajas. Técnica de montaña.',
+      'Marca diferencias en lo empinado. Aquí es donde gana tiempo.','Se crece en la rampa más dura.'],
+    justo:['La subida empieza a costar, pero mantiene el paso.','Se ve el esfuerzo, pero gestiona el ritmo.','Se para dos segundos a regular la respiración. Luego sigue.',
+      'El último tramo de la subida lo hace en silencio total.','La cabeza cae un momento. Luego vuelve a mirar arriba.'],
+    vacio:['Zancada recortada, mirada al suelo. Modo supervivencia.','Pierde terreno en la rampa más dura.','Sube andando, con las manos en las rodillas.',
+      'Se para. Respira. Vuelve a andar.'],
+  },
+  descent:{
+    cabeza:['Baja con los de delante, sin ceder un metro.','Descenso limpio, en el grupo de cabeza.'],
+    bien:['Bajada técnica. Se mueve con confianza.','Sólido en el descenso. Se nota el trabajo técnico.','Vuela en la bajada. El entrenamiento da frutos.',
+      'Piedras, raíces, barro. Se adapta a todo sin parar.','Los cuádriceps están finos. Cada zancada, un segundo ganado.','Ajusta la línea en el último momento. Buen instinto.'],
+    justo:['Un par de apoyos dudosos, pero nada grave.','Frena antes de una curva ciega. Decisión correcta.','Pierde algo de tiempo en el terreno más suelto.',
+      'Bajada cautelosa: guarda piernas para el final.'],
+    vacio:['Los cuádriceps ya no frenan. Baja a saltitos.','Cada apoyo duele, y se le nota.','Baja agarrándose a lo que puede.'],
+  },
+  flat:{
+    cabeza:['Rueda en el grupo de cabeza. Nadie se mueve.','Los de delante se miran. Va con ellos.'],
+    bien:['Ritmo de crucero. Sin alarmas.','Buen paso en llano. El grupo se fragmenta.','Ritmo regular. Economía de movimientos impecable.',
+      'Trote suave, respiración acompasada.','Revisa el reloj. Sigue dentro del plan.','Se cruza con espectadores: un gesto de cabeza y sigue.'],
+    justo:['Se nota la fatiga acumulada, pero sigue adelante.','Aprovecha el llano para recuperarse antes del siguiente repecho.','Toma un sorbo de agua. Sin perder el paso.',
+      'El llano le pesa más de lo que esperaba.'],
+    vacio:['Camina en el llano. Eso lo dice todo.','Trota, anda, trota. No queda nada en el depósito.','Mira el reloj y aparta la vista.'],
+  },
 };
 
 // ── Diálogos post-carrera por personalidad ──
@@ -1268,7 +1272,7 @@ const COACH_POST_RACE_DIALOGUES={
   // ── E4: Perfeccionista — personalidad propia ──
   perfeccionista:{
     great:['"El tiempo podía haber sido mejor, pero el resultado es bueno."','"Salió según el plan. Casi perfectamente."','"Un podio es un podio. Aunque sé dónde perdí tiempo."'],
-    good: ['"Cometí errores en el km 18. Lo vi venir y no lo corregí a tiempo."','"Técnicamente bien, pero el ritmo en la subida no fue el óptimo."','"Hay que revisar la estrategia de hidratación. Dímelo para la próxima."'],
+    good: ['"Cometí errores en el km {{km}}. Lo vi venir y no lo corregí a tiempo."','"Técnicamente bien, pero el ritmo en la subida no fue el óptimo."','"Hay que revisar la estrategia de hidratación. Dímelo para la próxima."'],
     bad:  ['"Analicé la carrera: tres decisiones incorrectas. No puede volver a pasar."','"El plan tenía fallos. Los dos lo sabemos."','"Necesito datos. ¿Qué salió mal exactamente?"'],
     dnf:  ['"No tenía sentido continuar sin las condiciones mínimas. Lo calculé."','"Abandonar fue la decisión correcta. Pero no debería haber llegado a eso."'],
     highTrust:{
@@ -1286,62 +1290,50 @@ const COACH_POST_RACE_DIALOGUES={
 };
 
 // ── Objetivos de temporada del atleta (por personalidad) ──
-// DS05 (v95): los `check`/`checkAll` de esta tabla NO se leen. La evaluación vive
-// en coachObjectiveMet() (coach.js), que va por id y reproduce lo que se jugaba.
+// Solo datos: se evalúan en coachObjectiveMet() y se sortean los que se pueden cumplir y fallar (coach.js).
 const COACH_SEASON_OBJECTIVES={
   rebelde:[
     {id:'win_elite',  label:'Ganar una carrera élite o nacional',    reward:+12, penalty:-10,
-     desc:'"Quiero ganar algo importante. No carreras de barrio."',
-     check:r=>r.pos===1&&['elite','nacional'].includes(r.tier)},
+     desc:'"Quiero ganar algo importante. No carreras de barrio."'},
     {id:'no_abandon', label:'Terminar todas las carreras sin abandonar',reward:+8, penalty:-6,
-     desc:'"Puede que cambie el plan pero no me rindo."',
-     check:r=>!r.dnf},
+     desc:'"Puede que cambie el plan pero no me rindo."'},
   ],
   motivado:[
     {id:'podio_x2',   label:'Dos podios esta temporada',             reward:+10, penalty:-8,
-     desc:'"Quiero al menos dos podios. No uno, dos."',
-     check:(r,all)=>all.filter(x=>x.pos<=3&&!x.dnf).length>=2},
+     desc:'"Quiero al menos dos podios. No uno, dos."'},
     {id:'top10_all',  label:'Top 10 en todas las carreras',          reward:+8, penalty:-5,
-     desc:'"Si no estoy en el top 10, algo ha salido mal."',
-     check:(r,all)=>all.every(x=>x.dnf||x.pos<=10)},
+     desc:'"Si no estoy en el top 10, algo ha salido mal."'},
   ],
   obediente:[
     {id:'finish_all', label:'Terminar todas las carreras del calendario', reward:+6, penalty:-4,
-     desc:'"Me has puesto un calendario. Lo cumplo."',
-     check:(r,all)=>all.filter(x=>!x.dnf).length>=(G.coachSelectedRaces||[]).length},
-    {id:'improve_pb', label:'Mejorar posición respecto a la temporada anterior', reward:+8, penalty:-3,
-     desc:'"Quiero mejorar. Cada año, un poco mejor."',
-     check:(r,all)=>{ const best=Math.min(...all.filter(x=>!x.dnf).map(x=>x.pos)||[999]); return best<=(G.coachAthleteHistory?.slice(-1)[0]?.bestPos||999);}},
+     desc:'"Me has puesto un calendario. Lo cumplo."'},
+    {id:'improve_pb', label:'Mejorar su mejor puesto del año pasado', reward:+8, penalty:-3,
+     desc:'"Quiero mejorar. Cada año, un poco mejor."'},
   ],
   quemado:[
     {id:'no_injury',  label:'Terminar la temporada sin lesiones graves', reward:+10, penalty:-2,
-     desc:'"Solo quiero llegar sano al final. Nada más."',
-     check:()=>!G.coachInjury||(G.coachInjury?.severity||0)<2},
+     desc:'"Solo quiero llegar sano al final. Nada más."'},
     {id:'two_races',  label:'Completar al menos 2 carreras',          reward:+6, penalty:-3,
-     desc:'"Que nadie diga que me rendí antes de empezar."',
-     check:(r,all)=>all.filter(x=>!x.dnf).length>=2},
+     desc:'"Que nadie diga que me rendí antes de empezar."'},
   ],
   // ── E4: pool propio para la personalidad perfeccionista ──
   perfeccionista:[
-    {id:'perf_time',   label:'Mejorar el tiempo en al menos una carrera',  reward:+14, penalty:-8,
-     desc:'"No me conformo con la posición. Quiero hacerlo más rápido que la vez anterior."',
-     checkAll:(all)=>{ const prev=(G.coachAthleteHistory||[]).slice(-1)[0]?.bestPos||999; return(all||[]).some(x=>!x.dnf&&x.pos<prev);}},
+    {id:'perf_time',   label:'Batir su tiempo en una carrera que ya haya corrido',  reward:+14, penalty:-8,
+     desc:'"No me conformo con la posición. Quiero hacerlo más rápido que la vez anterior."'},
     {id:'perf_no_dnf', label:'Terminar todas las carreras — sin abandonos', reward:+10, penalty:-10,
-     desc:'"Un abandono es un fracaso de planificación. No voy a planificar mal."',
-     checkAll:(all)=>(all||[]).every(x=>!x.dnf)},
+     desc:'"Un abandono es un fracaso de planificación. No voy a planificar mal."'},
     {id:'perf_top5',   label:'Top 5 en una carrera de nivel regional o superior', reward:+12, penalty:-7,
-     desc:'"El top 10 no es suficiente. Quiero estar en el grupo de cabeza."',
-     checkAll:(all)=>(all||[]).some(x=>!x.dnf&&x.pos<=5&&['regional','nacional','elite'].includes(x.tier||''))},
+     desc:'"El top 10 no es suficiente. Quiero estar en el grupo de cabeza."'},
   ],
 };
 
 // ── Lesiones del atleta ──
 const COACH_INJURY_TYPES=[
   {id:'sobrecarga',  label:'Sobrecarga muscular', severity:1, racesOut:1,
-   desc:'Contractura en el cuádriceps. Puede correr pero al 80% de capacidad.',
+   desc:'Contractura en el cuádriceps. Con descanso se va.',
    statPenalty:{resistencia:-8,velocidad:-5}, causeLoad:75},
   {id:'tendinitis',  label:'Tendinitis de Aquiles',severity:1, racesOut:1,
-   desc:'El tendón protesta. Puede seguir entrenando con precaución.',
+   desc:'El tendón protesta. Entrenos suaves y paciencia.',
    statPenalty:{bajada:-12,velocidad:-6}, causeLoad:80},
   {id:'rotura',      label:'Rotura de fibras',    severity:2, racesOut:2,
    desc:'Rotura parcial en el gemelo. Necesita reposo obligatorio.',
@@ -1358,31 +1350,27 @@ const COACH_INJURY_TYPES=[
 const COACH_SPONSORS_POOL=[
   {id:'cs_trailbase',  name:'TrailBase',      cat:'zapatillas', tier:1,
    salary:80, coachCut:0.15, duration:1,
-   objective:'Terminar 2 carreras', objKey:'finish2',
-   bonus:'Las mejores condiciones para el pie del atleta'},
+   objective:'Terminar 2 carreras', objKey:'finish2'},
   {id:'cs_altitudo',   name:'AltitudoSport',  cat:'ropa',       tier:1,
    salary:60, coachCut:0.15, duration:1,
-   objective:'Top 15 en alguna carrera', objKey:'top15',
-   bonus:'Material técnico de montaña'},
+   objective:'Top 15 en alguna carrera', objKey:'top15'},
   {id:'cs_protaltrail',name:'ProtalNutrition', cat:'nutricion',  tier:1,
    salary:70, coachCut:0.20, duration:1,
    objective:'Terminar 3 carreras', objKey:'finish3',
-   bonus:'Geles y sales para todo el año'},
+   geles:true},
   {id:'cs_suunto',     name:'Brújula',         cat:'tecnologia', tier:2,
    salary:120, coachCut:0.15, duration:1,
-   objective:'Top 10 en alguna carrera', objKey:'top10',
-   bonus:'GPS y métricas de entrenamiento'},
+   objective:'Top 10 en alguna carrera', objKey:'top10'},
   {id:'cs_salomon',    name:'Sendero',        cat:'zapatillas', tier:2,
    salary:150, coachCut:0.10, duration:1,
-   objective:'Podio en alguna carrera', objKey:'podio',
-   bonus:'Modelo exclusivo para el atleta'},
+   objective:'Podio en alguna carrera', objKey:'podio'},
   {id:'cs_clif',       name:'Barrita Cima',       cat:'nutricion',  tier:2,
    salary:100, coachCut:0.20, duration:1,
    objective:'Top 5 en alguna carrera', objKey:'top5',
-   bonus:'Protocolo nutricional personalizado'},
+   geles:true},
 ];
 const COACH_DAY_CONDITIONS=[
-  {text:'Dormiste mal — piernas al 90% de lo habitual.',energyMod:-3,legsMod:-8},
+  {text:'Ha dormido mal. Las piernas, al 90 % de lo habitual.',energyMod:-3,legsMod:-10},
   {text:'Amanece con las piernas frescas. Buena señal.',energyMod:+4,legsMod:+5},
   {text:'Algo de nervios en el estómago. Normal antes de competir.',energyMod:-2,legsMod:0},
   {text:'Ha dormido 9 horas. Llega descansado y concentrado.',energyMod:+5,legsMod:+4},
@@ -1417,7 +1405,7 @@ const COACH_BETWEEN_EVENTS=[
   {id:'rival_obsession',prob:0.13,icon:'🎯',title:'El rival en la cabeza',
    desc:'"{{rival}} volvió a ganar. Lo sigo en redes y... la verdad, me pone muy nervioso comparar."',
    choices:[
-     {text:'"{{rival}} no viene a tus carreras. Enfócate en ti."',trust:+4},
+     {text:'"Lo que haga {{rival}} es cosa suya. Enfócate en ti."',trust:+4},
      {text:'"Úsalo como motivación. Que te queme por dentro."',trust:+2},
      {text:'"Cuidado con obsesionarte. Eso destruye carreras."',trust:+5},
    ]},
@@ -1445,7 +1433,7 @@ const COACH_BETWEEN_EVENTS=[
   {id:'injury_scare',prob:0.09,icon:'🩹',title:'Susto con una molestia',
    desc:'"Me torció el tobillo en el último entrenamiento. No es grave, pero me preocupa. ¿Corro la siguiente carrera?"',
    choices:[
-     {text:'"Descanso total esta semana. La carrera puede esperar."',trust:+5,bodyLoad:-8,decisionType:'injury_scare_rest',decisionPositive:true},
+     {text:'"Descanso total esta semana. De la carrera hablamos luego."',trust:+5,bodyLoad:-8,decisionType:'injury_scare_rest',decisionPositive:true},
      {text:'"Ve al fisio. Si da el visto bueno, corres."',trust:+4},
      {text:'"Es una molestia. Corres y punto."',trust:-4,bodyLoad:+5},
    ]},
@@ -1491,8 +1479,8 @@ const COACH_MID_RACE_EVENTS=[
   {id:'confidence_crash',icon:'💬',title:'Crisis de confianza',
    desc:'"No puedo más, coach. Las piernas no responden. ¿Sigo?"',
    choices:[
-     {text:'"Tú puedes. Falta poco. Uno a uno."',trust:+4,legBoost:8},
-     {text:'"Baja el ritmo. Llega, aunque sea el último."',trust:+3,legBoost:5},
+     {text:'"Tú puedes. Falta poco. Uno a uno."',trust:+4,legBoost:3},
+     {text:'"Baja el ritmo. Llega, aunque sea el último."',trust:+3,timeMod:+60,legBoost:10},
      {text:'"Abandona. El cuerpo primero."',trust:-1,dnf:true},
    ]},
   {id:'rival_block',icon:'⚔️',title:'Pegado al rival',
@@ -1506,7 +1494,7 @@ const COACH_MID_RACE_EVENTS=[
    desc:'Ves lo que parece un atajo no señalizado. Ganarías tiempo pero arriesgas descalificación.',
    choices:[
      {text:'"No lo hagas. La integridad primero."',trust:+6},
-     {text:'"Decide tú. Yo no lo vi."',trust:-3},
+     {text:'"Decide tú. Yo no lo vi."',trust:-3,timeMod:-120,azar:{prob:0.25,dnf:'atajo',texto:'Un juez lo ha visto: descalificación'}},
    ]},
   {id:'weather_turn',icon:'⛈️',title:'Tormenta repentina',
    desc:'Tormenta súbita a mitad de carrera. El terreno se vuelve peligroso. {{name}} pide instrucciones.',
@@ -1517,7 +1505,7 @@ const COACH_MID_RACE_EVENTS=[
   {id:'gel_crisis',icon:'🍬',title:'Sin energía',
    desc:'"Me quedé sin geles hace tres kilómetros. Me estoy hundiendo."',
    choices:[
-     {text:'"Busca a alguien que te ceda uno en el siguiente avituallamiento."',trust:+3,energyBoost:12},
+     {text:'"Busca a alguien que te ceda uno."',trust:+3,timeMod:+45,energyBoost:12},
      {text:'"Gestiona el ritmo. Llegarás."',trust:+2,timeMod:+40},
    ]},
   {id:'cramp',icon:'⚡',title:'Calambre',
@@ -1545,7 +1533,7 @@ const COACH_MID_RACE_EVENTS=[
    desc:'La baliza señala dos caminos. Otros corredores van por la izquierda. {{name}} duda.',
    choices:[
      {text:'"Izquierda con el grupo — riesgo mínimo."',trust:+1},
-     {text:'"Derecha — confía en el recorrido que estudiamos."',trust:+2,timeMod:-25},
+     {text:'"Derecha — confía en el recorrido que estudiamos."',trust:+2,timeMod:-60,azar:{prob:0.3,timeMod:+240,texto:'No era por ahí: toca volver'}},
    ]},
 ];
 
@@ -1554,7 +1542,7 @@ const COACH_RADIO_MESSAGES=[
   {id:'push',     label:'⚡ Empuja',    desc:'Dale más intensidad',        timeMod:-20, energyCost:8},
   {id:'conserve', label:'🛡 Conserva', desc:'Guarda energía para después', timeMod:+25, energySave:5},
   {id:'attack',   label:'🗡 Ataca',    desc:'Supera posiciones ahora',     timeMod:-35, energyCost:14},
-  {id:'breathe',  label:'🌬 Respira',  desc:'Relaja, baja los hombros',    timeMod:+10, trustBoost:1},
+  {id:'breathe',  label:'🌬 Respira',  desc:'Relaja, baja los hombros',    timeMod:+10, energySave:3, trustBoost:1},
   {id:'focus',    label:'🎯 Enfoca',   desc:'Solo el siguiente km',        timeMod:-5,  trustBoost:2},
   {id:'silent',   label:'📵 Silencio', desc:'Le dejas decidir solo',       timeMod:0},
 ];

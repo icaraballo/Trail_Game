@@ -670,7 +670,7 @@ window.loadSlot=slot=>{
       if(!s.startsWith('coach')&&s!=='overlapHub')G.overlapRunnerScreen=s;
       G.screen='overlapHub';
     }
-    render();
+    render();reanudaCarreraAtleta();   // v116: guardada en plena carrera de tu atleta
     if(G.canicrossMode&&G.screen!=='canicrossAntigua'&&!LS.get('pr_legado'))prGuardarLegado();   // perros retirados antes de la v113
     if(G.screen==='canicrossAntigua')return;   // no se ha actualizado nada: lo explica la pantalla
     if(savedBuild>0&&savedBuild<GAME_BUILD){
@@ -805,9 +805,7 @@ function renderModeSelect(){
         if(!m.available)return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-efectos">${m.desc}</div></span><span class="pz-efectos">Próximamente</span></div>`;
         if(m.lockable&&!unlocked[m.id])return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-motivo"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>${m.motivo||'Sigue el arco narrativo en modo carrera para desbloquear'}</div></span></div>`;
         if(m.lockable&&unlocked[m.id]&&m.id!=='protectora')return `<div class="pz-fila" style="flex-wrap:wrap">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b> <span class="pz-chip mas">Desbloqueado</span><div class="pz-efectos">${m.desc}</div></span>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
-            <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}','continuar')">Continuar historia</button>
-            <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}','nuevo')">Nuevo desde cero</button></div></div>`;
+          <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}')">Empezar →</button></div>`;
         const isSel=sel===m.id;
         return `<button class="pz-opcion${isSel?' sel':''}" style="display:flex;align-items:center;gap:11px;margin:8px 0" onclick="selectMode('${m.id}')">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-efectos">${m.desc}</div></span></button>`;
       }).join('')}
@@ -825,40 +823,23 @@ window.toggleModeGroup=()=>{
   if(c){const open=c.classList.toggle('open');if(a)a.style.transform=open?'rotate(90deg)':'';}
 };
 window.selectMode=id=>{G.gameMode=id;render();};
-window.selectAndConfirm=(id,path)=>{
+// Modo ganado en la Carrera de Vida. Un solo camino (v116): «Continuar historia» no continuaba nada, porque la partida
+// abierta se cierra antes, y empezaba con reputación 0 en vez de 5.
+window.selectAndConfirm=id=>{
   G.gameMode=id;
   if(!cierraPartidaViva()||!pideRanura())return;
-  if(path==='continuar'){
-    if(id==='coach'){
-      G.coachReputation=G.coachReputation||0;
-      if((G.coachRoster||[]).some(s=>s&&s.coachAthlete)){G.screen='coachHub';render();return;}
-      G._coachUnlockedHint=true;
-      G.coachActiveIdx=0;if(!G.coachRoster)G.coachRoster=[];
-      const sh=shuffle(COACH_ATHLETE_POOL);
-      const bon=LIFE_ATHLETE_POOL.filter(a=>a.potential==='talento_oculto'||a.potential==='prometedor');
-      let pl=sh.slice(0,3).map(a=>({...a,currentStats:{...a.baseStats}}));
-      if(bon.length){const pk=bon[Math.floor(Math.random()*bon.length)];pl=[...pl,{...pk,currentStats:{...pk.baseStats},monthlyFee:200}];}
-      G.coachPool=pl;G.screen='coachSelect';render();return;
-    }
-    if(id==='club'){
-      if(G.clubModeData){G.screen='clubHub';render();return;}
-      G._clubUnlockedHint=true;G.screen='clubCreate';render();return;
-    }
+  if(id==='coach'){
+    G.coachReputation=5;G._coachUnlockedHint=true;
+    G.coachActiveIdx=0;G.coachRoster=[];G.coachAthlete=null;
+    const sh=shuffle(COACH_ATHLETE_POOL);
+    const bon=LIFE_ATHLETE_POOL.filter(a=>a.potential==='talento_oculto'||a.potential==='prometedor');
+    let pl=sh.slice(0,3).map(a=>({...a,currentStats:{...a.baseStats}}));
+    if(bon.length){const pk=bon[Math.floor(Math.random()*bon.length)];pl=[...pl,{...pk,currentStats:{...pk.baseStats},monthlyFee:200}];}
+    G.coachPool=pl;G.screen='coachSelect';render();return;
   }
-  if(path==='nuevo'){
-    if(id==='coach'){
-      G.coachReputation=5;G._coachUnlockedHint=true;
-      G.coachActiveIdx=0;G.coachRoster=[];G.coachAthlete=null;
-      const sh=shuffle(COACH_ATHLETE_POOL);
-      const bon=LIFE_ATHLETE_POOL.filter(a=>a.potential==='talento_oculto'||a.potential==='prometedor');
-      let pl=sh.slice(0,3).map(a=>({...a,currentStats:{...a.baseStats}}));
-      if(bon.length){const pk=bon[Math.floor(Math.random()*bon.length)];pl=[...pl,{...pk,currentStats:{...pk.baseStats},monthlyFee:200}];}
-      G.coachPool=pl;G.screen='coachSelect';render();return;
-    }
-    if(id==='club'){
-      G.clubModeData=null;G._clubUnlockedHint=true;
-      G.screen='clubCreate';render();return;
-    }
+  if(id==='club'){
+    G.clubModeData=null;G._clubUnlockedHint=true;
+    G.screen='clubCreate';render();return;
   }
 };
 window.confirmMode=()=>{
