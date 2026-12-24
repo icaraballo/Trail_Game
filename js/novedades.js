@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '120':[
+    '~ Al elegir ritmo ves lo que vas a gastar de verdad: energía, hidratación y piernas. En rojo, lo que te deja en reserva.',
+    '~ El puesto que ves al final de la carrera es el que te dan. Tu especialidad cuenta tramo a tramo, y te lo dice antes de salir.',
+    '~ La bolsa ya no desaparece al tocar otra cosa, y la chaqueta protege de la tormenta y del frío.',
+    '~ Los botones de los eventos dicen todo lo que hacen, con sus cifras, y lo de una carrera dura una carrera.',
+    '~ Las lesiones dicen cuántas carreras te pierdes, y el entrenamiento cruzado acorta la baja.',
+    '~ Tu némesis cuenta también las veces que le ganas tú.',
+    '~ La radio cuenta caídas en las bajadas y ataques en las subidas, y nadie gana tiempo sin que te enteres.',
+    '~ Visto el día que hace, la preparación ya no se cambia. Y el invierno cura lo que arrastrabas.',
+    '~ Harrigorri: bajar de 4h20 te da plaza para el año siguiente. En Exprés, salir a tope se nota.',
+  ],
   '119':[
     '~ Clásico: los premios se cobran una vez, en la meta. El sueldo, el club y tu marca van por trimestres.',
     '~ El balance dice lo que te va a quedar de verdad, con ligas, objetivo, multas y deuda. Y cada pantalla, lo que se cobra en tu dificultad.',

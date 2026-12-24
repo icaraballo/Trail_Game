@@ -595,21 +595,25 @@ function renderExpresPrep(){
       ${hint?`<div class="pz-linea"><span class="pz-diag ${dc[hint.type]||''}">${hint.msg}</span></div>`:''}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">¿Cómo preparas la carrera?</div>
-    ${op('train','🏃','Entrenamiento intenso','Subes el bloque al máximo. El cuerpo lo nota pero llegas más fuerte.',`Stat principal <span class="pz-mas">+6</span> · carga <span class="pz-menos">+12</span>${load>=lt.warningLevel2?' ⚠':''}`)}
+    ${op('train','🏃','Entrenamiento intenso','Subes el bloque al máximo. El cuerpo lo nota pero llegas más fuerte.',`Stat principal <span class="pz-mas">+${entrenoExpres()}</span>${entrenoExpres()<6?' (la mitad: vienes tocado)':''} · carga <span class="pz-menos">+12</span>${load>=lt.warningLevel2?' ⚠':''}`)}
     ${op('rest','🛌','Descanso activo','Rodaje suave, estiramientos, recuperación completa.','Mental <span class="pz-mas">+3</span> · carga <span class="pz-mas">−14</span>')}
     ${op('focus','🎯','Foco mental','Visualización de ruta, trabajo táctico, análisis de rivales.','Mental <span class="pz-mas">+5</span> · carga <span class="pz-mas">−4</span>')}
   </div>`;
 }
 
+// RC-88 (v120): Exprés no tiene bloques, así que las secuelas de la zona roja no hacían nada. La sobrecarga dura
+// hasta fin de temporada; las semanas de descanso y haber llegado a cero, hasta la próxima preparación.
+function entrenoExpres(){return G.seasonLegsPenalty>0||G.postRaceRestWeeks>0||G.zeroedOutThisRace?3:6;}
 window.doExpresPrep=choice=>{
   const stat=G.runner.stats;
   const spec=G.runner.specialty;
   if(choice==='train'){
     // Boost main specialty stat
     const mainStat={fondista:'resistencia',montanero:'subida',tecnico:'bajada',todoterreno:'resistencia'}[spec]||'resistencia';
-    stat[mainStat]=Math.min(100,(stat[mainStat]||50)+6);
+    const gana=entrenoExpres();
+    stat[mainStat]=Math.min(100,(stat[mainStat]||50)+gana);
     G.bodyLoad=Math.min(100,(G.bodyLoad||0)+12);
-    showToast('🏃 Entrenado — +6 '+mainStat.charAt(0).toUpperCase()+mainStat.slice(1));
+    showToast('🏃 Entrenado — +'+gana+' '+mainStat.charAt(0).toUpperCase()+mainStat.slice(1));
   } else if(choice==='rest'){
     stat.mental=Math.min(100,(stat.mental||50)+3);
     G.bodyLoad=Math.max(0,(G.bodyLoad||0)-14);
@@ -619,6 +623,7 @@ window.doExpresPrep=choice=>{
     G.bodyLoad=Math.max(0,(G.bodyLoad||0)-4);
     showToast('🎯 Foco mental — +5 Mental · Carga -4');
   }
+  G.postRaceRestWeeks=0;G.zeroedOutThisRace=false;
   G.seasonPhase=1;
   // Go to simplified pre-race prep
   resetRaceFlags();resetRaceDayState();
@@ -638,21 +643,18 @@ function renderExpresPreRacePrep(){
     <div class="pz-titulo">${esc(race.name)}</div>
     <p class="pz-sub">${race.km} km · ${race.type} · ${race.monthName}</p>
     ${altPenalty>0||G.injuryType?`<div class="pz-tarjeta pz-estado">
-      ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">Alta altitud — irás un ${Math.round(altPenalty*100)} % más lento en subidas sin preparación específica.</span></div>`:''}
+      ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">${altitudTexto(altPenalty)}</span></div>`:''}
       ${G.injuryType?`<div class="pz-linea"><span class="pz-diag menos">Llegas con ${INJURY_TYPES[G.injuryType]?.label||'lesión'}. Energía y piernas reducidas.</span></div>`:''}
     </div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Cena previa</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      ${PRE_RACE_NUTRITION.slice(0,2).map(n=>{const isSel=sel===n.id;const cost=getNutritionCost(n.id),caro=!puedePagar(cost);
-        return `<button class="pz-opcion${isSel?' sel':''}${caro?' pz-bloqueado':''}" ${caro?'disabled':''} onclick="setPreNutrition('${n.id}')"><b>${n.label}</b><div class="pz-efectos">${n.desc}</div><div class="pz-efectos">Energía <span class="${n.energyBonus>0?'pz-mas':'pz-menos'}">${n.energyBonus>0?'+':''}${n.energyBonus}</span>${cost>0?' · €'+cost:''}</div>${caro?motivoHTML('Sin presupuesto'):''}</button>`;}).join('')}
+      ${PRE_RACE_NUTRITION.slice(0,2).map(n=>{const isSel=sel===n.id;const cost=getNutritionCost(n.id),av=isNutritionAvailable(n),caro=!av.ok||!puedePagar(cost);
+        return `<button class="pz-opcion${isSel?' sel':''}${caro?' pz-bloqueado':''}" ${caro?'disabled':''} onclick="setPreNutrition('${n.id}')"><b>${n.label}</b><div class="pz-efectos">${n.desc}</div><div class="pz-efectos">Energía <span class="${n.energyBonus>0?'pz-mas':'pz-menos'}">${n.energyBonus>0?'+':''}${n.energyBonus}</span>${cost>0?' · €'+cost:''}</div>${caro?motivoHTML(av.ok?'Sin presupuesto':av.reason):''}</button>`;}).join('')}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Estrategia de salida</div>
-    ${[
-      {id:'conservador',label:'Conservador 🐢',desc:'Primeros tramos lentos, últimos con reservas'},
-      {id:'equilibrado',label:'Equilibrado ⚖',desc:'Ritmo constante desde el principio'},
-      {id:'a_tope',label:'A tope 🔥',desc:'Máxima velocidad desde el km 1 — riesgo real'},
-    ].map(x=>`<button class="pz-opcion${(G.startStrategy||'equilibrado')===x.id?' sel':''}" onclick="G.startStrategy='${x.id}';render()"><b>${x.label}</b><div class="pz-efectos">${x.desc}</div></button>`).join('')}
-    <button class="pz-btn" style="margin-top:6px" onclick="goPreRace()">Salir a correr →</button>
+    ${RACE_STRATEGIES.map(x=>`<button class="pz-opcion${(G.startStrategy||'equilibrado')===x.id?' sel':''}" onclick="G.startStrategy='${x.id}';render()"><b>${x.label} ${x.icon}</b><div class="pz-efectos">${x.detail}</div></button>`).join('')}
+    <p class="pz-efectos" style="margin:8px 0 0">Al confirmar ves el día que hace, y esto ya no se cambia.</p>
+    <button class="pz-btn" style="margin-top:6px" onclick="goPreRace()">Confirmar y ver el día →</button>
   </div>`;
 }
 
@@ -848,7 +850,7 @@ function renderCalendar(){
         <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${nivelTag(r.tier)}${inviteBadge(r)}
           ${isSpec?`<span class="pz-chip" style="margin:0;border:1px solid var(--acc);color:var(--ink)">★ ${myLabel}</span>`:''}
           ${inCirc?`<span class="pz-chip" style="margin:0;background:var(--soft)">Liga · ~${circPts} pts</span>`:''}</span>
-        <div class="pz-efectos">${r.monthName} · ${r.type} · ${raceDesnivel(r)}${isSpec?` · <span class="pz-mas">+15 %</span> para ${myLabel}`:''}</div>
+        <div class="pz-efectos">${r.monthName} · ${r.type} · ${raceDesnivel(r)}${isSpec?` · <span class="pz-mas">${Math.round((1-SPEC_TIME_MULT)*100)} % más rápido</span> por ser ${myLabel.toLowerCase()}`:''}</div>
         ${locked?motivoHTML(r.zegamaSpecial?'Invitación Top 20 o clasificación por tiempo (corte 4h20)':'Ranking #'+r.reqRanking+' requerido'):''}
         ${noMoney&&!sel?motivoHTML('Sin presupuesto'):''}
       </span>
@@ -1195,7 +1197,7 @@ function renderPreRacePrep(){
     ${rep||abandon||altPenalty>0?`<div class="pz-tarjeta pz-estado">
       ${rep?`<div class="pz-linea"><span class="pz-diag mas"><b>${rep.label}</b> — +${rep.statBonus.mental} Mental esta carrera${rep.sponsorBonus?' · Sponsors lo valoran':''}</span></div>`:''}
       ${abandon?`<div class="pz-linea"><span class="pz-diag ojo">${abandon.label} — los sponsors reducen sus ofertas (×${abandon.sponsorMult})</span></div>`:''}
-      ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">Carrera de alta altitud — sin entrenamiento específico irás un ${Math.round(altPenalty*100)} % más lento en subidas. Club de Alta Montaña o entrenador lo reducen.</span></div>`:''}
+      ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">${altitudTexto(altPenalty)}</span></div>`:''}
     </div>`:''}
     ${G.injuryType?`<div class="pz-tarjeta">
       <div class="injury-type" style="font-size:15px">${INJURY_TYPES[G.injuryType]?.label||'Lesión'} — llegas tocado <button class="tip-btn" onclick="showTip('Tipos de lesión','${['tendinitis','rotura','fractura'].map(k=>`<strong>${INJURY_TYPES[k].label}</strong> — ${injuryBlockText(k)}.`).join('<br>')}<br><br>Los stats perdidos se recuperan poco a poco. El <strong>fisioterapeuta</strong> acorta las bajas y acelera esa recuperación. La carga corporal alta es la principal causa.')">ⓘ</button></div>
@@ -1203,7 +1205,7 @@ function renderPreRacePrep(){
       ${hasFisio()?`<div class="pz-diag mas">El fisio reduce el impacto.</div>`:'<div class="pz-diag menos">Sin fisio el impacto es máximo. Considera ir conservador.</div>'}
     </div>`:''}
 
-    <div class="pz-label" style="margin:14px 0 6px">Nutrición la noche antes <button class="tip-btn" onclick="showTip('Nutrición pre-carrera','Lo que comes la noche antes afecta tu <strong>energía inicial</strong> en carrera. Las opciones básicas están siempre disponibles. Las avanzadas (ayuno glucémico, protocolo pro) se desbloquean con años de experiencia.<br><br>Algunas opciones tienen <strong>coste económico</strong>. Si tienes una lesión activa, la energía inicial parte ya penalizada independientemente de la nutrición.')">ⓘ</button></div>
+    <div class="pz-label" style="margin:14px 0 6px">Nutrición la noche antes <button class="tip-btn" onclick="showTip('Nutrición pre-carrera','Lo que comes la noche antes afecta tu <strong>energía inicial</strong> en carrera. El protocolo pro pide estar en el año 3 y tener un patrocinador de nutrición.<br><br>Algunas opciones tienen <strong>coste económico</strong>. Si sales con una lesión, la energía de salida la marca ella, comas lo que comas.')">ⓘ</button></div>
     ${PRE_RACE_NUTRITION.map(n=>{
       const cost=getNutritionCost(n.id);
       let avail=isNutritionAvailable(n);if(avail.ok&&!puedePagar(cost))avail={ok:false,reason:'Sin presupuesto'};
@@ -1230,14 +1232,15 @@ function renderPreRacePrep(){
     ${geles>0?`<div class="pz-diag" style="margin:-4px 0 12px">Úsalos en cualquier tramo con el botón que aparecerá en carrera.</div>`:''}
 
     <div class="pz-label" style="margin:14px 0 6px">Calentamiento <button class="tip-btn" onclick="showTip('Calentamiento','20 minutos de calentamiento antes de la salida.<br><br><strong>Coste:</strong> −5 Energía inicial.<br><strong>Beneficio:</strong> +4 Velocidad y +3 Subida durante toda la carrera.<br><br>Vale la pena en carreras cortas (−25km) donde la velocidad importa desde el primer tramo. Para ultras, el coste de energía no compensa.')">ⓘ</button></div>
-    <label class="pz-tarjeta" style="display:flex;align-items:center;gap:12px;cursor:pointer">
+    ${saleTocado()?`<div class="pz-tarjeta"><span class="pz-efectos">Con la lesión no puedes calentar: sales como sales.</span></div>`:`<label class="pz-tarjeta" style="display:flex;align-items:center;gap:12px;cursor:pointer">
       <span class="pz-fila-txt"><b>Calentar 20 minutos</b><div class="pz-efectos">Energía <span class="pz-menos">−5</span> · Velocidad <span class="pz-mas">+4</span> · Subida <span class="pz-mas">+3</span> durante la carrera</div>
         ${race.km>25?`<div class="pz-diag ojo">En ultras el coste de energía puede no compensar</div>`:`<div class="pz-diag mas">Para esta distancia es una buena decisión</div>`}</span>
       <input type="checkbox" class="pz-interruptor" ${G.warmedUp?'checked':''} onchange="G.warmedUp=this.checked;render()">
-    </label>
+    </label>`}
 
     <div class="pz-tarjeta pz-estado"><div class="pz-linea"><span class="pz-fila-txt"><b>Gasto de la preparación</b><div class="pz-efectos">Nutrición €${gastoNut} · geles €${gastoGeles}</div></span><span class="pz-num" style="font-size:20px">${fmtEur(-(gastoNut+gastoGeles))}</span></div></div>
 
+    <p class="pz-efectos" style="margin:8px 0 0">Al confirmar ves el día que hace, y esto ya no se cambia.</p>
     <button class="pz-btn" style="margin-top:4px" onclick="goPreRace()">Confirmar y ver briefing →</button>
   </div>`;
 }

@@ -333,6 +333,9 @@ window.doNextYear=yearNet=>{
   G.circuitPoints={};G.circuitCompleted=[];G.vacByQuarter={1:0,2:0,3:0,4:0};
   G.seasonKm=0;
   G.postRaceRestWeeks=0;G.seasonLegsPenalty=0;   // secuelas de zona roja: duran la temporada (v95)
+  // RC-88 (v120): y el invierno cura lo demás. Acababas en diciembre y pagabas en enero
+  G.nextRaceEnergyStart=null;G.nextRaceLegsStart=null;G.nextRaceHydrationStart=null;
+  G.postRaceConsequence=null;G.zeroedOutThisRace=false;
   // v96 · la pretemporada cura: la baja y el estado de lesión no pasan a la temporada
   // siguiente (con el 999, una fractura bloqueaba también todas las posteriores, y la
   // primera carrera del año no comprobaba la baja). Lo que queda es la secuela de stats,
@@ -1208,6 +1211,8 @@ window.postRaceContinue=()=>{
 //  MODO ENTRENADOR — RENDER & LOGIC
 // ══════════════════════════════════════
 window.afterRace=()=>{
+  // Lo que dieron los bloques lo enseña la próxima previa; los sumados estando de baja esperan a que vuelvas
+  if(G._raceResult?.kind!=='baja')G.trainingNews=[];
   G.taperBonus=false;   // la descarga vale para una sola carrera
   // v96 · secuela: cada carrera que pasa (corrida, abandonada o de baja) devuelve un 15 %
   // de lo pendiente, salvo si llegas con la carga corporal en aviso 2.
@@ -1217,15 +1222,18 @@ window.afterRace=()=>{
   if(G.currentRaceIdx>=G.selectedRaces.length){endSeasonRaces(isExpres?'expresSeasonBalance':'seasonBalance');render();return;} // T25 (v89)
   // In Express, cap injury blocking at 1 race
   if(isExpres&&(G.injuryRacesLeft||0)>1)G.injuryRacesLeft=1;
+  // De baja también se entrena: los trimestres ya acabados se suman, y el cruzado acorta la baja. Solo se
+  // sumaban al salir a correr, así que no la acortaba nunca (v120)
+  if((G.injuryRacesLeft||0)>0)applyTrainingUpTo(G.selectedRaces[G.currentRaceIdx].quarter||1);
   // Handle injury race blocking
   if((G.injuryRacesLeft||0)>0){
     G.injuryRacesLeft--;
     const race=G.selectedRaces[G.currentRaceIdx];
-    const injData=INJURY_TYPES[G.injuryType]||{};
+    const motivo=motivoBaja();
     const remaining=G.injuryRacesLeft;
-    recordDNF(race,'lesion',{injured:true,injuryLabel:injData.label||'Lesión'}); // T104 (v88): id · T45 (v89): forma única de DNF · v96: también en careerHistory
+    recordDNF(race,'lesion',{injured:true,injuryLabel:motivo}); // T104 (v88): id · T45 (v89): forma única de DNF · v96: también en careerHistory
     // Paso 6 (dirección visual) · T122: el resultado como datos
-    G._raceResult={kind:'baja',raceName:race?.name||'Próxima carrera',inj:{label:injData.label||'Lesión'},
+    G._raceResult={kind:'baja',raceName:race?.name||'Próxima carrera',inj:{label:motivo},
       fisio:hasFisio(),remaining,cost:race?.cost||0,prize:premioMax(race)};
     G.screen='raceResult';
     updateFinBar();renderRaceResult();autoSave();

@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=119; // incrementar con cada versión del juego
+const GAME_BUILD=120; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -265,6 +265,7 @@ function migrateState(saved){
     velocidad:Number(_rm?.velocidad)||0,
     subida:Number(_rm?.subida)||0,
     bajada:Number(_rm?.bajada)||0,
+    resistencia:Number(_rm?.resistencia)||0,
   };
   // T43 (v88): vacByQuarter[q] existía como número y como {amount}. vacDaysUsed()
   // trataba las dos formas pero vacTrainingHBonus() solo la numérica: con la otra
@@ -285,6 +286,7 @@ function migrateState(saved){
       delete d.gaps;
     }
     d.wins=Number(d.wins)||0;
+    d.perdidas=Number(d.perdidas)||0;
     d.gapSum=Number(d.gapSum)||0;
     d.gapCount=Number(d.gapCount)||0;
   });

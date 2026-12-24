@@ -164,12 +164,12 @@ console.log('\n── Entreno trimestral (2026-11-01) ──');
 console.log('\n── T74 (v90) · un solo reset de carrera ──');
 // Eran cuatro copias de las mismas líneas. Son DOS resets distintos a propósito:
 // resetRaceFlags no toca la condición del día ni el material, resetRaceDayState sí.
-setG({preRaceNutrition:'x',dropbagShown:true,redZoneStreak:9,_raceInitialized:true,
+setG({preRaceNutrition:'x',dropbagUsed:['agua'],redZoneStreak:9,_raceInitialized:true,
   _recoveryUsed:true,dayConditionGenerated:true,dayCondition:{id:'x'},gelsCarried:3,warmedUp:true,startStrategy:'x'});
 T.resetRaceFlags();
 const g74=T.getG();
 t('resetRaceFlags limpia nutrición, dropbag y zona roja',
-  g74.preRaceNutrition==='pasta'&&g74.dropbagShown===false&&g74.redZoneStreak===0);
+  g74.preRaceNutrition==='pasta'&&g74.dropbagUsed.length===0&&g74.redZoneStreak===0);
 t('resetRaceFlags baja las dos banderas de inicialización',
   g74._raceInitialized===false&&g74._recoveryUsed===false);
 t('resetRaceFlags NO toca la condición del día ni el material (la divergencia es real)',

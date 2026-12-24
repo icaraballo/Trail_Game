@@ -439,7 +439,7 @@ const RACES_DB=[
   {id:'febrero',  name:'Trail de los Canchos',        type:'25K regional',km:25, cost:40,  prize:80,   reqRanking:999,weather_risk:0.25, month:2, monthName:'Febrero',     quarter:1, tier:'local',
    segs:[{name:'Salida',km:3,type:'flat',gain:0,base:1200},{name:'Subida Granito',km:7,type:'climb',gain:700,base:2200},{name:'Cuerda Larga',km:2,type:'flat',gain:0,base:1400,aid:true},{name:'Subida Cogolludo',km:3,type:'climb',gain:600,base:2400},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2000,aid:true},{name:'Meta',km:2,type:'flat',gain:0,base:1000}]},
   {id:'copa',     name:'Copa Regional de Trail',  type:'30K regional',km:30, cost:70,  prize:200,  reqRanking:999,weather_risk:0.20, month:3, monthName:'Marzo',       quarter:1, tier:'regional',
-   segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Primera Subida',km:5,type:'climb',gain:600,base:2100},{name:'Collado',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1600},{name:'Ribera',km:5,type:'flat',gain:0,base:1700},{name:'Segundo Repecho',km:5,type:'climb',gain:600,base:2000},{name:'Meta',km:4,type:'descent',gain:-500,base:1200,aid:true}]},
+   segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Primera Subida',km:5,type:'climb',gain:600,base:2100},{name:'Collado',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1600},{name:'Ribera',km:5,type:'flat',gain:0,base:1700},{name:'Segundo Repecho',km:5,type:'climb',gain:600,base:2000},{name:'Meta',km:4,type:'descent',gain:-500,base:1200}]},
   {id:'abril',    name:'Maratón de Montaña de la Sierra',type:'28K media',   km:28, cost:55,  prize:150,  reqRanking:999,weather_risk:0.15, month:4, monthName:'Abril',       quarter:2, tier:'regional',
    segs:[{name:'Llano Inicio',km:4,type:'flat',gain:0,base:1400},{name:'Subida al pico mayor',km:7,type:'climb',gain:900,base:2500},{name:'Collado',km:2,type:'flat',gain:0,base:1500,aid:true},{name:'Bajada Técnica',km:5,type:'descent',gain:-800,base:2000},{name:'Valle',km:3,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:4,type:'climb',gain:700,base:2200},{name:'Descenso Meta',km:3,type:'descent',gain:-600,base:1700}]},
   {id:'mayo',     name:'Maratón de Harrigorri',         type:'42K élite',   km:42, cost:100, prize:500,  reqRanking:20,weather_risk:0.25, month:5, monthName:'Mayo',        quarter:2, tier:'elite',   zegamaSpecial:true,
@@ -477,7 +477,7 @@ const TRAINING_BLOCKS=[
    effects:{resistencia:0,velocidad:0,subida:0,bajada:0,nutricion:0,mental:2},
    taperBlock:true,
    flavor:['Salidas cortas, muy cortas. El cuerpo agradece el respiro y acumula frescura.','Una semana sin forzar. Los músculos se activan de otra manera.','Ritmo tranquilo, cabeza despejada. Reservas llenas. Ya está todo hecho.']},
-  {id:'cruzado',name:'Entrenamiento cruzado',desc:'Bici, natación o yoga. Mantienes la base sin destruir el cuerpo.',detail:'Ideal en recuperación de lesión o carga muy alta.',hours:6,
+  {id:'cruzado',name:'Entrenamiento cruzado',desc:'Bici, natación o yoga. Mantienes la base sin destruir el cuerpo.',detail:'Ideal con carga muy alta o lesionado: acorta la baja una carrera.',hours:6,
    effects:{resistencia:4,velocidad:0,subida:0,bajada:0,nutricion:2,mental:4},
    crossBlock:true,
    flavor:['Pedaladas tranquilas al atardecer. Las piernas descansan, el corazón sigue trabajando.','Una hora en la piscina. El agua lleva el peso. El cuerpo lo agradece.','Yoga y movilidad. No es correr, pero el cuerpo lo necesita igual.']},
@@ -506,7 +506,7 @@ const SPONSORS_DB=[
    objective:'Terminar la temporada',   objKey:'finishSeason',
    salary:45,  duration:1, penaltyPct:0.10},
   {id:'gelstart',    cat:'nutricion', name:'GelStart',            tier:1,reqYear:1,
-   bonus:'Geles +15% más eficaces',     statBonus:{nutricion:3},
+   bonus:'Geles y comida +20% más eficaces',     statBonus:{nutricion:3},
    objective:'Correr 3+ carreras',      objKey:'race3',
    salary:30,  duration:1, penaltyPct:0.10},
   {id:'trailsense',  cat:'tecnologia',name:'TrailSense Basic',    tier:1,reqYear:1,
@@ -524,7 +524,7 @@ const SPONSORS_DB=[
    objective:'Correr 4+ carreras',      objKey:'race4',
    salary:100, duration:2, penaltyPct:0.15},
   {id:'nutrifit',    cat:'nutricion', name:'NutriFit Sport',       tier:2,reqYear:2,
-   bonus:'Geles +20% · recuperación mejorada', statBonus:{nutricion:5},
+   bonus:'Geles y comida +20% más eficaces', statBonus:{nutricion:5},
    objective:'Terminar 4+ carreras',    objKey:'finish4',
    salary:80,  duration:2, penaltyPct:0.15},
   {id:'gpspro',      cat:'tecnologia',name:'GPS TrailPro',         tier:2,reqYear:2,
@@ -583,7 +583,7 @@ const CLUBS=[
 // Nombres de compañero aleatorio al unirse a un club
 const BETWEEN_EVENTS=[
   {id:'injury',title:'Lesión leve',desc:'Tendinitis en la rodilla. Llevas días sin poder entrenar bien.',
-   choices:[{text:'Descansar y recuperar (saltas la próxima carrera)',effect:'skip'},{text:'Correr igualmente (llegas con piernas al 80%)',effect:'legs_penalty'}]},
+   choices:[{text:'Descansar y recuperar (saltas la próxima carrera)',effect:'skip'},{text:'Correr igualmente (sales con las piernas al 82 %)',effect:'legs_penalty'}]},
   {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te han dejado completar el bloque.',
    choices:[{text:'Entrenamiento de emergencia (bloque al 80%)',effect:'train_emergency'},{text:'Asumir que llegas más justo (bloque al 65%)',effect:'train_penalty'}]},
   {id:'extreme_weather',title:'Condiciones extremas anunciadas',desc:'La próxima carrera tiene previsión de calor extremo o tormenta. Esta vez la previsión no falla.',
@@ -598,86 +598,86 @@ const EXPRESS_TIMED_EVENTS=[
    title:'⛰ Bajada técnica dudosa',
    desc:'Entras demasiado fuerte en una bajada rota. Cada segundo cuenta.',
    choices:[
-     {text:'Asegurar trazada — pierdes ritmo, ganas seguridad',id:'safe_descent'},
-     {text:'Mantener ritmo — riesgo si las piernas están tocadas',id:'push_descent'},
+     {text:'Asegurar la trazada (+45 s, +3 piernas)',id:'safe_descent'},
+     {text:'Mantener el ritmo (ganas 30 s; si vas tocado, −8 piernas y −5 energía)',id:'push_descent'},
    ]},
   {id:'xp_rival',timed:true,defaultChoice:1,
    title:'⚡ Un rival acelera delante de ti',
    desc:'Lleva 3 km a tu rueda. De repente clava las botas y acelera. ¿Le sigues?',
    choices:[
-     {text:'Seguirle — mejor tiempo si vas bien, peor fatiga si vienes justo',id:'follow_rival'},
-     {text:'Mantener tu plan — pequeño bonus mental',id:'hold_rival'},
+     {text:'Seguirle (ganas 25 s; si vas justo, −10 energía y −8 piernas)',id:'follow_rival'},
+     {text:'Mantener tu plan (+2 Mental)',id:'hold_rival'},
    ]},
   {id:'xp_cramp',timed:true,defaultChoice:0,
    title:'🦵 Aviso de calambre',
    desc:'Notas un amago en el cuádricep izquierdo. Decisión inmediata.',
    choices:[
-     {text:'Bajar un punto — aseguras la llegada',id:'ease_cramp'},
-     {text:'Forzar unos minutos — posible bonus si el cuerpo aguanta',id:'push_cramp'},
+     {text:'Bajar un punto (+1 min, +4 piernas)',id:'ease_cramp'},
+     {text:'Forzar (casi la mitad de las veces ganas 20 s; si no, −14 piernas)',id:'push_cramp'},
    ]},
   {id:'xp_final',timed:true,defaultChoice:1,
    title:'🏁 Último tramo — todo o nada',
    desc:'Ves la meta. Vas al límite absoluto. ¿Remates o aseguras?',
    choices:[
-     {text:'Rematar — bonus fuerte de tiempo, riesgo de acabar vacío',id:'sprint_finish'},
-     {text:'Asegurar — llegas limpio, sin consecuencias',id:'safe_finish'},
+     {text:'Rematar (ganas 55 s, −15 energía)',id:'sprint_finish'},
+     {text:'Asegurar (+4 energía)',id:'safe_finish'},
    ]},
   {id:'xp_storm_timed',timed:true,defaultChoice:0,
    title:'⛈ El cielo se viene abajo',
    desc:'Tormenta repentina. ¿Guardas posición o aprietas antes de que empeore?',
    choices:[
-     {text:'Guardar control — menor castigo de hidratación',id:'shelter_storm'},
-     {text:'Apretar antes de que vaya a peor — riesgo si la tormenta sigue',id:'push_storm'},
+     {text:'Guardar control (la tormenta gasta menos hidratación)',id:'shelter_storm'},
+     {text:'Apretar ya (ganas 40 s, −15 hidratación y más sed hasta la meta)',id:'push_storm'},
    ]},
   {id:'xp_fork',timed:true,defaultChoice:0,
    title:'🔀 Bifurcación mal señalizada',
    desc:`Hay dos caminos y la marca está caída. Tienes que decidir ya.`,
    choices:[
-     {text:'Izquierda — el terreno tiene mejor pinta (instinto)',id:'fork_left'},
-     {text:'Derecha — parece más pisado (seguir la lógica)',id:'fork_right'},
+     {text:'Izquierda (4 de cada 10 veces no es: +2:30 min y −6 energía)',id:'fork_left'},
+     {text:'Derecha (4 de cada 10 veces no es: +2:30 min y −6 energía)',id:'fork_right'},
    ]},
   // ── 6 nuevos timed ──────────────────────────────────────────────
   {id:'xp_rival_wheel',timed:true,defaultChoice:1,
    title:'🚴 Rival pegado a tu rueda',
    desc:'Llevas 2 km arrastrándole. Se aprovecha de tu ritmo. ¿Adelantas o le sacudes?',
    choices:[
-     {text:'Acelerar fuerte para soltarle — -energía, ganas posición',id:'shake_rival'},
-     {text:'Mantener ritmo — llega fresquito detrás, pero tú también',id:'keep_pace'},
+     {text:'Acelerar para soltarle (ganas 20 s, −10 energía)',id:'shake_rival'},
+     {text:'Mantener el ritmo (+2 Mental)',id:'keep_pace'},
    ]},
   {id:'xp_climb_attack',timed:true,defaultChoice:1,
    title:'⛰ Ataque en subida corta',
    desc:'Un rival pega un tirón fuerte justo antes del collado. ¿Respondes?',
    choices:[
-     {text:'Responder — igualas su posición, -8 energía',id:'respond_climb'},
-     {text:'Dejar ir — el gap crece pero llegas fresco arriba',id:'let_go_climb'},
+     {text:'Responder (ganas 15 s, −8 energía)',id:'respond_climb'},
+     {text:'Dejarle ir (sin coste)',id:'let_go_climb'},
    ]},
   {id:'xp_last_descent',timed:true,defaultChoice:1,
    title:'💨 Último descenso — ¿todo o nada?',
    desc:'Final técnico con polvo y barro. La meta está cerca. ¿Te la juegas?',
    choices:[
-     {text:'Velocidad máxima — ganas 45s, riesgo de caída si piernas bajas',id:'full_descent'},
-     {text:'Seguro — llegas limpio, +20s',id:'safe_last_descent'},
+     {text:'Velocidad máxima (ganas 45 s; con menos de 40 de piernas, te caes: −12 piernas)',id:'full_descent'},
+     {text:'Seguro (+20 s)',id:'safe_last_descent'},
    ]},
   {id:'xp_slippery',timed:true,defaultChoice:0,
    title:'🟫 Paso resbaladizo',
    desc:'Barro fresco en plena bajada. El pie izquierdo busca agarre. Reacción.',
    choices:[
-     {text:'Frenar y buscar trazada — +10s, evitas caída',id:'careful_slip'},
-     {text:'Aguantar el equilibrio y seguir — riesgo si piernas<40',id:'push_slip'},
+     {text:'Frenar y buscar trazada (+10 s)',id:'careful_slip'},
+     {text:'Aguantar y seguir (con menos de 40 de piernas, −8 piernas y +8 s)',id:'push_slip'},
    ]},
   {id:'xp_heat_cold',timed:true,defaultChoice:0,
    title:'🌡 Golpe brusco de temperatura',
    desc:'En altura la temperatura ha cambiado de golpe. El cuerpo lo nota ya.',
    choices:[
-     {text:'Ajustar ritmo — recuperas hidratación +8',id:'adjust_temp'},
-     {text:'Ignorar y mantener — riesgo -15% stats',id:'ignore_temp'},
+     {text:'Ajustar el ritmo (+8 hidratación)',id:'adjust_temp'},
+     {text:'Ignorarlo (−8 energía, −5 Resistencia hasta la meta)',id:'ignore_temp'},
    ]},
   {id:'xp_double_cramp',timed:true,defaultChoice:0,
    title:'🦵🦵 Calambre doble',
    desc:'Los dos cuádriceps avisan a la vez. Carga corporal muy alta. Ahora.',
    choices:[
-     {text:'Estirar 25s — -25s tiempo, evitas lesión',id:'stretch_double'},
-     {text:'Forzar — posible -20% piernas o lesión si bodyLoad>70',id:'push_double'},
+     {text:'Estirar (+25 s, +6 piernas)',id:'stretch_double'},
+     {text:'Forzar (con más de 70 de carga: −20 piernas y riesgo de tendinitis)',id:'push_double'},
    ]},
 ];
 
@@ -687,85 +687,85 @@ const EXPRESS_NARRATIVE_EVENTS=[
    title:'📣 El público te empuja',
    desc:'Hay animadores justo en el último kilómetro. Te llaman por el dorsal. ¿Aprietas o guardas la compostura?',
    choices:[
-     {text:'Apretar para la galería — +10% mental, -5 energía',id:'show_public'},
-     {text:'Guardar compostura — llegas sereno',id:'ignore_public'},
+     {text:'Apretar para la galería (+10 Mental, −5 energía)',id:'show_public'},
+     {text:'Guardar la compostura (sin coste)',id:'ignore_public'},
    ]},
   {id:'xn_rival_position',
    title:'📊 Rival a 20 segundos en clasificación',
    desc:'La pantalla del avituallamiento te muestra que el corredor de delante está a solo 20 segundos.',
    choices:[
-     {text:'Ir a por él — -10 energía, posible mejora de posición',id:'chase_rival'},
-     {text:'Mantener tu ritmo — llega más fresco al final',id:'hold_position'},
+     {text:'Ir a por él (−10 energía; la mitad de las veces ganas 18 s)',id:'chase_rival'},
+     {text:'Mantener tu ritmo (sin coste)',id:'hold_position'},
    ]},
   {id:'xn_heat_wave',
    title:'☀ Calor inesperado',
    desc:'El sol ha pegado fuerte desde el último collado. La hidratación se resiente.',
    choices:[
-     {text:'Beber más en el próximo avituallamiento — +hidratación 10',id:'drink_more'},
-     {text:'Seguir al mismo ritmo — ahorras tiempo',id:'keep_heat'},
+     {text:'Beber más de lo que llevas (+10 hidratación)',id:'drink_more'},
+     {text:'Seguir al mismo ritmo (−12 hidratación)',id:'keep_heat'},
    ]},
   {id:'xn_breathing',
    title:'🫁 Fallo de respiración en altitud',
    desc:'La altitud empieza a notarse. La respiración no entra bien desde hace 500m.',
    choices:[
-     {text:'Pausa de 20s para regularte — recuperas ritmo cardíaco',id:'pause_breath'},
-     {text:'Forzar — -10% resistencia este tramo',id:'push_breath'},
+     {text:'Parar 20 s a regularte (+20 s, +3 Resistencia hasta la meta)',id:'pause_breath'},
+     {text:'Forzar (−5 Resistencia hasta la meta)',id:'push_breath'},
    ]},
   {id:'xn_terrain_bump',
    title:'🪨 Bache en el descenso',
    desc:'Una raíz escondida te hace perder el paso. Sin gravedad, pero el tobillo lo ha notado.',
    choices:[
-     {text:'Parar 10s a evaluar — previene empeorar',id:'check_bump'},
-     {text:'Seguir sin parar — -5 piernas, ahorras 10s',id:'ignore_bump'},
+     {text:'Parar a mirártelo (+10 s)',id:'check_bump'},
+     {text:'Seguir sin parar (−5 piernas)',id:'ignore_bump'},
    ]},
   {id:'xn_fog',
    title:'🌫 Niebla sobre la cresta',
    desc:'Visibilidad muy baja en el collado. El GPS tarda en recalcular. ¿Confías en la memoria o vas despacio?',
    choices:[
-     {text:'GPS y cautela — +15s pero camino seguro',id:'gps_fog'},
-     {text:'Tirar por intuición — riesgo +40s si te desvías',id:'gut_fog'},
+     {text:'GPS y cautela (+15 s)',id:'gps_fog'},
+     {text:'Tirar por intuición (casi la mitad de las veces te desvías: +40 s y −5 energía)',id:'gut_fog'},
    ]},
   {id:'xn_goat',
    title:'🐐 Cabra en el sendero',
    desc:'Una cabra con sus crías ocupa el paso y no se mueve. Clásico de alta montaña.',
    choices:[
-     {text:'Rodear por la ladera — +10s',id:'go_around'},
-     {text:'Espantarla despacio — +5s pero riesgo susto -mental',id:'shoo_goat'},
+     {text:'Rodear por la ladera (+10 s)',id:'go_around'},
+     {text:'Espantarla despacio (+5 s; si se asusta, +15 s y −3 Mental)',id:'shoo_goat'},
    ]},
   {id:'xn_dog',
    title:'🐕 Perro entusiasta te sigue',
    desc:'Un mastín de rebaño te ha tomado por su corredor favorito. Te acompaña los últimos 200m.',
    choices:[
-     {text:'Disfrutarlo — +10% mental, pierdes 5s',id:'enjoy_dog'},
-     {text:'Ahuyentarlo — sigues al ritmo',id:'shoo_dog'},
+     {text:'Disfrutarlo (+5 s, +8 Mental, +150 seguidores)',id:'enjoy_dog'},
+     {text:'Ahuyentarlo (sin coste)',id:'shoo_dog'},
    ]},
   {id:'xn_sign_down',
    title:'🪧 Señal torcida por el viento',
    desc:'Una marca de ruta apunta en dirección sospechosa. Dos corredores de detrás te siguen.',
    choices:[
-     {text:'Corregir la señal y continuar — +10s',id:'fix_sign'},
-     {text:'Ignorarla y seguir tu instinto — riesgo +30s si fallas',id:'ignore_sign'},
+     {text:'Corregir la señal y continuar (+10 s, +3 Mental)',id:'fix_sign'},
+     {text:'Seguir tu instinto (1 de cada 3 veces te equivocas: +30 s)',id:'ignore_sign'},
    ]},
   {id:'xn_retired_rival',
    title:'🚩 Un rival se retira delante de ti',
    desc:'El corredor que llevaba tu ritmo se detiene en el borde del sendero. Señala que abandona.',
    choices:[
-     {text:'Preguntar si está bien — +20s, +mental, +reputación',id:'help_retired'},
-     {text:'Aprovechar el hueco y adelantar posiciones',id:'pass_retired'},
+     {text:'Preguntar si está bien (+20 s, +4 Mental, +200 seguidores)',id:'help_retired'},
+     {text:'Aprovechar el hueco (ganas 10 s)',id:'pass_retired'},
    ]},
   {id:'xn_endless_climb',
    title:'🏔 La subida que no acaba',
    desc:'El mapa decía 200m de desnivel. Llevas 300 y el pico no aparece. La cabeza flojea.',
    choices:[
-     {text:'Gestionar energía — ritmo cómodo hasta arriba',id:'manage_climb'},
-     {text:'Empujar — llegas antes pero -25% energía',id:'push_climb'},
+     {text:'Ritmo cómodo hasta arriba (sin coste)',id:'manage_climb'},
+     {text:'Empujar (ganas 30 s, −18 energía)',id:'push_climb'},
    ]},
   {id:'xn_runner_fallen',
    title:'🏃 Corredor caído delante',
    desc:'El de delante ha tropezado y está en el suelo. Se incorpora, pero con dificultad.',
    choices:[
-     {text:'Ayudarle a levantarse — +20s, +mental',id:'help_fallen'},
-     {text:'Preguntar si puede seguir y continuar — +5s',id:'check_fallen'},
+     {text:'Ayudarle a levantarse (+20 s, +4 Mental)',id:'help_fallen'},
+     {text:'Preguntar si puede seguir y continuar (+5 s)',id:'check_fallen'},
    ]},
 ];
 
@@ -924,7 +924,7 @@ const PACE_COSTS={
 const RACE_STRATEGIES=[
   {id:'conservador',icon:'\u{1F422}',label:'Conservador',
    desc:'Sales tranquilo. Guardas fuerzas para el final.',
-   detail:'Primeros tramos \u22128% velocidad. \u00daltimos tramos +10% rendimiento. Fatiga acumulada m\u00e1s lenta.',
+   detail:'Primer tercio, un 8 % más lento; el último, un 8 % más rápido. Toda la carrera gastas un 15 % menos de energía y piernas.',
    earlyMult:1.08, lateMult:0.92, fatigueMod:-0.15},
   {id:'equilibrado',icon:'\u2696\uFE0F',label:'Equilibrado',
    desc:'Ritmo constante de principio a fin.',
@@ -932,7 +932,7 @@ const RACE_STRATEGIES=[
    earlyMult:1.0, lateMult:1.0, fatigueMod:0},
   {id:'atope',icon:'\u{1F525}',label:'A tope',
    desc:'M\u00e1xima velocidad desde la salida. El cuerpo paga despu\u00e9s.',
-   detail:'Primeros tramos +10% velocidad. Fatiga exponencial acumulada m\u00e1s r\u00e1pida. Los \u00faltimos km cuestan el doble.',
+   detail:'Primer tercio, un 10 % más rápido; el último, un 12 % más lento. Toda la carrera gastas un 30 % más de energía y piernas.',
    earlyMult:0.90, lateMult:1.12, fatigueMod:0.30},
 ];
 const RACE_STRATEGY_BY_ID=Object.fromEntries(RACE_STRATEGIES.map(s=>[s.id,s]));
@@ -943,6 +943,11 @@ const WEATHER_HYD_MULT={soleado:1.3,extremo:1.8};
 const STORM_HYD_MULT={protected:1.3,exposed:2.0};
 // Stat scaling por tipo de terreno
 const STAT_SCALE_PER_KM=0.003;
+// Correr en tu terreno (RC-81, v120): se aplica tramo a tramo, no en la meta, y solo en las carreras de esa especialidad
+const SPEC_TIME_MULT=0.92;
+const SPEC_TIME_MULT_RIVAL=0.97;
+// Harrigorri por debajo de esto (4h20, en segundos) y tienes plaza el año que viene
+const HARRIGORRI_CORTE=4*3600+20*60;
 const RESISTANCE_SCALE_PER_KM=0.004;
 // Puntos de ranking por posición de carrera
 // T130 (v91): tenía una 11ª entrada (un 4) que getRankPts no podía leer nunca
@@ -1600,7 +1605,7 @@ const COACH_RADIO_MESSAGES=[
 const SPEC_RACES={
   fondista:[
     {id:'sf1',name:'Ultra de los Volcanes',type:'73K ultra',   km:73,cost:200,prize:1000,reqRanking:10,weather_risk:0.30,month:5,monthName:'Mayo',    quarter:2,tier:'elite',  spec:'fondista',
-     segs:[{name:'Salida Los Llanos',km:5,type:'flat',gain:0,base:1500},{name:'Valle Aridane',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Inicial',km:8,type:'climb',gain:900,base:2800},{name:'Cumbre Vieja',km:6,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-1100,base:2200},{name:'Valle Central',km:6,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Roque',km:7,type:'climb',gain:1000,base:3000},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Final',km:6,type:'climb',gain:1500,base:3200},{name:'Gran Descenso',km:9,type:'descent',gain:-1400,base:2500,aid:true},{name:'Llegada Santa Cruz',km:9,type:'flat',gain:0,base:1800,aid:true}]},
+     segs:[{name:'Salida Los Llanos',km:5,type:'flat',gain:0,base:1500},{name:'Valle Aridane',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Inicial',km:8,type:'climb',gain:900,base:2800},{name:'Cumbre Vieja',km:6,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-1100,base:2200},{name:'Valle Central',km:6,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Roque',km:7,type:'climb',gain:1000,base:3000},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Final',km:6,type:'climb',gain:1500,base:3200},{name:'Gran Descenso',km:9,type:'descent',gain:-1400,base:2500,aid:true},{name:'Llegada Santa Cruz',km:9,type:'flat',gain:0,base:1800}]},
     {id:'sf2',name:'Ultra Trail del Sur',  type:'42K fondista',km:42,cost:85, prize:300, reqRanking:999,weather_risk:0.15,month:7,monthName:'Julio',    quarter:3,tier:'regional',spec:'fondista',
      segs:[{name:'Salida Almería',km:5,type:'flat',gain:0,base:1200},{name:'Subida Sierra',km:9,type:'climb',gain:700,base:2400,aid:true},{name:'Collado',km:3,type:'flat',gain:0,base:1500},{name:'Bajada',km:7,type:'descent',gain:-700,base:2000},{name:'Valle Almanzora',km:4,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:7,type:'climb',gain:800,base:2200},{name:'Descenso Meta',km:5,type:'descent',gain:-700,base:1800},{name:'Meta',km:2,type:'flat',gain:0,base:1100}]},
     {id:'sf3',name:'Ultra del Gran Glaciar',    type:'100K ultra',  km:100,cost:200,prize:1200,reqRanking:15,weather_risk:0.25,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'fondista',
@@ -1628,7 +1633,7 @@ const SPEC_RACES={
     {id:'stt2',name:'Ultra de las Alquerías',   type:'35K mixto',   km:35,cost:85, prize:320, reqRanking:22,weather_risk:0.22,month:8,monthName:'Agosto',   quarter:3,tier:'nacional',spec:'todoterreno',
      segs:[{name:'Salida',km:5,type:'flat',gain:0,base:1300},{name:'Subida',km:7,type:'climb',gain:600,base:2200},{name:'Alto',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Bajada',km:7,type:'descent',gain:-600,base:1900},{name:'Valle',km:6,type:'flat',gain:0,base:1500,aid:true},{name:'Meta',km:5,type:'climb',gain:300,base:1700}]},
     {id:'stt3',name:'Gran Travesía del Sur',      type:'50K mixto',   km:50,cost:130,prize:650, reqRanking:15,weather_risk:0.28,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'todoterreno',
-     segs:[{name:'Salida',km:6,type:'flat',gain:0,base:1500},{name:'Subida Larga',km:8,type:'climb',gain:800,base:2600},{name:'Cima',km:6,type:'flat',gain:0,base:1700,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2300},{name:'Llanura',km:7,type:'flat',gain:0,base:1700,aid:true},{name:'Último Puerto',km:6,type:'climb',gain:700,base:2400},{name:'Descenso Meta',km:9,type:'descent',gain:-600,base:2100,aid:true}]},
+     segs:[{name:'Salida',km:6,type:'flat',gain:0,base:1500},{name:'Subida Larga',km:8,type:'climb',gain:800,base:2600},{name:'Cima',km:6,type:'flat',gain:0,base:1700,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2300},{name:'Llanura',km:7,type:'flat',gain:0,base:1700,aid:true},{name:'Último Puerto',km:6,type:'climb',gain:700,base:2400},{name:'Descenso Meta',km:9,type:'descent',gain:-600,base:2100}]},
   ],
 };
 
@@ -1949,15 +1954,16 @@ const CLUB_RIVAL_VENTAJA=15;   // reputación de más que tiene que sacarte para
 // Los rivales no resuelven eventos como el jugador: sufren incidentes con un
 // delta de tiempo y una línea de narración. Deltas positivos = pierden tiempo.
 // Los negativos existen para que el pelotón no sea solo un saco de penalización.
+// `donde`: el tramo en que puede pasar (tipo de terreno, o 'aid' si acaba en avituallamiento). RC-136 (v120)
 const RIVAL_INCIDENTS=[
   {id:'lost',   delta:[90,240], txt:n=>`${n} se ha despistado en una bifurcación`},
-  {id:'fall',   delta:[60,150], txt:n=>`${n} se ha caído en la bajada`},
+  {id:'fall',   delta:[60,150], donde:'descent',txt:n=>`${n} se ha caído en la bajada`},
   {id:'cramp',  delta:[45,120], txt:n=>`${n} se para con calambres`},
-  {id:'aid',    delta:[30,80],  txt:n=>`${n} pierde tiempo en el avituallamiento`},
+  {id:'aid',    delta:[30,80],  donde:'aid',txt:n=>`${n} pierde tiempo en el avituallamiento`},
   {id:'gear',   delta:[25,70],  txt:n=>`${n} se para a recolocarse el material`},
   {id:'help',   delta:[60,120], txt:n=>`${n} se para a ayudar a un corredor`},
   {id:'attack', delta:[-70,-25],txt:n=>`${n} ataca y abre hueco`},
-  {id:'surge',  delta:[-50,-20],txt:n=>`${n} aprieta en la subida`},
+  {id:'surge',  delta:[-50,-20],donde:'climb',txt:n=>`${n} aprieta en la subida`},
 ];
 
 // ── Fuerza del campo por tier de carrera de club (T21, v83) ────────────────
@@ -2281,7 +2287,7 @@ const PRE_RACE_NUTRITION=[
   {id:'pasta',    label:'Pasta / arroz',          energyBonus:8,  reqYear:1, cost:5,
    desc:'Clásico de corredor. Buena base de carbohidratos. €5 en el restaurante del hotel.'},
   {id:'ayuno',    label:'Ayuno pre-carrera',       energyBonus:-5, reqYear:1, cost:0,
-   desc:'Sin desayuno. Energía inicial baja (−5) pero el cuerpo activa la quema de grasas — el gasto de energía en carrera se reduce un 10%. Atención: correr en ayunas aumenta la sed un 8%.'},
+   desc:'Sin desayuno. Sales con 5 menos de energía, pero gastas un 10 % menos en carrera (a ritmo Conservar no se nota). A cambio, un 8 % más de sed.'},
   {id:'nada',     label:'Sin planificar',          energyBonus:0,  reqYear:1, cost:0,
    desc:'Sin preparación específica. Sin bonus ni penalización.'},
   {id:'pro',      label:'Protocolo pro',           energyBonus:15, reqYear:3, cost:0,   // RC-176 (v119): año 3 y patrocinador de nutrición, siempre
@@ -2291,10 +2297,10 @@ const PRE_RACE_NUTRITION=[
 ];
 
 const DROPBAG_OPTIONS=[
-  {id:'geles',   label:'Geles extra (x3)',    desc:'+25 energía en el avituallamiento designado', effect:'energy', value:25, cost:15},
+  {id:'geles',   label:'Geles extra (x3)',    desc:'+25 energía en el avituallamiento designado', effect:'energy', value:25, cost:0},
   {id:'agua',    label:'Bidón extra',         desc:'+30 hidratación en el avituallamiento',        effect:'hydration', value:30, cost:0},
-  {id:'ropa',    label:'Chaqueta/ropa abrigo',desc:'Protección si empeora el tiempo',               effect:'weather', value:0, cost:0},
-  {id:'zapatillas',label:'Zapatillas de cambio',desc:'Piernas -10% desgaste en segunda mitad',     effect:'legs', value:10, cost:0},
+  {id:'ropa',    label:'Chaqueta/ropa abrigo',desc:'Con ella puesta, una tormenta no te obliga a parar para protegerte, y el frío no te frena', effect:'weather', value:0, cost:0},
+  {id:'zapatillas',label:'Zapatillas de cambio',desc:'+10 piernas en el avituallamiento',            effect:'legs', value:10, cost:0},
   {id:'comida',  label:'Comida real sólida',  desc:'+40 energía pero +60 seg en el avituallamiento',effect:'energy_slow', value:40, cost:0},
 ];
 // T46 (v88): 999 era un centinela sin nombre — "resto de temporada", no 999
@@ -2313,7 +2319,7 @@ const INJURY_TYPES={
   },
   rotura:{
     label:'Rotura de fibras',
-    desc:'Rotura muscular grave. No puedes correr las próximas 2 carreras.',
+    desc:'Rotura muscular grave. Toca parar.',
     statPenalty:{velocidad:-6,resistencia:-4,mental:-2},
     canRace:false,
     racesBlocked:2,

@@ -1507,8 +1507,8 @@ function devJumpSeg(n){
   if(!(n>G.seg&&n<segs.length))throw new Error('Tramo fuera de rango (vas por el '+(G.seg+1)+' de '+segs.length+')');
   for(let i=G.seg;i<n;i++){
     const s=segs[i];
-    G.time+=Math.round(s.base);
-    G.rivals.forEach(rv=>{rv.time+=Math.round(s.base*rv.mult);});
+    G.time+=Math.round(s.base*multEspecialidad(G.selectedRaces[G.currentRaceIdx],G.runner.specialty));
+    G.rivals.forEach(rv=>{rv.time+=Math.round(s.base*rv.mult*multEspecialidad(G.selectedRaces[G.currentRaceIdx],rv.spec,true));});
   }
   G.seg=n;G.midRaceEvent=null;
   if(segs[n-1]&&segs[n-1].aid){G.aidSelected=[];G.screen='aid';}
@@ -1637,7 +1637,7 @@ function devEcoBody(){
   h+=`<div class="dev-note"><b>Circuitos</b> (${joined.length} inscrito${joined.length===1?'':'s'})</div>`;
   h+=joined.length?`<div class="dev-row"><select id="dev-circ" class="dev-in">${joined.map(id=>{const c=CIRCUITS_DB.find(x=>x.id===id);return `<option value="${id}">${esc(c?c.name:id)} · ${G.circuitPoints[id]||0} pts</option>`;}).join('')}</select><input id="dev-circ-n" class="dev-in dev-n" type="number" value="10">${devBtn('Sumar puntos',()=>{const id=devVal('dev-circ');G.circuitPoints[id]=(G.circuitPoints[id]||0)+devNum('dev-circ-n',0);},{when:'ya'})}</div>`:'<div class="dev-note">Inscríbete en un circuito desde la pestaña Fama.</div>';
   h+=`<div class="dev-note"><b>Némesis</b>: ${G.nemesis?esc(G.nemesis.name)+' ('+G.nemesis.wins+' victorias)':'ninguna'}</div>
-    <div class="dev-row"><select id="dev-nem" class="dev-in" style="flex:1">${RIVALS_POOL.map((r,i)=>`<option value="${i}">${esc(r.name)} · tier ${r.tier}</option>`).join('')}</select>${devBtn('Fijar némesis',()=>{const r=RIVALS_POOL[devNum('dev-nem',0)];G.nemesis={name:r.name,flag:r.flag||'',wins:1,avgGap:0};},{when:'ya'})}</div>
+    <div class="dev-row"><select id="dev-nem" class="dev-in" style="flex:1">${RIVALS_POOL.map((r,i)=>`<option value="${i}">${esc(r.name)} · tier ${r.tier}</option>`).join('')}</select>${devBtn('Fijar némesis',()=>{const r=RIVALS_POOL[devNum('dev-nem',0)];const d=G.nemesisLog[r.name]={wins:3,perdidas:1,gapSum:180,gapCount:3,ultima:60};G.nemesis={name:r.name,flag:r.flag||'',wins:d.wins,perdidas:d.perdidas,ultima:d.ultima};},{when:'ya'})}</div>
     <div class="dev-row">${devBtn('Retiradas de rivales: comprobar ahora',()=>checkRivalRetirements(),{when:'ya',need:()=>G.carreraVida&&G.lifecyclePhase==='coach'?null:'checkRivalRetirements() solo actúa con Carrera de Vida en fase Entrenador'})}</div>
     <div class="dev-row">${devBtn('Invitaciones: generar ahora',()=>calcRepInvitations(),{when:'ya'})}</div>
     <div class="dev-note">calcRepInvitations() reparte por seguidores (${G.followers||0}); hoy tienes ${(G.repInvitations||[]).length}.</div>`;
@@ -2087,8 +2087,8 @@ function devBreakdownBody(){
     const race=(G.selectedRaces||[])[G.currentRaceIdx];
     if(devClassicRace()&&race){
       let res=null;try{res=calcRaceResult(race);}catch(e){h+='<div class="dev-errtxt">'+esc(e.message)+'</div>';}
-      if(res)h+=`<div class="dev-note"><b>Si terminara ahora</b> (calcRaceResult, pura): ${res.pos}.º de ${res.total} · premio €${res.prize} · tu tiempo con especialidad ${fmt(res.playerTime)}${race.spec&&race.spec===G.runner.specialty?' (×0,92 por especialidad)':''}</div>${devResultTable(res.all)}
-        <div class="dev-note">Rivales de tu especialidad ×0,97 · premio = PRIZE_TABLE × sponsorMult (${modeCfg().sponsorMult}) · ganancias: ${res.statGains.map(g=>g.k+' +'+g.v).join(', ')||'ninguna'}</div>`;
+      if(res)h+=`<div class="dev-note"><b>Si terminara ahora</b> (calcRaceResult, pura): ${res.pos}.º de ${res.total} · premio €${res.prize} · tu tiempo ${fmt(G.time)}</div>${devResultTable(res.all)}
+        <div class="dev-note">Especialidad, tramo a tramo: tú ×${multEspecialidad(race,G.runner.specialty)} · premio = PRIZE_TABLE × sponsorMult (${modeCfg().sponsorMult}) · ganancias: ${res.statGains.map(g=>g.k+' +'+g.v).join(', ')||'ninguna'}</div>`;
     }else{
       const last=(G.raceResults||[]).slice(-1)[0];
       if(last&&last.all)h+=`<div class="dev-note"><b>Última carrera</b>: ${esc(last.name)} · ${last.pos}.º · premio €${last.prize} · ganancias: ${(last.statGains||[]).map(g=>g.k+' +'+g.v).join(', ')||'ninguna'}</div>${devResultTable(last.all)}`;

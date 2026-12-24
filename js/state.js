@@ -20,7 +20,7 @@ function freshState(){
     // bug de C2). Ahora getEffStat() los suma al vuelo y endRaceCleanup() los
     // pone a cero. Se persisten a propósito —son estado de la carrera en curso,
     // como G.seg o G.time— pero nunca tocan el stat base.
-    raceModifiers:{mental:0,velocidad:0,subida:0,bajada:0},
+    raceModifiers:sinModificadores(),
     // Entreno trimestral (2026-11-01): un bloque por trimestre, elegidos en la pretemporada.
     trainingPlan:{1:null,2:null,3:null,4:null},       // id de TRAINING_BLOCKS por trimestre
     trainingApplied:{1:false,2:false,3:false,4:false}, // trimestres ya sumados esta temporada
@@ -44,7 +44,7 @@ function freshState(){
     injuryRacesLeft:0,injuryHistory:[],
     injurySequel:{},             // v96: {stat: puntos pendientes de recuperar} tras una lesión
     raceFinishedCount:0,raceAbandonedCount:0,
-    preRaceNutrition:null,dropbagItems:[],dropbagShown:false,
+    preRaceNutrition:null,dropbagItems:[],
     careerRaceHistory:{},
     monthlyEvents:[],
     sponsorPenalties:[],
@@ -77,7 +77,7 @@ function freshState(){
     dayCondition:null,        // condición del día generada en initRace()
     trainingEvent:null,
     startStrategy:null,       // 'conservador'|'equilibrado'|'atope'
-    nemesis:null,             // {name,flag,wins,lastGap}
+    nemesis:null,             // {name,flag,wins,perdidas,ultima} · ultima: segundos que te sacó (negativo, se los sacaste tú)
     mentalMomentum:0,         // -5 a +5 según racha de resultados
     gelsCarried:0,            // geles en bolsillo al inicio de carrera
     gelsUsed:0,               // geles usados
@@ -104,7 +104,7 @@ function freshState(){
     seasonLegsPenalty:0,         // penalización de piernas arrastrada toda la temporada
     // ── Tanda B/C — campos antes lazy-init ──
     unlockedAchievements:[],     // logros desbloqueados (acumulado partida)
-    nemesisLog:{},               // {rivalName: {wins, gapSum, gapCount}}
+    nemesisLog:{},               // {rivalName: {wins (suyas), perdidas (tuyas), gapSum, gapCount, ultima}}
     _xpTimerInterval:null,       // handle del timer de Express mode
     dayConditionGenerated:false, // flag: condición del día ya generada esta carrera
     paceLog:[],                  // registro de pace por segmento
@@ -276,7 +276,6 @@ function freshState(){
     _saveFailed:false,           // el último autoSave() no cupo en localStorage
     _saveFailedWhy:null,         // por qué (LS.lastErr): lleno, bloqueado u otra pestaña
     // race — estado de la carrera en curso
-    _lastRadioSeg:-99,           // último tramo con mensaje de radio (se lee con ??-99)
     _raceResult:null,            // T122 (paso 6 visual): datos de la pantalla de resultado; persiste (T88)
     _recoveryUsed:false,         // ya se usó la recuperación de esta carrera
     // state — Exprés y deuda
@@ -734,6 +733,10 @@ const _MODE_CFG_CACHE={};
 // no mete un `||0` de cortesía: si el campo llega undefined el resultado sigue
 // siendo NaN igual que antes, porque tapar eso aquí sería cambiar comportamiento
 // y escondería el bug de quien no inicializó el campo.
+// Lo que sube o baja solo durante una carrera (calentamiento, racha, eventos). Lo suma getEffStat().
+function sinModificadores(){return {mental:0,velocidad:0,subida:0,bajada:0,resistencia:0};}
+// Comer nunca te baja la energía: con el protocolo pro se sale a 110 y un gel la dejaba en 100
+function sumaEnergia(r,n){r.energy=Math.max(r.energy,Math.min(100,r.energy+n));}
 function drain(o,k,n){o[k]=Math.max(0,o[k]-n);return o[k];}
 function bumpStat(o,k,n){o.stats[k]=Math.min(100,(o.stats[k]||50)+n);return o.stats[k];}
 // T79 (v93): `G.followers=(G.followers||0)+n` estaba escrito 21 veces (la ficha
@@ -914,6 +917,21 @@ function injuryRacesBlocked(type,withFisio,racesLeft){
   }
   return withFisio?Math.max(0,Math.round(b*disc)):b;
 }
+// Con una lesión a cuestas se sale como ella diga: la cena, el calentamiento, la descarga y la racha no cambian nada.
+function saleTocado(){return (G.injuryType&&INJURY_TYPES[G.injuryType]?.nextRaceStats)||null;}
+// RC-34 (v120): lo que te vas a perder de verdad, con el fisio, Exprés (una como mucho) y lo que quede de calendario
+function bajaTexto(){
+  const quedan=racesLeftAfterCurrent(),n=Math.min(G.injuryRacesLeft||0,quedan,G.gameMode==='expres'?1:Infinity);
+  if(!quedan)return 'No te quedan carreras este año: no te pierdes ninguna.';
+  if(!n)return 'Puedes correr la siguiente, pero saldrás tocado.';
+  return n>=quedan?(n===1?'Te pierdes la carrera que queda este año.':`Te pierdes las ${n} carreras que quedan este año.`)
+    :n===1?'Te pierdes la próxima carrera.':`Te pierdes las próximas ${n} carreras.`;
+}
+// Por qué estás de baja: una hospitalización o una gripe no son una lesión, y salían como «Lesión»
+function motivoBaja(){
+  const inj=INJURY_TYPES[G.injuryType];
+  return inj&&!inj.canRace?inj.label:(G.postRaceConsequence?.label||inj?.label||'Lesión');
+}
 // Carreras del calendario que quedan después de la que se está corriendo.
 function racesLeftAfterCurrent(){return Math.max(0,(G.selectedRaces||[]).length-(G.currentRaceIdx||0)-1);}
 function injuryBlockText(type){
@@ -933,10 +951,12 @@ function injuryBlockText(type){
 // ×1,5 con fisio. No pasa por statCapMult: es devolver lo que era tuyo, no entrenar.
 // Cifras de partida: se miden jugando y se tocan aquí, nunca en la lógica.
 const INJURY_SEQUEL_RECOVERY={perRace:0.15,preseason:0.5,fisioMult:1.5,session:0.10,massage:0.06,rest:0.04};
-function applyInjuryStatPenalty(type){
-  const inj=INJURY_TYPES[type];if(!inj)return;
+function applyInjuryStatPenalty(type){quitaConSecuela(INJURY_TYPES[type]?.statPenalty);}
+// {resistencia:-8}: lo quita y lo apunta para que vuelva
+function quitaConSecuela(quita){
+  if(!quita)return;
   if(!G.injurySequel||typeof G.injurySequel!=='object')G.injurySequel={};
-  Object.entries(inj.statPenalty||{}).forEach(([k,v])=>{
+  Object.entries(quita).forEach(([k,v])=>{
     const before=G.runner.stats[k]||50;
     const after=Math.max(10,before+v);
     G.runner.stats[k]=after;
@@ -1238,6 +1258,7 @@ function getNutritionCost(id){
 }
 
 function isNutritionAvailable(n){
+  if(n.id!=='nada'&&saleTocado())return {ok:false,reason:'Con la lesión no cambia cómo sales'};
   if(G.year<n.reqYear)return {ok:false,reason:`Disponible desde año ${n.reqYear}`};
   // RC-176 (v119): pedía una cosa distinta cada año, y se abría en el 4, se cerraba en el 5 y volvía en el 6
   if(n.reqNutSponsor&&!G.sponsors?.nutricion)return {ok:false,reason:'Requiere un patrocinador de nutrición'};
