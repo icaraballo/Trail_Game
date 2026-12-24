@@ -382,6 +382,7 @@ function renderRunnerTab(){
             </div>
             <div class="right-col">
               <div style="font-size:13px;font-weight:600;color:var(--pos)">+${fmtEur(sponsorPaga(sp))}/año</div>
+              <div style="font-size:12px;color:var(--ink3)">${alMes(sp)}</div>
               <div style="font-size:12px;color:var(--ink3)">${sp.duration===1?'acaba este año':'quedan '+sp.duration+' temporadas'}</div>
             </div>
           </div>
@@ -924,6 +925,14 @@ function sponsorsMultHTML(){
     n?`<div class="pz-diag menos">−${Math.round((1-abandonoSponsorMult(n))*100)} % por ${n} abandono${n>1?'s':''} en dos temporadas</div>`:''].join('');
   return x?`<div class="pz-tarjeta"><div class="pz-label" style="margin-bottom:4px">Lo que mueve tus contratos</div>${x}</div>`:'';
 }
+function alMes(sp){return fmtEur(Math.round(sponsorPaga(sp)/12))+' al mes';}
+function mesDeMarcasHTML(){
+  const m=mesDeMarcas(),pct=Math.round(m.marcas/Math.max(1,m.gastos)*100);
+  const fila=(t,v,c)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${c}">${fmtEur(v,true)}</span></div>`;
+  return `<div class="pz-tarjeta"><div class="pz-label">Tu mes</div>
+    ${fila(m.nuevas?'Las marcas, con las que vas a firmar':'Las marcas',m.marcas,m.marcas?'pz-mas':'')}${fila('Tu sueldo',m.sueldo,m.sueldo?'pz-mas':'')}${fila('Tus gastos',-m.gastos,'pz-menos')}
+    <div class="pz-diag ${pct>=100?'mas':''}" style="margin-top:8px">${pct>=100?'Las marcas solas pagan tus gastos: podrías vivir sin trabajar.':m.marcas?`Las marcas pagan un ${pct} % de tus gastos.`:'Sin marcas, todo sale de tu sueldo y de los premios.'}</div></div>`;
+}
 // Paso 6 de la dirección visual (2026-10-30): tipo Decisión, referencia «Entreno» (§ 2): una
 // opción por categoría; objetivo y penalización como efectos en línea; tier en escala de
 // grises; bloqueados con su motivo. Sin hex.
@@ -939,6 +948,7 @@ function renderSponsors(){
     <div class="pz-titulo">Patrocinadores <button class="tip-btn" onclick="showTip('Patrocinadores','Cada patrocinador tiene un <strong>objetivo</strong> que se mira al cerrar cada temporada (puestos o carreras terminadas). Si no lo cumples pagas una <strong>penalización</strong> del porcentaje indicado sobre tu salario anual. Si fallas dos años seguidos, la marca se va y no vuelve en tres temporadas.<br><br>Romper el contrato antes de tiempo cuesta el <strong>40 % del valor restante</strong>. Los contratos de varios años pagan más pero el compromiso es mayor.')">ⓘ</button></div>
     <p class="pz-sub">Ahora mismo, <span class="pz-mas">+${fmtEur(sponsorAnnual())}/año</span></p>
     ${premioLiga('patrocinio')?'<div class="pz-diag mas" style="margin-bottom:10px">Ganaste la Copa Trail España: esta temporada las marcas nacionales te fichan aunque te falte año o ranking.</div>':''}
+    ${mesDeMarcasHTML()}
     ${sponsorsMultHTML()}
     ${fichaHTML('cl_marcas')}
 
@@ -960,20 +970,21 @@ function renderSponsors(){
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
             <div class="pz-fila-txt">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(cur.name)}</b>${nivelTag(cur.tier,tierLabel[cur.tier]||'?')}</div>
+              <div class="pz-efectos"><span class="pz-mas">+${fmtEur(sponsorPaga(cur))}</span> al año · ${alMes(cur)}</div>
               <div class="pz-diag ${objMet?'mas':'ojo'}">${objMet?'Objetivo cumplido':'Objetivo pendiente'}: ${cur.objective}</div>
               <div class="pz-efectos">${cur.duration} temporada${cur.duration!==1?'s':''} restante${cur.duration!==1?'s':''}${!objMet?` · si no cumples, <span class="pz-menos">−${fmtEur(Math.round(cur.salary*cur.penaltyPct))}</span>`:''}</div>
               ${!objMet&&sponsorAviso(cur)?`<div class="pz-diag menos">${sponsorAviso(cur)}</div>`:''}
               <div class="pz-efectos">${statsSponsorHTML(cur)}</div>
             </div>
-            <button class="pz-btn sec" style="width:auto;padding:6px 10px;line-height:1.3" onclick="breakSponsorContract('${cat}')">Romper<br><span class="pz-menos" style="font-size:12px">−${fmtEur(Math.round(cur.salary*cur.duration*0.4))}</span></button>
+            <button class="pz-btn sec" style="width:auto;flex-shrink:0;padding:6px 10px;line-height:1.3" onclick="breakSponsorContract('${cat}')">Romper<br><span class="pz-menos" style="font-size:12px">−${fmtEur(Math.round(cur.salary*cur.duration*0.4))}</span></button>
           </div>
         </div>
         ${offers.filter(x=>x.id!==cur.id).length>0?`<div class="pz-efectos" style="margin-bottom:6px">Otras ofertas (rompe el contrato para cambiar):</div>
-        ${offers.filter(x=>x.id!==cur.id).map(x=>`<div class="pz-opcion pz-bloqueado"><span style="float:right" class="pz-num">${fmtEur(sponsorPaga(x))}/año</span><b>${x.name}</b> ${nivelTag(x.tier,tierLabel[x.tier])}${x.tier>cur.tier?' <span class="pz-chip mas" style="margin:0">Mejora</span>':''}</div>`).join('')}`:''}`:''}
+        ${offers.filter(x=>x.id!==cur.id).map(x=>`<div class="pz-opcion pz-bloqueado"><span style="float:right" class="pz-num">${fmtEur(sponsorPaga(x))}/año</span><b>${x.name}</b> ${nivelTag(x.tier,tierLabel[x.tier])}${x.tier>cur.tier?' <span class="pz-chip mas" style="margin:0">Mejora</span>':''}<div class="pz-efectos">${alMes(x)}</div></div>`).join('')}`:''}`:''}
         ${!cur?offers.map(x=>{
           const isPending=G._pendingSponsors?.[cat]?.id===x.id;
           return `<button class="pz-opcion${isPending?' sel':''}" onclick="selectSponsor('${cat}','${x.id}')">
-            <span style="float:right;text-align:right"><span class="pz-num" style="font-size:17px">${fmtEur(sponsorPaga(x))}</span><div class="pz-efectos">/año</div></span>
+            <span style="float:right;text-align:right"><span class="pz-num" style="font-size:17px">${fmtEur(sponsorPaga(x))}</span><div class="pz-efectos">/año</div><div class="pz-efectos">${alMes(x)}</div></span>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${x.name}</b>${nivelTag(x.tier,tierLabel[x.tier])}</div>
             <div class="pz-efectos">${x.bonus} · ${statsSponsorHTML(x)}</div>
             <div class="pz-efectos">Objetivo: ${x.objective}${x.duration>1?` · contrato de ${x.duration} temporadas`:''} · si fallas, <span class="pz-menos">−${fmtEur(Math.round(x.salary*x.penaltyPct))}</span></div>

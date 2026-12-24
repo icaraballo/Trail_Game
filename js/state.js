@@ -506,6 +506,13 @@ function statsSponsorHTML(s){return Object.entries(s.statBonus||{}).map(([k,v])=
 function premioLiga(que){return G.premiosLiga&&G.premiosLiga.year===G.year?G.premiosLiga[que]:null;}
 // RC-84 (v119): lo que paga de verdad cada marca, con tu dificultad y tus seguidores
 function sponsorPaga(sp){return Math.round((sp?.salary||0)*(modeCfg().sponsorMult||1)*sponsorsMult());}
+// RC-198 (v133, decisión de Iñigo): el contrato es al año y el sueldo al mes, y así las marcas parecían ridículas. Todo al mes, junto:
+// lo que pagan las firmadas y las que estás eligiendo, el sueldo medio del año y lo que se va
+function mesDeMarcas(){
+  const nuevas=Object.entries(G._pendingSponsors||{}).filter(([cat,s])=>s&&!G.sponsors[cat]).map(x=>x[1]);
+  const marcas=Math.round((sponsorAnnual()+nuevas.reduce((a,s)=>a+sponsorPaga(s),0))/12);
+  return {marcas,nuevas:nuevas.length,sueldo:Math.round(cuentaAnual().trabajo/12),gastos:FIXED_COSTS.total+monthlyClubCost()+monthlyStaffCost()};
+}
 function premioMax(r){return Math.round((r?.prize||0)*PRIZE_TABLE[0]*(modeCfg().sponsorMult||1));}
 function monthlySponsorIncome(){return Math.round(Object.values(G.sponsors).filter(Boolean).reduce((a,s)=>a+(s.salary||0),0)/12*(modeCfg().sponsorMult||1)*sponsorsMult());}
 function followersFromRaceResult(pos,tier,dnf){

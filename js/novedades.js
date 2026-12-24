@@ -7,6 +7,9 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '133':[
+    '~ Clásico: cada marca dice también lo que paga al mes, y arriba ves juntos marcas, sueldo y gastos. Pagan lo mismo que antes.',
+  ],
   '132':[
     '~ Entrenador: con un solo atleta vas directo a su pantalla. La agencia sale cuando hay a quién elegir, y la tienes siempre en el botón de arriba.',
     '+ En la pantalla de tu atleta se ve lo que dijo de la carrera que delegaste y si ya cabe otro.',
