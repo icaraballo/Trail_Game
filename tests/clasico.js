@@ -64,7 +64,7 @@ console.log('\n── RC-98 · Con €0 no se compra nada, y lo que se debe se d
   caso('pagar una multa sin dinero no la borra', ()=>{corredor({money:0,sponsorPenalties:[{...multa}]});ctx.payPenalty('x');return G().sponsorPenalties.length===1&&G().debt===0;});
   caso('negociarla sin dinero la deja en deuda', ()=>{corredor({money:0,sponsorPenalties:[{...multa}]});ctx.negotiatePenalty('x');return [G().sponsorPenalties.length===0&&[40,100].includes(G().debt),G().debt];});
   caso('romper un contrato sin dinero no se puede', ()=>{corredor({money:0,sponsors:{ropa:{...T.SPONSORS_DB[0],duration:2}}});ctx.confirmBreakSponsor('ropa');return !!G().sponsors.ropa;});
-  caso('la cena y los geles se quedan en la tienda', ()=>{const g=corredor({money:0,screen:'preRacePrep',selectedRaces:[carrera('pinar')],gelsCarried:3,preRaceNutrition:'pasta'});const x=html();ctx.initRace();return [/Sin presupuesto/.test(x)&&g.gelsCarried===0&&g.preRaceNutrition==='nada'&&g.money===0,g.preRaceNutrition+' '+g.gelsCarried];});
+  caso('la cena y los geles se quedan en la tienda', ()=>{const g=corredor({money:0,screen:'preRacePrep',selectedRaces:[carrera('pinar')],gelsCarried:3,preRaceNutrition:'pasta'});const x=html();ctx.initRace();return [/No te llega/.test(x)&&g.gelsCarried===0&&g.preRaceNutrition==='nada'&&g.money===0,g.preRaceNutrition+' '+g.gelsCarried];});
   caso('con €7 llega para la cena y un gel, no para cinco', ()=>{const g=corredor({money:7,selectedRaces:[carrera('pinar')],gelsCarried:5,preRaceNutrition:'pasta'});ctx.initRace();return [g.gelsCarried===1&&g.money===0,g.gelsCarried+' '+g.money];});
   caso('los eventos del mes de pago salen bloqueados', ()=>{cerrado({money:0,monthlyEvents:[copia(T.MONTHLY_EVENTS_POOL.find(e=>e.id==='training_camp'))]});const s=G().runner.stats.subida;const b=pulsa(/Apuntarse/);ctx.resolveMonthlyEvent(0,0);return !b&&G().runner.stats.subida===s&&!G().monthlyEvents[0].resolved;});
 }
@@ -78,9 +78,9 @@ console.log('\n── RC-20, 21, 85 · Lo que se promete llega ──');
   caso('RC-20 · sin €150 no se ofrece', ()=>{aMitad(['pinar','abril'],1,{money:100,currentRaceIdx:1,pendingEvent:evento('extreme_weather'),screen:'betweenRace'});return !pulsa(/€150/);});
   caso('RC-21 · la plaza gratis es gratis', ()=>{aMitad(['pinar','octubre'],1,{currentRaceIdx:1,pendingEvent:evento('invite'),screen:'betweenRace'});aMitad(['pinar','abril'],1,{pendingEvent:evento('invite'),screen:'betweenRace'});const a=ctx.seasonYearNet();ctx.handleEv('invite',0);return [G().selectedRaces.length===3&&ctx.seasonYearNet()===a,a-ctx.seasonYearNet()];});
   caso('RC-85 · «Te han sobrado €50»: gastes en lo que gastes, no pierdes dinero', ()=>['surplus','bonus'].every(id=>T.MONTHLY_EVENTS_POOL.find(e=>e.id===id).options.every(o=>o.value>=0)));
-  caso('RC-85 · quien promete fama o seguidores los da', ()=>{const x=T.MONTHLY_EVENTS_POOL.flatMap((e,k)=>e.options.map((o,i)=>[e,o,i])).filter(([,o])=>/fama|visibilidad|seguidores/.test(o.text));
-    const mal=x.filter(([e,,i])=>{cerrado({followers:500,monthlyEvents:[copia(e)]});ctx.resolveMonthlyEvent(0,i);return G().followers<=500;});return [x.length===4&&!mal.length,mal.map(m=>m[0].id).join()];});
-  caso('RC-85 · sin club ni fisio no hay eventos de club ni de fisio', ()=>{const v=new Set();for(let i=0;i<900;i++){cerrado({});ctx.generateMonthlyEvents();G().monthlyEvents.forEach(e=>v.add(e.title));}const m=[...v].filter(x=>/^(El club|Tu fisio|Celebración en el club)/.test(x));return [v.size>10&&!m.length,m.join()];});
+  caso('RC-85 · los seguidores que enseña cada opción llegan', ()=>{const x=T.MONTHLY_EVENTS_POOL.flatMap((e,k)=>e.options.map((o,i)=>[e,o,i])).filter(([,o])=>o.followers);
+    const mal=x.filter(([e,,i])=>{cerrado({followers:500,monthlyEvents:[copia(e)]});const h=texto();ctx.resolveMonthlyEvent(0,i);return G().followers<=500||!/\+\d+ seguidores/.test(h);});return [x.length===4&&!mal.length,mal.map(m=>m[0].id).join()];});
+  caso('RC-85 · sin club ni fisio no hay eventos de club ni de fisio', ()=>{const v=new Set();for(let i=0;i<900;i++){cerrado({});ctx.generateMonthlyEvents();G().monthlyEvents.forEach(e=>v.add(e.title));}const m=[...v].filter(x=>/^(El club|Tu fisio|Cena en el club|Dos del club)/.test(x));return [v.size>10&&!m.length,m.join()];});
   caso('A-28 · con uno contestado delante, sale el siguiente', ()=>{const [a,b]=T.MONTHLY_EVENTS_POOL;cerrado({monthlyEvents:[{...copia(a),resolved:true},copia(b)]});return texto().includes(b.title)&&pulsa(/Ahorrar/)&&G().monthlyEvents[1].resolved;});
   caso('RC-85 · cada opción enseña la carga, y lo que quita va en rojo', ()=>{cerrado({monthlyEvents:[copia(T.MONTHLY_EVENTS_POOL.find(e=>e.id==='bad_weather'))]});const h=html();return /Carga <span class="pz-mas">−14/.test(h)&&/Mental <span class="pz-menos">−2/.test(h);});
 }
@@ -121,7 +121,7 @@ console.log('\n── RC-130, 132, 133 · Jornada, horas y objetivos ──');
   caso('RC-133 · «Ahorrar €1.000» mide lo de este año', ()=>{const g=corredor({money:9000,yearStartMoney:9000,yearObjective:'savings1000',workByQuarter:{1:60,2:60,3:60,4:60}});const a=ctx.checkYearObjectiveMet().met;g.workByQuarter={1:100,2:100,3:100,4:100};return [!a&&ctx.checkYearObjectiveMet().met,ctx.checkYearObjectiveMet().actual];});
   caso('RC-133 · el objetivo se elige cada temporada', ()=>{cerrado({yearObjective:'wins3'});cierra();G().screen='seasonStart';return G().yearObjective===null&&/Elige tu objetivo/.test(texto())&&pulsa(/Ahorrar/)&&G().yearObjective==='savings1000';});
   caso('RC-133 · si ya eres top 10, no te pagan por serlo', ()=>{corredor({ranking:8});ctx.selectYearObjective('top10');return G().yearObjective!=='top10';});
-  caso('RC-133 · yendo el 999, la barra de «Top 10» no está llena', ()=>{corredor({ranking:300,yearObjective:'top10',activeTab:'runner'});const m=html().match(/Top 10 global[\s\S]*?height:100%;width:(\d+)%/);return [m&&+m[1]<10,m&&m[1]];});
+  caso('RC-133 · yendo el 999, la barra de «Entre los diez» no está llena', ()=>{corredor({ranking:300,yearObjective:'top10',activeTab:'runner'});const m=html().match(/Entre los diez primeros[\s\S]*?height:100%;width:(\d+)%/);return [m&&+m[1]<10,m&&m[1]];});
 }
 
 console.log('\n── RC-45, 46, 47, 129 · El calendario va por meses ──');
@@ -144,11 +144,11 @@ console.log('\n── RC-50, RC-97 · Planificar antes, y todo a la vista ──
 {
   caso('RC-50 · con el año empezado no se deshace lo planificado', ()=>{const sp=T.SPONSORS_DB[0];const g=aMitad(['pinar','abril'],1,{_pendingSponsors:{[sp.cat]:{...sp}}});ctx.toggleRace('pinar');ctx.confirmSponsors();ctx.setWorkQ(1,60);ctx.toggleCircuit(T.CIRCUITS_DB[0].id);
     return [g.selectedRaces.length===2&&!g.sponsors[sp.cat]&&g.workByQuarter[1]===100&&!g.joinedCircuits.length,JSON.stringify([g.selectedRaces.length,g.sponsors,g.workByQuarter,g.joinedCircuits])];});
-  caso('RC-97 · de la jornada se pasa al objetivo, el club y los trimestres', ()=>{corredor({screen:'workSetup'});pulsa(/Confirmar/);const x=texto();return [G().screen==='seasonStart'&&/Elige tu objetivo/.test(x)&&/Q4/.test(x),G().screen];});
+  caso('RC-97 · de la jornada se pasa al objetivo, el club y los trimestres', ()=>{corredor({screen:'workSetup'});pulsa(/Confirmar/);const x=texto();return [G().screen==='seasonStart'&&/Elige tu objetivo/.test(x)&&/4\.º trimestre/.test(x),G().screen];});
   caso('RC-97 · «Igual todo el año» es todo el año', ()=>{corredor({screen:'workSetup'});pulsa(/Media jornada/);pulsa(/Igual todo el año/);return [Object.values(G().workByQuarter).join()==='60,60,60,60'&&G().screen==='seasonStart',Object.values(G().workByQuarter).join()];});
-  caso('RC-97 · desde el primer trimestre se llega a los demás', ()=>{corredor({screen:'workSetup'});return /Otros trimestres/.test(texto())&&pulsa(/^ ?Q3 /)&&G().currentQuarter===3;});
+  caso('RC-97 · desde el primer trimestre se llega a los demás', ()=>{corredor({screen:'workSetup'});return /Los otros trimestres/.test(texto())&&pulsa(/^ ?3\.er trimestre /)&&G().currentQuarter===3;});
   caso('y la temporada empieza y acaba con los botones', ()=>{corredor({screen:'workSetup',trainingPlan:{1:'volumen',2:'volumen',3:'volumen',4:'volumen'}});const b=T.TRAINING_BLOCKS[0].id;G().trainingPlan={1:b,2:b,3:b,4:b};
-    const paso=[/Confirmar/,/Planificar calendario/,/Patrocinios/,/Plan de entrenamiento/,/Empezar temporada/].map(pulsa);return [paso.every(Boolean)&&G().screen==='seasonBalance'&&G().seasonPhase===2&&(cierra(),G().seasonPhase===0),paso.join()+' '+G().screen];});
+    const paso=[/Confirmar/,/Elegir carreras/,/Patrocinadores/,/Elegir el entreno/,/Empezar la temporada/].map(pulsa);return [paso.every(Boolean)&&G().screen==='seasonBalance'&&G().seasonPhase===2&&(cierra(),G().seasonPhase===0),paso.join()+' '+G().screen];});
 }
 
 console.log('\n── RC-18, 176, 177 · Exprés, protocolo pro y tutorial ──');

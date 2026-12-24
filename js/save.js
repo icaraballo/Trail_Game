@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=126; // incrementar con cada versión del juego
+const GAME_BUILD=127; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -619,7 +619,7 @@ function markSaveFailed(){
   const first=!G._saveFailed;
   G._saveFailed=true;
   G._saveFailedWhy=LS.lastErr;
-  if(first&&typeof showToast==='function')showToast('⚠ '+motivoNoGuarda()[0]);
+  if(first&&typeof showToast==='function')showToast(motivoNoGuarda()[0]);
   if(typeof updateFinBar==='function')updateFinBar();
 }
 
@@ -650,8 +650,8 @@ function slotLabel(data){
   const name=esc(s.runner?.name||'Corredor');
   const runName=esc(s.runName||'');
   const year=s.year||1;
-  const ranking=s.ranking<900?'#'+s.ranking:'—';
-  const specRanking=s.specRanking&&s.specRanking<900?'#'+s.specRanking:'—';
+  const ranking=s.ranking<900?s.ranking+'.º':'—';
+  const specRanking=s.specRanking&&s.specRanking<900?s.specRanking+'.º':'—';
   const spec=s.runner?.specialty?specDe(s.runner.specialty,s.runner.genero==='f'):'—';
   const mode=modeLabelFull(s.gameMode);   // T54 (v93)
   const totalKm=s.totalCareerKm||0;

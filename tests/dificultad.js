@@ -51,8 +51,8 @@ console.log('\n── RC-06 · El ranking significa algo ──');
   caso('ganando regionales llegas a las nacionales, que piden 30', ()=>{const a=anios(1,40,'regional');return [a<=30&&a>10,a];});
   caso('n.º 1 se es ganando élite', ()=>{const a=anios(1,60,'elite');return [a===1,a];});
   caso('y se pierde quedando séptimo', ()=>{let r=1;r=anios(12,3,'elite',1);return [r>10,r];});
-  caso('el resultado dice cuánto subes', ()=>{sinLesion(()=>enMeta(1,{ranking:300}));const x=texto();return [/Ranking #262 · subes 38/.test(x),x.slice(-400)];});
-  caso('y si la carrera ya no te sube, lo dice', ()=>{sinLesion(()=>enMeta(2,{ranking:86}));const x=texto();return [/Ranking #86 · con carreras de nivel local no subes más/.test(x),x.slice(-300)];});
+  caso('el resultado dice cuánto subes', ()=>{sinLesion(()=>enMeta(1,{ranking:300}));const x=texto();return [/Ranking 262\.º · subes 38/.test(x),x.slice(-400)];});
+  caso('y si la carrera ya no te sube, lo dice', ()=>{sinLesion(()=>enMeta(2,{ranking:86}));const x=texto();return [/Ranking 86\.º · con carreras de nivel local no subes más/.test(x),x.slice(-300)];});
   caso('y cuánto bajas', ()=>{sinLesion(()=>enMeta(15,{ranking:300}));return /· bajas 1\d/.test(texto());});
 }
 
@@ -71,9 +71,9 @@ console.log('\n── RC-09, RC-51 · La carga baja en invierno, y descansar es 
 {
   const cierra=o=>{const g=corredor({screen:'seasonBalance',seasonPhase:2,...o});ctx.doNextYear(ctx.seasonYearNet());return g;};
   caso('el invierno se lleva cuatro de cada diez puntos', ()=>{const g=cierra({bodyLoad:80});return [G().bodyLoad===48,G().bodyLoad];});
-  caso('y el balance lo dice con la cifra que es', ()=>{corredor({screen:'seasonBalance',seasonPhase:2,bodyLoad:80});return /Carga corporal El invierno descansa −32/.test(texto());});
+  caso('y el balance lo dice con la cifra que es', ()=>{corredor({screen:'seasonBalance',seasonPhase:2,bodyLoad:80});return /Carga El invierno descansa −32/.test(texto());});
   caso('entrenando sin correr ya no se llega a 100', ()=>{let g=corredor({});for(let y=0;y<10;y++){g=G();g.trainingPlan={1:'velocidad',2:'tecnico',3:'volumen',4:'velocidad'};ctx.applyTrainingUpTo(5);ctx.doNextYear(0);}return [G().bodyLoad<60,G().bodyLoad];});
-  caso('volver al resumen no rearma el descanso', ()=>{const g=sinLesion(()=>enMeta(3,{bodyLoad:70}));ctx.postRaceContinue();ctx.doRecovery('rest');const a=g.bodyLoad;pulsa(/Ver resumen/);pulsa(/^Continuar/);ctx.doRecovery('rest');return [g.bodyLoad===a&&/1 acción usada/.test(texto()),a+' '+g.bodyLoad];});
+  caso('volver al resumen no rearma el descanso', ()=>{const g=sinLesion(()=>enMeta(3,{bodyLoad:70}));ctx.postRaceContinue();ctx.doRecovery('rest');const a=g.bodyLoad;pulsa(/Ver la carrera/);pulsa(/^Continuar/);ctx.doRecovery('rest');return [g.bodyLoad===a&&/ya la has usado/.test(texto()),a+' '+g.bodyLoad];});
   caso('en la carrera siguiente, sí se puede', ()=>{const g=sinLesion(()=>enMeta(3,{bodyLoad:70}));ctx.postRaceContinue();ctx.doRecovery('rest');ctx.afterRace();return g._recoveryUsed===false;});
 }
 
@@ -104,7 +104,7 @@ console.log('\n── RC-12 · El suelo frena a todos ──');
   const bueno={id:'bueno',climbMult:1,descentMult:1},nieve={id:'nieve',climbMult:1.2,descentMult:1.3};
   caso('con nieve, los rivales suben un 20 % más lentos y bajan un 30 %', ()=>{const a=tramo('climb',nieve)/tramo('climb',bueno),b=tramo('descent',nieve)/tramo('descent',bueno);return [Math.abs(a-1.2)<.02&&Math.abs(b-1.3)<.02,a.toFixed(2)+' '+b.toFixed(2)];});
   caso('en altitud, un 5 % subiendo', ()=>{const a=tramo('climb',bueno,'monteperdido')/tramo('climb',bueno);return [Math.abs(a-1.05)<.02,a.toFixed(3)];});
-  caso('y la previa lo dice', ()=>{const g=enSalida('monteperdido');g.terrainCondition={...nieve,label:'Nieve',icon:'❄'};g.screen='preRace';const x=texto();return /todos vais mucho más lentos/.test(x)&&/Los rivales, un 5 %/.test(x);});
+  caso('y la previa lo dice', ()=>{const g=enSalida('monteperdido');g.terrainCondition={...nieve,label:'Nieve',icon:'❄'};g.screen='preRace';const x=texto();return /Todos vais mucho más despacio/.test(x)&&/Los rivales, un 5 %/.test(x);});
 }
 
 console.log('\n── RC-19 · Exprés: tres formas de preparar la carrera ──');
@@ -163,7 +163,7 @@ console.log('\n── RC-103 · Fallar a una marca tiene consecuencias ──');
 console.log('\n── RC-104 · Los seguidores que se van, se dicen ──');
 {
   const fin=[{id:'pinar',name:'x',pos:5,time:9000,dnf:false,prize:0,all:[]}];
-  caso('el balance lo avisa con la cifra que es', ()=>{corredor({screen:'seasonBalance',seasonPhase:2,followers:5200,raceResults:fin});const x=texto();ctx.doNextYear(ctx.seasonYearNet());return [/Seguidores Sin ninguna acción de fama en el año se va el 10 % −520/.test(x)&&G().followers===4680,G().followers+' '+x.slice(-900,-500)];});
+  caso('el balance lo avisa con la cifra que es', ()=>{corredor({screen:'seasonBalance',seasonPhase:2,followers:5200,raceResults:fin});const x=texto();ctx.doNextYear(ctx.seasonYearNet());return [/Seguidores En todo el año no te has dejado ver: se va el 10 % −520/.test(x)&&G().followers===4680,G().followers+' '+x.slice(-900,-500)];});
   caso('la invitación prometida llega', ()=>{corredor({screen:'seasonBalance',seasonPhase:2,followers:5200,raceResults:fin});ctx.doNextYear(ctx.seasonYearNet());return [G().repInvitations.length===1&&G().repInvitations[0].tier==='regional',G().repInvitations.length];});
   caso('Reputación dice cómo evitarlo, y con una acción se evita', ()=>{corredor({activeTab:'fame',followers:5200,raceResults:fin});const g=G(),b=ctx.recorteSeguidores();g.fameActionsThisSeason={reel:1};return !!b&&ctx.recorteSeguidores()===null;});
 }

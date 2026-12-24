@@ -270,7 +270,7 @@ function ultraTramos(race){
 function ultraEsNoche(c,t){const h=(c.salida+(t??G.time??0)/3600)%24,[cae,sale]=ultraLuz(c.month);return h>=cae||h<sale;}
 function ultraHoraTxt(c,t){const h=(c.salida+(t??G.time??0)/3600),d=Math.floor(h/24)+(c.dia||0),hh=Math.floor(h%24),mm=Math.floor((h%1)*60);
   return `${['vie','sáb','dom','lun'][d]||''} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;}
-function ultraDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return `${h}h ${String(m).padStart(2,'0')}m`;}
+function ultraDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return `${h} h ${m} min`;}
 function ultraCarrera(){return G.ut?.carrera||null;}
 function ultraNocheAhora(){const c=ultraCarrera();return !!(c&&!c.fin&&typeof G.screen==='string'&&/^ut[A-Z]/.test(G.screen)&&G.screen!=='utPre'&&ultraEsNoche(c));}
 
@@ -579,6 +579,6 @@ function ultraBateriaEnBolsa(c){
 }
 function ultraRetirarse(){
   const c=ultraCarrera(),b=G.selectedRaces[0].bloques[c.bloque-1];
-  c.fin={kind:'dnf',motivo:'abandono',km:b?b.km[1]:0,why:c.solo?`Lo dejas en el km ${b?b.km[1]:0}. Bajas andando al pueblo.`:`Te retiras en el km ${b?b.km[1]:0}. Entregas el dorsal.`};
+  c.fin={kind:'dnf',motivo:'abandono',km:b?b.km[1]:0,why:c.solo?`Lo dejas en el km ${b?b.km[1]:0}. Bajas andando al pueblo.`:`Lo dejas en el km ${b?b.km[1]:0}. Entregas el dorsal.`};
   return 'fin';
 }

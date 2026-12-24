@@ -45,7 +45,7 @@ const BY_CORREDORES=[
   {id:'mental',    arq:'mental',    name:'Leire Mendia',   flag:'🇪🇸', st:{res:60,vel:55,est:58,mente:88},
    desc:'Aguanta mientras haya gente. Sola, se le hace cuesta arriba.'},
 ];
-const BY_ARQ_LABEL={liebre:'Liebre',metronomo:'Metrónomo',veterano:'Veterano',mental:'Mental'};
+const BY_ARQ_LABEL={liebre:'Liebre',metronomo:'Metrónomo',veterano:'Veterano',mental:'Fondo mental'};
 
 // Rivales: anónimos hasta que quedan 20 (§ 21); entonces se materializan con nombre de aquí.
 const BY_NOMBRES=[
@@ -474,7 +474,7 @@ function byEncadenar(){
   }
   const nom=caidos.filter(x=>x.name).map(x=>x.name);
   const caidoTxt=caidos.length?` · cayeron ${nom.length?nom.slice(0,2).join(' y ')+(caidos.length>nom.slice(0,2).length?` y ${caidos.length-nom.slice(0,2).length} más`:''):caidos.length}`:'';
-  b.bitacora=`Vueltas ${ini.lap}-${b.lap} · rutina mantenida${caidoTxt} · piernas ${Math.round(ini.piernas)}→${Math.round(b.piernas)}`;
+  b.bitacora=`Vueltas ${ini.lap}−${b.lap} · rutina mantenida${caidoTxt} · piernas ${Math.round(ini.piernas)}→${Math.round(b.piernas)}`;
   b.aviso=motivo||null;
   byGuardar();
   return b.phase==='bell'?'bell':'corral';

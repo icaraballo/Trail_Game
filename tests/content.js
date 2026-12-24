@@ -217,7 +217,7 @@ for(const [nom,tabla] of Object.entries({RACES_DB:T.RACES_DB,CLUB_RACES:T.CLUB_R
 }
 if(!dist) ok('todas las tablas de carrera usan `km`, y es un número positivo');
 // El formato que sustituye a las cadenas a mano tiene que salir igual.
-const fmtOK=T.fmtGain(600)==='600m+'&&T.fmtGain(1200)==='1.200m+'&&T.fmtGain(2800)==='2.800m+'&&T.fmtGain(0)==='0m+';
+const fmtOK=T.fmtGain(600)==='600 m+'&&T.fmtGain(1200)==='1.200 m+'&&T.fmtGain(2800)==='2.800 m+'&&T.fmtGain(0)==='0 m+';
 if(fmtOK) ok('fmtGain reproduce el formato de las cadenas que había escritas a mano');
 else err('fmtGain no reproduce el formato original', [600,1200,2800,0].map(n=>T.fmtGain(n)).join(' · '));
 
@@ -336,9 +336,9 @@ if(!unaOpcion) ok('todos los eventos ofrecen al menos dos opciones con texto');
 bloque('Interfaz · etiquetas de modo');
 const MODOS=['facil','medio','dificil','hardcore','expres','coach','club','canicross'];
 // Paso 6 (2026-10-30): sin bg/fg; el color de cada modo lo da el chasis (data-modo), no el dato.
-const faltan=MODOS.filter(m=>!T.MODE_LABELS[m]||!T.MODE_LABELS[m].label||!T.MODE_LABELS[m].emoji);
+const faltan=MODOS.filter(m=>!T.MODE_LABELS[m]||!T.MODE_LABELS[m].label);
 if(faltan.length) err('modos sin entrada completa en MODE_LABELS', faltan.join(', '));
-else ok('los '+MODOS.length+' modos tienen label y emoji');
+else ok('los '+MODOS.length+' modos tienen su nombre');
 const sueltas=Object.entries(LIMPIO).filter(([f,t])=>f!=='constants.js'&&/\b(facil|hardcore):\s*'/.test(t)).map(([f])=>f);
 if(sueltas.length) err('tabla de etiquetas de modo escrita a mano fuera de constants.js (T54)', sueltas.join(', '));
 else ok('ningún fichero repite la tabla de modos');

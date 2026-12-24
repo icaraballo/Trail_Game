@@ -23,8 +23,8 @@ function renderSeasonBalance(){
   // Entreno trimestral (2026-11-01): «Q1 Volumen alto · Resistencia 55 → 57» por trimestre.
   const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
   el.innerHTML=`<div class="pz">
-    <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · año ${G.year} completado</div>
-    <div class="pz-titulo">Balance de la temporada ${G.year}</div>
+    <div class="pz-etiqueta fam-dinero">${icono('finanzas')}Dinero · fin del año ${G.year}</div>
+    <div class="pz-titulo">Cómo ha ido el año ${G.year}</div>
     <p class="pz-sub">${esc(G.runner.name)}</p>
     <div class="pz-tarjeta">
       <div class="pz-label">Resultado del año</div>
@@ -32,30 +32,30 @@ function renderSeasonBalance(){
       <div class="pz-diag ${yearNet>=0?'mas':'menos'}">Ahorros tras el cierre: <span class="pz-num">${fmtEur(cc.dinero)}</span>${cc.deuda>0?` · deuda <span class="pz-num pz-menos">${fmtEur(-cc.deuda)}</span>`:''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
         <div><div class="pz-label">Km de la temporada</div><div class="pz-num" style="font-size:20px">${G.seasonKm||0} km</div></div>
-        <div><div class="pz-label">Km de toda la carrera</div><div class="pz-num" style="font-size:20px">${G.totalCareerKm||0} km</div></div>
+        <div><div class="pz-label">Km desde que empezaste</div><div class="pz-num" style="font-size:20px">${G.totalCareerKm||0} km</div></div>
       </div>
     </div>
     ${G.joinedCircuits.length>0?`<div class="pz-label" style="margin:14px 0 6px">Circuitos</div>
       ${G.joinedCircuits.map(cid=>{const c=CIRCUITS_DB.find(x=>x.id===cid);if(!c)return '';
         const pts=G.circuitPoints[cid]||0;const completed=G.circuitCompleted.includes(cid)||pts>=c.pointsForPrize;
         return `<div class="pz-tarjeta"><div style="display:flex;justify-content:space-between"><b>${c.name}</b><span class="pz-num">${pts} / ${c.pointsForPrize}</span></div>
-          ${completed?`<div class="pz-diag mas">🏆 Circuito completado: ${c.prize}.</div>`:`<div class="pz-efectos">Faltan ${c.pointsForPrize-pts} puntos para el premio</div>`}</div>`;}).join('')}`:''}
+          ${completed?`<div class="pz-diag mas">Circuito completado: ${c.prize}.</div>`:`<div class="pz-efectos">Faltan ${c.pointsForPrize-pts} puntos para el premio</div>`}</div>`;}).join('')}`:''}
 
     <div class="pz-label" style="margin:14px 0 6px">Carreras</div>
-    ${G.raceResults.length===0?'<p class="pz-efectos" style="margin-bottom:14px">Sin carreras completadas.</p>':
+    ${G.raceResults.length===0?'<p class="pz-efectos" style="margin-bottom:14px">Este año no has terminado ninguna.</p>':
       `<div class="pz-tarjeta" style="padding:2px 14px">${G.raceResults.map(r=>{
-        if(isDNF(r))return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num pz-menos" style="width:30px">DNF</span><span class="pz-fila-txt">${r.name}<div class="pz-efectos">${r.dnfReason==='lesion'?(r.injuryLabel||'Lesión')+(r.descanso?' — te quedaste en casa':' — baja forzada'):dnfLabel(r)+' — sin clasificación'} · €0</div></span><span class="pz-efectos">${r.dnfReason==='lesion'?'No participó':'No clasificado'}</span></div>`;
+        if(isDNF(r))return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num pz-menos" style="width:30px">—</span><span class="pz-fila-txt">${r.name}<div class="pz-efectos">${r.dnfReason==='lesion'?(r.injuryLabel||'Lesión')+(r.descanso?': te quedaste en casa':': no podías correr'):r.dnfReason==='abandono'?'Abandono':'Lesión en carrera'}</div></span><span class="pz-efectos">${r.dnfReason==='lesion'?'No corrió':'No terminó'}</span></div>`;
         return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num" style="width:30px">${r.pos}.º</span><span class="pz-fila-txt">${r.name}
           ${r.catPos&&r.catTotal>1?`<div class="pz-efectos">${r.catName} ${r.catPos}.º / ${r.catTotal}</div>`:''}
-          ${r.injuryType?`<div class="pz-diag menos" style="font-size:12.5px">${r.injuryLabel||r.injuryType}${r.kmAtInjury?' (km '+r.kmAtInjury+')':''} · stats: ${Object.entries(INJURY_TYPES[r.injuryType]?.statPenalty||{}).map(([k,v])=>v+' '+k).join(', ')}</div>`:''}</span>
-          <span style="text-align:right"><div class="pz-num">${fmt(r.time)}</div><div class="pz-mas">+€${r.prize}</div></span></div>`;}).join('')}</div>`}
+          ${r.injuryType?`<div class="pz-diag menos" style="font-size:12.5px">${r.injuryLabel||r.injuryType}${r.kmAtInjury?' (km '+r.kmAtInjury+')':''} · ${Object.entries(INJURY_TYPES[r.injuryType]?.statPenalty||{}).map(([k,v])=>'−'+Math.abs(v)+' '+statTxt(k)).join(', ')}</div>`:''}</span>
+          <span style="text-align:right"><div class="pz-num">${fmt(r.time)}</div><div class="pz-mas">+${fmtEur(r.prize)}</div></span></div>`;}).join('')}</div>`}
 
     <div class="pz-label" style="margin:14px 0 6px">Cuenta anual</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${A.trabajo>0?F('Trabajo ('+[...new Set([1,2,3,4].map(q=>currentWorkPct(q)))].join(' → ')+' %)',A.trabajo):''}
-      ${A.patrocinio>0?F('Patrocinios',A.patrocinio):''}
+      ${A.patrocinio>0?F('Patrocinadores',A.patrocinio):''}
       ${A.premios>0?F('Premios de carrera (ya cobrados)',A.premios):''}
-      ${A.marca>0?F('Tu marca 👟',A.marca):''}
+      ${A.marca>0?F('Tu marca',A.marca):''}
       ${F('Gastos fijos de vida',A.fijos)}
       ${A.club<0?F('Club'+(G.club&&G.club.id!=='none'?' ('+esc(G.club.name)+')':''),A.club):''}
       ${A.inscripciones<0?F('Inscripciones y viajes',A.inscripciones):''}
@@ -68,25 +68,25 @@ function renderSeasonBalance(){
 
     ${Object.keys(G.trainingLog||{}).length?`<div class="pz-label" style="margin:14px 0 6px">Entreno del año</div>
     <div class="pz-tarjeta" style="padding:2px 14px">${QUARTERS.filter(q=>G.trainingLog[q.n]).map(q=>{const lg=G.trainingLog[q.n];const ev=lg.event?TRAINING_EVENTS_POOL.find(e=>e.id===lg.event):null;
-      return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num" style="width:30px">${q.label}</span><span class="pz-fila-txt">${TRAINING_BLOCKS.find(b=>b.id===lg.block)?.name||lg.block}<div class="pz-efectos">${trainingDeltasText(lg)}${ev?' · '+ev.icon+' '+ev.title:''}</div></span></div>`;}).join('')}</div>`:''}
+      return `<div class="pz-fila" style="align-items:flex-start"><span class="pz-num" style="width:104px">${q.label}</span><span class="pz-fila-txt">${TRAINING_BLOCKS.find(b=>b.id===lg.block)?.name||lg.block}<div class="pz-efectos">${trainingDeltasText(lg)}${ev?' · '+ev.title:''}</div></span></div>`;}).join('')}</div>`:''}
 
-    <div class="pz-tarjeta"><div class="pz-label" style="margin-bottom:8px">Stats tras el entrenamiento</div>
+    <div class="pz-tarjeta"><div class="pz-label" style="margin-bottom:8px">Tus habilidades</div>
       ${Object.entries(G.runner.stats).map(([k,v])=>srow(statTxt(k),v)).join('')}</div>
 
-    ${ultima?'':`<div class="pz-label" style="margin:14px 0 6px">¿En qué inviertes para la próxima temporada?</div>
-    <p class="pz-efectos" style="margin-bottom:8px">El staff se paga ahora, por la temporada que empieza.</p>
+    ${ultima?'':`<div class="pz-label" style="margin:14px 0 6px">¿A quién pagas el año que viene?</div>
+    <p class="pz-efectos" style="margin-bottom:8px">Se paga ahora, por todo el año.</p>
     <div class="pz-tarjeta" style="padding:2px 14px">
-    ${[['fisio','Fisioterapeuta','Reduce riesgo de lesión. Recuperación más rápida.'],['entrenador','Entrenador personal','Bloques de entrenamiento +20% efectivos.'],['suplementos','Suplementos y nutrición','+3 Nutrición.']].map(([id,l,d])=>{const club=loPoneElClub(id);return `
-      <label class="pz-fila" style="cursor:pointer"><input type="checkbox" class="pz-casilla" ${G.spending[id]?'checked':club?'disabled':''} onchange="toggleSpend('${id}')"><span class="pz-fila-txt"><b>${l}</b><div class="pz-efectos">${d}</div>${club?motivoHTML(G.spending[id]?'Ya lo pone tu club: lo pagas dos veces':'Ya lo pone tu club'):''}</span><span class="pz-fila-dato">€${STAFF_COSTS[id]}/mes</span></label>`;}).join('')}
+    ${[['fisio','Fisio','Menos lesiones, y se curan antes.'],['entrenador','Entrenador','Los bloques rinden un 20 % más.'],['suplementos','Suplementos','+3 Nutrición.']].map(([id,l,d])=>{const club=loPoneElClub(id);return `
+      <label class="pz-fila" style="cursor:pointer"><input type="checkbox" class="pz-casilla" ${G.spending[id]?'checked':club?'disabled':''} onchange="toggleSpend('${id}')"><span class="pz-fila-txt"><b>${l}</b><div class="pz-efectos">${d}</div>${club?motivoHTML(G.spending[id]?'Ya lo pone tu club: lo pagas dos veces':'Ya lo pone tu club'):''}</span><span class="pz-fila-dato">${fmtEur(STAFF_COSTS[id])}/mes</span></label>`;}).join('')}
     </div>`}
 
     ${ultima?'':eventoDelMesHTML()}
     ${ultima?`<div class="pz-diag" style="margin-top:14px"><b>Tu última temporada.</b> A los ${G.runner.age} años cuelgas el dorsal. El monte sigue ahí; lo que se acaba es competir.</div>
     <button class="pz-btn" style="margin-top:10px" onclick="doRetire()">Colgar el dorsal →</button>`
-    :`<button class="pz-btn" style="margin-top:14px" onclick="doNextYear(${A.cierre})">${G.gameMode==='expres'&&G.year>=modeCfg().maxYears?'Ver resumen final →':`Temporada ${G.year+1} →`}</button>`}
-    ${!ultima&&(G.runner.age||25)>=42&&G.gameMode!=='expres'?`<button class="pz-btn sec" onclick="pideRetiro()">Retirarse — ver resumen de carrera</button>`:''}
-    ${G.carreraVida&&G.lifecyclePhase==='overlap'&&(G.runner.age||25)<42?`<button class="pz-btn sec" onclick="pideRetiro()">Dejar la competición — pasar al banquillo</button>`:''}
-    ${G.gameMode==='expres'&&G.year>=2?`<button class="pz-btn sec" onclick="doRetire()">Retiro anticipado — ver resumen</button>`:''}
+    :`<button class="pz-btn" style="margin-top:14px" onclick="doNextYear(${A.cierre})">${G.gameMode==='expres'&&G.year>=modeCfg().maxYears?'Ver tu historia →':`Temporada ${G.year+1} →`}</button>`}
+    ${!ultima&&(G.runner.age||25)>=42&&G.gameMode!=='expres'?`<button class="pz-btn sec" onclick="pideRetiro()">Retirarse</button>`:''}
+    ${G.carreraVida&&G.lifecyclePhase==='overlap'&&(G.runner.age||25)<42?`<button class="pz-btn sec" onclick="pideRetiro()">Dejar de competir y pasar al banquillo</button>`:''}
+    ${G.gameMode==='expres'&&G.year>=2?`<button class="pz-btn sec" onclick="doRetire()">Dejarlo aquí</button>`:''}
   </div>`;
 }
 
@@ -95,12 +95,12 @@ function alCerrarHTML(cc){
   // RC-09 y RC-104 (v125): lo que no es dinero también se dice
   const sigue=!esUltimaTemporada()&&G.year<modeCfg().maxYears,carga=getBodyLoad(),rec=sigue?recorteSeguidores():null;
   const N=(txt,sub,v,cls)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}<div class="pz-efectos">${sub}</div></span><span class="pz-fila-dato ${cls}">${v}</span></div>`;
-  const resto=(sigue&&carga>0?N('Carga corporal','El invierno descansa','−'+(carga-cargaTrasInvierno()),'pz-mas'):'')
-    +(rec&&rec.pierde>0?N('Seguidores',rec.causa==='no_races'?`No has acabado ninguna carrera: se va el ${rec.pct} %`:`Sin ninguna acción de fama en el año se va el ${rec.pct} %`,'−'+fmtMiles(rec.pierde),'pz-menos'):'');
+  const resto=(sigue&&carga>0?N('Carga','El invierno descansa','−'+(carga-cargaTrasInvierno()),'pz-mas'):'')
+    +(rec&&rec.pierde>0?N('Seguidores',rec.causa==='no_races'?`No has acabado ninguna carrera: se va el ${rec.pct} %`:`En todo el año no te has dejado ver: se va el ${rec.pct} %`,'−'+fmtMiles(rec.pierde),'pz-menos'):'');
   const F=(txt,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${txt}</span><span class="pz-fila-dato ${v>=0?'pz-mas':'pz-menos'}">${fmtEur(v,true)}</span></div>`;
-  const x=[cc.circuitos?F('Premio de liga',cc.circuitos):'',cc.objetivo?F('Objetivo de temporada',cc.objetivo):'',cc.vencidas?F('Penalizaciones vencidas',-cc.vencidas):'',
-    cc.staffFuera?F('No te llega para el staff: se cancela',cc.staffFuera):'',cc.pago?F('Va a pagar deuda',-cc.pago):'',cc.interes?F('Intereses de la deuda',-cc.interes):'',
-    cc.deuda>0&&!esUltimaTemporada()&&G.year<modeCfg().maxYears?`<div class="pz-fila"><span class="pz-fila-txt">El estrés de cerrar con deuda</span><span class="pz-fila-dato pz-menos">Mental −${DEUDA_MENTAL}</span></div>`:'',resto].join('');
+  const x=[cc.circuitos?F('Premio de liga',cc.circuitos):'',cc.objetivo?F('Objetivo de temporada',cc.objetivo):'',cc.vencidas?F('Lo que debías a las marcas',-cc.vencidas):'',
+    cc.staffFuera?F('No te llega para el fisio y el entrenador',cc.staffFuera):'',cc.pago?F('Va a pagar deuda',-cc.pago):'',cc.interes?F('Intereses de la deuda',-cc.interes):'',
+    cc.deuda>0&&!esUltimaTemporada()&&G.year<modeCfg().maxYears?`<div class="pz-fila"><span class="pz-fila-txt">Cerrar el año con deuda</span><span class="pz-fila-dato pz-menos">Mental −${DEUDA_MENTAL}</span></div>`:'',resto].join('');
   return x?`<div class="pz-label" style="margin:14px 0 6px">Al cerrar el año</div><div class="pz-tarjeta" style="padding:2px 14px">${x}</div>`:'';
 }
 // RC-85 (v119): el primero sin contestar (si había otro delante, no salía), con todo lo que hace cada opción
@@ -132,7 +132,7 @@ function renderRankingChart(){
   const points=hist.map((d,i)=>`${tx(i).toFixed(1)},${ty(d.ranking).toFixed(1)}`).join(' ');
   // Y axis ticks
   const yTicks=[maxRank,Math.round((maxRank+minRank)/2),minRank];
-  const yTicksHtml=yTicks.map(v=>`<text x="${padL-4}" y="${(ty(v)+4).toFixed(1)}" text-anchor="end" font-size="10" style="fill:var(--ink3)">#${v}</text>`).join('');
+  const yTicksHtml=yTicks.map(v=>`<text x="${padL-4}" y="${(ty(v)+4).toFixed(1)}" text-anchor="end" font-size="10" style="fill:var(--ink3)">${v}.º</text>`).join('');
   // X axis labels (first and last race)
   const xTicksHtml=`
     <text x="${padL}" y="${h-6}" text-anchor="start" font-size="10" style="fill:var(--ink3)">${esc(hist[0].race)}</text>
@@ -146,7 +146,7 @@ function renderRankingChart(){
     ${xTicksHtml}
     <polyline points="${points}" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.5" style="fill:var(--acc)"/>
-    <text x="${padL}" y="${padT-3}" font-size="11" style="fill:var(--ink2)" font-weight="600">Evolución ranking</text>
+    <text x="${padL}" y="${padT-3}" font-size="11" style="fill:var(--ink2)" font-weight="600">Tu puesto</text>
   </svg>`;
 }
 
@@ -169,12 +169,12 @@ function renderSavingsChart(){
   const yMid=Math.round((maxMoney+minMoney)/2);
   // T126: el signo va delante del €, y el umbral del «k» mira el valor absoluto
   // para que −2.400 salga como −€2.4k y no como €-2400.
-  const fmtEur=v=>(v<0?'−€':'€')+(Math.abs(v)>=1000?(Math.abs(v)/1000).toFixed(1)+'k':Math.abs(v));
+  const fmtEur=v=>(v<0?'−€':'€')+(Math.abs(v)>=1000?(Math.abs(v)/1000).toFixed(1).replace('.',',')+' mil':Math.abs(v));
   const yTicksHtml=[maxMoney,yMid,minMoney].map(v=>`<text x="${padL-4}" y="${(ty(v)+4).toFixed(1)}" text-anchor="end" font-size="10" style="fill:var(--ink3)">${fmtEur(v)}</text>`).join('');
   // X ticks: hoy y mes 12
   const xTicksHtml=`
     <text x="${padL}" y="${h-6}" text-anchor="middle" font-size="10" style="fill:var(--ink3)">Hoy</text>
-    <text x="${tx(proj.length-1).toFixed(1)}" y="${h-6}" text-anchor="middle" font-size="10" style="fill:var(--ink3)">+12m</text>`;
+    <text x="${tx(proj.length-1).toFixed(1)}" y="${h-6}" text-anchor="middle" font-size="10" style="fill:var(--ink3)">+12 meses</text>`;
   const lastX=tx(proj.length-1),lastY=ty(proj[proj.length-1].money);
   return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;border-radius:8px;background:var(--soft)">
     <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+graphH}" style="stroke:var(--line)" stroke-width="0.5"/>
@@ -184,7 +184,7 @@ function renderSavingsChart(){
     ${minMoney<0?`<line x1="${padL}" y1="${ty(0).toFixed(1)}" x2="${padL+graphW}" y2="${ty(0).toFixed(1)}" style="stroke:var(--neg)" stroke-width="0.8" stroke-dasharray="3 3"/>`:''}
     <polyline points="${points}" fill="none" style="stroke:${color}" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.5" style="fill:${color}"/>
-    <text x="${padL}" y="${padT-3}" font-size="11" style="fill:var(--ink2)" font-weight="600">Proyección ahorros</text>
+    <text x="${padL}" y="${padT-3}" font-size="11" style="fill:var(--ink2)" font-weight="600">A un año vista</text>
   </svg>`;
 }
 window.resolveMonthlyEvent=(evIdx,optIdx)=>{
@@ -202,7 +202,7 @@ window.resolveMonthlyEvent=(evIdx,optIdx)=>{
     if(opt.effect==='work_promotion_accept'){
       G.workBonus=(G.workBonus||0)+20;
       G.trainingHPenalty=(G.trainingHPenalty||0)+2;
-      showToast(`Ascenso aceptado — +€${Math.round(20*(modeCfg().workIncomeMult||1))}/mes · −2h/sem de entrenamiento`);
+      showToast(`Aceptas el ascenso. +${fmtEur(Math.round(20*(modeCfg().workIncomeMult||1)))}/mes · −2 h de entreno a la semana`);
     }
   }
   if(opt.clubRepDelta)changeClubRep(opt.clubRepDelta);
@@ -210,19 +210,19 @@ window.resolveMonthlyEvent=(evIdx,optIdx)=>{
   ev.resolved=true;
   // Toast feedback
   const parts=[];
-  if(opt.value>0)parts.push(`+€${opt.value}`);
-  if(opt.value<0)parts.push(`€${opt.value}`);
+  if(opt.value>0)parts.push(`+${fmtEur(opt.value)}`);
+  if(opt.value<0)parts.push(`−${fmtEur(-opt.value)}`);
   if(opt.statBonus){
     Object.entries(opt.statBonus).forEach(([k,v])=>{
       const label=statTxt(k);
-      parts.push(v>0?`+${v} ${label}`:`${v} ${label}`);
+      parts.push(v>0?`+${v} ${label}`:`−${-v} ${label}`);
     });
   }
-  if(opt.followers)parts.push('+'+opt.followers+' seguidores');
+  if(opt.followers)parts.push('+'+fmtMiles(opt.followers)+' seguidores');
   if(opt.addChampionship)parts.push('Plaza en la Copa de Clubes');
-  if(opt.loadRedux)parts.push(`Carga -${opt.loadRedux}`);
+  if(opt.loadRedux)parts.push(`Carga −${opt.loadRedux}`);
   if(opt.loadAdd)parts.push(`Carga +${opt.loadAdd}`);
-  if(opt.clubRepDelta)parts.push(opt.clubRepDelta>0?`Rep +${opt.clubRepDelta}`:`Rep ${opt.clubRepDelta}`);
+  if(opt.clubRepDelta)parts.push(opt.clubRepDelta>0?`+${opt.clubRepDelta} de reputación en el club`:`−${-opt.clubRepDelta} de reputación en el club`);
   if(parts.length)showToast(parts.join(' · '));
   autoSave();render();
 };
@@ -231,20 +231,20 @@ window.resolveMonthlyEvent=(evIdx,optIdx)=>{
 // ══════════════════════════════════════
 window.doLaunchBrand=()=>{
   if(G.money<MARCA.coste){showToast(`Necesitas ${fmtEur(MARCA.coste)} para lanzar tu marca`);return;}
-  if(!permiso('marca',{titulo:'¿Lanzar tu propia marca de ropa?',texto:'Cuesta '+fmtEur(MARCA.coste)+'.\nDa €'+MARCA.solo+' al mes desde el trimestre siguiente, y te quita 6 h de entreno a la semana.\nA los 2 años podrás contratar un empleado para recuperar esas horas.',boton:'Lanzarla'},doLaunchBrand))return;
+  if(!permiso('marca',{titulo:'¿Lanzar tu propia marca de ropa?',texto:'Cuesta '+fmtEur(MARCA.coste)+'.\nDa €'+MARCA.solo+' al mes desde el trimestre siguiente, y te quita 6 h de entreno a la semana.\nA los 2 años podrás contratar a alguien para recuperar esas horas.',boton:'Lanzarla'},doLaunchBrand))return;
   G.money-=MARCA.coste;
   congelaTrimestres('marca',0,0);   // RC-106 (v119): pagaba el año entero el día que la lanzabas
   G.ownBrand={launched:G.year,hasEmployee:false,employeeYear:null};
-  showToast(`¡Marca lanzada! 👟 +€${MARCA.solo}/mes · −6h entrenamiento/semana`);
+  showToast(`Ya tienes marca. +${fmtEur(MARCA.solo)}/mes · −6 h de entreno a la semana`);
   autoSave();render();
 };
 window.doHireEmployee=()=>{
   if(!G.ownBrand||G.ownBrand.hasEmployee)return;
-  if(!permiso('empleado',{titulo:'¿Contratar un empleado?',texto:'Cuesta €'+MARCA.empleado+' al mes, que salen de lo que da la marca: te quedan €'+(MARCA.bruto-MARCA.empleado)+' al mes.\nRecuperas 6 h de entreno a la semana.',boton:'Contratar'},doHireEmployee))return;
+  if(!permiso('empleado',{titulo:'¿Contratar a alguien?',texto:'Cuesta €'+MARCA.empleado+' al mes, que salen de lo que da la marca: te quedan €'+(MARCA.bruto-MARCA.empleado)+' al mes.\nRecuperas 6 h de entreno a la semana.',boton:'Contratar'},doHireEmployee))return;
   congelaTrimestres('marca',monthlyBrandIncome(),0);
   G.ownBrand.hasEmployee=true;
   G.ownBrand.employeeYear=G.year;
-  showToast(`Empleado contratado 👟 — ingresos netos €${MARCA.bruto-MARCA.empleado}/mes · sin coste de horas`);
+  showToast(`Lo lleva otra persona. Te quedan ${fmtEur(MARCA.bruto-MARCA.empleado)}/mes, y todas tus horas`);
   autoSave();render();
 };
 
@@ -287,9 +287,9 @@ function cierraCuentasDelAnio(yearNet,retiro){
   G.debtInterestTotal=(G.debtInterestTotal||0)+cc.interes;
   G.sponsorPenalties=G.sponsorPenalties.filter(p=>p.year>=G.year);
   if(cc.staffFuera)G.spending={fisio:false,entrenador:false,suplementos:false};
-  if(cc.objetivo){G._yearObjectiveRewardPaid=true;setTimeout(()=>showToast(`✓ Objetivo cumplido: +€${cc.objetivo}`),400);}
-  if(cc.vencidas)setTimeout(()=>showToast(`Penalizaciones vencidas cobradas: −€${cc.vencidas}`),600);
-  if(cc.pago||cc.interes)setTimeout(()=>showToast(`Deuda: −€${cc.pago} amortizado · +€${cc.interes} de intereses`),800);
+  if(cc.objetivo){G._yearObjectiveRewardPaid=true;setTimeout(()=>showToast(`✓ Objetivo cumplido: +${fmtEur(cc.objetivo)}`),400);}
+  if(cc.vencidas)setTimeout(()=>showToast(`Penalizaciones vencidas cobradas: −${fmtEur(cc.vencidas)}`),600);
+  if(cc.pago||cc.interes)setTimeout(()=>showToast(`Deuda: −${fmtEur(cc.pago)} amortizado · +${fmtEur(cc.interes)} de intereses`),800);
 
   // ── Achievement tracking: temporada sin entrenamiento ──
   // En Clásico, cuatro trimestres de recuperación; en Exprés, no elegir «Entrenar» ni una vez. Salía a quien entrenaba (RC-33)
@@ -456,7 +456,7 @@ function renderLifeAthleteOffer(){
   const slotLibre=enCoach?coachFreeSlotIdx():-1;
   const retirada=!!a.desdeRetirada;   // RC-38 (v115): te has retirado sin atleta y buscas uno
   const potData=LIFE_POTENTIAL_LABEL[a.potential]||{label:a.potential,desc:''};
-  const persData=etiqueta(PERSONALITY_LABEL[a.personality],a)||{label:a.personality,emoji:'⚫',desc:''};
+  const persData=etiqueta(PERSONALITY_LABEL[a.personality],a)||{label:a.personality,desc:''};
   const specLabel=specDe(a.spec,a);
 
   const introTexts={
@@ -475,34 +475,34 @@ function renderLifeAthleteOffer(){
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-entrenador)">
       <div class="pz-franja-sub" style="margin:0 0 4px">Año ${G.year}</div>
-      <div class="pz-franja-num" style="font-size:34px">${retirada?'Alguien a quien entrenar':'Un momento inesperado'}</div>
+      <div class="pz-franja-num" style="font-size:34px">${retirada?'Alguien a quien entrenar':'Alguien que quiere correr'}</div>
     </div>
     ${isUrgent?`<div class="pz-diag ojo">Llevas tiempo rechazando a gente. Este puede ser distinto.</div>`:''}
-    <p style="font-style:italic;line-height:1.6">«${intro}»</p>
+    <p style="font-style:italic;line-height:1.6">${intro}</p>
     <div class="pz-tarjeta">
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:28px">${a.flag}</span>
         <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">${a.age} años · ${specLabel}</div></span>
       </div>
       <p style="margin:8px 0;color:var(--ink2)">${esc(a.bio)}</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${chip(potData.label)}${chip(persData.emoji+' '+persData.label)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${chip(potData.label)}${chip(persData.label)}</div>
     </div>
-    <div class="pz-label" style="margin:14px 0 6px">Stats iniciales</div>
+    <div class="pz-label" style="margin:14px 0 6px">Con lo que empieza</div>
     <div class="pz-tarjeta">
       ${['resistencia','velocidad','subida','bajada','nutricion','mental'].map(st=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
         <span class="pz-efectos" style="width:84px">${st.charAt(0).toUpperCase()+st.slice(1)}</span>
         <div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${a.baseStats[st]}%;background:var(--acc-entrenador)"></div></div>
         <span class="pz-num" style="width:26px;text-align:right">${a.baseStats[st]}</span></div>`).join('')}
     </div>
-    <div class="pz-diag ${enCoach&&slotLibre<0?'ojo':''}">${enCoach?(slotLibre>=0?`Entraría en tu hueco ${slotLibre+1} de entrenamiento, junto a los atletas que ya llevas.`:'No tienes hueco libre: el 2.º se abre con reputación 40 y el 3.º con 70. Puedes decir que no; quizá vuelva a cruzarse contigo.'):retirada?'Ya no compites: aceptar es pasar al banquillo, con todo tu tiempo.':'Aceptar implica dedicar horas a esta persona durante tus propias temporadas. No es gratis. Pero puede que merezca la pena.'}</div>
-    ${enCoach&&slotLibre<0?'':`<button class="pz-btn" style="margin-top:12px;background:var(--acc-entrenador);border-color:var(--acc-entrenador)" onclick="acceptLifeAthlete()">Acepto — quiero trabajar con ${esc(a.name.split(' ')[0])} →</button>`}
+    <div class="pz-diag ${enCoach&&slotLibre<0?'ojo':''}">${enCoach?(slotLibre>=0?`Entraría en tu hueco ${slotLibre+1} de entrenamiento, junto a los atletas que ya llevas.`:'No te queda hueco: el 2.º se abre con 40 de reputación y el 3.º, con 70. Puedes decir que no; quizá os volváis a cruzar.'):retirada?'Ya no compites: aceptar es pasar al banquillo, con todo tu tiempo.':'Aceptar implica dedicar horas a esta persona durante tus propias temporadas. No es gratis. Pero puede que merezca la pena.'}</div>
+    ${enCoach&&slotLibre<0?'':`<button class="pz-btn" style="margin-top:12px;background:var(--acc-entrenador);border-color:var(--acc-entrenador)" onclick="acceptLifeAthlete()">Entrenar a ${esc(a.name.split(' ')[0])} →</button>`}
     ${(()=>{
       const limitYear={facil:15,medio:13,dificil:10,hardcore:8}[G.gameMode||'medio']||13;
-      if(retirada)return `<button class="pz-btn sec" onclick="rejectLifeAthlete()">← Volver al resumen de tu carrera</button>`;
+      if(retirada)return `<button class="pz-btn sec" onclick="rejectLifeAthlete()">← Volver</button>`;
       const forced=!enCoach&&G.year>=limitYear&&(G.runner.age||25)>=35;   // con 27 años no lo pide el cuerpo
       return forced
-        ? `<div class="pz-diag ojo" style="margin-top:10px">El cuerpo te lo pide. Ha llegado el momento de pasar el testigo.</div>`
-        : `<button class="pz-btn sec" onclick="rejectLifeAthlete()">Ahora no — puede que aparezca alguien más adelante</button>`;
+        ? `<div class="pz-diag ojo" style="margin-top:10px">Ya no te levantas igual. Esta vez no vas a decir que no.</div>`
+        : `<button class="pz-btn sec" onclick="rejectLifeAthlete()">Ahora no</button>`;
     })()}
   </div>`;
 }
@@ -518,7 +518,7 @@ window.acceptLifeAthlete=()=>{
     G.pendingLifeAthleteOffer=null;
     addCoachSlot(idx);                   // guarda el slot actual y deja el nuevo vacío
     G.coachPool=[{...a,currentStats:{...(a.currentStats||a.baseStats)}}];
-    showToast(`${a.name.split(' ')[0]} se une a tu equipo de entrenamiento.`);
+    showToast(`${a.name.split(' ')[0]} entrena contigo.`);
     doCoachSelect(a.id);
     return;
   }
@@ -531,7 +531,7 @@ window.acceptLifeAthlete=()=>{
   G.lifecyclePhase='overlap';
   G.pendingLifeAthleteOffer=null;
   G.coachReputation=(G.coachReputation||0)+10;
-  showToast(`${a.name.split(' ')[0]} confía en ti: +10 de reputación en el banquillo`);
+  showToast(`${a.name.split(' ')[0]} se fía de ti. +10 de reputación de entrenador`);
   G.screen='overlapHub';
   autoSave();render();
 };
@@ -545,7 +545,7 @@ window.rejectLifeAthlete=()=>{
   G.lifeAthleteOfferCount=(G.lifeAthleteOfferCount||0)+1;
   G.pendingLifeAthleteOffer=null;
   const enCoach=G.lifecyclePhase==='coach';   // v96: siendo entrenador, de vuelta a tu hub
-  showToast(enCoach?'Sigues con tus atletas. Quizás vuelva a cruzarse contigo.':'Sigues con tus carreras. Quizás llegue alguien más adelante.');
+  showToast(enCoach?'Sigues con tus atletas. Quizá os volváis a cruzar.':'Sigues con tus carreras. Ya llegará alguien.');
   G.screen=enCoach?'coachHome':'workSetup';
   autoSave();render();
 };
@@ -559,17 +559,17 @@ function renderOverlapHub(){
   // Paso 6 de la dirección visual (2026-10-30): tipo Hub de modo con dos acentos: corredor (teja)
   // y entrenador (azul pizarra), cada uno en su opción.
   const lado=(onc,acc,ico,tit,txt)=>`<button class="pz-opcion sin-check" style="margin:0;border-top:4px solid var(${acc});padding:16px 14px" ${onc}>
-    <div style="font-size:26px;margin-bottom:6px">${ico}</div><b>${tit}</b><div class="pz-efectos" style="margin-top:2px">${txt}</div></button>`;
+    <div style="font-size:26px;line-height:1;margin-bottom:6px">${icono(ico)}</div><b>${tit}</b><div class="pz-efectos" style="margin-top:2px">${txt}</div></button>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-label">Año ${G.year} · Solapamiento</div>
     <div class="pz-titulo">¿Qué haces hoy?</div>
-    <p class="pz-sub">Puedes seguir con tu carrera o gestionar a ${athleteFirst}. Tú decides.</p>
+    <p class="pz-sub">Correr tú, o ir a ver cómo entrena ${athleteFirst}.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 16px">
-      ${lado('onclick="goToRunnerFromOverlap()"','--acc-clasico','🏃','Seguir corriendo',`Temporada ${G.year} · ${esc(G.runner?.specialty||'')}<br>${G.selectedRaces?.length?G.selectedRaces.length+' carrera'+(G.selectedRaces.length!==1?'s':'')+' en calendario':'Sin carreras aún'}`)}
-      ${lado('onclick="goToCoachFromOverlap()"','--acc-entrenador','📋','Entrenador',`${athleteName}<br>${a?`${a.age} años · ${esc(a.spec)}`:'Pendiente de asignar'}`)}
+      ${lado('onclick="goToRunnerFromOverlap()"','--acc-clasico','corredor','Seguir corriendo',`Temporada ${G.year} · ${specDe(G.runner?.specialty||'todoterreno')}<br>${G.selectedRaces?.length?G.selectedRaces.length+' carrera'+(G.selectedRaces.length!==1?'s':'')+' en calendario':'Sin carreras aún'}`)}
+      ${lado('onclick="goToCoachFromOverlap()"','--acc-entrenador','entrenador','Entrenador',`${athleteName}<br>${a?`${a.age} años · ${specDe(a.spec,a)}`:'Aún no entrenas a nadie'}`)}
     </div>
-    ${horasAtleta()>0?`<div class="pz-diag mas">Esta temporada dedicas <b>${horasAtleta()} h a la semana</b> a ${athleteFirst}: tu entrenamiento rinde al ${Math.round(lifeAthleteEffMult(horasAtleta())*100)} % y, al cerrar la temporada, ${athleteFirst} ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}.</div>`:`<div class="pz-diag">Aún no has dedicado horas a ${athleteFirst} esta temporada. Puedes hacerlo desde el bloque de entrenamiento.</div>`}
-    <div class="pz-diag">🏁 Cuando cierres esta temporada, en el balance podrás <b>dejar la competición</b> y entrenar a ${athleteFirst} a tiempo completo.</div>
+    ${horasAtleta()>0?`<div class="pz-diag mas">Esta temporada dedicas <b>${horasAtleta()} h a la semana</b> a ${athleteFirst}: tu entrenamiento rinde al ${Math.round(lifeAthleteEffMult(horasAtleta())*100)} % y, al cerrar la temporada, ${athleteFirst} ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} habilidad${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'es':''}.</div>`:`<div class="pz-diag">Aún no has dedicado horas a ${athleteFirst} esta temporada. Puedes hacerlo desde el bloque de entrenamiento.</div>`}
+    <div class="pz-diag">Cuando cierres esta temporada, en el balance podrás <b>dejar la competición</b> y entrenar a ${athleteFirst} a tiempo completo.</div>
   </div>`;
 }
 
@@ -586,7 +586,7 @@ function preparaLadoEntrenador(){
 window.goToCoachFromOverlap=()=>{
   if(!atletaVida()){
     if((G.coachPool||[]).length){G.screen='coachSelect';render();return;}
-    showToast('Sin atleta asignado todavía');return;
+    showToast('Aún no entrenas a nadie');return;
   }
   preparaLadoEntrenador();
   if(!Array.isArray(G.coachRoster))G.coachRoster=[];
@@ -676,8 +676,8 @@ function generateDiaryEntry(yearNet){
   else if(yearNet<-300)sentences.push(`En el banco, ${fmtEur(yearNet)}.`);
 
   const ad=agingDeg();
-  if(ad>=0.16)sentences.push(`A los ${G.runner.age} años el cuerpo ya avisa — hay que escucharlo.`);
-  else if(ad>0)sentences.push(`Con ${G.runner.age} años el monte se gana igual, pero cuesta un poco más.`);
+  if(ad>=0.16)sentences.push(`A los ${G.runner.age} años, los lunes cuestan.`);
+  else if(ad>0)sentences.push(`Con ${G.runner.age} años se llega a los mismos sitios, algo después.`);
 
   if(!G.seasonDiary)G.seasonDiary=[];
   G.seasonDiary.push({
@@ -743,7 +743,7 @@ window.doRetire=()=>{
   // RC-106 (v119): la deuda te seguía de entrenador, donde ya no se podía pagar
   if(vida&&(G.debt||0)>0){
     const pago=Math.min(G.debt,G.money||0),resto=G.debt-pago;G.money-=pago;G.debt=0;G.forcedFullTime=false;
-    showToast(`Dejas saldada tu deuda: −€${pago}${resto?`. Los €${resto} que faltan los pagas vendiendo material`:''}`);
+    showToast(`Dejas saldada tu deuda: −${fmtEur(pago)}${resto?`. Los ${fmtEur(resto)} que faltan los pagas vendiendo material`:''}`);
   }
   G.year++;checkAndUnlockAchievements();   // la edad sube al empezar de entrenador (confirmLifeCoachTransition)
   pasaAnioAtletas(G.year-1,G.runner.age||25);
@@ -774,8 +774,8 @@ function renderClubOffer(){
   const athleteName=athlete?esc(athlete.name.split(' ')[0]):'tu atleta';
 
   const introText=isReturn
-    ? `La oferta vuelve. Siguen creyendo en ti. La inversión inicial no ha cambiado — si acaso, la oportunidad es más clara que antes.`
-    : `Suena el teléfono un martes por la mañana. Al otro lado, gente de un valle del Pirineo. Quieren montar un club de trail y no saben por dónde se empieza. Llevan tiempo viéndote trabajar con ${athleteName}. Lo pondrían todo en tus manos.`;
+    ? `Han vuelto a llamar. Siguen sin local, sin camisetas y sin nadie que sepa. Piden lo mismo que la otra vez.`
+    : `Suena el teléfono un martes por la mañana. Al otro lado, gente de un valle del Pirineo. Quieren montar un club de trail y no saben por dónde se empieza. Te han visto trabajar con ${athleteName}. «Lo que tú digas», dicen.`;
 
   const coachSeasons=coachAnios();
   const rosterCount=(G.coachRoster||[]).filter(s=>s&&s.coachAthlete).length;
@@ -786,22 +786,22 @@ function renderClubOffer(){
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--acc-club)">
       <div class="pz-franja-sub" style="margin:0 0 4px">Temporada ${coachSeasons} en el banquillo</div>
-      <div class="pz-franja-num" style="font-size:34px">Una llamada inesperada</div>
+      <div class="pz-franja-num" style="font-size:34px">Una llamada</div>
     </div>
-    <p style="font-style:italic;line-height:1.6">«${introText}»</p>
+    <p style="font-style:italic;line-height:1.6">${introText}</p>
     <div class="pz-label" style="margin:14px 0 6px">La propuesta</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${fila(`Lo que pones tú (el ${Math.round(CLUB_INVERSION.parte*100)} % de tus ahorros, hasta ${fmtEur(CLUB_INVERSION.tope)})`,`−${fmtEur(cost)}`,'pz-menos')}
-      ${fila('Tus ahorros actuales',fmtEur(G.money||0))}
-      ${fila('Después de la inversión',`<b>${fmtEur(Math.max(0,(G.money||0)-cost))}</b>`)}
-      ${fila('Reputación en el banquillo',`${G.coachReputation||0}/100`)}
-      ${rosterCount>1?fila('Atletas en cartera',rosterCount):''}
+      ${fila('Tus ahorros',fmtEur(G.money||0))}
+      ${fila('Lo que te quedaría',`<b>${fmtEur(Math.max(0,(G.money||0)-cost))}</b>`)}
+      ${fila('Tu reputación de entrenador',`${G.coachReputation||0}/100`)}
+      ${rosterCount>1?fila('Tus atletas',rosterCount):''}
     </div>
     <div class="pz-diag">Lo que pones va entero al presupuesto del club. El resto de tus ahorros es tuyo y el club no lo toca.</div>
     <div class="pz-diag mas"><b>Lo que ganas:</b> un club con tu forma de hacer las cosas: tres corredores para empezar, fichajes, patrocinadores y, si va bien, instalaciones.</div>
-    <div class="pz-diag ojo"><b>Lo que dejas:</b> la gestión uno a uno. ${rosterCount>1?'Tus atletas entran contigo en la plantilla':`${athleteName} entra contigo en la plantilla`}; el club es otra escala.</div>
-    <button class="pz-btn" style="margin-top:12px;background:var(--acc-club);border-color:var(--acc-club)" onclick="confirmClubOffer()">Acepto — monto el club →</button>
-    <button class="pz-btn sec" onclick="rejectClubOffer()">Ahora no — sigo solo con mis atletas</button>
+    <div class="pz-diag ojo"><b>Lo que dejas:</b> entrenar de uno en uno. ${rosterCount>1?'Tus atletas entran contigo en la plantilla':`${athleteName} entra contigo en la plantilla`}.</div>
+    <button class="pz-btn" style="margin-top:12px;background:var(--acc-club);border-color:var(--acc-club)" onclick="confirmClubOffer()">Montar el club →</button>
+    <button class="pz-btn sec" onclick="rejectClubOffer()">Ahora no</button>
   </div>`;
 }
 
@@ -852,7 +852,7 @@ function applyLifeClubFounding(){
     ul.club=true;
     LS.set('unlocked',JSON.stringify(ul));
   }catch(e){}
-  showToast('El club nace. Una nueva etapa empieza.');
+  showToast('El club ya tiene nombre.');
 }
 
 function renderClubIntro(){
@@ -869,17 +869,17 @@ function renderClubIntro(){
   const coachingYears=(d&&d._coachingHistory?d._coachingHistory.years:coachAnios());
   const coachRep=(d&&d._coachingHistory?d._coachingHistory.coachReputation:G.coachReputation||0);
 
-  const specLabel={montanero:'🏔️ Montaña',fondista:'🏃 Fondo',tecnico:'⚡ Técnico',mixto:'🌐 Mixto'}[clubSpec]||clubSpec;
+  const specLabel={montanero:'Montaña',fondista:'Fondo',tecnico:'Técnico',mixto:'Mixto'}[clubSpec]||clubSpec;
   const filData=d?CLUB_FILOSOFIAS[clubFil]:null;
   const conTigo=d?d.plantilla.slice(1).filter(r=>(G.coachRoster||[]).some(s=>s&&s.coachAthlete&&s.coachAthlete.id===r.id)):[];
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Momento: franja rosa y dos tarjetas de datos.
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--acc-club)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏕️ Año ${G.year} · Una nueva era empieza</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">Año ${G.year}</div>
       <div class="pz-franja-num" style="font-size:38px">Nace un club</div>
     </div>
-    <div class="pz-label" style="margin:12px 0 6px">Tu historial como entrenador</div>
+    <div class="pz-label" style="margin:12px 0 6px">De dónde vienes</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center">
       <div class="pz-tarjeta" style="margin:0"><div class="pz-efectos">Años entrenando</div><div class="pz-num" style="font-size:22px">${coachingYears}</div></div>
       <div class="pz-tarjeta" style="margin:0"><div class="pz-efectos">Reputación alcanzada</div><div class="pz-num" style="font-size:22px">${coachRep}/100</div></div>
@@ -888,10 +888,10 @@ function renderClubIntro(){
     <div class="pz-tarjeta" style="border-left:3px solid var(--acc-club)">
       <b>${esc(clubName)}</b>
       <div class="pz-efectos">Especialidad: <b>${specLabel}</b>${filData?` · Filosofía: <b>${filData.label}</b>`:''}</div>
-      <div style="margin-top:6px">${filData?filData.desc:'Gestión flexible del club.'}</div>
+      <div style="margin-top:6px">${filData?filData.desc:''}</div>
       ${d?`<div class="pz-efectos" style="margin-top:6px">Presupuesto: <span class="pz-num">${fmtEur(d.presupuesto)}</span> · Capitanía: <b>${esc(d.plantilla[0].name)}</b>${conTigo.length?` · Contigo desde antes: ${conTigo.map(r=>esc(r.name)).join(', ')}`:''}</div>`:''}
     </div>
-    <p style="line-height:1.6"><b>Tu experiencia como entrenador te ha preparado para esto.</b> Ahora gestionas un equipo completo. Plantilla, sponsors, instalaciones, objetivos. El monte te enseñó como corredor. Tus atletas te enseñaron como entrenador. Ahora el club es tuyo.</p>
+    <p style="line-height:1.6">El local huele a humedad y hay tres sillas. Alguien ha traído una cafetera. El martes, a las siete, primer entreno.</p>
     <button class="pz-btn" style="background:var(--acc-club);border-color:var(--acc-club)" onclick="G.screen='clubHub';G.activeTab='game';autoSave();render()">Fundar el club →</button>
   </div>`;
 }
@@ -899,7 +899,7 @@ function renderClubIntro(){
 window.rejectClubOffer=()=>{
   G._clubFromLife=false;   // por si volvió atrás desde la fundación
   G._clubOfferDelay=coachAnios()+2;
-  showToast('Les dices que no de momento. Volverán a llamar.');
+  showToast('Les dices que ahora no. Volverán a llamar.');
   G.screen='coachHome';
   autoSave();render();
 };
@@ -972,36 +972,36 @@ function renderLifeRetirement(){
   const athleteFirst=a?esc(a.name.split(' ')[0]):null;
 
   // Texto narrativo de transición según si tiene atleta o no
-  const cuerpo=age>=38?'El cuerpo ha dado todo lo que tenía.':age>=30?'Podrías seguir, pero has decidido que es ahora.':'Lo dejas pronto, con piernas para muchos años más.';   // RC-114 (v116)
+  const cuerpo=age>=38?'Ya no queda mucho que sacarle al cuerpo.':age>=30?'Podrías seguir. Lo dejas ahora.':'Lo dejas pronto, con piernas para años.';   // RC-114 (v116)
   const transitionText=a
-    ? `${cuerpo} ${athleteFirst} compite dentro de pocas semanas. Todavía tienes trabajo pendiente, pero de otro tipo.`
-    : `${cuerpo} Hay gente joven ahí fuera que necesita a alguien que entienda lo que es correr de verdad. Alguien como tú.`;
+    ? `${cuerpo} ${athleteFirst} corre dentro de unas semanas, y alguien tiene que estar en el avituallamiento.`
+    : `${cuerpo} En el pueblo hay gente que entrena sin que nadie mire. Podrías mirar.`;
 
   const btnText=a
-    ? yo(`Continuar como entrenador{|a} de ${athleteFirst} →`)
-    : yo('Buscar un atleta y continuar como entrenador{|a} →');
+    ? yo(`Pasar al banquillo con ${athleteFirst} →`)
+    : yo('Buscar a quién entrenar →');
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Momento de cierre: franja oscura, cifras de
   // la trayectoria y el paso a Entrenador con su acento.
   const cifra=(l,v)=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px;text-align:center"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja cierre">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏔 ${name} · ${age} años · ${modeLabel}</div>
-      <div class="pz-franja-num" style="font-size:34px">Fin de la carrera deportiva</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${name} · ${age} años · ${modeLabel}</div>
+      <div class="pz-franja-num" style="font-size:34px">Hasta aquí</div>
     </div>
-    <div class="pz-label" style="margin:12px 0 6px">Trayectoria completa</div>
+    <div class="pz-label" style="margin:12px 0 6px">Lo que corriste</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
       ${[['Temporadas',yearsActive],['Ranking final',rankingTxt()],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>cifra(l,v)).join('')}
     </div>
-    <p style="margin:14px 0"><b>Legado:</b> ${legacy}</p>
-    <p style="font-style:italic;line-height:1.6;border-left:3px solid var(--acc-entrenador);padding-left:12px">«${transitionText}»</p>
+    <p style="margin:14px 0">${legacy}</p>
+    <p style="font-style:italic;line-height:1.6;border-left:3px solid var(--acc-entrenador);padding-left:12px">${transitionText}</p>
     ${a?`<div class="pz-tarjeta" style="display:flex;align-items:center;gap:12px;border-color:var(--acc-entrenador)">
       <span style="font-size:24px">${a.flag}</span>
       <span><b>${esc(a.name)}</b><div class="pz-efectos">${a.age} años · ${specDe(a.spec,a)} · ${LIFE_POTENTIAL_LABEL[a.potential]?.label||''}</div></span>
     </div>`:''}
     <button class="pz-btn" style="margin-top:8px;background:var(--acc-entrenador);border-color:var(--acc-entrenador)" onclick="confirmLifeCoachTransition()">${btnText}</button>
-    <button class="pz-btn sec" onclick="G.screen='retirement';autoSave();render()">Terminar aquí — ver tu historia</button>
-    <button class="pz-btn sec" onclick="backToMainMenu()">Nueva partida desde cero</button>
+    <button class="pz-btn sec" onclick="G.screen='retirement';autoSave();render()">Dejarlo del todo y ver tu historia</button>
+    <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
 }
 
@@ -1036,7 +1036,7 @@ window.confirmLifeCoachTransition=()=>{
     ul.coach=true;
     LS.set('unlocked',JSON.stringify(ul));
   }catch(e){}
-  showToast(`${G.coachAthlete.name.split(' ')[0]} te espera. Empieza una nueva etapa.`);
+  showToast(`${G.coachAthlete.name.split(' ')[0]} te espera en la pista.`);
   G.screen='coachIntro';
   autoSave();render();
 };
@@ -1060,7 +1060,7 @@ function renderCoachIntro(){
   const yearsActive=G.year-1;
   // RC-109 (v115): lo que cambia al dejar de correr, dicho. Antes desaparecía sin una línea.
   const fama=repPorFama(),pat=Object.values(G.sponsors||{}).filter(Boolean).length;
-  const llevas=[`Reputación en el banquillo: <b class="pz-num">${G.coachReputation||0}/100</b>${fama?` (<span class="pz-mas">+${fama}</span> por lo que corriste)`:''}`,
+  const llevas=[`Reputación de entrenador: <b class="pz-num">${G.coachReputation||0}/100</b>${fama?` (<span class="pz-mas">+${fama}</span> por lo que corriste)`:''}`,
     `La confianza de ${athleteName}: <b class="pz-num">${G.coachTrust}/100</b>`,`Tus ahorros: <b class="pz-num">${fmtEur(G.money||0)}</b>`];
   const dejas=['El sueldo y la jornada de siempre',pat?(pat===1?'Tu patrocinador':`Tus ${pat} patrocinadores`):'',G.ownBrand?'Tu marca de ropa':'',
     G.club&&G.club.id!=='none'?`Tu sitio en ${esc(G.club.name)}`:'',(G.debt||0)>0?`Una deuda de ${fmtEur(G.debt)}`:''].filter(Boolean);
@@ -1070,21 +1070,21 @@ function renderCoachIntro(){
   const cifra=(l,v,ancho)=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px;text-align:center${ancho?';grid-column:1/-1':''}"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-entrenador)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">📋 Año ${G.year} · Tu próximo capítulo comienza</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">Año ${G.year}</div>
       <div class="pz-franja-num" style="font-size:34px">${yo('Ahora, entrenador{|a}')}</div>
     </div>
     <div class="pz-label" style="margin:12px 0 6px">Lo que corriste</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-      ${cifra('Temporadas',yearsActive)}${cifra('Carreras',totalRaces)}${cifra('Victorias',totalWins)}${cifra('Ranking mejor',topRanking+'.º')}${cifra('Premios ganados',fmtEur(totalPrize),true)}
+      ${cifra('Temporadas',yearsActive)}${cifra('Carreras',totalRaces)}${cifra('Victorias',totalWins)}${cifra('Ranking',topRanking+'.º')}${cifra('Premios ganados',fmtEur(totalPrize),true)}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Tu atleta</div>
     <div class="pz-tarjeta" style="display:flex;align-items:center;gap:12px;border-left:3px solid var(--acc-entrenador)">
       <span style="font-size:26px">${a?a.flag:'🇪🇸'}</span>
-      <span><b>${athleteName}</b><div class="pz-efectos">${athleteAge} años · ${athleteSpec}</div></span>
+      <span><b>${athleteName}</b><div class="pz-efectos">${athleteAge} años · ${specDe(athleteSpec,a)}</div></span>
     </div>
     <div class="pz-diag mas"><b>Lo que te llevas</b>${llevas.map(x=>`<div>${x}</div>`).join('')}</div>
     <div class="pz-diag"><b>Lo que dejas</b>${dejas.map(x=>`<div>${x}</div>`).join('')}</div>
-    <p style="line-height:1.6"><b>${directo?`${athleteName} no sabe todavía qué esperar de ti.`:`${athleteName} ya te conoce de cuando aún competías.`}</b> Ahora empieza una nueva etapa: ${gen('{lo|la}',a)} guiarás tú. Entrenamientos, carreras, su desarrollo. El monte te enseñó. Ahora es tu turno de enseñar.</p>
+    <p style="line-height:1.6"><b>${directo?`${athleteName} no sabe todavía qué esperar de ti.`:`${athleteName} ya te conoce de cuando aún competías.`}</b> El lunes llevas el cronómetro en la mano y no sabes qué hacer con las piernas.</p>
     <button class="pz-btn" style="background:var(--acc-entrenador);border-color:var(--acc-entrenador)" onclick="G.screen=G.coachTrainerStyle?'coachHome':'coachStyleSelect';G.activeTab='game';autoSave();render()">Al banquillo →</button>
   </div>`;
 }
@@ -1101,10 +1101,10 @@ function debtPanel(){
   const btn=(lbl,val,dis)=>`<button class="pz-btn sec" style="margin:0" ${dis?'disabled':''} onclick="doPayDebt(${val})">${lbl}</button>`;
   // RC-134 (v121): el −3 de Mental pasaba sin decirlo
   return `<div class="pz-tarjeta pz">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="pz-label">Deuda pendiente</span><span class="pz-num pz-menos" style="font-size:22px">${fmtEur(-G.debt)}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="pz-label">Lo que debes</span><span class="pz-num pz-menos" style="font-size:22px">${fmtEur(-G.debt)}</span></div>
       <div class="pz-diag ${frozen?'ojo':'menos'}">${frozen
-          ?'Intereses congelados mientras estés a jornada completa. Todo lo que ganes va aquí.'
-          :`Al cerrar la temporada se amortiza el ${Math.round((cfg.minPay??0.25)*100)} % de tu saldo y el resto genera <span class="pz-num">€${nextInt}</span> de intereses (${Math.round((cfg.interest||0.12)*100)} %).`}</div>
+          ?'A jornada completa no crece. Todo lo que ganes va aquí.'
+          :`Al cerrar la temporada se va en pagarla el ${Math.round((cfg.minPay??0.25)*100)} % de tus ahorros, y lo que quede suma <span class="pz-num">${fmtEur(nextInt)}</span> de intereses (${Math.round((cfg.interest||0.12)*100)} %).`}</div>
       <div class="pz-diag menos">Cada temporada que cierres con deuda te quita ${DEUDA_MENTAL} de Mental.</div>
       ${frozen?'':`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         ${btn('−€100',100,(G.money||0)<100)}
@@ -1132,11 +1132,11 @@ function renderDebtCrisis(){
     <div class="pz-label" style="margin:6px 0">Qué cambia desde hoy</div>
     <div class="pz-tarjeta pz-estado">
       <div class="pz-linea"><span class="pz-diag menos">Vuelves a jornada completa</span></div>
-      <div class="pz-linea"><span class="pz-diag menos">Te quedas sin staff, y no se te cobra</span></div>
+      <div class="pz-linea"><span class="pz-diag menos">Te quedas sin fisio ni entrenador, y no se te cobran</span></div>
       <div class="pz-linea"><span class="pz-diag">Cada euro que entre irá a la deuda; cuando esté saldada, vuelves a elegir jornada</span></div>
     </div>
-    <p class="pz-sub" style="color:var(--ink);line-height:1.6">El alquiler no espera. Vuelves al turno de siempre y entrenas con lo que sobra, que es poco. Cada euro que entre irá a la deuda antes que a tu bolsillo. Cuando esté saldada, volverás a elegir tu jornada.</p>
-    ${cfg.hard!=null?`<div class="pz-diag ojo" style="margin-bottom:14px"><span>Si la deuda llega a <b class="pz-num">€${cfg.hard}</b> estando ya a jornada completa, la carrera deportiva se acaba.</span></div>`:''}
+    <p class="pz-sub" style="color:var(--ink);line-height:1.6">El alquiler no espera. Vuelves al turno de siempre y entrenas con lo que sobra, que es poco.</p>
+    ${cfg.hard!=null?`<div class="pz-diag ojo" style="margin-bottom:14px"><span>Si la deuda llega a <b class="pz-num">${fmtEur(cfg.hard)}</b> estando ya a jornada completa, se acabó.</span></div>`:''}
     <button class="pz-btn" onclick="G.screen=G._screenAfterCrisis||'workSetup';G._screenAfterCrisis=null;render()">Seguir adelante →</button>
   </div>`;
 }
@@ -1151,8 +1151,8 @@ function renderCareerEnd(){
   const totalPodiums=hist.filter(r=>r.pos<=3).length;
   const modeLabel=modeLabelOf(G.gameMode);   // T54 (v93)
   const motivo=G.careerEnded==='bankruptcy'
-    ?'Las deudas pudieron con el proyecto. Trabajando a jornada completa y sin margen para entrenar, no había forma de remontar.'
-    :'La carrera deportiva ha terminado.';
+    ?'A jornada completa y sin horas para entrenar, la deuda no bajaba. Vendes las zapatillas buenas.'
+    :'Se acabó.';
   // Paso 6 de la dirección visual (2026-10-30): variante por quiebra del Cierre: franja oscura
   // del momento negativo con la deuda y la trayectoria del cierre. Sin hex.
   el.innerHTML=`<div class="pz">
@@ -1163,7 +1163,7 @@ function renderCareerEnd(){
       <div class="pz-franja-sub" style="position:relative">de deuda final</div>
     </div>
     <p class="pz-sub" style="color:var(--ink);line-height:1.6">${motivo}</p>
-    ${G.debtInterestTotal>0?`<div class="pz-diag ojo" style="margin-bottom:12px">Intereses pagados a lo largo de la carrera: <span class="pz-num">€${G.debtInterestTotal}</span>.</div>`:''}
+    ${G.debtInterestTotal>0?`<div class="pz-diag ojo" style="margin-bottom:12px">Intereses pagados a lo largo de la carrera: <span class="pz-num">${fmtEur(G.debtInterestTotal)}</span>.</div>`:''}
     <div class="pz-label" style="margin:6px 0">Trayectoria</div>
     <div class="pz-tarjeta" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
       ${[['Temporadas',Math.max(0,G.year-1)],['Ranking final',rankingTxt()],['Carreras',hist.length],['Victorias',totalWins],['Podios',totalPodiums],['Km totales',Math.round(G.totalCareerKm||0)+' km']].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:22px">${v}</div></div>`).join('')}
@@ -1206,7 +1206,7 @@ function renderRetirement(){
     <div class="pz-tarjeta" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
       ${[['Temporadas',yearsActive],['Ranking final',rankingTxt()],['Carreras',totalRaces],['Victorias',totalWins],['Podios',totalPodiums],['Premios',fmtEur(totalPrize)]].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:24px">${v}</div></div>`).join('')}
     </div>
-    ${(G.seasonDiary||[]).length>0?`<div class="pz-label" style="margin:6px 0">📓 Diario</div>
+    ${(G.seasonDiary||[]).length>0?`<div class="pz-label" style="margin:6px 0">Diario</div>
     <div class="pz-tarjeta" style="padding-left:24px;position:relative">
       <div style="position:absolute;left:14px;top:18px;bottom:18px;width:2px;background:var(--line)"></div>
       ${G.seasonDiary.slice(-5).reverse().map(e=>`<div style="position:relative;padding:6px 0 12px">

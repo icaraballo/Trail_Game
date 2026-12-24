@@ -703,7 +703,7 @@ const DEV_EVENT_GROUPS=[
     canArm:()=>devIsClassic()&&G.gameMode!=='expres'?null:'Necesita Clásico: en Exprés no hay eventos entre carreras',
     launch:id=>{const ev=BETWEEN_EVENTS.find(e=>e.id===id);G.pendingEvent={...ev};G.screen='betweenRace';}},
   {id:'training',label:'Clásico · entreno',mode:'clasico',when:'carrera',armKey:'trainingEvent',
-    items:()=>TRAINING_EVENTS_POOL.map(e=>({id:e.id,title:(e.icon?e.icon+' ':'')+e.title})),
+    items:()=>TRAINING_EVENTS_POOL.map(e=>({id:e.id,title:e.title})),
     canLaunch:()=>devIsClassic()&&G.screen==='training'&&trainingPlanComplete()&&trainingNextQuarter()?null:'Necesita estar en Entreno con el plan elegido y algún trimestre sin sumar (sale en el próximo bloque que se sume)',
     canArm:()=>devIsClassic()?null:'Necesita una partida de Clásico',
     launch:id=>{G.trainingEvent=TRAINING_EVENTS_POOL.find(e=>e.id===id);}},
@@ -1946,7 +1946,7 @@ function devSystemsBody(){
   const needClassic=()=>devIsClassic()?null:'Necesita una partida de Clásico o Exprés';
   const opt=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`).join('');
   return `<div class="dev-ev"><span class="t">🪨 Caída en la próxima bajada «a tope»</span>${devBtn('Armar',()=>devArm('descentFall',true),{raw:true,when:'tramo',need:needClassic})}</div>
-    <div class="dev-row"><span class="t">🌅 Condición del día</span><select id="dev-daycond" class="dev-in">${opt(DAY_CONDITIONS.map(c=>[c.id,(c.icon?c.icon+' ':'')+c.id]))}</select>${devBtn('Armar',()=>devArm('dayCondition',devVal('dev-daycond')),{raw:true,when:'carrera',need:needClassic})}</div>
+    <div class="dev-row"><span class="t">🌅 Condición del día</span><select id="dev-daycond" class="dev-in">${opt(DAY_CONDITIONS.map(c=>[c.id,c.id]))}</select>${devBtn('Armar',()=>devArm('dayCondition',devVal('dev-daycond')),{raw:true,when:'carrera',need:needClassic})}</div>
     <div class="dev-note">Se consume al generar la condición de la próxima carrera (initRace, una vez por carrera): si la de la carrera en curso ya salió, cuenta para la siguiente.</div>
     <div class="dev-row"><span class="t">🌦 Clima</span><select id="dev-weather" class="dev-in">${opt([['soleado','soleado'],['nublado','nublado'],['extremo','extremo']])}</select>${devBtn('Armar',()=>devArm('weather',devVal('dev-weather')),{raw:true,when:'carrera',need:needClassic})}</div>
     <div class="dev-ev"><span class="t">💸 Crisis de deuda</span>${devBtn('Lanzar',()=>devRaiseDebtCrisis(),{raw:true,when:'temporada',need:()=>devIsClassic()?null:'Necesita una partida de Clásico'})}</div>

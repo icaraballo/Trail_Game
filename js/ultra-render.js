@@ -29,14 +29,14 @@ function utCabecera(){
       <span style="text-align:right"><span class="pz-cab-dato ${m<0?'pz-menos':m<30?'':'pz-mas'}">${m>=0?'+':'−'}${Math.abs(m)} min</span><div class="pz-efectos">margen sobre ${c.solo?'tu tiempo':bb.km[1]===race.km?'el cierre':`la barrera del km ${bb.km[1]}`}</div></span>
     </div>
     <div class="pz-efectos" style="margin-top:4px">${final||c.solo?`Quedan ${race.km-kmV} km`:`Vas ${puestoV}.º · ${ultraEnPie()} en carrera`}</div>
-    ${miente?`<div class="pz-diag menos" style="margin-top:4px">👁 ${grado>=3?'Lucidez por debajo de 10: no te fíes de nada de lo que ves, ni de lo que oyes.':'Lucidez por debajo de 20: lo que ves puede no ser verdad.'}</div>`:''}
+    ${miente?`<div class="pz-diag menos" style="margin-top:4px">${grado>=3?'Lucidez por debajo de 10: no te fíes de nada de lo que ves, ni de lo que oyes.':'Lucidez por debajo de 20: lo que ves puede no ser verdad.'}</div>`:''}
   </div>`;
 }
 function utEstado(){
   const c=ultraCarrera(),r=G.runner,f=c.frontal;
   return `<div class="pz-tarjeta">
     ${utBarra('Energía',r.energy)}${utBarra('Hidratación',r.hydration)}${utBarra('Piernas',r.legs)}${utBarra('Lucidez',c.lucidez)}
-    <div class="pz-efectos" style="margin-top:4px">${ULTRA_ESTOMAGO[c.estomago]} · 🦶 ${['Pies bien','Rozaduras','Ampollas','Pies destrozados'][c.pies]} · 🔦 ${f.horas>0?`${f.horas.toFixed(1).replace('.',',')} h de luz`:'sin luz'}${f.repuestoCogido&&!f.usado?' + repuesto':''}</div>
+    <div class="pz-efectos" style="margin-top:4px">${ULTRA_ESTOMAGO[c.estomago]} · ${['Pies bien','Rozaduras','Ampollas','Pies destrozados'][c.pies]} · ${f.horas>0?`${f.horas.toFixed(1).replace('.',',')} h de luz`:'sin luz'}${f.repuestoCogido&&!f.usado?' + repuesto':''}</div>
   </div>`;
 }
 
@@ -62,7 +62,7 @@ function renderUtPre(){
   const bolsa1=race.bloques.find(b=>b.fin==='bolsa_vida');
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-oscuro)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏔 ${fin?(fin.tipo==='cuenta'?'La cuenta pendiente':`${yo('Sol{o|a}')}, sin dorsal · objetivo ${ultraDur(fin.proyecto.objetivo)}`):enModo?`Ultratrail · temporada ${G.ut.temporada}`:'Ultra · carrera suelta (en pruebas)'}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${fin?(fin.tipo==='cuenta'?'La cuenta pendiente':`${yo('Sol{o|a}')}, sin dorsal · objetivo ${ultraDur(fin.proyecto.objetivo)}`):enModo?`Ultratrail · temporada ${G.ut.temporada}`:'Ultra · carrera suelta (en pruebas)'}</div>
       <div class="pz-franja-num" style="font-size:40px">${esc(race.name)}</div>
       <div class="pz-franja-sub">${race.km} km · ${fmtMiles(race.dplus)} m+${solo?'':` · cierre ${String(race.cierre).replace('.',',')} h`}</div>
     </div>
@@ -159,7 +159,7 @@ function renderUtBloque(){
     ${salida?'':`<div class="pz-label" style="margin:14px 0 6px">${c.solo?'Lo que dejaste ayer en el':'Avituallamiento del'} km ${race.bloques[c.bloque-1].km[1]}</div>
       ${ultraAvitualla(c).map(a=>{const hecho=c.paradaUsada.includes(a.id)&&a.id!=='gel';
         return `<button class="pz-opcion sin-check${hecho?' pz-bloqueado':''}" style="padding:10px 14px" ${hecho?'':`onclick="utParar('${a.id}')"`}><span style="float:right" class="pz-num">${a.min}'</span><b>${a.label}</b>${hecho?'<div class="pz-efectos">hecho</div>':''}</button>`;}).join('')}`}
-    <div class="pz-label" style="margin:14px 0 6px">Siguiente: ${esc(b.sector)} · km ${b.km[0]}-${b.km[1]} · ${fmtMiles(b.dplus)} m+ / ${fmtMiles(b.dminus)} m−${b.barrera?' · <b>barrera</b>':''}</div>
+    <div class="pz-label" style="margin:14px 0 6px">Siguiente: ${esc(b.sector)} · km ${b.km[0]}−${b.km[1]} · ${fmtMiles(b.dplus)} m+ / ${fmtMiles(b.dminus)} m−${b.barrera?' · <b>barrera</b>':''}</div>
     <div class="pz-efectos" style="margin-bottom:6px">${ULTRA_TERRENO_TXT[b.tipo]||''}${G.runner.legs<25||c.lucidez<30?' <span class="pz-menos">Como vas, en las bajadas te puedes caer.</span>':''}</div>
     ${ULTRA_RITMOS.map(k=>{const x=ultraPrevision(k),r=G.runner,q=(v,tengo,l)=>`<span class="${tengo-v<20?'pz-menos':''}">−${Math.round(v)} ${l}</span>`;
       return `<button class="pz-opcion${c.ritmo===k?' sel':''}" onclick="ultraCarrera().ritmo='${k}';render()"><span style="float:right" class="pz-num">~${ultraDur(x.seg)}</span><b>${PACE_COSTS[k].label}</b><div class="pz-efectos">${q(x.energy,r.energy,'energía')} · ${q(x.hydration,r.hydration,'agua')} · ${q(x.legs,r.legs,'piernas')}${k==='conservar'&&c.estomago?' · asienta el estómago':''}</div></button>`;}).join('')}
@@ -215,8 +215,8 @@ function renderUtFin(){
   el.innerHTML=`<div class="pz">
     <div class="pz-franja ${ok?'podio':'dnf'}">
       <div class="pz-franja-sub" style="margin:0 0 4px">${esc(c.name)} · ${esc(G.runner.name)}</div>
-      <div class="pz-franja-num" style="font-size:${ok?c.solo?52:64:44}px">${ok?c.solo?ultraDur(G.time):'Finisher':'No terminó'}</div>
-      <div class="pz-franja-sub">${ok&&c.solo?`${c.km} km sin dorsal`:ok?`${ultraDur(G.time)} · ${f.pos}.º de ${f.finishers} que terminan`:`km ${f.km} · ${f.motivo==='barrera'?'fuera de barrera':f.motivo==='lesion'?'lesión':'retirada'}`}</div>
+      <div class="pz-franja-num" style="font-size:${ok?c.solo?52:64:44}px">${ok?c.solo?ultraDur(G.time):'Meta':'No terminó'}</div>
+      <div class="pz-franja-sub">${ok&&c.solo?`${c.km} km sin dorsal`:ok?`${ultraDur(G.time)} · ${f.pos}.º de ${f.finishers} que terminan`:`km ${f.km} · ${f.motivo==='barrera'?'fuera de barrera':f.motivo==='lesion'?'lesión':'abandono'}`}</div>
     </div>
     <p style="line-height:1.6">${esc(f.why)}</p>
     ${c.caidas||c.despistes?`<div class="pz-diag">${[c.caidas?`${c.caidas} caída${c.caidas===1?'':'s'}`:'',c.despistes?`${c.despistes} despiste${c.despistes===1?'':'s'} de doce minutos`:''].filter(Boolean).join(' y ')}.</div>`:''}

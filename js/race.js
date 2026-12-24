@@ -117,10 +117,10 @@ function profSvg(race, activeSeg, mode, raceProgress, containerId){
   // Km axis — ends exactly at race.km
   const step=totalKm<=20?5:totalKm<=35?10:10;
   for(let k=0;k<=totalKm;k+=step)
-    html+=`<text x="${tx(k).toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="10" style="fill:var(--ink3);font-family:var(--f-num)">${k}km</text>`;
+    html+=`<text x="${tx(k).toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="10" style="fill:var(--ink3);font-family:var(--f-num)">${k} km</text>`;
   // Always show final km label if not already shown
   if(totalKm%step!==0)
-    html+=`<text x="${tx(totalKm).toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="10" style="fill:var(--ink3);font-family:var(--f-num)">${totalKm}km</text>`;
+    html+=`<text x="${tx(totalKm).toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="10" style="fill:var(--ink3);font-family:var(--f-num)">${totalKm} km</text>`;
 
   // Transparent tap/click zones
   race.segs.forEach((s,si)=>{
@@ -158,8 +158,8 @@ function profSegInfo(race, si, mode, raceProgress){
   const bg=isAhead?'var(--soft)':ter.f;
   const border=isAhead?'var(--line2)':ter.l;
   return `<div style="margin-top:8px;padding:8px 11px;border-radius:8px;background:${bg};border:1px solid ${border}">
-    <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px">${TYPE_LABEL[s.type]} — ${s.name}${badge}</div>
-    <div style="font-size:12.5px;color:var(--ink)">${s.km} km${s.gain>0?` · +${s.gain}m`:s.gain<0?` · ${s.gain}m`:''}${s.aid?' · 🔵 Avituallamiento':''}${mode==='race'&&!isDone?` · <strong>${kmLeft.toFixed(0)}km para meta</strong>`:''}</div>
+    <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px">${TYPE_LABEL[s.type]} · ${s.name}${badge}</div>
+    <div style="font-size:12.5px;color:var(--ink)">${s.km} km${s.gain>0?` · +${s.gain} m`:s.gain<0?` · ${s.gain} m`:''}${s.aid?' · Avituallamiento':''}${mode==='race'&&!isDone?` · <strong>${kmLeft.toFixed(0)} km para meta</strong>`:''}</div>
   </div>`;
 }
 
@@ -241,7 +241,7 @@ function climaHoy(...tipos){return (G.stormActive?G.climaPrevio:G.weather)==='ex
 function haceFrio(){const race=G.selectedRaces[G.currentRaceIdx];return !climaHoy('calor')&&(climaHoy('nevada','temporal')||G.terrainCondition.id==='nieve'||[12,1,2].includes(race?.month));}
 // Lo que vas de más (o ellos) en una carrera de tu especialidad
 function multEspecialidad(race,spec,rival){return race?.spec&&race.spec===spec?(rival?SPEC_TIME_MULT_RIVAL:SPEC_TIME_MULT):1;}
-function altitudTexto(p){return `Alta altitud — irás un ${Math.round(p*100)} % más lento en subidas`+(p<=0.03?', aun con tu entrenamiento específico':'')+`. Los rivales, un ${Math.round(ALTITUD_RIVALES*100)} %.`+(p<=0.03?'':' Con el Club de Alta Montaña o un entrenador sería un 3 %.');}
+function altitudTexto(p){return `Mucha altura: subes un ${Math.round(p*100)} % más lento`+(p<=0.03?', y eso que entrenas arriba':'')+`. Los rivales, un ${Math.round(ALTITUD_RIVALES*100)} %.`+(p<=0.03?'':' Con el Club de Alta Montaña o un entrenador sería un 3 %.');}
 // RC-12 (v125): el suelo frena a todos. Solo te frenaba a ti: 42 minutos en un maratón con nieve.
 function multTerreno(seg,altitud){
   const t=G.terrainCondition;
@@ -310,8 +310,8 @@ function getRaceReputation(raceId){
 function getReputationBonus(raceId){
   const rep=getRaceReputation(raceId);
   // Conocer la carrera da algo de Mental ese día. Decía que las marcas «lo valoran», y no (RC-86, v121)
-  if(rep.finished>=3)return {label:'Finisher veterano ×'+rep.finished,statBonus:{mental:2}};
-  if(rep.finished>=2)return {label:'Finisher repetido ×'+rep.finished,statBonus:{mental:1}};
+  if(rep.finished>=3)return {label:'La has terminado '+rep.finished+' veces',statBonus:{mental:2}};
+  if(rep.finished>=2)return {label:'La has terminado '+rep.finished+' veces',statBonus:{mental:1}};
   return null;
 }
 // RC-48 (v126): la edad y el ranking se sorteaban en cada salida: el mismo corredor era sénior en marzo y máster en abril.
@@ -483,7 +483,7 @@ function trainingNewsLine(q,L){
   if(!lg)return '';
   const b=TRAINING_BLOCKS.find(x=>x.id===lg.block);
   const ev=lg.event?TRAINING_EVENTS_POOL.find(e=>e.id===lg.event):null;
-  return L('+',`💪 <b>Tu bloque de Q${q}</b> (${b?.name||lg.block}) — ${trainingDeltasText(lg)}${ev?` · ${ev.icon} ${ev.title}`:''}.`);
+  return L('+',`<b>Lo que entrenaste en el ${TRIMESTRES[q]}</b> (${(b?.name||lg.block).toLowerCase()}): ${trainingDeltasText(lg)}${ev?` · ${ev.title}`:''}.`);
 }
 function renderPreRace(){
   const race=G.selectedRaces[G.currentRaceIdx];
@@ -491,15 +491,14 @@ function renderPreRace(){
   // endSeasonRaces(). Se deja como red de seguridad, ahora idempotente.
   if(!race){endSeasonRaces();render();return;}
   const el=$main();
-  const wlabel={soleado:'Soleado ☀',nublado:'Nublado ☁',extremo:CLIMA_EXTREMO[G.clima||'calor'].label,tormenta:'Tormenta ⛈'};
+  const wlabel={soleado:'Soleado',nublado:'Nublado',extremo:CLIMA_EXTREMO[G.clima||'calor'].label,tormenta:'Tormenta'};
   const hint=bodyLoadHint();
-  const se=getSeasonEffects(race.month);
   const altPenalty=getAltitudePenalty(race);
   const rep=getReputationBonus(race.id);
 
   // ── PB de esta carrera ───────────────────────────────────────────
   const pb=G.personalBests&&G.personalBests[race.id];
-  const pbHtml=pb?`🏆 Tu récord aquí: <b class="pz-num">${fmt(pb.time)}</b> · año ${pb.year}${pb.pos?', '+pb.pos+'.º':''}`:'';
+  const pbHtml=pb?`Tu récord aquí: <b class="pz-num">${fmt(pb.time)}</b> · año ${pb.year}${pb.pos?', '+pb.pos+'.º':''}`:'';
   const nutr=PRE_RACE_NUTRITION.find(n=>n.id===(G.preRaceNutrition||'pasta'))||PRE_RACE_NUTRITION[0];
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Decisión, referencia «Briefing» (§ 7):
@@ -509,24 +508,24 @@ function renderPreRace(){
   const ad=agingDeg(),mm=G.mentalMomentum||0;
   const tocado=saleTocado();
   const llegas=[
-    multEspecialidad(race,G.runner.specialty)<1?L('+',`★ <b>Es tu terreno</b> — vas un ${Math.round((1-SPEC_TIME_MULT)*100)} % más rápido toda la carrera. Los rivales de tu especialidad, un ${Math.round((1-SPEC_TIME_MULT_RIVAL)*100)} %.`):'',
-    tocado?L('−',`🩹 <b>Sales con ${INJURY_TYPES[G.injuryType].label.toLowerCase()}</b> — energía ${tocado.energy} %, piernas ${tocado.legs} % e hidratación ${tocado.hydration} %, descanses o comas lo que quieras.`):'',
-    G.dayCondition&&!tocado?L('±',`${G.dayCondition.icon} <b>Condición del día</b> — ${G.dayCondition.label}`):'',
+    multEspecialidad(race,G.runner.specialty)<1?L('+',`<b>Es tu terreno.</b> Vas un ${Math.round((1-SPEC_TIME_MULT)*100)} % más rápido toda la carrera. Los rivales de tu especialidad, un ${Math.round((1-SPEC_TIME_MULT_RIVAL)*100)} %.`):'',
+    tocado?L('−',`<b>Sales con ${INJURY_TYPES[G.injuryType].label.toLowerCase()}.</b> Energía ${tocado.energy} %, piernas ${tocado.legs} % e hidratación ${tocado.hydration} %, descanses o comas lo que quieras.`):'',
+    G.dayCondition&&!tocado?L('±',`<b>Hoy</b> · ${G.dayCondition.label}`):'',
     ...(G.trainingNews||[]).map(q=>trainingNewsLine(q,L)),
-    G.taperBonus&&!tocado?L('+',`💤 <b>Has hecho tapering</b> — llegas con más energía y las piernas más frescas (+${TAPER_BONUS.energy} energía, +${TAPER_BONUS.legs} piernas).`):'',
-    G.weather==='extremo'?L('−',CLIMA_EXTREMO[G.clima||'calor'].aviso):G.weather==='soleado'&&se.label.includes('☀')?L('−','Calor intenso de verano.'):'',
-    G.terrainCondition.id==='barro'?L('−','Terreno con barro — todos vais más lentos, sobre todo bajando, y hay más riesgo de caída.'):'',
-    G.terrainCondition.id==='nieve'?L('−','Nieve en ruta — todos vais mucho más lentos subiendo y bajando.'):'',
+    G.taperBonus&&!tocado?L('+',`<b>Vienes de una descarga.</b> +${TAPER_BONUS.energy} energía y +${TAPER_BONUS.legs} piernas.`):'',
+    G.weather==='extremo'?L('−',CLIMA_EXTREMO[G.clima||'calor'].aviso):G.weather==='soleado'&&getSeason(race.month)==='verano'?L('−','Sol de verano: gastas más agua.'):'',
+    G.terrainCondition.id==='barro'?L('−','Barro. Todos vais más despacio, sobre todo bajando, y es más fácil caerse.'):'',
+    G.terrainCondition.id==='nieve'?L('−','Nieve en el recorrido. Todos vais mucho más despacio, subiendo y bajando.'):'',
     altPenalty>0?L('−',altitudTexto(altPenalty)):'',
     hint?L(hintSig[hint.type]||'±',hint.msg):'',
-    ad>0?(Math.round(ad*100)>=16?L('−',`⏳ Con ${G.runner.age} años el cuerpo gasta más energía y los avituallamientos recuperan menos. Los rivales también se alejan un poco más.`):L('±',`⏳ A los ${G.runner.age} años el desgaste empieza a notarse en carrera — más cansancio por tramo.`)):'',
+    ad>0?(Math.round(ad*100)>=16?L('−',`Con ${G.runner.age} años gastas más energía y los avituallamientos te devuelven menos. Los rivales se alejan un poco más.`):L('±',`A los ${G.runner.age} años cada tramo cansa algo más.`)):'',
     G.runner.legs<100&&!tocado?L('−',`Llegas con las piernas tocadas (${Math.round(G.runner.legs)} %).`):'',
-    mm!==0?L(mm>0?'+':'−',`${mm>0?'🔥':'😶'} <b>Mental ${mm>0?'+'+mm:mm}</b> — ${mm>0?'Llevas una buena racha. El cuerpo responde mejor al esfuerzo.':'Vienes de resultados duros. La cabeza no ayuda hoy.'}`):'',
-    nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`Nutrición previa: ${nutr.label} — energía inicial ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}${nutr.legsBonus?`, piernas +${nutr.legsBonus}`:''}`):'',
-    (G.dropbagItems||[]).length>0?L('+',`Dropbag preparada: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' + ')}`):'',
-    (G.gelsCarried||0)>0?L('+',`🧃 Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · €${G.gelsCarried*2}`):'',
-    G.raceModifiers?.bajada>0?L('+','⛰ Semana en el terreno · +5 Velocidad · +5 Subida · +5 Bajada'):'',
-    G.warmedUp?L('±','🏃 Calentamiento hecho · −5 energía inicial · +4 Velocidad · +3 Subida'):'',
+    mm!==0?L(mm>0?'+':'−',`<b>Mental ${mm>0?'+'+mm:'−'+Math.abs(mm)}.</b> ${mm>0?'Vienes de una buena racha.':'Vienes de una mala racha.'}`):'',
+    nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`${nutr.label}: energía ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}${nutr.legsBonus?`, piernas +${nutr.legsBonus}`:''}`):'',
+    (G.dropbagItems||[]).length>0?L('+',`En la bolsa de vida: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' y ').toLowerCase()}`):'',
+    (G.gelsCarried||0)>0?L('+',`Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · ${fmtEur(G.gelsCarried*2)}`):'',
+    G.raceModifiers?.bajada>0?L('+','Una semana entrenando allí · +5 Velocidad · +5 Subida · +5 Bajada'):'',
+    G.warmedUp?L('±','Has calentado · −5 energía · +4 Velocidad · +3 Subida'):'',
     pbHtml?L('±',pbHtml):'',
   ].filter(Boolean);
   const chip=t=>`<span class="pz-chip" style="background:var(--soft);margin:0">${t}</span>`;
@@ -539,22 +538,22 @@ function renderPreRace(){
         ${[['Distancia',race.km+' km'],['Desnivel',raceDesnivel(race)],['Clima',wlabel[G.weather]]].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:16px">${v}</div></div>`).join('')}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${chip(G.terrainCondition.icon+' '+G.terrainCondition.label)}
-        ${race.altitude?chip('⛰ Alta altitud'):''}
-        ${rep?chip('🏆 '+rep.label):''}
+        ${chip(G.terrainCondition.label)}
+        ${race.altitude?chip('Mucha altura'):''}
+        ${rep?chip(rep.label):''}
         ${chip(modeLabelFull(G.gameMode))}
-        ${G.startStrategy&&G.startStrategy!=='equilibrado'?chip(G.startStrategy==='conservador'?'🐢 Conservador':'🔥 A tope'):''}
+        ${G.startStrategy&&G.startStrategy!=='equilibrado'?chip(G.startStrategy==='conservador'?'Conservador':'A tope'):''}
       </div>
     </div>
     ${llegas.length?`<div class="pz-label" style="margin:14px 0 6px">Cómo llegas</div><div class="pz-tarjeta pz-estado">${llegas.join('')}</div>`:''}
     ${racePreviewCard(race,'preview',0)}
-    <div class="pz-label" style="margin:14px 0 6px">${G.rivals.length} corredores en carrera <button class="tip-btn" onclick="showTip('Rivales en carrera','El número (#) es su ranking: cuanto más bajo, mejor corredor. La W, las carreras que ha ganado hace poco.<br><br>Los de ranking más bajo son casi imbatibles los primeros años. Céntrate en acabar bien entre los de tu nivel.')">ⓘ</button></div>
-    ${(()=>{const nem=G.nemesis;if(!nem||nem.wins<2)return '';const inRace=G.rivals.some(r=>r.name===nem.name);if(!inRace)return '';return `<div class="pz-diag ojo" style="margin-bottom:8px"><span>🎯 <b>${nem.flag} ${nem.name}</b> está en esta carrera. ${nemesisTexto(nem)}</span></div>`;})()}
+    <div class="pz-label" style="margin:14px 0 6px">${G.rivals.length} corredores en carrera <button class="tip-btn" onclick="showTip('Rivales en carrera','El primer número es su puesto en el ranking. Si pone «ganó 2», las carreras que ha ganado hace poco.<br><br>A los de arriba casi nadie les gana los primeros años. Mira a los de tu nivel.')">ⓘ</button></div>
+    ${(()=>{const nem=G.nemesis;if(!nem||nem.wins<2)return '';const inRace=G.rivals.some(r=>r.name===nem.name);if(!inRace)return '';return `<div class="pz-diag ojo" style="margin-bottom:8px"><span><b>${nem.flag} ${nem.name}</b> está en esta carrera. ${nemesisTexto(nem)}</span></div>`;})()}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
-      ${G.rivals.slice(0,8).map(rv=>`<span class="pz-chip" style="background:var(--card);border:1px solid var(--line);margin:0"><span title="${rv.country||''}">${rv.flag||''}</span> ${rv.name} <span class="pz-efectos">#${rv.ranking}${rv.recentWins?` · ${rv.recentWins}W`:''}</span></span>`).join('')}
+      ${G.rivals.slice(0,8).map(rv=>`<span class="pz-chip" style="background:var(--card);border:1px solid var(--line);margin:0"><span title="${rv.country||''}">${rv.flag||''}</span> ${rv.name} <span class="pz-efectos">${rv.ranking}.º${rv.recentWins?` · ganó ${rv.recentWins}`:''}</span></span>`).join('')}
       ${G.rivals.length>8?`<span class="pz-efectos" style="padding:3px 8px">+${G.rivals.length-8} más…</span>`:''}
     </div>
-    <button class="pz-btn" onclick="G.startStrategy=G.startStrategy||'equilibrado';G.screen=${G.gameMode==='expres'?`'segment';G.raceEvent=''`:`'startStrategy'`};render()">${G.gameMode==='expres'?'¡Salir a correr! →':'Estrategia de salida →'}</button>
+    <button class="pz-btn" onclick="G.startStrategy=G.startStrategy||'equilibrado';G.screen=${G.gameMode==='expres'?`'segment';G.raceEvent=''`:`'startStrategy'`};render()">${G.gameMode==='expres'?'Salir a correr →':'Estrategia de salida →'}</button>
   </div>`;
   attachProfHandlers(race, race.id+'preview', 'preview', 0);
 }
@@ -622,13 +621,13 @@ function liveClassPanel(){
   const slice=all.slice(start,end);
   const myTime=G.time;
   return `<div class="live-class">
-    <div class="live-class-title">Clasificación · ${myPos+1}º de ${all.length}</div>
+    <div class="live-class-title">Clasificación · ${myPos+1}.º de ${all.length}</div>
     ${slice.map((r,i)=>{
       const absPos=start+i;
-      const gap=r.me?'—':r.time<myTime?'-'+fmt(myTime-r.time):'+'+fmt(r.time-myTime);
+      const gap=r.me?'—':r.time<myTime?'−'+fmt(myTime-r.time):'+'+fmt(r.time-myTime);
       const flagHtml=r.flag?`<span title="${r.country||''}" style="cursor:default;font-size:13px">${r.flag}</span> `:'';
       return `<div class="live-row ${r.me?'me':''}">
-        <span class="live-pos" style="color:${absPos===0?'var(--avi)':'var(--ink3)'}">${absPos+1}º</span>
+        <span class="live-pos" style="color:${absPos===0?'var(--avi)':'var(--ink3)'}">${absPos+1}.º</span>
         <span class="live-name">${flagHtml}${r.name}${r.me?' ◀':''}</span>
         <span class="live-gap">${gap}</span>
       </div>`;}).join('')}
@@ -647,14 +646,14 @@ function renderStartStrategy(){
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-carrera">${icono('temporada')}Carrera · la salida</div>
     <div class="pz-titulo">Estrategia de salida</div>
-    <p class="pz-sub">${esc(race?.name||'')} · ¿Cómo vas a salir?</p>
+    <p class="pz-sub">${esc(race?.name||'')} </p>
     ${strategies.map(x=>`<button class="pz-opcion${sel===x.id?' sel':''}" style="display:flex;gap:12px;align-items:flex-start" onclick="G.startStrategy='${x.id}';render()">
-      <span style="font-size:24px;line-height:1">${x.icon}</span>
+      
       <span><b>${x.label}</b><div class="pz-efectos">${x.desc}</div><div class="pz-efectos">${x.detail}</div></span>
     </button>`).join('')}
     <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px">
       <button class="pz-btn sec" onclick="goPreRace()">← Volver</button>
-      <button class="pz-btn" onclick="G.screen='segment';G.raceEvent='';render()">¡Salir a correr! →</button>
+      <button class="pz-btn" onclick="G.screen='segment';G.raceEvent='';render()">Salir a correr →</button>
     </div>
   </div>`;
 }
@@ -673,8 +672,8 @@ function renderSegment(){
   // Aviso de racha una sola vez, encima de los ritmos (antes salía en cada tarjeta)
   const logPrev=G.paceLog||[];
   const rachaTope=logPrev.slice(-2).filter(x=>x==='allout').length, rachaDura=logPrev.slice(-3).filter(x=>x==='allout'||x==='push').length;
-  const avisoRacha=rachaTope>=2?`Llevas ${rachaTope} tramos a tope seguidos: otro más multiplica la fatiga en energía y piernas.`
-    :rachaDura>=3?`Llevas ${rachaDura} tramos duros: el cuerpo está pagando el precio.`:'';
+  const avisoRacha=rachaTope>=2?`Llevas ${rachaTope} tramos a tope: otro más multiplica lo que gastas.`
+    :rachaDura>=3?`Llevas ${rachaDura} tramos duros seguidos, y cada uno cuesta más.`:'';
   el.innerHTML=`
     <div class="pz-cab-carrera pz">
       <div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · tramo ${G.seg+1}/${segsAll.length}</span><span class="pz-cab-nombre">${modeLabelFull(G.gameMode)}</span></div>
@@ -687,10 +686,11 @@ function renderSegment(){
     </div>
     ${raceStats()}
     ${liveClassPanel()}
-    ${G.rivalRadio?`<div class="race-radio">📻 ${G.rivalRadio.txt} <span style="color:${G.rivalRadio.delta>0?'var(--pos)':'var(--neg)'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
+    ${G.rivalRadio?`<div class="race-radio">${G.rivalRadio.txt} <span style="color:${G.rivalRadio.delta>0?'var(--pos)':'var(--neg)'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
     ${G.raceEvent?`<div class="event-box">${G.raceEvent}</div>`:''}
-    ${G.stormActive?`<div class="pz-diag ${G.stormProtected?'mas':'menos'}" style="margin-bottom:8px">⛈ Tormenta en curso${G.stormProtected?' · Equipado, hidratación protegida':' · Hidratación muy penalizada en todos los tramos'}</div>`:''}
+    ${G.stormActive?`<div class="pz-diag ${G.stormProtected?'mas':'menos'}" style="margin-bottom:8px">Sigue la tormenta. ${G.stormProtected?'Vas a cubierto, y no te da más sed.':'Gastas mucha más agua en cada tramo.'}</div>`:''}
     ${avisoRacha?`<div class="pz-diag ojo" style="margin-bottom:8px">${avisoRacha}</div>`:''}
+    ${fichaHTML('cl_ritmo')}
     <div class="pz-label" style="margin:6px 0">Elige tu ritmo</div>
     <div class="pz-efectos" style="margin:-2px 0 8px">Lo que gastas en este tramo. En rojo, lo que te deja en reserva: desde ahí vas más lento. Tu Mental baja esa raya.</div>
     <div class="pace-grid">
@@ -718,16 +718,16 @@ function renderSegment(){
         const lt=getLoadThresholdsByMode();
         // El aviso de racha va una vez encima de los ritmos; aquí, el multiplicador como cifra
         if(isAllout&&alloutStreak>=2){
-          {const baseMult=alloutStreak>=3?2.2:1.6;const realMult=(baseMult*(modeCfg().fatigueMult||1.0)).toFixed(1);warningMsg=`fatiga ×${realMult}`;warningCol='menos';}
+          {const baseMult=alloutStreak>=3?2.2:1.6;const realMult=(baseMult*(modeCfg().fatigueMult||1.0)).toFixed(1).replace('.',',');warningMsg=`gasta ×${realMult}`;warningCol='menos';}
         } else if((isAllout||isPush)&&hardCount>=3){
           warningMsg='';
         } else if(isAllout&&onDescent){
-          if(sb<50&&load>=lt.warningLevel2){warningMsg=`bajada técnica + cuerpo cargado (${load} %) — riesgo alto`;warningCol='menos';}
-          else if(sb<50)     {warningMsg=`bajada técnica (bajada ${sb}) — posible caída`;warningCol='menos';}
-          else if(load>=lt.criticalLevel)  {warningMsg=`cuerpo muy al límite (${load} %) — posible caída`;warningCol='menos';}
-          else if(load>=lt.warningLevel2)  {warningMsg=`cuerpo cargado (${load} %) — hay riesgo de caída`;warningCol='ojo';}
+          if(sb<50&&load>=lt.warningLevel2){warningMsg=`bajar así, con ${load} % de carga: es fácil caerse`;warningCol='menos';}
+          else if(sb<50)     {warningMsg=`con ${sb} de Bajada puedes caerte`;warningCol='menos';}
+          else if(load>=lt.criticalLevel)  {warningMsg=`${load} % de carga: puedes caerte`;warningCol='menos';}
+          else if(load>=lt.warningLevel2)  {warningMsg=`${load} % de carga: alguna vez te caerás`;warningCol='ojo';}
         } else if(isAllout&&load>=lt.warningLevel2&&!onDescent){
-          warningMsg=`cuerpo cargado — recuperación lenta`;warningCol='ojo';
+          warningMsg=`${load} % de carga: te costará más`;warningCol='ojo';
         }
         return `<div class="pace" onclick="doPace('${id}')">
           <div class="pace-cab"><span class="pace-label">${l}</span><span class="pz-num">~${mins} min</span></div>
@@ -741,14 +741,14 @@ function renderSegment(){
       if(minStat<10){
         const scaled=getLoadWarningMsg(getBodyLoad());
         const cls=critCount>=2?'menos':critCount===1?'ojo':'';
-        const fallback=critCount>=2?'Límite físico — continuar tiene consecuencias graves':critCount===1?'Al límite — continuar puede costar caro':'Al límite — considera abandonar';
+        const fallback=critCount>=2?'No queda nada. Si sigues, lo pagarás semanas':critCount===1?'Estás en las últimas. Seguir puede salir caro':'Estás en las últimas';
         const msg=critCount>=1&&scaled.msg?scaled.msg:fallback;
         return `<div class="pz-tarjeta pz" style="margin-top:10px">
           <div class="pz-diag ${cls}" style="margin-bottom:8px"><b>${msg}</b></div>
-          <button class="abandon-btn" style="margin-top:0" onclick="doAbandon()">Abandonar carrera</button>
+          <button class="abandon-btn" style="margin-top:0" onclick="doAbandon()">Abandonar la carrera</button>
         </div>`;
       } else if(minStat<30){
-        return `<button class="abandon-btn" style="color:var(--ink3);margin-top:8px;font-size:13px" onclick="doAbandon()">Abandonar carrera</button>`;
+        return `<button class="abandon-btn" style="color:var(--ink3);margin-top:8px;font-size:13px" onclick="doAbandon()">Abandonar la carrera</button>`;
       }
       return '';
     })()}
@@ -758,8 +758,8 @@ function renderSegment(){
       const gelEnergy=energiaGel();
       const energyLow=G.runner.energy<50;
       return `<div class="pz-tarjeta pz" style="margin-top:10px;display:flex;align-items:center;gap:10px">
-        <span style="font-size:18px">🧃</span>
-        <div class="pz-fila-txt"><b>${gelesLeft} gel${gelesLeft>1?'es':''}</b> <span class="pz-efectos">· energía <span class="pz-mas">+${gelEnergy}</span> · 8 s${energyLow?' — ¡buena idea ahora!':''}</span></div>
+        
+        <div class="pz-fila-txt"><b>${gelesLeft} gel${gelesLeft>1?'es':''}</b> <span class="pz-efectos">· energía <span class="pz-mas">+${gelEnergy}</span> · 8 s${energyLow?' · ahora te vendría bien':''}</span></div>
         <button class="pz-btn sec" style="width:auto;padding:8px 14px" onclick="doUseGel()">Usar gel</button>
       </div>`;
     })()}
@@ -776,11 +776,11 @@ window.doUseGel=()=>{
   sumaEnergia(G.runner,gelEnergy);
   G.time+=8; // 8 segundos de pausa para el gel
   G.gelsUsed=(G.gelsUsed||0)+1;
-  showToast(`🧃 Gel · +${gelEnergy} energía`);
+  showToast(`Un gel. +${gelEnergy} energía`);
   render();
 };
 const AID_OPTIONS=[
-  {id:'gel',    label:'Gel energético', col:'var(--pos)', timeCost:15, efFn:(nb,ef)=>`+${Math.round(20*nb*ef)} energía`},
+  {id:'gel',    label:'Un gel', col:'var(--pos)', timeCost:15, efFn:(nb,ef)=>`+${Math.round(20*nb*ef)} energía`},
   {id:'agua',   label:'Beber agua',     col:'var(--cuerpo)', timeCost:0,  efFn:()=>'+30 hidratación'},
   {id:'solido', label:'Comida sólida',  col:'var(--avi)', timeCost:45, efFn:(nb,ef)=>`+${Math.round(35*nb*ef)} energía · +${piernasDeComer()} piernas`},
   {id:'descanso',label:'Descansar',     col:'var(--ink3)', timeCost:90, efFn:(nb,ef)=>`+${Math.round(15*ef)} energía · +15 hidratación`},
@@ -802,9 +802,9 @@ function renderAid(){
   const nb=G.sponsors.nutricion?1.2:1.0;
   const sel=G.aidSelected||[];
   const remaining=2-sel.length;
-  const selLabel=sel.length===0?'sin selección':sel.map(id=>AID_OPTIONS.find(a=>a.id===id)?.label).join(' + ');
+  const selLabel=sel.length===0?'':sel.map(id=>AID_OPTIONS.find(a=>a.id===id)?.label).join(' y ').toLowerCase();
   const nutBadge=G.sponsors.nutricion
-    ? ' · <span class="zona" style="cursor:pointer;text-decoration:underline dotted" data-pliega="nut-tooltip" onclick="toggleNutTooltip()">sponsor nutrición <span class="pz-mas">+20 %</span> ⓘ</span>'
+    ? ' · <span class="zona" style="cursor:pointer;text-decoration:underline dotted" data-pliega="nut-tooltip" onclick="toggleNutTooltip()">tu patrocinador, <span class="pz-mas">+20 %</span> ⓘ</span>'
     : '';
   const ef=aidEff();
   const nutGel=Math.round(20*1.2*ef);
@@ -820,15 +820,15 @@ function renderAid(){
   // dos cosas como opciones múltiples con casilla. Sin hex.
   const crit=runnerCritState().critCount;
   const scaledAid=getLoadWarningMsg(getBodyLoad());
-  const abLabel=crit>=1&&scaledAid.msg?scaledAid.msg:crit>=2?'Al límite — retirarse aquí es lo sensato':crit===1?'Al límite — ¿seguir o retirarse?':'Retirarse en este avituallamiento';
+  const abLabel=crit>=1&&scaledAid.msg?scaledAid.msg:crit>=2?'Abandonar aquí, que es lo sensato':crit===1?'Estás en las últimas. Abandonar aquí':'Abandonar en este avituallamiento';
   el.innerHTML=`<div class="pz">
     <div class="pz-cab-carrera"><div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · avituallamiento · ${Math.round(_doneKm)} de ${Math.round(_totalKm)} km</span><span class="pz-cab-dato">${fmt(G.time)}</span></div></div>
     ${raceStats()}
     ${liveClassPanel()}
-    ${G.rivalRadio?`<div class="race-radio">📻 ${G.rivalRadio.txt} <span class="${G.rivalRadio.delta>0?'pz-mas':'pz-menos'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
+    ${G.rivalRadio?`<div class="race-radio">${G.rivalRadio.txt} <span class="${G.rivalRadio.delta>0?'pz-mas':'pz-menos'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
     <div class="pz-titulo" style="font-size:22px">Avituallamiento</div>
     <p class="pz-sub">Hasta 2 cosas · te ${remaining===1?'queda':'quedan'} ${remaining}${nutBadge}</p>
-    <div id="nut-tooltip" class="pz-consejo plegable">Tu sponsor de nutrición mejora la eficacia de los geles y la comida sólida un 20 %. Gel: +${nutGel} energía (en vez de +${Math.round(20*ef)}). Comida sólida: +${nutSolid} energía (en vez de +${Math.round(35*ef)}).</div>
+    <div id="nut-tooltip" class="pz-consejo plegable">Con tu patrocinador de nutrición, los geles y la comida dan un 20 % más. Gel: +${nutGel} energía (en vez de +${Math.round(20*ef)}). Comida sólida: +${nutSolid} energía (en vez de +${Math.round(35*ef)}).</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
     ${AID_OPTIONS.map(a=>{
       const isSel=sel.includes(a.id);
@@ -836,15 +836,15 @@ function renderAid(){
       return `<div class="pz-fila" style="cursor:${disabled?'default':'pointer'};${disabled?'color:var(--ink3)':''}" ${disabled?'':`onclick="toggleAid('${a.id}')"`}>
         <input type="checkbox" class="pz-casilla" style="pointer-events:none" ${isSel?'checked':''} ${disabled?'disabled':''} tabindex="-1" aria-hidden="true">
         <span class="pz-fila-txt"><b>${a.label}</b><div class="pz-efectos">${a.efFn(nb,ef)}</div></span>
-        <span class="pz-fila-dato">+${a.timeCost>0?a.timeCost:0} s</span>
+        <span class="pz-fila-dato">${a.timeCost>0?`+${a.timeCost} s`:'sin parar'}</span>
       </div>`;}).join('')}
     </div>
     ${isDropbagPoint&&dropItems.length>0?`<div class="pz-tarjeta" style="border-color:var(--acc)">
-      <b>🎒 Tu dropbag está aquí</b>
+      <b>Tu bolsa de vida está aquí</b>
       ${dropItems.map(id=>{const d=DROPBAG_OPTIONS.find(x=>x.id===id);if(!d)return '';
         return `<div class="pz-fila"><span class="pz-fila-txt">${d.label}<div class="pz-efectos">${d.desc}</div></span><button class="pz-btn sec" style="width:auto;padding:6px 12px" onclick="useDropbag('${id}')">Usar</button></div>`;}).join('')}
     </div>`:''}
-    <button class="pz-btn" style="margin-top:8px" onclick="confirmAid()">Continuar — ${selLabel} →</button>
+    <button class="pz-btn" style="margin-top:8px" onclick="confirmAid()">${selLabel?`Seguir con ${selLabel}`:'Seguir sin coger nada'} →</button>
     <button class="abandon-btn" style="margin-top:6px;font-size:13px;${crit>=1?'font-weight:600':'color:var(--ink3)'}" onclick="doAbandon()">${abLabel}</button>
   </div>`;
 }
@@ -996,25 +996,25 @@ window.doPace=p=>{
       render();
       return;
     } else {
-      G.raceEvent=`${injData.label} — puedes terminar pero las piernas pagan el precio.`;
+      G.raceEvent=`${injData.label}. Puedes terminar, pero ya no pisas igual. −15 piernas.`;
       drain(r,'legs',15);
     }
   } else if(descentFall){
     const sbVal=getEffStat('bajada');
     const cargado=nivelCarga()>=2;
-    const cause=sbVal<50&&cargado?'Cuerpo cargado y técnica ajustada en la bajada':
-                cargado?'El cuerpo cargado no respondió en la bajada':
-                'Resbalón en terreno técnico';
-    G.raceEvent=`${cause}. Pierdes tiempo y las piernas se resienten.`;
+    const cause=sbVal<50&&cargado?'Mucha carga y poca bajada':
+                cargado?'Llevas mucha carga, y en la bajada el pie llega tarde':
+                'Resbalas entre las piedras';
+    G.raceEvent=`${cause}. Al suelo. −20 piernas, −10 energía.`;
     drain(r,'legs',20);G.time+=Math.round(45+Math.random()*30);
     drain(r,'energy',10);
   } else {
-    const evPool=['','','Terreno resbaladizo, vas con cuidado.','Cruzas un riachuelo.',''];
+    const evPool=['','','La piedra está húmeda. Miras dónde pisas.','Cruzas un riachuelo.',''];
     G.raceEvent=
-      alloutStreak>=3?'Llevas varios tramos a tope — las piernas empiezan a acusar el esfuerzo acumulado.':
-      r.energy<25?'La energía flaquea — las piernas ya no responden bien.':
+      alloutStreak>=3?'Tres tramos a tope. Las piernas ya no obedecen a la primera.':
+      r.energy<25?'Queda poca energía. Cada cuesta parece otra.':
       r.hydration<15?'Boca seca. El ritmo baja sin querer.':
-      r.legs<25?'Las piernas están al límite. Cada paso cuesta.':
+      r.legs<25?'Las piernas se han acabado antes que la carrera.':
       evPool[Math.floor(Math.random()*evPool.length)];
   }
 
@@ -1080,11 +1080,11 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'storm',
-        title:'⛈ Tormenta sorpresa',
-        desc:`En el km ${Math.round(doneKm)} el cielo se cierra de golpe. Granizo y viento lateral azotan la cresta. Los voluntarios te hacen señas para que te pares.${llevasAbrigo()?' Llevas puesta la chaqueta de la bolsa.':''}`,
-        choices:llevasAbrigo()?[{text:'Seguir con la chaqueta puesta (sin parar · hidratación protegida)',id:'push_through'}]:[
-          {text:'Refugiarse y ponerse el chubasquero (+3 min · hidratación protegida)',id:'shelter'},
-          {text:'Cruzar sin parar (gastas mucha más hidratación hasta la meta)',id:'push_through'},
+        title:'Tormenta sorpresa',
+        desc:`En el km ${Math.round(doneKm)} se cierra el cielo. Granizo y viento de lado en la cresta. Los voluntarios te hacen señas para que pares.${llevasAbrigo()?' Llevas puesta la chaqueta de la bolsa.':''}`,
+        choices:llevasAbrigo()?[{text:'Seguir con la chaqueta puesta (sin parar, y no te da más sed)',id:'push_through'}]:[
+          {text:'Refugiarse y ponerse el chubasquero (+3 min, y no te da más sed)',id:'shelter'},
+          {text:'Cruzar sin parar (gastas mucha más agua hasta la meta)',id:'push_through'},
         ]
       };
     }},
@@ -1095,10 +1095,10 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.22,
     build:env=>{
       return{id:'hat_blown',
-        title:'💨 ¡La gorra sale volando!',
-        desc:'Una ráfaga inesperada te arranca la gorra y la manda a unos metros cuesta abajo. Puedes recuperarla rápido o seguir sin protección solar.',
+        title:'La gorra sale volando',
+        desc:'Una ráfaga te la quita y la deja unos metros cuesta abajo. Hace sol.',
         choices:[
-          {text:'Volver a por ella (+1:30 min)',id:'get_hat'},
+          {text:'Volver a por ella (+1 min 30 s)',id:'get_hat'},
           {text:'Olvidarse y seguir (−6 hidratación)',id:'ignore_hat'},
         ]
       };
@@ -1112,10 +1112,10 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'temp_change',
-        title:'🌡 El frío llega de golpe',
-        desc:`Al salir de la ladera protegida, el viento frío de cresta te da de pleno. En minutos, la temperatura ha bajado diez grados. Km ${Math.round(doneKm)}.`,
+        title:'El frío llega de golpe',
+        desc:`Km ${Math.round(doneKm)}. Sales de la ladera y el viento te da de lleno. En unos minutos hay diez grados menos.`,
         choices:[
-          {text:'Parar a ponerse el cortavientos (+1:30 min, +4 hidratación)',id:'put_jacket'},
+          {text:'Parar a ponerse el cortavientos (+1 min 30 s, +4 hidratación)',id:'put_jacket'},
           {text:'Apretar el paso para entrar en calor (−5 hidratación, −4 piernas)',id:'run_warm'},
         ]
       };
@@ -1129,10 +1129,10 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'frozen_hands',
-        title:'🥶 Las manos dejan de responder',
-        desc:`En la cresta el viento corta y las manos se te han quedado blancas. Los bastones se mueven solos y no sientes los dedos. Km ${Math.round(doneKm)}.`,
+        title:'Las manos dejan de responder',
+        desc:`Km ${Math.round(doneKm)}. En la cresta las manos se te han quedado blancas. Agarras los bastones sin sentirlos.`,
         choices:[
-          {text:'Parar a calentarlas con el cuerpo (+1:15 min, +4 piernas)',id:'warm_hands'},
+          {text:'Parar a calentarlas con el cuerpo (+1 min 15 s, +4 piernas)',id:'warm_hands'},
           {text:'Guardar los bastones (+3 Velocidad y −4 Subida hasta la meta)',id:'no_poles'},
           {text:'Aguantar: el frío es temporal (−5 piernas por apoyar mal)',id:'push_cold'},
         ]
@@ -1148,11 +1148,11 @@ const CLASSIC_MID_RACE_EVENTS={
       const doneKm=classicEvtKm(env);
       const mental=classicEvtMental(env);
       return{id:'lost',
-        title:'🌫 Visibilidad cero',
-        desc:`La niebla y la tormenta borran las marcas. En el km ${Math.round(doneKm)} llevas unos minutos sin ver ninguna señal. El GPS parpadea.`,
+        title:'No se ve nada',
+        desc:`Km ${Math.round(doneKm)}. Entre la niebla y la tormenta llevas unos minutos sin ver una marca. El GPS parpadea.`,
         choices:[
-          {text:'Usar el GPS (+2:30 min, seguro)',id:'gps'},
-          {text:`Buscar la senda a ojo (${mental} % de acertar: +1:20 min; si no, +3:30 min y −4 energía)`,id:'find_trail'},
+          {text:'Usar el GPS (+2 min 30 s, seguro)',id:'gps'},
+          {text:`Buscar la senda a ojo (${mental} % de acertar: +1 min 20 s; si no, +3 min 30 s y −4 energía)`,id:'find_trail'},
         ]
       };
     }},
@@ -1164,8 +1164,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'mud_fall',
-        title:G.terrainCondition.id==='nieve'?'❄ ¡Pisas hielo y te caes!':'🟫 ¡Pisas barro y te caes!',
-        desc:`Tramo resbaladizo, el pie se va y caes. Te levantas enseguida — nada grave — pero el golpe se nota en las piernas. Km ${Math.round(doneKm)}.`,
+        title:G.terrainCondition.id==='nieve'?'Pisas hielo y te caes':'Pisas barro y te caes',
+        desc:`Km ${Math.round(doneKm)}. El pie se va y acabas en el suelo. Te levantas enseguida. El golpe se queda.`,
         choices:[
           {text:'Levantarse y seguir sin perder tiempo (−5 piernas, −2 energía)',id:'get_up_fast'},
           {text:'Tomarte un momento para mirarte (+30 s, −3 piernas)',id:'check_first'},
@@ -1179,10 +1179,10 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'trail_blocked',
-        title:'🐐 ¡Rebaño en el sendero!',
-        desc:`Un rebaño de cabras ocupa completamente el camino en el km ${Math.round(doneKm)}. El pastor está lejos y ellas no tienen prisa.`,
+        title:'Un rebaño en el sendero',
+        desc:`Km ${Math.round(doneKm)}. Las cabras ocupan todo el camino. El pastor está lejos y ellas no tienen prisa.`,
         choices:[
-          {text:'Esperar a que pasen, y estirar mientras (+1:30 min, +5 piernas)',id:'wait_herd'},
+          {text:'Esperar a que pasen, y estirar mientras (+1 min 30 s, +5 piernas)',id:'wait_herd'},
           {text:'Rodear por la ladera (+20 s, −7 piernas)',id:'detour_herd'},
           {text:'Abrirte paso con calma (+40 s, +1 Mental, +80 seguidores; 1 de cada 4 veces se espantan: +2 min)',id:'weave_herd'},
         ]
@@ -1197,11 +1197,11 @@ const CLASSIC_MID_RACE_EVENTS={
       const doneKm=classicEvtKm(env);
       const mental=classicEvtMental(env);
       return{id:'confusing_fork',
-        title:'🔀 Bifurcación sin señal',
-        desc:`El viento (o alguien) ha tumbado la marca de ruta. Hay dos sendas que podrían ser la correcta. Detrás de ti vienen tres corredores que tampoco saben. Km ${Math.round(doneKm)}.`,
+        title:'Bifurcación sin señal',
+        desc:`Km ${Math.round(doneKm)}. La marca está en el suelo y salen dos sendas. Detrás vienen tres corredores que tampoco saben.`,
         choices:[
           {text:'Sacar el GPS y confirmar (+30 s, seguro)',id:'gps_fork'},
-          {text:`Confiar en el instinto (${mental} % de acertar, sin perder nada; si no, +2:30 min y −5 energía)`,id:'gut_fork'},
+          {text:`Confiar en el instinto (${mental} % de acertar, sin perder nada; si no, +2 min 30 s y −5 energía)`,id:'gut_fork'},
           {text:'Esperar a los que vienen, y comer algo mientras (+1 min, +6 energía)',id:'wait_fork'},
         ]
       };
@@ -1214,8 +1214,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'ankle_mud',
-        title:'🥾 Barro hasta el tobillo',
-        desc:`La bajada se ha convertido en un lodazal. Con cada paso las zapatillas se hunden y el esfuerzo de sacar el pie se multiplica. Km ${Math.round(doneKm)}.`,
+        title:'Barro hasta el tobillo',
+        desc:`Km ${Math.round(doneKm)}. La bajada es un lodazal. A cada paso hay que tirar de la zapatilla.`,
         choices:[
           {text:'Cambiar a la trazada de roca (+30 s)',id:'rock_line'},
           {text:'Atravesarlo de frente (−10 piernas)',id:'mud_direct'},
@@ -1228,8 +1228,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.18,
     build:env=>{
       return{id:'false_flat',
-        title:'📐 Parece llano pero no lo es',
-        desc:`Llevas 10 minutos a un ritmo que debería ser cómodo pero el GPS no cuadra y la respiración se dispara. El perfil te estaba mintiendo — es un repecho sostenido del 4% que parece llano.`,
+        title:'Parece llano y no lo es',
+        desc:`Llevas diez minutos a un ritmo cómodo y te falta el aire. Miras atrás: subes un 4 % desde el puente.`,
         choices:[
           {text:'Bajar un punto y leer bien el terreno (−6 energía)',id:'read_terrain'},
           {text:'Seguir como si fuera llano (ganas 45 s, −14 energía)',id:'ignore_flat'},
@@ -1248,8 +1248,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.35,
     build:env=>{
       return{id:'endless_climb',
-        title:'🏔 La subida no tiene fin',
-        desc:`Llevas 20 minutos subiendo y el collado no aparece. El mapa dice que ya debería estar aquí. Mentira. La montaña se burla del papel. Sientes las piernas llenarse de lava.`,
+        title:'La subida no tiene fin',
+        desc:`Veinte minutos subiendo. En el mapa, el collado estaba aquí.`,
         choices:[
           {text:'Marchar rápido y guardar algo para la cima (−8 energía)',id:'manage_climb'},
           {text:'Empujar hasta arriba (ganas 2 min, −20 energía)',id:'push_climb'},
@@ -1263,8 +1263,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.15,
     build:env=>{
       return{id:'injured_runner',
-        title:'🩹 Corredor en el suelo',
-        desc:'Hay un corredor caído al lado de la senda. Parece que se ha torcido el tobillo. Nadie más está cerca. Te mira buscando ayuda.',
+        title:'Corredor en el suelo',
+        desc:'Está sentado junto a la senda, con la mano en el tobillo. No hay nadie más. Te mira.',
         choices:[
           {text:'Parar y ayudarle hasta que llegue un voluntario (+2 min, +2 Mental, +200 seguidores)',id:'help'},
           {text:'Apuntar su dorsal y avisar en el siguiente puesto (+20 s)',id:'warn'},
@@ -1280,8 +1280,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'slip_nf',
-        title:'😬 El pie patina — no llegas a caer',
-        desc:`Un resbalón brusco en una raíz mojada. El cuerpo reacciona solo, recuperas el equilibrio, pero el esfuerzo de frenada lo notan los isquios. Km ${Math.round(doneKm)}.`,
+        title:'El pie patina',
+        desc:`Km ${Math.round(doneKm)}. Una raíz mojada. No llegas a caer, pero el tirón se queda detrás del muslo.`,
         choices:[
           {text:'Bajar un punto el ritmo (+20 s, −1 piernas)',id:'ease_slip'},
           {text:'Seguir igual (−6 piernas)',id:'push_slip'},
@@ -1296,8 +1296,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'bad_fall',
-        title:'💥 Caída de verdad',
-        desc:`El pie se va en una raíz y caes de rodillas sobre la roca. Un segundo de blanco. Te levantas — las manos y la rodilla sangran — pero todo parece moverse. Km ${Math.round(doneKm)}.`,
+        title:'Caída de verdad',
+        desc:`Km ${Math.round(doneKm)}. El pie se engancha en una raíz y caes de rodillas sobre la roca. Sangran las manos y la rodilla. Todo se mueve.`,
         choices:[
           {text:'Pararte a mirarte bien (+2 min, −8 piernas, sin riesgo de lesión)',id:'check_fall'},
           {text:`Levantarte y correr (−14 piernas, −8 energía y ${pctLesion(0.25)} % de tendinitis)`,id:'run_fall'},
@@ -1311,8 +1311,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'sock_adjust',
-        title:'🧦 Rozadura en el pie',
-        desc:`Algo se ha desplazado dentro de la zapatilla y notas un punto de roce que va a más. En el km ${Math.round(doneKm)} aún puedes cortarlo.`,
+        title:'Rozadura en el pie',
+        desc:`Km ${Math.round(doneKm)}. Hay una arruga en el calcetín, y roza cada vez más.`,
         choices:[
           {text:'Parar a recolocarlo (+1 min)',id:'fix_sock'},
           {text:'Aguantar el roce (−8 piernas)',id:'push_sock'},
@@ -1326,7 +1326,7 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'empty_aid',
-        title:'🫗 Te has quedado sin agua',
+        title:'Te has quedado sin agua',
         desc:`El bidón pierde por el tapón y en el km ${Math.round(doneKm)} no queda ni un trago. El siguiente puesto está a varios kilómetros.`,
         choices:[
           {text:'Bajar el ritmo y racionarte (+1 min, −4 hidratación)',id:'ration'},
@@ -1341,8 +1341,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.10,
     build:env=>{
       return{id:'bad_gel',
-        title:'🤢 El gel sabe raro',
-        desc:'Abres un gel y el olor no es el habitual. El calor o la fecha de caducidad han hecho de las suyas. Queda poco y lo necesitas, pero el estómago ya da señales.',
+        title:'El gel sabe raro',
+        desc:'Lo abres y no huele como siempre. Lleva desde el verano pasado en la mochila.',
         choices:[
           {text:'Tomártelo (+9 energía; 1 de cada 3 veces sienta mal y son −9)',id:'eat_gel'},
           {text:'Tirarlo y enjuagarte la boca (un gel menos, +4 hidratación)',id:'discard_gel'},
@@ -1356,11 +1356,11 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'hunger_crisis',
-        title:'🍬 Bajón de glucosa',
-        desc:`Sin aviso, las piernas se vuelven de plomo y la cabeza se nubla un momento. El reloj marca km ${Math.round(doneKm)} y reconoces la sensación: el cuerpo pide azúcar ahora.`,
+        title:'Bajón de glucosa',
+        desc:`Km ${Math.round(doneKm)}. De un paso al siguiente, las piernas no están. Ya sabes lo que es: falta azúcar.`,
         choices:[
           ...(gelesQuedan()>0?[{text:`Tomarte un gel de los tuyos (+${energiaGel()} energía, te ${gelesQuedan()===2?'queda':'quedan'} ${gelesQuedan()-1})`,id:'use_gel_now'}]:[]),
-          {text:'Andar un rato hasta que se pase (+1:15 min, +10 energía)',id:'slow_hunger'},
+          {text:'Andar un rato hasta que se pase (+1 min 15 s, +10 energía)',id:'slow_hunger'},
           {text:'Comerte la barrita sin parar: es seca y da sed (+5 energía, −6 hidratación)',id:'snack_bar'},
         ]
       };
@@ -1372,8 +1372,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.11,
     build:env=>{
       return{id:'mid_trap',
-        title:'⛰ La montaña te engaña',
-        desc:`Parece que llegas al collado pero hay otro detrás. Y otro más. El perfil miente en terreno de media montaña — las cumbres se ocultan entre sí. El cuerpo empieza a pedir explicaciones.`,
+        title:'Otra cumbre falsa',
+        desc:`Llegas al collado y hay otro detrás. Y detrás, otro.`,
         choices:[
           {text:'Bajar la potencia y adaptarte (−5 energía)',id:'manage_trap'},
           {text:'Seguir empujando: ya llegará el llano (ganas 1 min, −15 energía)',id:'push_trap'},
@@ -1388,8 +1388,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'heavy_legs',
-        title:'🧱 Piernas de piedra',
-        desc:`Sin aviso, las piernas pesan el doble. No es dolor — es un cansancio muscular profundo que sube desde las pantorrillas. Km ${Math.round(doneKm)}. El entrenamiento acumulado pasa factura.`,
+        title:'Piernas de piedra',
+        desc:`Km ${Math.round(doneKm)}. No duele: pesa. Sube desde las pantorrillas, y es de todas las semanas de antes.`,
         choices:[
           {text:'Parar a estirar (+1 min, −3 piernas)',id:'stretch_legs'},
           {text:'Pasos cortos y más cadencia (−8 piernas)',id:'shuffle_legs'},
@@ -1405,11 +1405,11 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'stone_legs',
-        title:'🪨 Los cuádriceps ya no responden',
-        desc:`Km ${Math.round(doneKm)}. La bajada que antes era tu punto fuerte ahora duele. Los cuádriceps están saturados — cada paso hacia abajo es un impacto. La meta parece muy lejos.`,
+        title:'Los cuádriceps ya no responden',
+        desc:`Km ${Math.round(doneKm)}. Cada paso hacia abajo es un golpe. Bajas de lado, como quien baja una escalera a oscuras.`,
         choices:[
-          {text:'Andar las bajadas (+1:30 min, −2 piernas)',id:'walk_descents'},
-          {text:'Bajar corriendo con los bastones (ganas 1:15 min, −13 piernas)',id:'run_descents'},
+          {text:'Andar las bajadas (+1 min 30 s, −2 piernas)',id:'walk_descents'},
+          {text:'Bajar corriendo con los bastones (ganas 1 min 15 s, −13 piernas)',id:'run_descents'},
           {text:'Buscar la trazada más suave, aunque sea más larga (+30 s, −6 piernas)',id:'soft_line'},
         ]
       };
@@ -1421,8 +1421,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'friends_cheer',
-        title:'👥 ¡Tus amigos están aquí!',
-        desc:`Al girar un recodo, un grupo te reconoce y se pone a gritar tu nombre. Carteles, silbatos y todo el equipo. El km ${Math.round(doneKm)} de repente parece mucho más corto.`,
+        title:'Han venido a verte',
+        desc:`Km ${Math.round(doneKm)}. Al girar un recodo alguien grita tu nombre. Son los de siempre, con una sábana pintada.`,
         choices:[
           {text:'Acelerar con el subidón (ganas 40 s, −6 energía, +4 Mental)',id:'sprint'},
           {text:'Saludar y seguir a tu ritmo (+4 Mental, +120 seguidores)',id:'wave'},
@@ -1437,14 +1437,14 @@ const CLASSIC_MID_RACE_EVENTS={
     // Tras marcar, sortea el escenario: la misma tirada que hacía la check*() en v97.
     roll:e=>{const L=CLASSIC_MID_RACE_EVENTS.sabotage.scenarios.filter(s=>!s.detras||detras()>=s.detras);return{...e,scenario:L[Math.floor(Math.random()*L.length)]};},
     scenarios:[
-      {title:'😈 Un rival te pregunta por dónde es',
-       desc:'Llevas varios kms batallando con el mismo corredor. En una bifurcación te pregunta: "¿Por cuál es?" Tú lo sabes perfectamente. Una pequeña voz te dice que podrías aprovechar el momento.',
+      {title:'Un rival te pregunta por dónde es',
+       desc:'Lleváis varios kilómetros pasándoos. En la bifurcación se para y pregunta: «¿Por cuál es?». Tú lo sabes.',
        opts:[
          {text:'Señalarle el camino correcto (+2 Mental, +80 seguidores)',id:'honest'},
          {text:'Señalarle el camino equivocado (ganas 5 min, −3 Mental, −150 seguidores; 3 de cada 10 veces te pillan: +10 min y −400 seguidores)',id:'deceive'},
        ]},
-      {title:'😈 Una señal de ruta está caída',detras:2,
-       desc:'Hay una marca de ruta en el suelo, tumbada por el viento. Dos corredores vienen justo detrás. Podrías colocarla mal sin que nadie lo vea.',
+      {title:'Una señal de ruta está caída',detras:2,
+       desc:'El viento ha tumbado una marca. Dos corredores vienen detrás, y aún no te ven.',
        opts:[
          {text:'Ponerla en su sitio (+2 Mental, +80 seguidores)',id:'honest'},
          {text:'Colocarla mal para que se pierdan (ganas 5 min, −3 Mental, −150 seguidores; 3 de cada 10 veces te pillan: +10 min y −400 seguidores)',id:'deceive'},
@@ -1460,8 +1460,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.13,
     build:env=>{
       return{id:'rival_pass',
-        title:'🏃 «¡Paso, por favor!»',
-        desc:'Un corredor más rápido viene por detrás y te pide paso en un tramo estrecho. Estás en buen ritmo y cederle significa perder la posición que llevas km manteniendo.',
+        title:'«¡Paso, por favor!»',
+        desc:'Viene más rápido y la senda es estrecha. Es el puesto que llevas defendiendo desde abajo.',
         choices:[
           {text:'Cederle el paso (+20 s, +2 Mental)',id:'give_way'},
           {text:'Aguantar: que te pase si puede (casi la mitad de las veces, +10 s y −5 energía)',id:'hold_pace'},
@@ -1475,8 +1475,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.10,
     build:env=>{
       return{id:'crowd_cameras',
-        title:'📸 ¡Hay cámaras y público!',
-        desc:'Entras en un núcleo de montaña con aficionados a ambos lados. Hay cámaras de la organización y varios móviles apuntando. El ambiente es eléctrico.',
+        title:'Cámaras y público',
+        desc:'La carrera cruza un pueblo. Gente a los dos lados, una cámara de la organización y muchos móviles.',
         choices:[
           {text:'Pararte a chocar manos (+15 s, +3 Mental, +100 seguidores)',id:'wave_crowd'},
           {text:'Subir el ritmo para la cámara (ganas 50 s, −6 energía, +250 seguidores)',id:'show_off'},
@@ -1491,12 +1491,12 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'bottleneck',
-        title:'🚧 Embotellamiento en la subida',
-        desc:`Un grupo bloquea una canal técnica en el km ${Math.round(doneKm)}. El paso es de uno en uno y nadie cede.`,
+        title:'Tapón en la subida',
+        desc:`Km ${Math.round(doneKm)}. La canal se pasa de uno en uno, y hay ocho delante.`,
         choices:[
-          {text:'Esperar tu turno, y descansar mientras (+1:30 min, +6 piernas)',id:'wait_jam'},
+          {text:'Esperar tu turno, y descansar mientras (+1 min 30 s, +6 piernas)',id:'wait_jam'},
           {text:'Buscar otra línea por la roca (−5 piernas y ganas 10 s; si resbala, −8 piernas y +45 s)',id:'alt_line'},
-          {text:'Pedir paso con educación (+30 s; si nadie cede, +1:30 min)',id:'ask_jam'},
+          {text:'Pedir paso con educación (+30 s; si nadie cede, +1 min 30 s)',id:'ask_jam'},
         ]
       };
     }},
@@ -1508,8 +1508,8 @@ const CLASSIC_MID_RACE_EVENTS={
     build:env=>{
       const nick=G.runner.name||'crack';
       return{id:'nickname_shout',
-        title:'📣 «¡Vamos, '+nick+'!»',
-        desc:`Un grupo de aficionados locales te grita por tu nombre. No "venga corredor" — por tu nombre. Alguien te conoce, alguien ha venido a verte a ti. Se te pone la piel de gallina.`,
+        title:'«¡Vamos, '+nick+'!»',
+        desc:`No es «vamos, corredor». Es tu nombre, y no conoces a ninguno.`,
         choices:[
           {text:'Levantar el puño y acelerar (ganas 25 s, −5 energía, +4 Mental)',id:'fist_pump'},
           {text:'Sonreír y mantener el ritmo (+4 Mental, +150 seguidores)',id:'smile_fans'},
@@ -1523,8 +1523,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.08,
     build:env=>{
       return{id:'lent_pole',
-        title:'🥢 Un bastón en el suelo',
-        desc:`Hay un bastón de carbono en el sendero, boca abajo. Su dueño está unos metros más adelante, cojeando. Se le ha partido la correa. Te lo está mirando.`,
+        title:'Un bastón en el suelo',
+        desc:`Su dueño va unos metros más adelante, cojeando. Se le ha partido la correa y aún no lo sabe.`,
         choices:[
           {text:'Correr a dárselo (+2 min, +3 Mental, +200 seguidores)',id:'give_pole'},
           {text:'Señalarle el bastón sin parar (sin coste)',id:'point_pole'},
@@ -1538,8 +1538,8 @@ const CLASSIC_MID_RACE_EVENTS={
     chance:e=>0.09,
     build:env=>{
       return{id:'dog_fan',
-        title:'🐕 Un perro te sigue',
-        desc:`Un labrador con collar aparece de la nada y decide que hoy corre contigo. Te sigue a metro y medio, lengua fuera, feliz como nadie. Lleva ya 400 metros contigo.`,
+        title:'Un perro te sigue',
+        desc:`Un labrador con collar ha salido de una casa. Corre a metro y medio de ti, con la lengua fuera. Lleva ya 400 m.`,
         choices:[
           {text:'Disfrutarlo: un tramo con compañía (+25 s, +5 Mental, +180 seguidores)',id:'enjoy_dog'},
           {text:'Ahuyentarlo y seguir (sin coste)',id:'shoo_dog'},
@@ -1790,14 +1790,14 @@ function renderMidRaceEvent(){
     <div class="pz-cab-carrera"><div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · tramo ${G.seg+1}/${curSegs().length}</span><span class="pz-cab-dato">${fmt(G.time)}</span></div></div>
     ${raceStats()}
     <div class="pz-tarjeta fam-${fam}" style="border-color:var(--fam);border-width:1.5px">
-      <div class="pz-etiqueta fam-${fam}">${famLabel} · ${isTimed?'decisión rápida':'evento en carrera'}</div>
+      <div class="pz-etiqueta fam-${fam}">${icono({carrera:'temporada',cuerpo:'corredor',gente:'personas',dinero:'finanzas'}[fam])}${famLabel} · ${isTimed?'contra el reloj':'evento'}</div>
       ${isTimed?`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <span class="pz-label">El tiempo corre</span><span class="pz-num pz-ojo" style="font-size:20px" id="xp-timer-num">7</span></div>
         <div class="pz-barra" style="margin-bottom:12px"><div id="xp-timer-bar" class="pz-relleno ojo" style="width:100%;transition:width .9s linear"></div></div>`:''}
       <div class="pz-titulo" style="font-size:22px">${ev.title}</div>
       <p class="pz-sub" style="color:var(--ink);line-height:1.6">${ev.desc}</p>
-      ${ev.choices.map((c,i)=>`<button class="pz-opcion" onclick="resolveMidRaceEvent('${ev.id}','${c.id}')">${isTimed&&i===(ev.defaultChoice||0)?'<span class="pz-efectos">(por defecto) </span>':''}<b>${c.text}</b></button>`).join('')}
-      <div class="pz-efectos" style="margin-top:6px">El Mental que ganes o pierdas aquí solo cuenta en esta carrera, salvo +1 para siempre por los gestos de deportividad.</div>
+      ${ev.choices.map((c,i)=>`<button class="pz-opcion" onclick="resolveMidRaceEvent('${ev.id}','${c.id}')">${isTimed&&i===(ev.defaultChoice||0)?'<span class="pz-efectos" style="float:right">si se acaba el tiempo</span>':''}${opcionHTML(c.text)}</button>`).join('')}
+      <div class="pz-efectos" style="margin-top:6px">El Mental de aquí dura lo que la carrera. Los gestos con los demás dejan +1 para siempre.</div>
     </div>
   </div>`;
   if(isTimed)startExpressTimer(ev.defaultChoice||0);
@@ -1828,7 +1828,7 @@ function renderMidRaceEvent(){
 function ponTormenta(protegido){
   if(!G.stormActive)G.climaPrevio=G.weather;
   G.stormActive=true;G.stormProtected=protegido;G.weather='tormenta';
-  if(G.terrainCondition.id==='seco')G.terrainCondition={...TERRAIN_BUENO,label:'Terreno mojado',icon:'💧'};   // la lluvia asienta el polvo
+  if(G.terrainCondition.id==='seco')G.terrainCondition={...TERRAIN_BUENO,label:'Terreno mojado'};   // la lluvia asienta el polvo
 }
 const MID_RACE_RESOLVERS={
   // ── Eventos clásicos de carrera ───────────────────────────────────
@@ -1836,11 +1836,11 @@ const MID_RACE_RESOLVERS={
     if(choiceId==='shelter'){
       ponTormenta(true);
       G.time+=180; // +3 min
-      G.raceEvent='Te refugias y te pones el chubasquero. Pierdes 3 minutos pero la tormenta ya no te penalizará tanto.';
+      G.raceEvent='Te pones el chubasquero al abrigo de una roca. +3 min.';
     } else {
       ponTormenta(llevasAbrigo());
-      G.raceEvent=G.stormProtected?'La chaqueta de la bolsa aguanta el granizo. No te paras ni un segundo.'
-        :'Atraviesas la tormenta a cuerpo descubierto. No pierdes tiempo, pero la hidratación se resentirá en los tramos siguientes.';
+      G.raceEvent=G.stormProtected?'La chaqueta de la bolsa aguanta el granizo. No te paras.'
+        :'Cruzas sin parar, con el granizo en los brazos. Hasta la meta gastarás mucha más agua.';
     }
   },
   injured_runner:(r,mental,choiceId)=>{
@@ -1857,17 +1857,17 @@ const MID_RACE_RESOLVERS={
   hat_blown:(r,mental,choiceId)=>{
     if(choiceId==='get_hat'){
       G.time+=90;
-      G.raceEvent='Vuelves a por la gorra. 90 segundos perdidos pero la cabeza protegida para el resto de la carrera.';
+      G.raceEvent='Bajas a por ella. Estaba en una zarza. +1 min 30 s.';
     } else {
       // sin gorra: más hidratación perdida en tramos solares
       drain(G.runner,'hydration',6);
-      G.raceEvent='Sigues sin gorra. El viento y el sol pican. −6 hidratación.';
+      G.raceEvent='Se queda allí. El sol pica. −6 hidratación.';
     }
   },
   sock_adjust:(r,mental,choiceId)=>{
     if(choiceId==='fix_sock'){
       G.time+=60;
-      G.raceEvent='Un minuto de parada recolocando el calcetín. Bien hecho — ninguna ampolla molestará el resto del camino.';
+      G.raceEvent='Te sientas, estiras el calcetín y vuelves a atarte. +1 min.';
     } else {
       // riesgo de ampolla: piernas pierden algo más al final
       drain(G.runner,'legs',8);
@@ -1878,84 +1878,84 @@ const MID_RACE_RESOLVERS={
     if(choiceId==='get_up_fast'){
       drain(G.runner,'legs',5);
       drain(G.runner,'energy',2);
-      G.raceEvent='Te levantas en un segundo y sigues. El ego más que las piernas. −5 piernas, −2 energía.';
+      G.raceEvent='Te levantas en un segundo y sigues. Miras si te ha visto alguien. −5 piernas, −2 energía.';
     } else {
       G.time+=30;
       drain(G.runner,'legs',3);
-      G.raceEvent='Treinta segundos para asegurarte de que todo está bien. Nada roto, sigues. −3 piernas.';
+      G.raceEvent='Mueves la muñeca, la rodilla. Nada roto. +30 s, −3 piernas.';
     }
   },
   sabotage:(r,mental,choiceId)=>{
     if(choiceId==='honest'){
       fairPlayMental(2);addFollowers(80);G.fairPlayCount=(G.fairPlayCount||0)+1;
-      G.raceEvent='Haces lo correcto. Te da las gracias y seguís cada uno a lo suyo. +2 Mental, +80 seguidores.';
+      G.raceEvent='Os dais las gracias y seguís. +2 Mental, +80 seguidores.';
     } else {
       // Decisión 7 (v126): compensaba siempre. Tres de cada diez veces te ve alguien.
       raceMental(-3);G._sabotageCount=(G._sabotageCount||0)+1;
-      if(Math.random()<0.3){G.time+=600;addFollowers(-400);G.raceEvent='Un juez lo ha visto todo. Diez minutos de sanción, y esta noche lo sabrá todo el mundo. −3 Mental, −400 seguidores.';}
+      if(Math.random()<0.3){G.time+=600;addFollowers(-400);G.raceEvent='Un juez lo ha visto todo. Esta noche lo sabrá todo el mundo. +10 min, −3 Mental, −400 seguidores.';}
       else{G.time=Math.max(0,G.time-300);addFollowers(-150);G.raceEvent='Se van por donde no es. Ganas 5 minutos. −3 Mental, −150 seguidores: alguien sospecha.';}
     }
   },
   lost:(r,mental,choiceId)=>{
-    if(choiceId==='gps'){ G.time+=150;G.raceEvent='El GPS te saca de la niebla. +2:30 min.';
-    } else if(Math.random()*100<mental){ G.time+=80;G.raceEvent='Reconoces una piedra, luego un hito, luego la senda. +1:20 min.';
-    } else { G.time+=210;drain(r,'energy',4);G.raceEvent='Das la vuelta a la misma loma dos veces. +3:30 min, −4 energía.';
+    if(choiceId==='gps'){ G.time+=150;G.raceEvent='El GPS te saca de la niebla. +2 min 30 s.';
+    } else if(Math.random()*100<mental){ G.time+=80;G.raceEvent='Reconoces una piedra, luego un hito, luego la senda. +1 min 20 s.';
+    } else { G.time+=210;drain(r,'energy',4);G.raceEvent='Das la vuelta a la misma loma dos veces. +3 min 30 s, −4 energía.';
     }
   },
   // ── EXPRESS · eventos con temporizador ────────────────────────────
   xp_descent:(r,mental,choiceId)=>{
-    if(choiceId==='safe_descent'){sumaPiernas(r,3);G.time+=45;G.raceEvent='Aseguras la bajada. +45 seg pero las piernas te lo agradecen.';}
-    else{const risk=r.legs<40||r.energy<30;if(risk){drain(r,'legs',8);drain(r,'energy',5);G.raceEvent='Mantienes el ritmo en la bajada pero el cuerpo está justo. −8 piernas, −5 energía.';}else{G.time=Math.max(0,G.time-30);G.raceEvent='La bajada sale bien. Ganas 30 seg.';}}
+    if(choiceId==='safe_descent'){sumaPiernas(r,3);G.time+=45;G.raceEvent='Bajas mirando cada piedra. +45 s, +3 piernas.';}
+    else{const risk=r.legs<40||r.energy<30;if(risk){drain(r,'legs',8);drain(r,'energy',5);G.raceEvent='Sigues igual, y las piernas no estaban para eso. −8 piernas, −5 energía.';}else{G.time=Math.max(0,G.time-30);G.raceEvent='No tocas el suelo dos veces en el mismo sitio. Ganas 30 s.';}}
   },
   xp_rival:(r,mental,choiceId)=>{
-    if(choiceId==='follow_rival'){const ok=r.legs>50&&r.energy>40;if(ok){G.time=Math.max(0,G.time-25);G.raceEvent='Le sigues y aguantas. Ganas 25 seg al pelotón.';}else{drain(r,'energy',10);drain(r,'legs',8);G.raceEvent='Le sigues pero el cuerpo no responde. -10 energía, -8 piernas.';}}
-    else{raceMental(2);G.raceEvent='Mantienes tu plan. +2 Mental — la cabeza manda.';}
+    if(choiceId==='follow_rival'){const ok=r.legs>50&&r.energy>40;if(ok){G.time=Math.max(0,G.time-25);G.raceEvent='Te pegas a él y te lleva. Ganas 25 s.';}else{drain(r,'energy',10);drain(r,'legs',8);G.raceEvent='Le sigues dos curvas. A la tercera ya no está. −10 energía, −8 piernas.';}}
+    else{raceMental(2);G.raceEvent='Le dejas ir. Queda mucho. +2 Mental.';}
   },
   xp_cramp:(r,mental,choiceId)=>{
-    if(choiceId==='ease_cramp'){sumaPiernas(r,4);G.time+=60;G.raceEvent='Bajas el ritmo. El calambre se va. +1 min pero llegas bien.';}
-    else{const ok=Math.random()<0.45;if(ok){G.time=Math.max(0,G.time-20);G.raceEvent='Fuerzas y el cuerpo responde. Ganas 20 seg.';}else{drain(r,'legs',14);G.raceEvent='El calambre se dispara. -14 piernas.';}}
+    if(choiceId==='ease_cramp'){sumaPiernas(r,4);G.time+=60;G.raceEvent='Aflojas y el amago se va. +1 min, +4 piernas.';}
+    else{const ok=Math.random()<0.45;if(ok){G.time=Math.max(0,G.time-20);G.raceEvent='Aprietas y no pasa nada. Ganas 20 s.';}else{drain(r,'legs',14);G.raceEvent='El músculo se cierra como un puño. −14 piernas.';}}
   },
   xp_final:(r,mental,choiceId)=>{
-    if(choiceId==='sprint_finish'){G.time=Math.max(0,G.time-55);drain(r,'energy',15);G.raceEvent='¡Rematas a tope! -55 seg. Las piernas piden parar pero la meta está cerca.';}
-    else{sumaEnergia(r,4);G.raceEvent='Llegas con margen. Buen final.';}
+    if(choiceId==='sprint_finish'){G.time=Math.max(0,G.time-55);drain(r,'energy',15);G.raceEvent='No oyes nada hasta la alfombra. Ganas 55 s. −15 energía.';}
+    else{sumaEnergia(r,4);G.raceEvent='Los últimos metros los corres mirando alrededor. +4 energía.';}
   },
   xp_storm_timed:(r,mental,choiceId)=>{
-    if(choiceId==='shelter_storm'){ponTormenta(true);G.raceEvent='Guardas posición. La tormenta castiga menos.';}
-    else{ponTormenta(false);G.time=Math.max(0,G.time-40);drain(r,'hydration',15);G.raceEvent='Aprietas bajo la tormenta. Ganas 40 seg pero la hidratación se resiente. -15 hidratación.';}
+    if(choiceId==='shelter_storm'){ponTormenta(true);G.raceEvent='Te cubres y no aprietas. La tormenta gasta menos.';}
+    else{ponTormenta(false);G.time=Math.max(0,G.time-40);drain(r,'hydration',15);G.raceEvent='Corres por delante de la nube. Ganas 40 s. −15 hidratación.';}
   },
   xp_fork:(r,mental,choiceId)=>{
     if(choiceId==='fork_map'){ G.time+=35;G.raceEvent='Miras el mapa. Era la de la izquierda. +35 s.';
     } else if(Math.random()<0.6)G.raceEvent='Era por ahí.';
-    else{G.time+=90;drain(r,'energy',6);G.raceEvent='No era. Vuelta atrás. +1:30 min, −6 energía.';}
+    else{G.time+=90;drain(r,'energy',6);G.raceEvent='No era. Vuelta atrás. +1 min 30 s, −6 energía.';}
   },
   // ── EXPRESS · 6 nuevos con temporizador ───────────────────────────
   xp_rival_wheel:(r,mental,choiceId)=>{
-    if(choiceId==='shake_rival'){drain(r,'energy',10);G.time=Math.max(0,G.time-20);G.raceEvent='Le sacudes de tu rueda. Ganas 20s pero pagas 10 de energía.';}
-    else{raceMental(2);G.raceEvent='Mantienes el ritmo. Él viene fresquito, tú también. +2 Mental.';}
+    if(choiceId==='shake_rival'){drain(r,'energy',10);G.time=Math.max(0,G.time-20);G.raceEvent='Dejas de oírle. Ganas 20 s. −10 energía.';}
+    else{raceMental(2);G.raceEvent='Sigues a lo tuyo. Ya se cansará de mirarte la espalda. +2 Mental.';}
   },
   xp_climb_attack:(r,mental,choiceId)=>{
-    if(choiceId==='respond_climb'){drain(r,'energy',8);G.time=Math.max(0,G.time-15);G.raceEvent='Respondes al ataque. Ganas 15 s, −8 energía.';}
-    else{G.raceEvent='Dejas ir el ataque y llegas al collado con piernas.';}
+    if(choiceId==='respond_climb'){drain(r,'energy',8);G.time=Math.max(0,G.time-15);G.raceEvent='Os vais los dos. Ganas 15 s. −8 energía.';}
+    else{G.raceEvent='Le ves llegar arriba y ponerse a andar.';}
   },
   xp_last_descent:(r,mental,choiceId)=>{
-    if(choiceId==='full_descent'){const risk=r.legs<40;if(risk){drain(r,'legs',12);G.raceEvent='Caída en el último descenso. -12 piernas, llegas cojeando.'}else{G.time=Math.max(0,G.time-45);G.raceEvent='¡Vuelas en el descenso! -45s. Llegada espectacular.';}}
-    else{G.time+=20;G.raceEvent='Desciendes seguro. +20s pero sin sustos. Llegas de una pieza.';}
+    if(choiceId==='full_descent'){const risk=r.legs<40;if(risk){drain(r,'legs',12);G.raceEvent='Al suelo, a la vista de la meta. −12 piernas.'}else{G.time=Math.max(0,G.time-45);G.raceEvent='Ni un freno. Ganas 45 s.';}}
+    else{G.time+=20;G.raceEvent='Bajas frenando. +20 s.';}
   },
   xp_slippery:(r,mental,choiceId)=>{
-    if(choiceId==='careful_slip'){G.time+=10;G.raceEvent='Buscas la trazada. +10s pero el pie aguanta.';}
-    else{const risk=r.legs<40;if(risk){drain(r,'legs',8);G.time+=8;G.raceEvent='El pie se va. Te recuperas, pero −8 piernas y +8 s.';}else{G.raceEvent='Aguantas el equilibrio. Sin perder tiempo.';}}},
+    if(choiceId==='careful_slip'){G.time+=10;G.raceEvent='Pisas por la hierba. +10 s.';}
+    else{const risk=r.legs<40;if(risk){drain(r,'legs',8);G.time+=8;G.raceEvent='El pie se va y lo salvas con la mano. +8 s, −8 piernas.';}else{G.raceEvent='Patinas un metro entero, de pie.';}}},
   xp_heat_cold:(r,mental,choiceId)=>{
     if(choiceId==='adjust_temp'){ G.time+=20;r.hydration=Math.min(100,r.hydration+8);G.raceEvent='Aflojas y bebes. +20 s, +8 hidratación.';
     } else { drain(r,'energy',6);G.raceEvent='Sigues como si nada. −6 energía.';
     }
   },
   xp_double_cramp:(r,mental,choiceId)=>{
-    if(choiceId==='stretch_double'){G.time+=25;sumaPiernas(r,6);G.raceEvent='Estiras 25s. Los calambres ceden. +6 piernas.';}
-    else{const risk=nivelCarga()>=2;if(risk){drain(r,'legs',20);if(Math.random()<Math.min(0.95,0.3*modeCfg().injuryRiskMult))lesionDeEvento('tendinitis');G.raceEvent='Los dos cuádriceps explotan. -20 piernas'+(!G.injuryType?'':' y tendinitis')+'.';}else{G.raceEvent='Aguantas. Llegas al límite pero de pie.';}}},
+    if(choiceId==='stretch_double'){G.time+=25;sumaPiernas(r,6);G.raceEvent='Contra un árbol, primero una y luego la otra. +25 s, +6 piernas.';}
+    else{const risk=nivelCarga()>=2;if(risk){drain(r,'legs',20);if(Math.random()<Math.min(0.95,0.3*modeCfg().injuryRiskMult))lesionDeEvento('tendinitis');G.raceEvent='Se cierran los dos a la vez. −20 piernas'+(!G.injuryType?'':' y tendinitis')+'.';}else{G.raceEvent='Aguantan. No sabes cómo.';}}},
   // ── EXPRESS · 12 narrativos ───────────────────────────────────────
   xn_public_final:(r,mental,choiceId)=>{
-    if(choiceId==='show_public'){raceMental(10);drain(r,'energy',5);G.raceEvent='¡La gente te enloquece! +10 Mental, -5 energía. Llegas con el puño en alto.';}
-    else{G.raceEvent='Llegas con calma, sin regalar energía.';}
+    if(choiceId==='show_public'){raceMental(10);drain(r,'energy',5);G.raceEvent='Corres más de lo que tenías. +10 Mental, −5 energía.';}
+    else{G.raceEvent='Les das las gracias con la mano y sigues.';}
   },
   xn_rival_position:(r,mental,choiceId)=>{
     if(choiceId==='chase_rival'){
@@ -1970,19 +1970,19 @@ const MID_RACE_RESOLVERS={
     }
   },
   xn_breathing:(r,mental,choiceId)=>{
-    if(choiceId==='pause_breath'){G.time+=20;raceStat('resistencia',3);G.raceEvent='20 s de pausa. La respiración se regulariza. +3 Resistencia hasta la meta.';}
-    else{raceStat('resistencia',-5);G.raceEvent='Fuerzas la respiración. −5 Resistencia hasta la meta.';}
+    if(choiceId==='pause_breath'){G.time+=20;raceStat('resistencia',3);G.raceEvent='Las manos en la cabeza, hasta que entra el aire. +20 s, +3 Resistencia hasta la meta.';}
+    else{raceStat('resistencia',-5);G.raceEvent='Sigues, y el aire sigue sin llegar. −5 Resistencia hasta la meta.';}
   },
   xn_terrain_bump:(r,mental,choiceId)=>{
-    if(choiceId==='check_bump'){G.time+=10;G.raceEvent='Evalúas el tobillo. Está bien. +10s pero sin riesgo.';}
-    else{drain(r,'legs',5);G.raceEvent='Sigues sin parar. -5 piernas pero ahorras el tiempo.';}
+    if(choiceId==='check_bump'){G.time+=10;G.raceEvent='Lo giras a los dos lados. Está bien. +10 s.';}
+    else{drain(r,'legs',5);G.raceEvent='Lo notas en cada apoyo. −5 piernas.';}
   },
   xn_fog:(r,mental,choiceId)=>{
     if(choiceId==='gps_fog'){G.time+=30;G.raceEvent='Vas despacio, con el GPS en la mano. +30 s.';}
-    else{const ok=Math.random()<0.55;if(ok){G.raceEvent='El instinto no falla. Sendero correcto.';}else{G.time+=40;drain(r,'energy',5);G.raceEvent='Te desvías en la niebla. +40s, -5 energía.';}}},
+    else{const ok=Math.random()<0.55;if(ok){G.raceEvent='Aparece una baliza donde pensabas.';}else{G.time+=40;drain(r,'energy',5);G.raceEvent='Hierba, hierba, y de pronto un vallado. Media vuelta. +40 s, −5 energía.';}}},
   xn_goat:(r,mental,choiceId)=>{
-    if(choiceId==='go_around'){G.time+=10;G.raceEvent='Rodeo por la ladera. +10s. La cabra ni se inmuta.';}
-    else{const ok=Math.random()<0.6;if(ok){G.time+=5;G.raceEvent='La cabra se aparta. Solo +5s.'}else{raceMental(-3);G.time+=15;G.raceEvent='El susto te descoloca. +15s, -3 Mental.';}}},
+    if(choiceId==='go_around'){G.time+=10;G.raceEvent='Das la vuelta por la ladera. La cabra sigue masticando. +10 s.';}
+    else{const ok=Math.random()<0.6;if(ok){G.time+=5;G.raceEvent='Se aparta sin mirarte. +5 s.'}else{raceMental(-3);G.time+=15;G.raceEvent='Baja la cabeza y da dos pasos hacia ti. +15 s, −3 Mental.';}}},
   xn_dog:(r,mental,choiceId)=>{
     if(choiceId==='enjoy_dog'){ raceMental(6);G.time+=20;addFollowers(150);G.raceEvent='Te acompaña hasta la valla. Alguien lo ha grabado. +20 s, +6 Mental, +150 seguidores.';
     } else { G.raceEvent='Se para, te mira y vuelve con las ovejas.';
@@ -1999,8 +1999,8 @@ const MID_RACE_RESOLVERS={
     }
   },
   xn_endless_climb:(r,mental,choiceId)=>{
-    if(choiceId==='manage_climb'){G.raceEvent='Gestionas la subida. Llegas al collado con reservas.';}
-    else{drain(r,'energy',18);G.time=Math.max(0,G.time-30);G.raceEvent='Empujas la subida. -18 energía pero llegas 30s antes.';}
+    if(choiceId==='manage_climb'){G.raceEvent='Paso corto hasta arriba. Llegas con ganas de bajar.';}
+    else{drain(r,'energy',18);G.time=Math.max(0,G.time-30);G.raceEvent='Subes con las manos en los muslos, sin levantar la vista. Ganas 30 s. −18 energía.';}
   },
   xn_runner_fallen:(r,mental,choiceId)=>{
     if(choiceId==='help_fallen'){ G.time+=30;fairPlayMental(4);G.fairPlayCount=(G.fairPlayCount||0)+1;G._helpingCount=(G._helpingCount||0)+1;G.raceEvent='Le das la mano y tira de ti. +30 s, +4 Mental.';
@@ -2046,24 +2046,24 @@ const MID_RACE_RESOLVERS={
   bad_fall:(r,mental,choiceId)=>{
     if(choiceId==='check_fall'){
       G.time+=120;drain(r,'legs',8);
-      G.raceEvent='Dos minutos de evaluación. Nada roto, solo arañazos y orgullo herido. −8 piernas. Sigues con cabeza.';
+      G.raceEvent='Te lavas la rodilla con lo que queda en el bidón. Nada roto. +2 min, −8 piernas.';
     } else {
       drain(r,'legs',14);drain(r,'energy',8);
-      if(Math.random()<Math.min(0.95,0.25*modeCfg().injuryRiskMult)){lesionDeEvento('tendinitis');G.raceEvent='Te levantas y corres. −14 piernas, −8 energía. Y aparece una tendinitis.';}
-      else{G.raceEvent='Te levantas y corres. La adrenalina tapa el dolor 2 km. −14 piernas, −8 energía. Sobrevives.';}
+      if(Math.random()<Math.min(0.95,0.25*modeCfg().injuryRiskMult)){lesionDeEvento('tendinitis');G.raceEvent='Te levantas y corres. −14 piernas, −8 energía. La rodilla ya no dobla igual: tendinitis.';}
+      else{G.raceEvent='Te levantas y corres. Dos kilómetros después empieza a doler. −14 piernas, −8 energía.';}
     }
   },
   // ── 12 eventos nuevos de modo normal ──────────────────────────────
   endless_climb:(r,mental,choiceId)=>{
     if(choiceId==='manage_climb'){
-      drain(r,'energy',8);G.raceEvent='Marchas rápido y llegas al collado con algo en el depósito. −8 energía. Ahí estaba la cima.';
+      drain(r,'energy',8);G.raceEvent='Andas deprisa. El collado estaba detrás de la siguiente curva. −8 energía.';
     } else {
-      G.time=Math.max(0,G.time-120);drain(r,'energy',20);G.raceEvent='Empujas y llegas 2 min antes. −20 energía. La bajada será otra historia.';
+      G.time=Math.max(0,G.time-120);drain(r,'energy',20);G.raceEvent='Llegas arriba sin aire y sin nadie delante. Ganas 2 min. −20 energía.';
     }
   },
   stone_legs:(r,mental,choiceId)=>{
-    if(choiceId==='walk_descents'){ G.time+=90;drain(r,'legs',2);G.raceEvent='Andas las bajadas. +1:30 min, −2 piernas.';
-    } else if(choiceId==='run_descents'){ G.time=Math.max(0,G.time-75);drain(r,'legs',13);G.raceEvent='Bajas corriendo, clavando los bastones. Ganas 1:15 min. −13 piernas.';
+    if(choiceId==='walk_descents'){ G.time+=90;drain(r,'legs',2);G.raceEvent='Andas las bajadas. +1 min 30 s, −2 piernas.';
+    } else if(choiceId==='run_descents'){ G.time=Math.max(0,G.time-75);drain(r,'legs',13);G.raceEvent='Bajas corriendo, clavando los bastones. Ganas 1 min 15 s. −13 piernas.';
     } else { G.time+=30;drain(r,'legs',6);G.raceEvent='Más vueltas y menos golpe. +30 s, −6 piernas.';
     }
   },
@@ -2071,7 +2071,7 @@ const MID_RACE_RESOLVERS={
     if(choiceId==='ration'){ G.time+=60;drain(r,'hydration',4);G.raceEvent='Bajas el ritmo y guardas saliva. +1 min, −4 hidratación.';
     } else if(choiceId==='stream'){
       r.hydration=Math.min(100,r.hydration+10);
-      if(Math.random()<0.4){drain(r,'energy',12);G.raceEvent='Bebes del arroyo. El estómago protesta a los 500 metros. +10 hidratación, −12 energía.';}
+      if(Math.random()<0.4){drain(r,'energy',12);G.raceEvent='Baja fresca. A los 500 m, el estómago protesta. +10 hidratación, −12 energía.';}
       else G.raceEvent='El arroyo baja frío y limpio. +10 hidratación.';
     } else { drain(r,'hydration',10);G.raceEvent='Sigues con la boca seca. −10 hidratación.';
     }
@@ -2079,12 +2079,12 @@ const MID_RACE_RESOLVERS={
   bad_gel:(r,mental,choiceId)=>{
     if(gelesQuedan()>0)G.gelsUsed=(G.gelsUsed||0)+1;   // se tome o se tire, ese gel ya no está
     if(choiceId==='eat_gel'){
-      if(Math.random()<0.33){drain(r,'energy',9);G.raceEvent='El estómago se rebela a los 200 metros. −9 energía.';}
+      if(Math.random()<0.33){drain(r,'energy',9);G.raceEvent='Vuelve por donde ha entrado. −9 energía.';}
       else{sumaEnergia(r,9);G.raceEvent='Sabe fatal, pero entra. +9 energía.';}
     } else {r.hydration=Math.min(100,r.hydration+4);G.raceEvent='Lo tiras en el siguiente cubo y bebes hasta quitarte el sabor. +4 hidratación.';}
   },
   trail_blocked:(r,mental,choiceId)=>{
-    if(choiceId==='wait_herd'){ G.time+=90;sumaPiernas(r,5);G.raceEvent='Pasan a su ritmo. Estiras contra una piedra. +1:30 min, +5 piernas.';
+    if(choiceId==='wait_herd'){ G.time+=90;sumaPiernas(r,5);G.raceEvent='Pasan a su ritmo. Estiras contra una piedra. +1 min 30 s, +5 piernas.';
     } else if(choiceId==='detour_herd'){ G.time+=20;drain(r,'legs',7);G.raceEvent='Rodeas por la ladera, a media altura y con los tobillos torcidos. +20 s, −7 piernas.';
     } else { raceMental(1);addFollowers(80);if(Math.random()<0.25){G.time+=120;G.raceEvent='Una se espanta y se van todas senda abajo, delante de ti. +2 min, +1 Mental, +80 seguidores: hay vídeo.';}else{G.time+=40;G.raceEvent='Se apartan lo justo, mirándote. +40 s, +1 Mental, +80 seguidores.';}
     }
@@ -2093,7 +2093,7 @@ const MID_RACE_RESOLVERS={
     if(choiceId==='gps_fork'){ G.time+=30;G.raceEvent='GPS. Era la de la derecha. +30 s.';
     } else if(choiceId==='gut_fork'){
       if(Math.random()*100<mental)G.raceEvent='Ni lo piensas. Era por ahí.';
-      else{G.time+=150;drain(r,'energy',5);G.raceEvent='A los diez minutos, un muro. Vuelta atrás. +2:30 min, −5 energía.';}
+      else{G.time+=150;drain(r,'energy',5);G.raceEvent='A los diez minutos, un muro. Vuelta atrás. +2 min 30 s, −5 energía.';}
     } else { G.time+=60;sumaEnergia(r,6);G.raceEvent='Comes algo mientras llegan. Entre todos sale. +1 min, +6 energía.';
     }
   },
@@ -2111,10 +2111,10 @@ const MID_RACE_RESOLVERS={
   temp_change:(r,mental,choiceId)=>{
     if(choiceId==='put_jacket'){
       G.time+=90;r.hydration=Math.min(100,r.hydration+4);
-      G.raceEvent='Te pones el cortavientos. +1:30 min pero el cuerpo agradece la protección térmica los siguientes km.';
+      G.raceEvent='Te lo pones de espaldas al viento. +1 min 30 s, +4 hidratación.';
     } else {
       drain(r,'hydration',5);drain(r,'legs',4);
-      G.raceEvent='Aprietas para entrar en calor. El frío pasa antes de lo esperado, pero −5 hidratación y −4 piernas por el esfuerzo extra.';
+      G.raceEvent='Aprietas hasta que sudas. −5 hidratación, −4 piernas.';
     }
   },
   crowd_cameras:(r,mental,choiceId)=>{
@@ -2124,12 +2124,12 @@ const MID_RACE_RESOLVERS={
     }
   },
   bottleneck:(r,mental,choiceId)=>{
-    if(choiceId==='wait_jam'){ G.time+=90;sumaPiernas(r,6);G.raceEvent='Esperas de pie, con las manos en las rodillas. +1:30 min, +6 piernas.';
+    if(choiceId==='wait_jam'){ G.time+=90;sumaPiernas(r,6);G.raceEvent='Esperas de pie, con las manos en las rodillas. +1 min 30 s, +6 piernas.';
     } else if(choiceId==='alt_line'){
       if(Math.random()<0.6){drain(r,'legs',5);G.time=Math.max(0,G.time-10);G.raceEvent='La roca aguanta. Ganas 10 s. −5 piernas.';}
       else{drain(r,'legs',8);G.time+=45;G.raceEvent='La roca está húmeda. +45 s, −8 piernas.';}
     } else if(Math.random()<0.55){ G.time+=30;G.raceEvent='Pides paso y alguno se aparta. +30 s.';
-    } else { G.time+=90;G.raceEvent='Nadie cede. Esperas a que el sendero se ensanche. +1:30 min.';
+    } else { G.time+=90;G.raceEvent='Nadie cede. Esperas a que el sendero se ensanche. +1 min 30 s.';
     }
   },
   hunger_crisis:(r,mental,choiceId)=>{
@@ -2137,12 +2137,12 @@ const MID_RACE_RESOLVERS={
       const e=energiaGel();
       if(gelesQuedan()>0){G.gelsUsed=(G.gelsUsed||0)+1;sumaEnergia(r,e);}
       G.raceEvent=`El gel hace efecto en dos minutos. +${e} energía.`;
-    } else if(choiceId==='slow_hunger'){ G.time+=75;sumaEnergia(r,10);G.raceEvent='Andas hasta que el camino deja de moverse. +1:15 min, +10 energía.';
+    } else if(choiceId==='slow_hunger'){ G.time+=75;sumaEnergia(r,10);G.raceEvent='Andas hasta que el camino deja de moverse. +1 min 15 s, +10 energía.';
     } else { sumaEnergia(r,5);drain(r,'hydration',6);G.raceEvent='Masticas media barrita con la boca seca. +5 energía, −6 hidratación.';
     }
   },
   frozen_hands:(r,mental,choiceId)=>{
-    if(choiceId==='warm_hands'){ G.time+=75;sumaPiernas(r,4);G.raceEvent='Las metes debajo de la camiseta hasta que duelen. Eso es que vuelven. +1:15 min, +4 piernas.';
+    if(choiceId==='warm_hands'){ G.time+=75;sumaPiernas(r,4);G.raceEvent='Las metes debajo de la camiseta hasta que duelen. Eso es que vuelven. +1 min 15 s, +4 piernas.';
     } else if(choiceId==='no_poles'){ raceStat('velocidad',3);raceStat('subida',-4);   // RC-137 (v120)
       G.raceEvent='Guardas los bastones. En llano corres con más soltura; cuesta arriba los echas de menos. +3 Velocidad, −4 Subida.';
     } else { drain(r,'legs',5);G.raceEvent='Aguantas. Los bastones resbalan y lo pagan las piernas. −5 piernas.';
@@ -2150,9 +2150,9 @@ const MID_RACE_RESOLVERS={
   },
   ankle_mud:(r,mental,choiceId)=>{
     if(choiceId==='rock_line'){
-      G.time+=30;G.raceEvent='Tomas la trazada de roca. +30 seg pero las piernas llegan al fondo sin extra de fatiga.';
+      G.time+=30;G.raceEvent='Vas saltando de piedra en piedra. +30 s.';
     } else {
-      drain(r,'legs',10);G.raceEvent='Atraviesas el lodazal a trompicones. −10 piernas por el esfuerzo muscular de sacar el pie en cada paso.';
+      drain(r,'legs',10);G.raceEvent='Cruzas por el medio. Llegas abajo con dos kilos de barro. −10 piernas.';
     }
   },
   false_flat:(r,mental,choiceId)=>{
@@ -2178,7 +2178,7 @@ window.resolveMidRaceEvent=(evId,choiceId)=>{
     // jugador perdía la elección sin enterarse. Ahora se avisa en consola y se
     // narra que no hubo consecuencias, en vez de tragarse la decisión.
     console.warn('resolveMidRaceEvent: evento sin rama →',evId,choiceId);
-    G.raceEvent='La situación se resuelve sin consecuencias.';
+    G.raceEvent='Sigues.';
   }
   // T13 (v82): aquí había un segundo bloque `else if(evId==='lost')` inalcanzable
   // por partida doble — la cadena if/else if ya resolvía 'lost' mucho antes, y
@@ -2215,20 +2215,18 @@ window.doAbandon=()=>{
     ${topBar()}${progBar()}
     <h2 style="margin-top:12px">¿Abandonar la carrera?</h2>
     <p class="sub">${race.name} · km ${kmDone} de ${race.km}</p>
-    ${inj?`<div class="warn">🩹 Ya te has lesionado en esta carrera (${esc(inj.label)}${inj.km?`, km ${inj.km}`:''}). Abandonar no la evita. ${bajaTexto()}</div>`:''}
+    ${inj?`<div class="warn">Ya te has lesionado en esta carrera (${esc(inj.label)}${inj.km?`, km ${inj.km}`:''}). Abandonar no la evita. ${bajaTexto()}</div>`:''}
     <div class="note">
-      <div style="font-weight:600;margin-bottom:6px">✅ Si abandonas ahora</div>
+      <div style="font-weight:600;margin-bottom:6px">Si abandonas ahora</div>
       <div style="font-size:13px;line-height:1.8">
-        · La carga corporal baja ${ABANDONO.carga}, y no te llevas la de la carrera<br>
-        · Si ya acumulas lesiones, proteger el cuerpo tiene sentido
+        · La carga baja ${ABANDONO.carga}, y no te llevas la de la carrera
       </div>
     </div>
     <div class="danger">
-      <div style="font-weight:600;margin-bottom:6px">⚠️ Consecuencias del abandono</div>
+      <div style="font-weight:600;margin-bottom:6px">Lo que cuesta</div>
       <div style="font-size:13px;line-height:1.8">
-        · Sin puntos de ranking en esta carrera<br>
-        · Sin premio económico<br>
-        ${sponsorPenalty?'· Puede afectar al cumplimiento del objetivo de sponsor<br>':''}
+        · Sin premio ni puntos de ranking<br>
+        ${sponsorPenalty?'· Tu patrocinador cuenta las carreras que terminas<br>':''}
         · Con este, ${abandonoTexto(abandonosRecientes()+1)}<br>
         ${G.club&&G.club.id!=='none'?`· −${ABANDONO.club} de reputación en tu club<br>`:''}
       </div>
@@ -2322,42 +2320,42 @@ function resolveRedZoneConsequence(zeroCount, redZoneMax, stormActive){
     // EXTREMA
     const opts=[
       {id:'hospitalizacion', label:'Hospitalización',
-       desc:`El cuerpo dijo basta. Semana en urgencias, con suero. Pierdes €150 y son ${bajaDe(2)}.`,
-       icon:'🏥', color:'var(--neg)',
+       desc:`Te despiertas con un gotero. Una semana dentro. Pierdes €150 y son ${bajaDe(2)}.`,
+       color:'var(--neg)',
        apply:(G)=>{applyYearBalance(-150);G.injuryRacesLeft=(G.injuryRacesLeft||0)+2;G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+3;addFollowers(1200);},fameBonus:1200},
       {id:'colapso_muscular', label:'Colapso muscular',
-       desc:`Las piernas se han roto por dentro. Son ${bajaDe(2)} y −8 de Resistencia, que irá volviendo poco a poco.`,
-       icon:'💢', color:'var(--neg)',
+       desc:`Orina oscura y las piernas como piedras. Son ${bajaDe(2)} y −8 de Resistencia, que irá volviendo poco a poco.`,
+       color:'var(--neg)',
        apply:(G)=>{quitaConSecuela({resistencia:-8});G.injuryRacesLeft=(G.injuryRacesLeft||0)+2;G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+2;addFollowers(900);},fameBonus:900},
     ];
     return opts[Math.floor(roll*opts.length)];
   } else if(zeroCount>=2||(zeroCount>=1&&redZoneMax>=4)||(stormActive&&redZoneMax>=3)){
     // SEVERA
     const opts=[
-      {id:'gripe', label:'Bajón inmune — gripe',
-       desc:`El esfuerzo extremo dejó las defensas por los suelos. Unas semanas en casa: ${bajaDe(1)}${xp?' y el próximo entreno, a la mitad':' y los bloques de este año rinden algo menos'}.`,
-       icon:'🤒', color:'var(--avi)',
+      {id:'gripe', label:'Gripe',
+       desc:`A los dos días, fiebre. Unas semanas en casa: ${bajaDe(1)}${xp?' y el próximo entreno, a la mitad':' y los bloques de este año rinden algo menos'}.`,
+       color:'var(--avi)',
        apply:(G)=>{G.injuryRacesLeft=(G.injuryRacesLeft||0)+1;G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+2;addFollowers(500);},fameBonus:500},
-      {id:'sobrecarga', label:'Sobrecarga muscular crónica',
-       desc:xp?'Las piernas han pagado el precio. Hasta fin de temporada, el entrenamiento intenso te da la mitad.':'Las piernas han pagado el precio. Este año entrenas un 20 % menos en todo lo que sea de piernas.',
-       icon:'🦵', color:'var(--avi)',
+      {id:'sobrecarga', label:'Sobrecarga',
+       desc:xp?'Las piernas no se sueltan. Hasta fin de temporada, el entrenamiento intenso te da la mitad.':'Las piernas no se sueltan. Este año entrenas un 20 % menos en todo lo que sea de piernas.',
+       color:'var(--avi)',
        apply:(G)=>{G.seasonLegsPenalty=(G.seasonLegsPenalty||0)+0.20;addFollowers(350);},fameBonus:350},
       {id:'deshidratacion', label:'Deshidratación severa',
        desc:'Si corres otra este año, la empiezas al 60 % de hidratación.',
-       icon:'💧', color:'var(--avi)',
+       color:'var(--avi)',
        apply:(G)=>{G.nextRaceHydrationStart=60;addFollowers(250);},fameBonus:250},
     ];
     return opts[Math.floor(roll*opts.length)];
   } else if(redZoneMax>=2||(zeroCount>=1)){
     // LEVE
     const opts=[
-      {id:'fatiga_residual', label:'Fatiga residual',
-       desc:'El cuerpo no se ha recuperado del todo. Si corres otra este año, la empiezas al 65 % de energía y piernas.',
-       icon:'😮‍💨', color:'var(--ink3)',
+      {id:'fatiga_residual', label:'Cansancio de fondo',
+       desc:'Duermes diez horas y te levantas igual. Si corres otra este año, la empiezas al 65 % de energía y piernas.',
+       color:'var(--ink3)',
        apply:(G)=>{G.nextRaceEnergyStart=65;G.nextRaceLegsStart=65;addFollowers(120);},fameBonus:120},
       {id:'descanso_forzado', label:'Semana de descanso obligatorio',
        desc:xp?'El médico te manda parar una semana. El próximo entrenamiento intenso te da la mitad.':'El médico te manda parar una semana. Los bloques de este año rinden un 5 % menos.',
-       icon:'🛌', color:'var(--ink3)',
+       color:'var(--ink3)',
        apply:(G)=>{G.postRaceRestWeeks=(G.postRaceRestWeeks||0)+1;addFollowers(80);},fameBonus:80},
     ];
     return opts[Math.floor(roll*opts.length)];
@@ -2376,14 +2374,14 @@ function renderRaceResult(){
   if(R.kind==='retirada'){
     el.innerHTML=`<div class="pz">
       <div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(R.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminó</div>
-        <div class="pz-franja-sub">Te retiras en el km ~${R.km}</div></div>
-      <p class="pz-sub">Es una decisión legítima: proteger el cuerpo es parte del trail.</p>
+        <div class="pz-franja-sub">Abandono en el km ${R.km}</div></div>
+      <p class="pz-sub">Le das el dorsal a un voluntario. Te trae una manta.</p>
       <div class="pz-tarjeta pz-estado">
         <div class="pz-linea"><span class="pz-diag menos">Sin premio ni puntos de ranking.</span></div>
         <div class="pz-linea"><span class="pz-diag mas">La carga baja ${R.carga||ABANDONO.carga}: llegas mejor a la siguiente.</span></div>
         ${R.marcas?`<div class="pz-linea"><span class="pz-diag menos">${R.marcas}.</span></div>`:''}
         ${R.club?`<div class="pz-linea"><span class="pz-diag menos">−${R.club} de reputación en tu club.</span></div>`:''}
-        ${R.inj?`<div class="pz-linea"><span class="pz-diag menos">Te retiras con ${esc(R.inj.label)}. ${R.baja||''}</span></div>`:''}
+        ${R.inj?`<div class="pz-linea"><span class="pz-diag menos">Te vas a casa con ${esc(R.inj.label).toLowerCase()}. ${R.baja||''}</span></div>`:''}
       </div>
       <button class="pz-btn" onclick="afterRace()">Continuar →</button>
     </div>`;
@@ -2392,17 +2390,17 @@ function renderRaceResult(){
   if(R.kind==='abandono'||R.kind==='baja'){
     el.innerHTML=`<div class="pz">
       <div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(R.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminó</div>
-        <div class="pz-franja-sub">${R.kind==='abandono'?`Abandono forzado en el km ~${R.km}`:'De baja'}</div></div>
+        <div class="pz-franja-sub">${R.kind==='abandono'?`Lesión en el km ${R.km}`:'De baja: no sales'}</div></div>
       <div class="pz-tarjeta"><div class="injury-type">${R.inj.label||'Lesión'}</div>
-        <div class="pz-efectos" style="margin:4px 0">${R.kind==='abandono'?(R.inj.desc||''):'No puedes participar en esta carrera. Tu cuerpo necesita recuperarse.'}</div>
-        ${R.kind==='abandono'?`<div class="pz-diag menos">No es posible continuar con esta lesión.</div>`:''}
-        ${R.kind==='baja'&&R.fisio?`<div class="pz-diag mas">El fisio está acelerando tu recuperación.</div>`:''}
-        ${R.kind==='baja'?(R.remaining>0?`<div class="pz-diag menos">Aún te quedan ${R.remaining} carrera${R.remaining>1?'s':''} de baja.</div>`:'<div class="pz-diag mas">Podrás volver en la siguiente carrera, pero con molestias.</div>'):''}
+        <div class="pz-efectos" style="margin:4px 0">${R.kind==='abandono'?(R.inj.desc||''):'Esta la ves desde el arcén.'}</div>
+        ${R.kind==='abandono'?`<div class="pz-diag menos">Con esto no se sigue.</div>`:''}
+        ${R.kind==='baja'&&R.fisio?`<div class="pz-diag mas">Con el fisio vas más deprisa.</div>`:''}
+        ${R.kind==='baja'?(R.remaining>0?`<div class="pz-diag menos">Aún te quedan ${R.remaining} carrera${R.remaining>1?'s':''} de baja.</div>`:'<div class="pz-diag mas">A la siguiente ya puedes ir, con molestias.</div>'):''}
       </div>
       <div class="pz-label" style="margin:6px 0">Lo que pierdes</div>
       <div class="pz-tarjeta pz-estado">
         ${R.kind==='abandono'?`<div class="pz-linea"><span class="pz-diag ojo">Sin premio ni puntos de ranking. ${R.baja||''}</span></div>${R.marcas?`<div class="pz-linea"><span class="pz-diag menos">${R.marcas}.</span></div>`:''}`
-          :`<div class="pz-linea"><span class="pz-diag ojo">${R.cost>0?`La inscripción (<span class="pz-num">€${R.cost}</span>) y el`:'El'} posible premio de hasta <span class="pz-num">€${R.prize||0}</span>.</span></div>`}
+          :`<div class="pz-linea"><span class="pz-diag ojo">${R.cost>0?`La inscripción (<span class="pz-num">${fmtEur(R.cost)}</span>) y el`:'El'} posible premio de hasta <span class="pz-num">${fmtEur(R.prize||0)}</span>.</span></div>`}
       </div>
       ${R.kind==='abandono'?raceStats():''}
       <button class="pz-btn" onclick="${R.kind==='baja'?'skipInjuredRace()':'afterRace()'}">Continuar →</button>
@@ -2410,7 +2408,7 @@ function renderRaceResult(){
     return;
   }
   const podio=R.pos<=3;
-  const titulo=['¡Victoria!','Segundo puesto','Tercer puesto'][R.pos-1]||'';
+  const titulo=['Victoria','Segundo puesto','Tercer puesto'][R.pos-1]||'';
   const inj=R.injury&&R.injury.type?INJURY_TYPES[R.injury.type]:null;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja ${podio?'podio':'fuera'}">
@@ -2419,9 +2417,9 @@ function renderRaceResult(){
       <div class="pz-franja-num" style="position:relative;font-size:72px">${R.pos}.º</div>
       <div class="pz-franja-sub" style="position:relative">de ${R.total}${R.firstWin?' · primera victoria':''} · ${fmt(R.time)}</div>
     </div>
-    ${R.consequence?`<div class="pz-tarjeta"><div class="pz-diag menos" style="font-size:16px"><b>${R.consequence.icon} ${R.consequence.label}</b></div>
+    ${R.consequence?`<div class="pz-tarjeta"><div class="pz-diag menos" style="font-size:16px"><b>${R.consequence.label}</b></div>
       <div class="pz-efectos">${R.consequence.desc}</div>
-      ${R.consequence.fameBonus?`<div class="pz-efectos" style="margin-top:6px">❤️ <span class="pz-mas">+${R.consequence.fameBonus}</span> seguidores — la comunidad del trail está contigo</div>`:''}</div>`:''}
+      ${R.consequence.fameBonus?`<div class="pz-efectos" style="margin-top:6px"><span class="pz-mas">+${R.consequence.fameBonus}</span> seguidores: te escribe gente que no conoces</div>`:''}</div>`:''}
     ${R.vacio?`<div class="pz-diag menos" style="margin-bottom:10px">Has llegado a cero: ${G.gameMode==='expres'?'el próximo entrenamiento intenso te da la mitad':'el bloque de entreno que tienes a medias rinde la mitad'}.</div>`:''}
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${R.top.map((x,i)=>`<div class="pz-fila" style="${x.me?'font-weight:600':''}"><span class="pz-num" style="width:26px">${i+1}.º</span><span class="pz-fila-txt">${x.flag?`<span title="${esc(x.country||'')}">${x.flag}</span> `:''}${esc(x.name)}${x.me?' ◀':''}</span><span class="pz-fila-dato">${fmt(x.time)}</span></div>`).join('')}
@@ -2429,14 +2427,14 @@ function renderRaceResult(){
     </div>
     ${inj?`<div class="pz-tarjeta"><div class="injury-type">${inj.label||'Lesión'}</div><div class="pz-efectos">${inj.desc||''}</div>
       ${R.injury.baja?`<div class="pz-diag ${inj.canRace?'ojo':'menos'}" style="margin-top:4px">${R.injury.baja}</div>`:''}</div>`
-      :R.injury&&R.injury.leve?`<div class="pz-diag ojo" style="margin-bottom:10px">Molestia leve tras la carrera. Nada grave, pero el cuerpo acusa el esfuerzo.</div>`:''}
+      :R.injury&&R.injury.leve?`<div class="pz-diag ojo" style="margin-bottom:10px">Bajas las escaleras de lado. Nada grave.</div>`:''}
     <div class="pz-label" style="margin:6px 0">Lo que te llevas</div>
     <div class="pz-tarjeta" style="display:flex;flex-wrap:wrap;gap:6px">
-      ${R.prize>0?`<span class="pz-chip mas">+€${R.prize}</span>`:`<span class="pz-chip" style="background:var(--soft)">Sin premio</span>`}
+      ${R.prize>0?`<span class="pz-chip mas">+${fmtEur(R.prize)}</span>`:`<span class="pz-chip" style="background:var(--soft)">Sin premio</span>`}
       ${R.statGains.map(({k,v})=>`<span class="pz-chip mas">${capStat(k)} +${v}</span>`).join('')}
-      <span class="pz-chip" style="background:var(--soft)">Global ${R.pos}.º / ${R.total}</span>
-      ${R.cat?`<span class="pz-chip" style="background:var(--soft)">${R.cat.label} ${R.cat.pos}.º / ${R.cat.total}</span>`:''}
-      <span class="pz-chip" style="background:var(--soft)">Ranking #${R.ranking}${(d=>d>0?` · subes ${d}`:d<0?` · bajas ${-d}`:'')(R.rankingAntes?R.rankingAntes-R.ranking:0)}${R.rankingTope?` · con carreras de nivel ${(TIER_LABEL_RACE[R.rankingTope]||R.rankingTope).toLowerCase()} no subes más`:''}</span>
+      <span class="pz-chip" style="background:var(--soft)">${R.pos}.º de ${R.total}</span>
+      ${R.cat?`<span class="pz-chip" style="background:var(--soft)">${R.cat.label} ${R.cat.pos}.º de ${R.cat.total}</span>`:''}
+      <span class="pz-chip" style="background:var(--soft)">Ranking ${R.ranking}.º${(d=>d>0?` · subes ${d}`:d<0?` · bajas ${-d}`:'')(R.rankingAntes?R.rankingAntes-R.ranking:0)}${R.rankingTope?` · con carreras de nivel ${(TIER_LABEL_RACE[R.rankingTope]||R.rankingTope).toLowerCase()} no subes más`:''}</span>
     </div>
     ${raceStats()}
     <button class="pz-btn" style="margin-top:6px" onclick="postRaceContinue()">Continuar →</button>
@@ -2518,7 +2516,7 @@ function applyPostRaceTracking(race,res){
   // Clasificación Harrigorri por tiempo. RC-16 (v120): comparaba los segundos con 260 minutos
   if(race.id==='mayo'&&G.time<=HARRIGORRI_CORTE){
     G.zegamaQualNext=true;
-    showToast('¡Bajo el corte de Harrigorri! Tienes plaza para el año que viene 🏔️');
+    showToast('Has bajado el corte de Harrigorri: tienes plaza para el año que viene');
   }
   const grave=(G.injuryHistory||[]).some(i=>(i.type==='fractura'||i.type==='rotura')&&!(i.race===race.name&&i.year===G.year));
   G.careerHistory.push({name:race.name,year:G.year,edad:G.runner.age||25,time:G.time,pos,dnf:false,prize,catPos,catTotal,catName:playerCat.label,ranking:G.ranking,...(grave?{vuelve:true}:{})});
@@ -2569,8 +2567,8 @@ function applyPostRaceTracking(race,res){
   if(!existingPB||G.time<existingPB.time){
     const isNew=!existingPB;
     G.personalBests[race.id]={time:G.time,year:G.year,pos};
-    if(isNew) setTimeout(()=>showToast('🏆 ¡Primer registro en '+(race.km||'?')+'K! '+fmt(G.time)),600);
-    else{setTimeout(()=>showToast('🏆 ¡Nuevo récord personal! '+fmt(G.time)),600);if(!(G.marcasBatidas||[]).includes(race.id))G.marcasBatidas=[...(G.marcasBatidas||[]),race.id];}
+    if(isNew) setTimeout(()=>showToast('Tu primera marca en '+(race.km||'?')+' km: '+fmt(G.time)),600);
+    else{setTimeout(()=>showToast('Tu mejor marca aquí: '+fmt(G.time)),600);if(!(G.marcasBatidas||[]).includes(race.id))G.marcasBatidas=[...(G.marcasBatidas||[]),race.id];}
   }
   if(G.stormActive)G.stormSurvivedCount=(G.stormSurvivedCount||0)+1;
 
@@ -2604,7 +2602,7 @@ function applyPostRaceTracking(race,res){
   });
   const raceFollowers=followersFromRaceResult(pos,race.tier,false);
   addFollowers(raceFollowers);
-  if(raceFollowers>0)setTimeout(()=>showToast('+'+raceFollowers+' seguidores 📱'),400);
+  if(raceFollowers>0)setTimeout(()=>showToast('+'+fmtMiles(raceFollowers)+' seguidores'),400);
   checkFollowerThresholds();
 
   // Historial y carga
@@ -2645,7 +2643,7 @@ function finishRace(){
     top:all.slice(0,5).map(x=>({name:x.name,flag:x.flag||'',country:x.country||'',time:x.time,me:!!x.me})),
     prize,statGains:statGains.map(({k,v})=>({k,v})),cat:catTotal>1?{label:playerCat.label,pos:catPos,total:catTotal}:null,
     ranking:G.ranking,rankingAntes:res.rankingAntes,rankingTope:res.rankingTope,firstWin:pos===1&&wins===1,vacio:!!G.raceResults[G.raceResults.length-1]?.zeroedOut,
-    consequence:pc?{icon:pc.icon,label:pc.label,desc:pc.desc,fameBonus:pc.fameBonus||0}:null,
+    consequence:pc?{label:pc.label,desc:pc.desc,fameBonus:pc.fameBonus||0}:null,
     injury:G.injuryType?{type:G.injuryType,baja:bajaTexto()}:G.injuryStatus==='leve'?{leve:true}:null};
   updateFinBar();
   renderRaceResult();

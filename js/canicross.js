@@ -35,11 +35,11 @@ const CN_EVENTS_RARE=[
   {id:'publico_rare', text:'El público os señala a los dos. Alguien grita vuestros dos nombres', mentalMod:2, bondMod:5},
 ];
 const CN_EVENTS_SPECIAL=[
-  {id:'ardilla',  text:'🐿️ [DOG] ve una ardilla', decision:true,
+  {id:'ardilla',  text:'[DOG] ve una ardilla', decision:true,
    options:[{label:'Dejar que mire (+3 vínculo, +15 s)',bondMod:3,timeLoss:15},{label:'Sujetar y seguir (−3 vínculo)',bondMod:-3}]},
-  {id:'arroyo',   text:'💧 [DOG] encuentra un arroyo y bebéis los dos: +10 de piernas', piernas:10},
-  {id:'espectad', text:'🎉 Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:1, bondMod:4},
-  {id:'coj_grave',text:'🐾 [DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
+  {id:'arroyo',   text:'[DOG] encuentra un arroyo y bebéis los dos: +10 de piernas', piernas:10},
+  {id:'espectad', text:'Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:1, bondMod:4},
+  {id:'coj_grave',text:'[DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
    options:[{label:'Dejar la carrera (+2 vínculo)',retire:true,bondMod:2},{label:'Seguir (−3 vínculo, riesgo de lesión grave)',injuryRisk:true,injurySevere:true,bondMod:-3}]},
 ];
 
@@ -289,13 +289,13 @@ function cnCheckBirthday(){
     G.cnBirthdayToastShown[key]=true;
     d.bond=Math.min(100,(d.bond||0)+3);
     d.peakBond=Math.max(d.peakBond||0,d.bond);
-    setTimeout(()=>showToast('🎂 ¡Cumpleaños de '+d.name+'! '+age+' año'+(age>1?'s':'')+' juntos · +3 vínculo'),350);
+    setTimeout(()=>showToast('Hoy hace '+age+' año'+(age>1?'s':'')+' que '+d.name+' vive contigo. +3 vínculo'),350);
   }
 }
 
 const CN_CATEGORIES=[
-  {id:'junior',  label:'Junior',      min:0,  max:19},
-  {id:'senior',  label:'Senior',      min:20, max:39},
+  {id:'junior',  label:'Júnior',      min:0,  max:19},
+  {id:'senior',  label:'Sénior',      min:20, max:39},
   {id:'vetA',    label:'Veterano A',  min:40, max:49},
   {id:'vetB',    label:'Veterano B',  min:50, max:59},
   {id:'vetC',    label:'Veterano C',  min:60, max:99},
@@ -763,7 +763,7 @@ window.doCreateDog=()=>{
   G._cnDogBreed=null;G._cnDogName=null;G._cnAdoptionOrigin=null;
   G.activeTab='game';G.screen='canicrossPreseason';
   autoSave();
-  showToast('¡'+cnActiveDog().name+' se une a tu equipo! 🐕');
+  showToast(cnActiveDog().name+' ya vive en casa');
   render();
 };
 
@@ -818,7 +818,7 @@ function cnApplyMonthHours(){
   const lv=Math.min(3,cnCmdLevel(d.cmdHours[cmd]));
   if(!d.commands)d.commands={};
   d.commands[cmd]=Math.max(antes,lv);
-  if(d.commands[cmd]>antes)setTimeout(()=>showToast(antes===0?'¡'+d.name+' aprende «'+cnCommandLabel(cmd)+'»! ✅':d.name+' domina mejor «'+cnCommandLabel(cmd)+'» (nivel '+d.commands[cmd]+')'),60);
+  if(d.commands[cmd]>antes)setTimeout(()=>showToast(antes===0?d.name+' aprende «'+cnCommandLabel(cmd)+'»':d.name+' entiende mejor «'+cnCommandLabel(cmd)+'» (nivel '+d.commands[cmd]+')'),60);
   // Vínculo: lo quita entrenar solo y lo dan las horas juntos y el descanso
   let bond=h.solo*R.solo.bond+h.juntos*R.juntos.bond+h.descanso*R.descanso.bond;
   if(cnHasTrait(d,'pegajoso')&&bond>0)bond*=1.3;
@@ -931,9 +931,9 @@ window.cnStartRace=idx=>{
   if(antes){G.cnCurrentRaceIdx=idx;G.screen=antes.morning?'canicrossRaceMorning':antes.packUsed?'canicrossSegment':'canicrossPreRace';render();return;}
   if(!cnCanRace()){
     const d=cnActiveDog();
-    if(!d){showToast('Sin perro asignado');return;}
+    if(!d){showToast('Aún no tienes perro');return;}
     if(d.injury&&d.injuryRaces>0){showToast(d.name+': '+cnMesesTxt(d.injuryRaces));return;}
-    if(d.bond<cnRaceThreshold()){showToast('Vínculo insuficiente — necesitas ≥'+cnRaceThreshold()+' para competir (actual: '+d.bond+')');return;}
+    if(d.bond<cnRaceThreshold()){showToast('Para competir hace falta '+cnRaceThreshold()+' de vínculo, y tenéis '+d.bond);return;}
     showToast('El perro no puede correr ahora');return;
   }
   if(!race){showToast('Carrera no disponible');return;}
@@ -1191,7 +1191,7 @@ window.cnConfirmCalendar=()=>{
 window.cnCallVet=type=>{
   const d=cnActiveDog(),v=CN_VET[type];if(!d||!v||!d.injury)return;
   const cost=v.coste;
-  if((G.cnMoney||0)<cost){showToast('Sin fondos suficientes');return;}
+  if((G.cnMoney||0)<cost){showToast('No te llega el dinero');return;}
   G.cnMoney-=cost;
   if(!G.cnVetHistory)G.cnVetHistory=[];
   G.cnVetHistory.push({type,season:G.cnSeason,cost});
@@ -1284,12 +1284,12 @@ window.cnDoSeasonTransition=function cnDoSeasonTransition(destino){
 window.cnResolveDislasia=opt=>{
   const d=cnActiveDog();if(!d)return;
   if(opt==='treat'){
-    if((G.cnMoney||0)<300){showToast('Sin fondos para el tratamiento (€300)');return;}
+    if((G.cnMoney||0)<300){showToast('No te llega para el tratamiento (€300)');return;}
     G.cnMoney-=300;
     d.displasia={tratada:true,hasta:(G.cnSeason||1)+2};
     d.speed=Math.round((d.speed||50)*0.85);
     d.stamina=Math.round((d.stamina||50)*0.85);
-    showToast('Tratamiento intensivo iniciado 💊');
+    showToast('Empieza el tratamiento');
     cnEndSeason();   // v111: iba directo a la transición y ese año ni cumplía años ni se cobraba el patrocinio
   } else if(opt==='retire'){
     d.displasia={tratada:true,hasta:G.cnSeason||1};
@@ -1357,28 +1357,28 @@ window.cnNewDogAfterRetirement=()=>{
 // ══════════════════════════════════════════════════════
 
 const CN_ADOPTION_ORIGINS=[
-  {id:'cachorro', icon:'🐶', label:'Cachorro propio',
+  {id:'cachorro', icon:'perro', label:'Cachorro propio',
    desc:'Lo has criado desde pequeño. El vínculo es frágil al principio pero puede ser el más fuerte.',
    bondStart:5, note:'Vínculo inicial 5'},
-  {id:'rescate', icon:'🏠', label:'Rescate / protectora',
+  {id:'rescate', icon:'casa', label:'Rescate / protectora',
    desc:'Lo adoptaste de una protectora. Ya sabe confiar. Llega con historia y con ganas de empezar de nuevo.',
    bondStart:15, note:'Vínculo inicial 15'},
-  {id:'retirado', icon:'🏅', label:'De corredor retirado',
+  {id:'retirado', icon:'medalla', label:'De corredor retirado',
    desc:'Su anterior compañero tuvo que dejarlo. Viene entrenado, sabe lo que es una carrera y ya conoce la orden «Adelante». Rinde desde el primer día, pero os quedan menos años juntos.',
    bondStart:25, edad:4, speed:2, stamina:4, note:'4 años · vínculo inicial 25 · sabe «Adelante»'},
 ];
 
 const CN_PRESEASON_ACTS=[
-  {id:'salida',  icon:'🌄', label:'Primera salida juntos',
+  {id:'salida',  icon:'temporada', label:'Primera salida juntos',
    desc:'Un paseo largo por el monte para conoceros. Sin cronómetro, sin presión. Solo vosotros.',
    bondBonus:8, healthBonus:5, mentalBonus:2},
-  {id:'vet',     icon:'🩺', label:'Revisión veterinaria',
+  {id:'vet',     icon:'cruz', label:'Revisión veterinaria',
    desc:'Chequeo completo antes de la temporada. El perro sale sano, con las vacunas al día y el chip actualizado.',
    healthBonus:12, bondBonus:2},
-  {id:'adiest',  icon:'🎓', label:'Adiestramiento básico',
+  {id:'adiest',  icon:'charla', label:'Primeras órdenes',
    desc:'Primeras sesiones de órdenes juntos. Aprende a leerte, y tú a leerle.',
    bondBonus:7, teachFirst:true},
-  {id:'social',  icon:'👥', label:'Entreno con otros equipos',
+  {id:'social',  icon:'personas', label:'Entreno con otros equipos',
    desc:'Os unís a un grupo de canicross. Aprendes a mantener la calma con otros perros alrededor.',
    bondBonus:5, mentalBonus:3},
 ];
@@ -1394,7 +1394,7 @@ window.cnDoPreseasonAct=id=>{
   if(act.healthBonus&&d)d.health=Math.min(100,cnSalud(d)+act.healthBonus);
   if(id==='vet'&&d){d.condition=null;(G.cnVetHistory=G.cnVetHistory||[]).push({type:'revision',season:G.cnSeason||1,cost:0});G._cnVetThisSeason=true;}   // «el perro sale sano»; y cuenta como veterinario (G-12)
   if(act.mentalBonus)cnSubeMental(act.mentalBonus);
-  if(act.teachFirst&&d){d.commands=d.commands||{};if(!(Number(d.commands.forward)||0)){d.commands.forward=1;d.cmdHours=d.cmdHours||{};d.cmdHours.forward=Math.max(d.cmdHours.forward||0,CN_CMD_LEVEL_HOURS[0]);showToast(d.name+' aprende "Adelante" en el entreno ✅');}}
+  if(act.teachFirst&&d){d.commands=d.commands||{};if(!(Number(d.commands.forward)||0)){d.commands.forward=1;d.cmdHours=d.cmdHours||{};d.cmdHours.forward=Math.max(d.cmdHours.forward||0,CN_CMD_LEVEL_HOURS[0]);showToast(d.name+' aprende «Adelante» en el entreno');}}
   G.cnPreseasonDone.push(id);
   autoSave();render();
   setTimeout(()=>showToast(act.label+' completado ✓'),100);

@@ -65,7 +65,7 @@ t('finishedResults deja 2 de 4', T.finishedResults(R).length===2, T.finishedResu
 t('forma antigua pos:0 sigue siendo DNF', T.isDNF({pos:0})===true);
 t('forma antigua pos:999 sigue siendo DNF', T.isDNF({pos:999,dnf:true})===true);
 t('forma antigua pos:null (canicross) es DNF', T.isDNF({pos:null})===true);
-t('dnfLabel distingue el motivo', T.dnfLabel(R[1])==='Abandono'&&T.dnfLabel(R[2])==='Baja por lesión');
+t('dnfLabel distingue el motivo', T.dnfLabel(R[1])==='No terminó, por abandono'&&T.dnfLabel(R[2])==='No corrió, de baja');
 
 console.log('\n── T45 · EL BUG: abandonar contaba como top-10 ──');
 setG({raceResults:[{pos:null,dnf:true,dnfReason:'abandono',prize:0},{pos:null,dnf:true,dnfReason:'lesion',prize:0}],selectedRaces:[]});
@@ -317,17 +317,17 @@ console.log('\n── T52 (v92) · un solo esquema de carrera ──');
 // El desnivel se escribía a mano Y se podía sumar de los tramos, y las dos
 // cifras no coincidían en 8 de 24 carreras. Ahora la fuente son los tramos.
 t('fmtGain reproduce el formato de las cadenas que había',
-  T.fmtGain(600)==='600m+'&&T.fmtGain(1200)==='1.200m+'&&T.fmtGain(2800)==='2.800m+',
+  T.fmtGain(600)==='600 m+'&&T.fmtGain(1200)==='1.200 m+'&&T.fmtGain(2800)==='2.800 m+',
   [600,1200,2800].map(n=>T.fmtGain(n)).join(' '));
-t('fmtGain no se rompe con 0 ni con basura', T.fmtGain(0)==='0m+'&&T.fmtGain(undefined)==='0m+'&&T.fmtGain(-50)==='0m+');
+t('fmtGain no se rompe con 0 ni con basura', T.fmtGain(0)==='0 m+'&&T.fmtGain(undefined)==='0 m+'&&T.fmtGain(-50)==='0 m+');
 const todasR=[...T.RACES_DB,...Object.values(T.SPEC_RACES||{}).flat()];
 t('ninguna carrera declara ya el desnivel a mano', todasR.every(r=>r.desnivel===undefined));
 t('raceGainTotal suma solo los tramos de subida',
   todasR.every(r=>T.raceGainTotal(r)===r.segs.reduce((a,x)=>a+Math.max(0,x.gain||0),0)));
 t('y lo que se pinta sale de ahí (Harrigorri: 2.800m+)',
-  T.raceDesnivel(T.RACES_DB.find(r=>r.id==='mayo'))==='2.800m+', T.raceDesnivel(T.RACES_DB.find(r=>r.id==='mayo')));
+  T.raceDesnivel(T.RACES_DB.find(r=>r.id==='mayo'))==='2.800 m+', T.raceDesnivel(T.RACES_DB.find(r=>r.id==='mayo')));
 t('pinar ya anuncia sus 600m reales, no los 1.200m+ que decía',
-  T.raceDesnivel(T.RACES_DB.find(r=>r.id==='pinar'))==='600m+', T.raceDesnivel(T.RACES_DB.find(r=>r.id==='pinar')));
+  T.raceDesnivel(T.RACES_DB.find(r=>r.id==='pinar'))==='600 m+', T.raceDesnivel(T.RACES_DB.find(r=>r.id==='pinar')));
 t('una carrera sin tramos no revienta ni pinta undefined', T.raceDesnivel({id:'x'})==='—'&&T.raceGainTotal(null)===0);
 t('un save antiguo con la cadena dentro la sigue pudiendo pintar si no hay tramos',
   T.raceDesnivel({id:'x',desnivel:'1.900m+'})==='1.900m+');
@@ -443,14 +443,14 @@ console.log('\n── T74 (v95) · la carrera siguiente no hereda el día de la 
 
 console.log('\n── H15-bis (v95) · el contador de la barra avanza en cada modo ──');
 setG({gameMode:'coach',year:1,coachSeason:4,coachSelectedRaces:[{month:6}],coachRaceIdx:0});
-t('Entrenador suelto: su temporada y el mes de su carrera', T.seasonMonthLabel()==='T4 · Jun', T.seasonMonthLabel());
+t('Entrenador suelto: su temporada y el mes de su carrera', T.seasonMonthLabel()==='4 · Jun', T.seasonMonthLabel());
 setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',year:9,coachSeason:2,coachSelectedRaces:[],coachRaceIdx:0});
-t('Carrera de Vida en fase Entrenador: el año de la partida (v115)', T.seasonMonthLabel()==='A9 · —', T.seasonMonthLabel());
+t('Carrera de Vida en fase Entrenador: el año de la partida (v115)', T.seasonMonthLabel()==='9 · —', T.seasonMonthLabel());
 t('y enruta las pestañas como Entrenador', T.isCoachPhase()===true);
 setG({gameMode:'medio',year:3,selectedRaces:[{month:4}],currentRaceIdx:0});
-t('Clásico sigue igual', T.seasonMonthLabel()==='A3 · Abr'&&T.isCoachPhase()===false, T.seasonMonthLabel());
+t('Clásico sigue igual', T.seasonMonthLabel()==='3 · Abr'&&T.isCoachPhase()===false, T.seasonMonthLabel());
 setG({gameMode:'canicross',canicrossMode:true,cnSeason:5,cnMonthIdx:0});
-t('Canicross: su temporada y su mes', T.seasonMonthLabel()==='A5 · Oct', T.seasonMonthLabel());
+t('Canicross: su temporada y su mes', T.seasonMonthLabel()==='5 · Oct', T.seasonMonthLabel());
 
 console.log('\n── H10 (v95) · abandonar no esconde una lesión ya sufrida ──');
 setG({selectedRaces:[{id:'z',name:'Harrigorri',km:42}],currentRaceIdx:0,year:2,injuryType:'tendinitis',
@@ -1718,7 +1718,7 @@ console.log('\n── Ultratrail · lo que no entraba (otras carreras, logros, o
   T.ultraStart({carrera:'macizo',repuesto:'bolsa'});g=T.getG();let c=g.ut.carrera;T.ultraCorrerBloque('steady');c.lucidez=5;
   t('en el grado «diario», la pantalla no miente', !/👁/.test(T.utCabecera()));
   g.ut.opciones.alucina='pantalla';c.alucina='pantalla';const h1=T.utCabecera(),h2=T.utCabecera();
-  t('con la opción, de noche y sin cabeza: el 👁 avisa', /👁/.test(h1)&&c.noches>0);
+  t('con la opción, de noche y sin cabeza: se avisa', /no te fíes de nada|puede no ser verdad/.test(h1)&&c.noches>0);
   t('lo que miente no parpadea al redibujar', h1===h2);
   t('en el grado «pantalla», nada de fantasmas', !T.ultraAvitualla(c).some(a=>a.id==='fantasma'));
   c.alucina='todas';c.lucidez=5;
@@ -1926,7 +1926,7 @@ console.log('\n── v113 · La Protectora ──');
     T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
     const menu=()=>pinta(()=>T.renderModeSelect());
     setG({screen:'modeSelect'});
-    t('en el menú, bloqueada y con su motivo', /Retira a tu primer perro/.test(menu())&&!/selectMode\('protectora'\)/.test(menu()));
+    t('en el menú, bloqueada y con su motivo', /al retirar a tu primer perro/.test(menu())&&!/selectMode\('protectora'\)/.test(menu()));
     ctx.prDesdeMenu();t('sin legado no se entra', T.getG().prote===null);
     let k=setG({gameMode:'canicross',canicrossMode:true,cnRev:T.CN_REV,followers:900,cnSeason:6});k.runner.name='Ane';k.runner.age=31;
     const x=T.cnAddDog(T.cnInitDog('Txuri','husky'));x.age=6;x.bond=x.peakBond=80;x.health=80;for(let i=0;i<4;i++)T.cnNoteSeen({id:'orejas_atras',temp:4,terrain:'climb'});

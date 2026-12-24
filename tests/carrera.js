@@ -25,7 +25,7 @@ const enSalida=(id,o={},stats)=>{const {tras,...resto}=o;const g=corredor({selec
   ctx.initRace();Object.assign(g,{weather:'nublado',screen:'segment',rivalIncidents:[],dayCondition:null});g.runner.legs=100;g.runner.hydration=100;Object.assign(g,tras||{});return g;};
 const sinSorpresas=f=>{const a=ctx.checkMidRaceEvents,b=ctx.checkSegInjury,c=ctx.getSpecificInjury;ctx.checkMidRaceEvents=()=>null;ctx.checkSegInjury=()=>({descentFall:false,midRaceInjury:null});ctx.getSpecificInjury=()=>null;
   try{return f();}finally{ctx.checkMidRaceEvents=a;ctx.checkSegInjury=b;ctx.getSpecificInjury=c;}};
-const hastaLaBolsa=()=>{for(let i=0;i<40&&G().screen!=='raceResult';i++){if(G().screen==='aid'){if(/dropbag está aquí/.test(texto()))return true;ctx.confirmAid();}else ctx.doPace('conservar');}return false;};
+const hastaLaBolsa=()=>{for(let i=0;i<40&&G().screen!=='raceResult';i++){if(G().screen==='aid'){if(/bolsa de vida está aquí/.test(texto()))return true;ctx.confirmAid();}else ctx.doPace('conservar');}return false;};
 
 console.log('\n── RC-16 · Harrigorri se puede clasificar por tiempo ──');
 {
@@ -92,7 +92,7 @@ console.log('\n── RC-81 · El puesto de la última pantalla es el que te dan
     return [n===144&&mal===0,mal+' de '+n];});
   caso('tu especialidad te da el 8 % en su carrera y nada en las demás', ()=>{const tm=(id,e)=>{enSalida(id,{runner:{specialty:e},tras:{terrainCondition:{id:'bueno',descentMult:1,climbMult:1}}});return ctx.calcPaceCosts('steady',G().selectedRaces[0].segs[0],['steady']).tm;};const a=tm('sf2','fondista')/tm('sf2','tecnico'),b=tm('octubre','fondista')/tm('octubre','tecnico');return [Math.abs(a-0.92)<1e-9&&b===1,a+' '+b];});
   caso('a los rivales, solo en la suya', ()=>{const gana=id=>{const g=enSalida(id,{runner:{specialty:'fondista'}});g.rivals=[{name:'A',spec:'fondista',mult:1,time:0},{name:'B',spec:'tecnico',mult:1,time:0}];let a=0,b=0;const s=g.selectedRaces[0].segs[0];for(let i=0;i<400;i++){g.seg=0;g.rivals.forEach(r=>r.time=0);sinSorpresas(()=>ctx.doPace('conservar'));a+=g.rivals[0].time;b+=g.rivals[1].time;g.screen='segment';}return a/b;};const x=gana('sf2'),y=gana('octubre');return [Math.abs(x-0.97)<.004&&Math.abs(y-1)<.004,x+' '+y];});
-  caso('se dice antes de salir, y con la cifra buena', ()=>{enSalida('sf2',{runner:{specialty:'fondista'},tras:{screen:'preRace'}});const a=/Es tu terreno — vas un 8 % más rápido/.test(texto());corredor({runner:{specialty:'fondista'},screen:'calendar',openQuarters:{cal:[1,2,3,4],mid:[],tab:[]}});const x=texto();return [a&&/8 % más rápido/.test(x)&&!/\+15 %/.test(x),a+' '+x.slice(0,300)];});
+  caso('se dice antes de salir, y con la cifra buena', ()=>{enSalida('sf2',{runner:{specialty:'fondista'},tras:{screen:'preRace'}});const a=/Es tu terreno\. Vas un 8 % más rápido/.test(texto());corredor({runner:{specialty:'fondista'},screen:'calendar',openQuarters:{cal:[1,2,3,4],mid:[],tab:[]}});const x=texto();return [a&&/8 % más rápido/.test(x)&&!/\+15 %/.test(x),a+' '+x.slice(0,300)];});
 }
 
 console.log('\n── RC-87 · La némesis, con las dos caras ──');
@@ -100,8 +100,8 @@ console.log('\n── RC-87 · La némesis, con las dos caras ──');
   // Cada resultado: segundos que te saca (negativo, le ganas)
   const serie=(...d)=>{const g=corredor({selectedRaces:[carrera('pinar')]});for(const x of d){Object.assign(g,{time:9000,seg:5,paceLog:[],rivals:[{name:'Kenta Morishima',flag:'🇯🇵',spec:'fondista',time:9000-x,age:30,ranking:200}],redZoneZeroHits:null});sinSorpresas(()=>ctx.finishRace());}return g;};
   const dice=g=>{Object.assign(g,{_raceInitialized:true,screen:'preRace',terrainCondition:{id:'bueno',label:'',icon:''}});return texto().match(/Kenta Morishima está en esta carrera\.?([^.]*\.)/)?.[1].replace(' ;',';').trim();};
-  caso('cuenta las tuyas y dice la última, no la media', ()=>{const x=dice(serie(300,100,-50,200));return [x==='Te gana 3-1; la última vez te sacó 03m 20s.',x];});
-  caso('si vas por delante, lo dice', ()=>{const x=dice(serie(300,100,-50,-60,-90));return [x==='Le ganas 3-2; la última vez le sacaste 01m 30s.',x];});
+  caso('cuenta las tuyas y dice la última, no la media', ()=>{const x=dice(serie(300,100,-50,200));return [x==='Te gana 3-1; la última vez te sacó 3 min 20 s.',x];});
+  caso('si vas por delante, lo dice', ()=>{const x=dice(serie(300,100,-50,-60,-90));return [x==='Le ganas 3-2; la última vez le sacaste 1 min 30 s.',x];});
   caso('y tiene bandera aunque no corriera la última', ()=>{const g=serie(300,100);g.rivals=[{name:'Wout Declercq',flag:'🇧🇪',spec:'montanero',time:9999,age:30}];g.time=9000;sinSorpresas(()=>ctx.finishRace());return g.nemesis.name==='Kenta Morishima'&&g.nemesis.flag==='🇯🇵';});
 }
 
@@ -110,7 +110,7 @@ console.log('\n── RC-88 · Llegar vacío: lo que dice, y hasta el invierno �
   const consecuencia=(id,o={})=>{const g=enSalida('pinar',o);for(let i=0;i<400;i++){for(const [z,m] of [[3,1],[2,1],[1,1]]){const c=ctx.resolveRedZoneConsequence(z,m,false);if(c&&c.id===id){g.postRaceConsequence=c;c.apply(g);return [g,c];}}}throw Error('no sale '+id);};
   caso('el colapso quita 8 de Resistencia, y vuelven', ()=>{const [g,c]=consecuencia('colapso_muscular');const a=g.runner.stats.resistencia;for(let i=0;i<40;i++)ctx.recoverInjurySequel(.15);return [a===52&&/−8 de Resistencia/.test(c.desc)&&g.runner.stats.resistencia===60,a+' '+g.runner.stats.resistencia];});
   caso('nada cruza el invierno', ()=>{const g=enSalida('diciembre',{selectedRaces:[carrera('diciembre')]});Object.assign(g,{nextRaceEnergyStart:65,nextRaceLegsStart:65,nextRaceHydrationStart:60,zeroedOutThisRace:true,postRaceConsequence:{id:'x',label:'x'},seasonPhase:2,screen:'seasonBalance'});ctx.doNextYear(0);ctx.resetRaceFlags();G().selectedRaces=[carrera('pinar')];G().preRaceNutrition='nada';G().dayConditionGenerated=true;ctx.initRace();return [G().runner.energy===100&&G().runner.legs===100&&G().runner.hydration===100&&!G().zeroedOutThisRace,[G().runner.energy,G().runner.legs,G().runner.hydration].join()];});
-  const entrena=g=>{g.screen='expresPrep';const x=limpio(html()).match(/Stat principal \+(\d)/)[1],a=g.runner.stats.resistencia;ctx.doExpresPrep('train');return [+x,g.runner.stats.resistencia-a].join();};
+  const entrena=g=>{g.screen='expresPrep';const x=limpio(html()).match(/Entrenar fuerte .*?\+(\d)/)[1],a=g.runner.stats.resistencia;ctx.doExpresPrep('train');return [+x,g.runner.stats.resistencia-a].join();};
   caso('Exprés: el descanso obligado cuesta medio entreno, una vez', ()=>{const [g]=consecuencia('descanso_forzado',{gameMode:'expres',runner:{specialty:'fondista'}});const v=[entrena(g),entrena(g)];return [v.join('|')==='3,3|6,6',v.join('|')];});
   caso('Exprés: la sobrecarga, toda la temporada', ()=>{const [g]=consecuencia('sobrecarga',{gameMode:'expres',runner:{specialty:'fondista'}});const v=[entrena(g),entrena(g)];return [v.join('|')==='3,3|3,3',v.join('|')];});
   caso('y en Exprés no se habla de bloques', ()=>{const v=new Set();enSalida('pinar',{gameMode:'expres'});for(let i=0;i<300;i++)for(const [z,m] of [[3,1],[2,1],[1,1]])v.add(ctx.resolveRedZoneConsequence(z,m,false).desc);const mal=[...v].filter(x=>/bloque|2 carreras/.test(x));return [v.size===7&&!mal.length,mal.join(' | ')];});
@@ -143,11 +143,11 @@ console.log('\n── RC-137 · Cada botón dice todo lo que hace ──');
     if(g.injuryType)Object.entries(g.injurySequel||{}).forEach(([k,v])=>{r.stats[k]+=v;});   // v125: lo que quita la tendinitis es la tendinitis, y vuelve
     return {energía:r.energy-a.energy,hidratación:r.hydration-a.hydration,piernas:r.legs-a.legs,tiempo:g.time-10000,seguidores:g.followers-a.f,gel:(g.gelsUsed||0)-a.gel,lesión:g.injuryType?1:0,
       ...Object.fromEntries(e.map(k=>[k[0].toUpperCase()+k.slice(1),ctx.getEffStat(k)-a.s[k]])),fijo:e.reduce((s,k)=>s+Math.abs(r.stats[k]-a.p[k]),0),txt:g.raceEvent,dice};};
-  // «+1:30 min», «45 s», «2 min»… en segundos
-  const tiempos=x=>{const v=[];let r=x;r=r.replace(/(\d+):(\d\d)( min)?/g,(m,a,b)=>{v.push(+a*60+ +b);return '';});r=r.replace(/(\d+) min/g,(m,a)=>{v.push(a*60);return '';});r.replace(/(\d+) s\b/g,(m,a)=>{v.push(+a);return '';});return v;};
+  // «+1 min 30 s», «45 s», «2 min»… en segundos
+  const tiempos=x=>{const v=[];let r=x;r=r.replace(/(\d+):(\d\d)( min)?/g,(m,a,b)=>{v.push(+a*60+ +b);return '';});r=r.replace(/(\d+) min (\d+) s\b/g,(m,a,b)=>{v.push(+a*60+ +b);return '';});r=r.replace(/(\d+) min/g,(m,a)=>{v.push(a*60);return '';});r.replace(/(\d+) s\b/g,(m,a)=>{v.push(+a);return '';});return v;};
   const eventos=()=>[...Object.keys(T.CLASSIC_MID_RACE_EVENTS).flatMap(id=>{const c=T.CLASSIC_MID_RACE_EVENTS[id];return c.scenarios?c.scenarios.map(s=>c.build({scenario:s})):[c.build()];}),...T.EXPRESS_TIMED_EVENTS,...T.EXPRESS_NARRATIVE_EVENTS];
   enSalida('sierra',{gelsCarried:3,followers:900});G().gelsCarried=3;
-  const callan=[],mienten=[],permanentes=[],signo=[];let n=0;
+  const mudo={},callan=[],mienten=[],permanentes=[],signo=[];let n=0;
   for(const ev of eventos())for(const op of ev.choices){n++;
     for(const o of [{bodyLoad:30},{bodyLoad:85,tras:{runnerNow:{energy:28,hydration:40,legs:30}}}])for(let i=0;i<40;i++){
       const d=mide(ev,op,o),dice=d.dice,k0=ev.id+'/'+op.id;
@@ -156,10 +156,14 @@ console.log('\n── RC-137 · Cada botón dice todo lo que hace ──');
         if(!pal.test(dice)){vis[k1]=d[k];continue;}
         if(k!=='lesión'&&k!=='gel'&&!new RegExp('\\b'+Math.abs(d[k])+'\\b').test(dice)&&!(k==='piernas'&&30+d[k]<=0))vis[k1+' '+d[k]]=1;}
       if(d.tiempo){const v=tiempos(dice);if(!v.includes(Math.abs(d.tiempo)))vis[k0+':tiempo '+d.tiempo]=1;else if((d.tiempo<0)!==/ganas/.test(dice.slice(0,dice.search(/;/)<0?undefined:dice.search(/;/)))&&!/;/.test(dice))signo.push(k0);}
+      // v127: y el desenlace cuenta lo que ha pasado, con su cifra (los topes de 0 y 100 aparte)
+      for(const k of ['energía','hidratación','piernas','seguidores','Mental','Velocidad','Subida','Bajada','Resistencia'])if(d[k]&&!(k==='piernas'&&30+d[k]<=0)&&!new RegExp((d[k]>0?'\\+':'−')+Math.abs(d[k])+' '+k).test(d.txt))mudo[k0+':'+k+' '+d[k]]=1;
+      if(d.tiempo&&!tiempos(d.txt).includes(Math.abs(d.tiempo)))mudo[k0+':tiempo '+d.tiempo]=1;
       if(d.fijo>1)permanentes.push(k0);
       if(/undefined|NaN/.test(d.txt||''))mienten.push(k0);
     }}
   t('las '+n+' opciones dicen lo que quitan y lo que dan',n>=118&&!Object.keys(vis).length,Object.keys(vis).join(' · '));
+  t('y el desenlace cuenta lo que ha pasado',!Object.keys(mudo).length,Object.keys(mudo).join(' · '));
   t('si ganas tiempo lo dice, y si lo pierdes también',!signo.length,[...new Set(signo)].join(', '));
   t('nada es para siempre, salvo el +1 por deportividad',!permanentes.length,[...new Set(permanentes)].join(', '));
   t('ningún resultado sale roto',!mienten.length,mienten.join());
@@ -174,8 +178,8 @@ console.log('\n── B-24, B-26 · Los menores de la carrera ──');
 {
   const racha=(...p)=>{const g=corredor({selectedRaces:[carrera('pinar')],raceResults:p.map(([pos,n])=>({pos,dnf:false,all:Array(n).fill({})}))});ctx.initRace();return g.mentalMomentum;};
   caso('racha: dos últimos puestos no son buena racha; dos de la mitad de arriba, sí', ()=>{const v=[racha([3,5],[5,5]),racha([14,15],[15,15]),racha([3,15],[7,15])];return [v[0]===0&&v[1]<0&&v[2]>0,v.join()];});
-  caso('el ayuno no suma: «−5», sin «+-»', ()=>{enSalida('pinar',{preRaceNutrition:'ayuno',tras:{screen:'preRace'}});const x=texto();return [/energía inicial −5/.test(x)&&!/\+-|\+0/.test(x),x.slice(0,600)];});
-  caso('con entrenamiento de altura no dice que te falta', ()=>{enSalida('agosto',{club:T.CLUBS.find(c=>c.id==='montana'),tras:{screen:'preRace'}});const x=texto();return [/3 % más lento en subidas, aun con tu/.test(x)&&!/sin entrenamiento específico/.test(x),x.slice(0,600)];});
+  caso('el ayuno no suma: «−5», sin «+-»', ()=>{enSalida('pinar',{preRaceNutrition:'ayuno',tras:{screen:'preRace'}});const x=texto();return [/ayunas: energía −5/.test(x)&&!/\+-|\+0/.test(x),x.slice(0,600)];});
+  caso('con entrenamiento de altura no dice que te falta', ()=>{enSalida('agosto',{club:T.CLUBS.find(c=>c.id==='montana'),tras:{screen:'preRace'}});const x=texto();return [/subes un 3 % más lento, y eso que entrenas arriba/.test(x)&&!/sin entrenamiento específico/.test(x),x.slice(0,600)];});
   caso('lesionado, ni se cobra la cena ni se promete el calentamiento', ()=>{const g=corredor({selectedRaces:[carrera('pinar')],injuryType:'tendinitis',preRaceNutrition:'pasta',warmedUp:true,taperBonus:true,screen:'preRacePrep'});const p=texto();ctx.goPreRace();const x=texto();return [g.money===3000&&!/Calentamiento hecho|tapering|Nutrición previa/.test(x)&&/Sales con tendinitis/.test(x)&&/no puedes calentar/.test(p),g.money+' '+x.slice(0,700)];});
   caso('con el protocolo pro, un gel no te baja la energía', ()=>{const g=enSalida('pinar',{gelsCarried:1});g.gelsCarried=1;g.runner.energy=110;ctx.doUseGel();return [g.runner.energy===110,g.runner.energy];});
   caso('con los años, el avituallamiento dice lo que da', ()=>{const g=enSalida('pinar',{runner:{age:52}});g.runner.energy=20;g.screen='aid';const n=+texto().match(/Comida sólida \+(\d+) energía/)[1];ctx.toggleAid('solido');ctx.confirmAid();return [n<35&&g.runner.energy===20+n,n+' '+g.runner.energy];});

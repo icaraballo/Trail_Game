@@ -9,7 +9,7 @@ const byBarra=(label,v)=>`<div style="display:flex;align-items:center;gap:8px;ma
   <span class="pz-efectos" style="width:70px">${label}</span>
   <div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${Math.round(v)}%;background:${v<20?'var(--neg)':v<40?'var(--avi-bar)':'var(--acc)'}"></div></div>
   <span class="pz-num" style="width:28px;text-align:right">${Math.round(v)}</span></div>`;
-function byAnimoTxt(a){const f=byFrenoAnimo();return (a>=70?'🙂 Con ganas':a>=BY_ANIMO_BAJO?'😐 Aguantando':a>=25?'😞 Ánimo bajo':'😶 Por los suelos')+(f>=0.25?`: ${byMinSeg(f)} más por vuelta`:'');}
+function byAnimoTxt(a){const f=byFrenoAnimo();return (a>=70?'Con ganas':a>=BY_ANIMO_BAJO?'Aguantando':a>=25?'Ánimo bajo':'Por los suelos')+(f>=0.25?`: ${byMinSeg(f)} más por vuelta`:'');}
 function byHoraTxt(n){return String(byHora(n)).padStart(2,'0')+':00';}
 
 // Entrada al modo: continuar la tirada guardada o empezar de cero (§ 18, reanudación).
@@ -19,11 +19,11 @@ function renderByMenu(){
   if(!s){G.screen='byPre';render();return;}
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-oscuro)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🔔 Backyard · ${BY_EVENTOS[s.dif]?.label||''}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">Backyard · ${BY_EVENTOS[s.dif]?.label||''}</div>
       <div class="pz-franja-num" style="font-size:40px">Tienes una tirada a medias</div>
       <div class="pz-franja-sub">${esc(s.name)} · vuelta ${s.lap} · quedan ${s.rivals.filter(r=>!r.out).length+1} en pie</div>
     </div>
-    <button class="pz-btn" onclick="byContinuar()">Continuar — vuelta ${s.lap}</button>
+    <button class="pz-btn" onclick="byContinuar()">Seguir en la vuelta ${s.lap}</button>
     <button class="pz-btn sec" onclick="byBorrarTirada();G.screen='byPre';render()">Empezar de cero</button>
     <button class="pz-btn sec" style="margin-top:14px" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
@@ -37,14 +37,14 @@ function renderByPre(){
   const rec=byRecords();
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-oscuro)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🔔 ${BY_LUGAR.charAt(0).toUpperCase()+BY_LUGAR.slice(1)}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${BY_LUGAR.charAt(0).toUpperCase()+BY_LUGAR.slice(1)}</div>
       <div class="pz-franja-num" style="font-size:44px">Backyard</div>
       <div class="pz-franja-sub">${BY_KM_VUELTA.toString().replace('.',',')} km cada hora en punto. Gana el último en pie.</div>
     </div>
     ${fichaHTML('by_regla')}
     <div class="pz-label" style="margin:14px 0 6px">¿A qué backyard te apuntas?</div>
     ${Object.entries(BY_EVENTOS).map(([id,e])=>`<button class="pz-opcion${sel.dif===id?' sel':''}" onclick="G._byPre.dif='${id}';render()">
-      <span style="float:right" class="pz-efectos">${rec[id]?`Tu récord: <b class="pz-num">${rec[id].laps}</b>${rec[id].gano?' 🏆':''}`:''}</span>
+      <span style="float:right" class="pz-efectos">${rec[id]?`Tu récord: <b class="pz-num">${rec[id].laps}</b>${rec[id].gano?'':''}`:''}</span>
       <b>${e.label}</b><div class="pz-efectos">${e.n} corredores · suele llegar a ${e.suele}</div></button>`).join('')}
     <div class="pz-label" style="margin:14px 0 6px">¿Con quién corres?</div>
     ${BY_CORREDORES.map(c=>`<button class="pz-opcion${sel.corredor===c.id?' sel':''}" onclick="G._byPre.corredor='${c.id}';render()">
@@ -125,7 +125,7 @@ function renderByCorral(){
     ${b.bitacora?`<div class="pz-diag">${b.bitacora}</div>`:''}
     <div class="pz-tarjeta">
       ${byBarra('Piernas',b.piernas)}${byBarra('Energía',b.energia)}${byBarra('Lucidez',b.lucidez)}
-      <div class="pz-efectos" style="margin-top:4px">🦶 ${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}${musica?' · 🎧 con música':''}${b.pacto?` · 🤝 con ${esc(b.pacto.name)}`:''}</div>
+      <div class="pz-efectos" style="margin-top:4px">${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}${musica?' · con música':''}${b.pacto?` · con ${esc(b.pacto.name)}`:''}</div>
     </div>
     ${BY_ACCIONES.map(a=>accion(a,`byBotonAccion('${a.id}')`,[a.id==='equipo'?'+6 de ánimo':a.id==='gel'&&usado('gel')?'otro ya alimenta la mitad':'',usado(a.id)?`hecho ×${usado(a.id)}`:''].filter(Boolean).join(' · '))).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Palancas</div>
@@ -181,9 +181,9 @@ function renderByEnd(){
   const r=b.result,gana=r.kind==='gana';
   el.innerHTML=`<div class="pz">
     <div class="pz-franja ${gana?'podio':r.kind==='nadie'?'negativo':'dnf'}">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🔔 ${BY_EVENTOS[b.dif].label} · ${esc(b.name)}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${BY_EVENTOS[b.dif].label} · ${esc(b.name)}</div>
       <div class="pz-franja-num">${r.laps}</div>
-      <div class="pz-franja-sub">${r.laps===1?'vuelta':'vueltas'} · ${Math.round(r.laps*BY_KM_VUELTA)} km · ${gana?'nadie más en pie':'DNF'}</div>
+      <div class="pz-franja-sub">${r.laps===1?'vuelta':'vueltas'} · ${Math.round(r.laps*BY_KM_VUELTA)} km · ${gana?'nadie más en pie':'no terminó'}</div>
     </div>
     <p style="line-height:1.6">${esc(r.why)}</p>
     <div class="pz-efectos">El circuito: ${b.circ.label.charAt(0).toLowerCase()+b.circ.label.slice(1)}.${gana&&b.rivals.length?` El último rival se quedó en la ${Math.max(...b.rivals.map(x=>x.outLap||0))}.`:''}</div>
@@ -200,7 +200,7 @@ function byPanelEstado(){
   const b=G.by;
   return `<div class="pz-tarjeta" style="margin-top:14px">
     ${byBarra('Piernas',b.piernas)}${byBarra('Energía',b.energia)}${byBarra('Lucidez',b.lucidez)}
-    <div class="pz-efectos" style="margin-top:4px">🦶 ${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}</div>
+    <div class="pz-efectos" style="margin-top:4px">${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}</div>
   </div>`;
 }
 

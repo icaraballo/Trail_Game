@@ -348,11 +348,11 @@ function clubEfectos(o,ev,d){
   const v=(x,t)=>x>0?`<span class="pz-mas">+${x} ${t}</span>`:x<0?`<span class="pz-menos">−${-x} ${t}</span>`:'';
   const L=[v(o.repDelta,'de reputación'),v(o.sociosDelta,Math.abs(o.sociosDelta)===1?'socio':'socios'),v(o.cohesionDelta,'de cohesión'),
     o.cost?`<span class="pz-menos">${fmtEur(-o.cost)}</span>`:'',o.income?`<span class="pz-mas">${fmtEur(o.income,true)}</span>`:'',
-    o.sueldo?`<span class="pz-menos">+€${o.sueldo}/mes a ${nom}</span>`:'',
+    o.sueldo?`<span class="pz-menos">+${fmtEur(o.sueldo)}/mes a ${nom}</span>`:'',
     o.seVa===true?`<span class="pz-menos">${nom} se va</span>`:o.seVa?`<span class="pz-menos">${Math.round(o.seVa*100)} % de que ${nom} se vaya</span>`:'',
-    o.entra&&ev.nuevo?`<span class="pz-mas">entra en la plantilla</span> · <span class="pz-menos">€${ev.nuevo.salary}/mes</span>`:'',
-    o.dejaPatro&&p?`<span class="pz-menos">pierdes €${p.monthlyIncome}/mes</span>`:'',
-    o.recorte?`<span class="pz-mas">el staff cuesta un ${Math.round(o.recorte*100)} % menos este año</span>`:'',
+    o.entra&&ev.nuevo?`<span class="pz-mas">entra en la plantilla</span> · <span class="pz-menos">${fmtEur(ev.nuevo.salary)}/mes</span>`:'',
+    o.dejaPatro&&p?`<span class="pz-menos">pierdes ${fmtEur(p.monthlyIncome)}/mes</span>`:'',
+    o.recorte?`<span class="pz-mas">el equipo técnico cuesta un ${Math.round(o.recorte*100)} % menos este año</span>`:'',
     o.abre?`<span class="pz-mas">se abre esa carrera este año</span>`:''].filter(Boolean);
   return L.length?L.join(' · '):'Sin efecto';
 }
@@ -371,7 +371,7 @@ window.doClubEvent=idx=>{
   if(opt.recorte)d.recorteStaff=opt.recorte;
   if(opt.dejaPatro)d.clubSponsors=(d.clubSponsors||[]).filter(s=>s.id!==ev.patro);
   const r=clubTodos(d).find(x=>x.id===ev.quien);
-  if(r&&opt.sueldo){r.currentSalary=(r.currentSalary||r.salary)+opt.sueldo;aviso=`${r.name}: +€${opt.sueldo}/mes`;}
+  if(r&&opt.sueldo){r.currentSalary=(r.currentSalary||r.salary)+opt.sueldo;aviso=`${r.name}: +${fmtEur(opt.sueldo)}/mes`;}
   if(r&&opt.seVa){
     if(opt.seVa===true||Math.random()<opt.seVa){clubQuita(d,r.id);aviso=`${r.name} deja el club`;}
     else aviso=`${r.name} se queda`;
@@ -492,7 +492,7 @@ window.doClubNextSeason=()=>{
     d.redSeasons=(d.redSeasons||0)+1;
     if(d.redSeasons>=CLUB_RED_SEASONS_MAX){d.dissolved=true;G.screen='clubDissolved';checkAndUnlockAchievements();autoSave();render();return;}
     nota(`Números rojos (${d.redSeasons} de ${CLUB_RED_SEASONS_MAX}): ${d.redSeasons<3?'los sueldos llegan tarde':'el vestuario lo nota'}. −10 de cohesión`,'menos');
-    if(d.redSeasons>=3&&Object.keys(d.staff||{}).length){d.staff={};nota('No hay para pagar al staff: se van todos','menos');}
+    if(d.redSeasons>=3&&Object.keys(d.staff||{}).length){d.staff={};nota('No hay para pagar al equipo técnico: se van todos','menos');}
     if(d.redSeasons===4&&d.plantilla.length>1){
       const caro=d.plantilla.reduce((a,b)=>(b.currentSalary||b.salary)>(a.currentSalary||a.salary)?b:a);
       clubQuita(d,caro.id);nota(`${caro.name}, el sueldo más alto, se va del club`,'menos');
@@ -560,7 +560,7 @@ window.doClubNextSeason=()=>{
     if(r&&Math.random()<0.4){
       const sube=Math.max(10,Math.round((r.currentSalary||r.salary)*0.2/10)*10);
       d.pendingEvent={id:'sueldo',quien:r.id,title:`${clubNombre(r,d)} pide una revisión salarial`,
-        body:`Lleva ${r.seasonsInClub} temporada${r.seasonsInClub>1?'s':''} en el club y ha conseguido ${r.careerPodiums} podio${r.careerPodiums>1?'s':''}. Pide €${sube} más al mes.`,
+        body:`Lleva ${r.seasonsInClub} temporada${r.seasonsInClub>1?'s':''} en el club y ha conseguido ${r.careerPodiums} podio${r.careerPodiums>1?'s':''}. Pide ${fmtEur(sube)} más al mes.`,
         options:[{text:'Aceptar',repDelta:1,cohesionDelta:4,sueldo:sube},{text:'Dejarlo en la mitad',sueldo:Math.round(sube/2)},
           {text:'Rechazarlo: el presupuesto no da para más',repDelta:-1,cohesionDelta:-6,seVa:d.plantilla.length>CLUB_PLANTILLA.min?(r.potential==='alto'?0.5:0.2):0}]};
     }
@@ -615,7 +615,7 @@ window.doClubSign=id=>{
   if(d.presupuesto<r.salary*3){showToast('Presupuesto insuficiente');return;}   // v96: la guarda solo estaba en la tarjeta
   d.plantilla.push(clubFicha(d,r));d.mercado=(d.mercado||[]).filter(x=>x.id!==id);
   d.presupuesto-=r.salary*3;
-  showToast(`${r.name}, al club. Fichaje: €${r.salary*3}`);
+  showToast(`${r.name}, al club. Fichaje: ${fmtEur(r.salary*3)}`);
   autoSave();render();
 };
 window.doClubSignYouth=id=>{
@@ -627,7 +627,7 @@ window.doClubSignYouth=id=>{
   if(d.presupuesto<r.salary*2){showToast('Presupuesto insuficiente');return;}   // v96
   d.cantera.push(clubFicha(d,r,'promesa'));d.juveniles=(d.juveniles||[]).filter(x=>x.id!==id);
   d.presupuesto-=r.salary*2;
-  showToast(`${r.name}, a la cantera. Fichaje: €${r.salary*2}`);
+  showToast(`${r.name}, a la cantera. Fichaje: ${fmtEur(r.salary*2)}`);
   autoSave();render();
 };
 window.doClubRelease=(idx,pool)=>{
@@ -697,21 +697,21 @@ const clubEntrena=(d,n)=>d.plantilla.forEach(r=>Object.keys(r.stats).forEach(k=>
 const CLUB_STAT_SPEC={montanero:'subida',fondista:'resistencia',tecnico:'bajada'};
 const CLUB_PLAN=[
   {id:'training',label:'Entrenamiento',options:[
-    {id:'intensivo',  emoji:'🔥',text:'Intensivo',   desc:'+2 en todo a la plantilla (+1 desde los 33 años)',hace:d=>clubEntrena(d,2)},
-    {id:'conservador',emoji:'🛡',text:'Conservador', desc:'+8 de cohesión',hace:d=>{d.cohesion=entre(d.cohesion+8,0,100);}},
+    {id:'intensivo',  text:'Intensivo',   desc:'+2 en todo a la plantilla (+1 desde los 33 años)',hace:d=>clubEntrena(d,2)},
+    {id:'conservador',text:'Conservador', desc:'+8 de cohesión',hace:d=>{d.cohesion=entre(d.cohesion+8,0,100);}},
     // RC-123 (v118): miraba la filosofía, y con dos de las cuatro no hacía nada
-    {id:'tecnico',    emoji:'⚡',text:'Específico',  desc:'+5 a cada uno en lo suyo y +2 de cohesión',hace:d=>{
+    {id:'tecnico',    text:'Específico',  desc:'+5 a cada uno en lo suyo y +2 de cohesión',hace:d=>{
       d.plantilla.forEach(r=>clubSube(r,CLUB_STAT_SPEC[r.spec]||Object.keys(r.stats).reduce((a,b)=>r.stats[b]<r.stats[a]?b:a),5));d.cohesion=entre(d.cohesion+2,0,100);}},
   ]},
   {id:'focus',label:'En qué se centra el club',options:[
-    {id:'resultados', emoji:'🏆',text:'Resultados',  desc:'+4 en carrera toda la temporada',hace:d=>{d._monthlyFocusBonus=4;}},
-    {id:'marketing',  emoji:'📣',text:'Darse a conocer',desc:'+6 socios y +1 de reputación',hace:d=>{d.socios=entre(d.socios+6,3,999);d.reputacion=entre(d.reputacion+1,0,100);}},
-    {id:'formacion',  emoji:'🌱',text:'Formación',   desc:'+4 en todo a la cantera',no:d=>(d.cantera||[]).length?'':'No tienes a nadie en la cantera',hace:d=>d.cantera.forEach(r=>Object.keys(r.stats).forEach(k=>clubSube(r,k,4)))},
+    {id:'resultados', text:'Resultados',  desc:'+4 en carrera toda la temporada',hace:d=>{d._monthlyFocusBonus=4;}},
+    {id:'marketing',  text:'Darse a conocer',desc:'+6 socios y +1 de reputación',hace:d=>{d.socios=entre(d.socios+6,3,999);d.reputacion=entre(d.reputacion+1,0,100);}},
+    {id:'formacion',  text:'Formación',   desc:'+4 en todo a la cantera',no:d=>(d.cantera||[]).length?'':'No tienes a nadie en la cantera',hace:d=>d.cantera.forEach(r=>Object.keys(r.stats).forEach(k=>clubSube(r,k,4)))},
   ]},
   {id:'budget',label:'Dinero',options:[
-    {id:'invertir',   emoji:'💶',text:'Invertir en la plantilla',desc:'+1 en todo a la plantilla y +2 de cohesión',cost:300,hace:d=>{clubEntrena(d,1);d.cohesion=entre(d.cohesion+2,0,100);}},
-    {id:'ahorrar',    emoji:'🏦',text:'Apretarse el cinturón',desc:'+€300',hace:d=>{d.presupuesto+=300;}},
-    {id:'evento',     emoji:'🎪',text:'Fiesta del club',desc:'+6 de cohesión y +2 socios',cost:100,hace:d=>{d.cohesion=entre(d.cohesion+6,0,100);d.socios=entre(d.socios+2,3,999);}},
+    {id:'invertir',   text:'Invertir en la plantilla',desc:'+1 en todo a la plantilla y +2 de cohesión',cost:300,hace:d=>{clubEntrena(d,1);d.cohesion=entre(d.cohesion+2,0,100);}},
+    {id:'ahorrar',    text:'Apretarse el cinturón',desc:'+€300',hace:d=>{d.presupuesto+=300;}},
+    {id:'evento',     text:'Fiesta del club',desc:'+6 de cohesión y +2 socios',cost:100,hace:d=>{d.cohesion=entre(d.cohesion+6,0,100);d.socios=entre(d.socios+2,3,999);}},
   ]},
 ];
 // v96: tocar la opción ya elegida la desmarca.
@@ -727,7 +727,7 @@ window.doClubApplyMonthlyFull=()=>{
   const sel=G._monthlySelections||{},elegidas=CLUB_PLAN.map(a=>a.options.find(o=>o.id===sel[a.id])).filter(Boolean);
   // BUG-15 (v96): se comprueba todo antes de aplicar nada
   const mal=elegidas.find(o=>clubSinFondos(d,o.cost)||(o.no&&o.no(d)));
-  if(mal){showToast(mal.no&&mal.no(d)||`Sin fondos para «${mal.text}» (€${mal.cost}): elige otra`);return;}
+  if(mal){showToast(mal.no&&mal.no(d)||`Sin fondos para «${mal.text}» (${fmtEur(mal.cost)}): elige otra`);return;}
   elegidas.forEach(o=>{d.presupuesto-=o.cost||0;o.hace(d);});
   G._monthlySelections={};
   d.monthlyDecisionDone=true;
@@ -737,7 +737,7 @@ window.doClubApplyMonthlyFull=()=>{
 
 // ── Pantallas ──────────────────────────────────────────────────────────────
 // Piezas que se repiten (paso 6 de la dirección visual): sin hex y sin cambiar la partida al pintar.
-const clubCab=(t,sub)=>`<div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">${t}</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← Hub</button></div>${sub?`<p class="pz-sub">${sub}</p>`:''}`;
+const clubCab=(t,sub)=>`<div style="display:flex;align-items:center;justify-content:space-between"><div class="pz-titulo" style="margin:0">${t}</div><button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='clubHub';render()">← El club</button></div>${sub?`<p class="pz-sub">${sub}</p>`:''}`;
 const clubFila=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
 const clubEuros=(t,v)=>clubFila(t,fmtEur(v,true),v>=0?'pz-mas':'pz-menos');
 const plural=(n,uno,varios)=>`${n} ${n===1?uno:varios}`;
@@ -753,28 +753,28 @@ function renderClubCreate(){
   const vida=!!G._clubFromLife,pones=vida?clubInversionVida():0,guino=!!G._clubUnlockedHint&&!vida;
   const tuyos=vida?coachAtletasVivos().slice().sort((a,b)=>(b.coachTrust||0)-(a.coachTrust||0)).map(s=>s.coachAthlete):[];
   const specs=[
-    {id:'montanero', label:'🏔️ Montaña',   desc:'Mejor en subidas y carreras verticales'},
-    {id:'fondista',  label:'🏃 Fondo',      desc:'Resistencia. Mejor en las largas'},
-    {id:'tecnico',   label:'⚡ Técnico',    desc:'Mejor cuanto más difícil es el terreno'},
-    {id:'mixto',     label:'🌐 Mixto',      desc:'Sin especialidad: plantilla variada'},
+    {id:'montanero', label:'Montaña',   desc:'Mejor en subidas y carreras verticales'},
+    {id:'fondista',  label:'Fondo',      desc:'Resistencia. Mejor en las largas'},
+    {id:'tecnico',   label:'Técnico',    desc:'Mejor cuanto más difícil es el terreno'},
+    {id:'mixto',     label:'Mixto',      desc:'Sin especialidad: plantilla variada'},
   ];
   // Paso 6 de la dirección visual (2026-10-30): tipo Formulario: arquetipo y filosofía como
   // opciones en tarjeta y el resumen de con qué empiezas. Sin hex.
-  const op=(sel,click,emoji,label,desc)=>`<button class="pz-opcion${sel?' sel':''}" style="display:flex;gap:10px;align-items:flex-start" onclick="${click}">${emoji?`<span style="font-size:18px;line-height:1.2">${emoji}</span>`:''}<span><b>${label}</b><div class="pz-efectos">${desc}</div></span></button>`;
+  const op=(sel,click,label,desc)=>`<button class="pz-opcion${sel?' sel':''}" style="display:flex;gap:10px;align-items:flex-start" onclick="${click}"><span><b>${label}</b><div class="pz-efectos">${desc}</div></span></button>`;
   el.innerHTML=`<div class="pz">
-    <div class="pz-etiqueta acento">🏕️ Club · fundación</div>
+    <div class="pz-etiqueta acento">Club · fundación</div>
     <div class="pz-titulo">Crear tu club</div>
-    <p class="pz-sub">${vida?'Lo que has construido entrenando entra contigo, y tu reputación en el banquillo te acompaña. Elige cómo quieres que sea el club.':guino?'Con tu experiencia corriendo y entrenando, el club ya nace con algo de credibilidad.':'Define el nombre, especialidad y filosofía del club.'}</p>
+    <p class="pz-sub">${vida?'Tu gente entra contigo, y tu reputación de entrenador también. Elige cómo va a ser.':guino?'Has corrido y has entrenado: el club no empieza de cero.':'Ponle nombre y decide a qué se dedica.'}</p>
     ${vida?`<div class="pz-diag" style="margin-bottom:12px">Pones <span class="pz-num">${fmtEur(pones)}</span> de tus ahorros, que van enteros al presupuesto.${tuyos.length?` Capitanía: ${esc(tuyos[0].name)}, tu atleta con más confianza.`:''}${tuyos.length>1?` También ${tuyos.length===2?'entra':'entran'} ${tuyos.slice(1).map(a=>esc(a.name)).join(' y ')}.`:''}</div>`:''}
     ${guino?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti: un 15 % más de presupuesto y reputación 13 en lugar de 10.</div>`:''}
     <label class="pz-label" for="club-name-inp" style="display:block;margin-bottom:6px">Nombre del club</label>
     <input id="club-name-inp" type="text" aria-label="Nombre del club" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
     <div class="pz-label" style="margin-bottom:6px">Especialidad de la plantilla</div>
-    ${specs.map(x=>op(spec===x.id,`G._clubSpecDraft='${x.id}';render()`,'',x.label,x.desc)).join('')}
+    ${specs.map(x=>op(spec===x.id,`G._clubSpecDraft='${x.id}';render()`,x.label,x.desc)).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Filosofía del club</div>
-    ${Object.entries(CLUB_FILOSOFIAS).map(([id,f])=>op(fil===id,`G._clubFilDraft='${id}';render()`,f.emoji,f.label,f.desc)).join('')}
-    <div class="pz-label" style="margin:14px 0 6px">Arquetipo de plantilla</div>
-    ${Object.entries(CLUB_ARCHETYPES).map(([id,a])=>op(arq===id,`G._clubArqDraft='${id}';render()`,a.emoji,a.label,a.desc)).join('')}
+    ${Object.entries(CLUB_FILOSOFIAS).map(([id,f])=>op(fil===id,`G._clubFilDraft='${id}';render()`,f.label,f.desc)).join('')}
+    <div class="pz-label" style="margin:14px 0 6px">Con quién empiezas</div>
+    ${Object.entries(CLUB_ARCHETYPES).map(([id,a])=>op(arq===id,`G._clubArqDraft='${id}';render()`,a.label,a.desc)).join('')}
     <div class="pz-tarjeta pz-estado" style="margin-top:8px"><div class="pz-linea"><span class="pz-efectos">Empiezas con <b>${3+tuyos.length}</b> corredores, <span class="pz-num">${A.socios}</span> socios, <span class="pz-num">${fmtEur(guino?Math.round(A.presupuesto*1.15):A.presupuesto+pones)}</span> de presupuesto y cohesión <span class="pz-num">${A.cohesion}/100</span>.</span></div></div>
     <button class="pz-btn" onclick="doClubCreate()">Fundar el club →</button>
     <button class="pz-btn sec" onclick="G.screen=G._clubFromLife?'clubOffer':'modeSelect';render()">← Volver</button>
@@ -812,7 +812,7 @@ function clubCohesionTipHtml(){
   return [
     '<strong>Al correr la temporada</strong>',
     '+4 por cada victoria · −6 por cada abandono',
-    `+${CLUB_ROLES.capitan.cohesionBonus} si tienes capitán · +${CLUB_STAFF_TYPES.psicologo.cohesionBonus} con psicólogo`+(fil?` · ${fil.cohesionBonus>0?'+'+fil.cohesionBonus:'±0'} por tu filosofía (${fil.label})`:''),
+    `+${CLUB_ROLES.capitan.cohesionBonus} si alguien lleva el brazalete · +${CLUB_STAFF_TYPES.psicologo.cohesionBonus} con psicólogo`+(fil?` · ${fil.cohesionBonus>0?'+'+fil.cohesionBonus:'±0'} por tu filosofía (${fil.label})`:''),
     '<strong>Plan de la temporada</strong>',
     'Conservador +8 · Específico +2 · Invertir +2 · Fiesta del club +6',
     '<strong>Al cerrar la temporada</strong>',
@@ -836,7 +836,7 @@ function renderClubHub(){
   // Paso 6 de la dirección visual (2026-10-30): tipo Hub de modo, la referencia del lienzo
   // («Cerrada»): barra propia del modo, estado clave, el evento pendiente resaltado, la decisión
   // del periodo y la navegación en lista. Acento rosa por data-modo. Sin hex.
-  const nav=(ico,txt,sub,click,dim)=>`<div class="pz-fila navega" style="${dim?'color:var(--ink3)':''}" onclick="${click}"><span style="font-size:18px">${ico}</span><span class="pz-fila-txt"><b>${txt}</b>${sub?`<div class="pz-efectos">${sub}</div>`:''}</span></div>`;
+  const nav=(ico,txt,sub,click,dim)=>`<div class="pz-fila navega" style="${dim?'color:var(--ink3)':''}" onclick="${click}"><span style="font-size:18px;line-height:1;display:inline-flex">${ICONOS[ico]?icono(ico):ico}</span><span class="pz-fila-txt"><b>${txt}</b>${sub?`<div class="pz-efectos">${sub}</div>`:''}</span></div>`;
   const falta=sig?[d.reputacion<sig.repReq?`reputación ${sig.repReq}`:'',d.socios<sig.sociosReq?`${sig.sociosReq} socios`:''].filter(Boolean).join(' y '):'';
   const pasos=d.seasonSimulated?`<button class="pz-btn" onclick="G.screen='clubSeasonEnd';render()">Ver balance de temporada →</button>`
     :`${d.monthlyDecisionDone?'':`<button class="pz-btn" onclick="G.screen='clubMonthly';render()">Decidir el plan de la temporada →</button>`}
@@ -845,9 +845,9 @@ function renderClubHub(){
   el.innerHTML=`<div class="pz">
     <div class="pz-tarjeta" style="background:var(--acc-t);border-color:var(--acc)">
       <div style="display:flex;align-items:center;gap:12px">
-        <span style="font-size:30px">${lvl.icon}</span>
+        <span style="font-size:30px;line-height:1">${icono(lvl.icon)}</span>
         <span class="pz-fila-txt"><div class="pz-titulo" style="margin:0;font-size:22px">${esc(d.name)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="pz-chip" style="background:var(--card);margin:0">${lvl.label}</span>${fil?`<span class="pz-chip" style="background:var(--card);margin:0">${fil.emoji} ${fil.label}</span>`:''}</div></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="pz-chip" style="background:var(--card);margin:0">${lvl.label}</span>${fil?`<span class="pz-chip" style="background:var(--card);margin:0">${fil.label}</span>`:''}</div></span>
         <span style="text-align:right"><div class="pz-label" style="color:var(--ink2)">Temporada</div><div class="pz-num" style="font-size:24px">${d.temporada}</div></span>
       </div>
       ${sig?`<div class="pz-efectos" style="margin-top:8px">Para ser ${sig.label}: ${falta||'cerrar la temporada así'}.</div>`:''}
@@ -862,32 +862,33 @@ function renderClubHub(){
     </div>
     ${(d.noticias||[]).length&&!d.seasonSimulated?`<div class="pz-tarjeta"><div class="pz-label">Desde la temporada pasada</div>${d.noticias.map(n=>`<div class="pz-diag ${n.cl}">${esc(n.t)}</div>`).join('')}</div>`:''}
     ${ev?`<div class="pz-tarjeta fam-gente" style="border-color:var(--fam);border-width:1.5px;cursor:pointer" onclick="G.screen='clubEvent';render()">
-      <div class="pz-etiqueta fam-gente">📣 Te toca contestar</div>
+      <div class="pz-etiqueta fam-gente">Te toca contestar</div>
       <div style="display:flex;align-items:center;gap:8px"><b class="pz-fila-txt">${esc(ev.title)}</b><span>→</span></div>
     </div>`:''}
     ${obj?`<div class="pz-tarjeta"><div class="pz-label">Objetivo de temporada</div><b>${obj.label}</b><div class="pz-efectos">${obj.desc}</div>
       <div class="pz-efectos">Si sale: ${clubPremio(obj.reward)} · si no: ${clubPremio(obj.penalty)}</div>
       ${d.seasonObjectiveMet===true?'<div class="pz-diag mas">Cumplido</div>':d.seasonObjectiveMet===false?'<div class="pz-diag menos">No cumplido</div>':'<div class="pz-diag">En juego</div>'}</div>`:''}
+    ${fichaHTML('cm_anio')}${(d.temporada||1)>1?fichaHTML('cm_cohesion'):''}
     <div class="pz-label" style="margin:14px 0 6px">El año, tal como está</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${clubEuros('Cuotas de socios',P.cuotas)}
       ${P.patrocinio>0?clubEuros('Patrocinadores (la parte fija)',P.patrocinio):''}
       ${clubEuros('Sueldos de los corredores',-P.sueldos)}
-      ${P.staff>0?clubEuros('Staff',-P.staff):''}
+      ${P.staff>0?clubEuros('Equipo técnico',-P.staff):''}
       ${P.inscripciones>0?clubEuros('Inscripciones',-P.inscripciones):''}
       <div class="pz-fila" style="font-weight:600"><span class="pz-fila-txt">Sin contar premios</span><span class="pz-fila-dato ${P.neto>=0?'pz-mas':'pz-menos'}" style="font-size:18px">${fmtEur(P.neto,true)}</span></div>
-      ${(d.redSeasons||0)>0?`<div class="pz-fila"><span class="pz-diag menos">Números rojos: ${d.redSeasons} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas. ${d.redSeasons>=CLUB_RED_SEASONS_MAX-1?'Si cierras otra en negativo, el club se disuelve.':'Cada temporada en rojo resta 10 de cohesión; a la 3.ª se despide el staff y a la 4.ª se va el corredor más caro.'}</span></div>`:''}
+      ${(d.redSeasons||0)>0?`<div class="pz-fila"><span class="pz-diag menos">Números rojos: ${d.redSeasons} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas. ${d.redSeasons>=CLUB_RED_SEASONS_MAX-1?'Si cierras otra en negativo, el club se disuelve.':'Cada temporada en rojo resta 10 de cohesión; a la 3.ª se va el equipo técnico y a la 4.ª, el corredor más caro.'}</span></div>`:''}
     </div>
     <div class="pz-diag" style="margin-bottom:10px">${d.seasonSimulated
       ?`Temporada corrida: ${plural((d.seasonResults||[]).length,'participación','participaciones')}. Queda cerrar el balance.`
       :conEquipo?`${plural(conEquipo,'carrera','carreras')} con equipo.`:'Nadie apuntado todavía a ninguna carrera.'}</div>
     ${pasos}
     <div class="pz-tarjeta" style="padding:2px 14px;margin-top:12px">
-      ${d.seasonSimulated?'':nav('👥','Plantilla ('+d.plantilla.length+' de '+clubMax(d)+')',d.cantera&&d.cantera.length>0?'Cantera: '+d.cantera.length:'',"G.screen='clubPlantilla';render()")
-      +nav('🧑‍⚕️','Staff técnico',plural(Object.keys(d.staff||{}).length,'persona','personas'),"G.screen='clubStaff';render()")
-      +nav('🤝','Patrocinadores',`${(d.clubSponsors||[]).length} de ${clubSponsorsMax(d)}`,"G.screen='clubSponsors';render()")
-      +nav('📅','Plan de la temporada',d.monthlyDecisionDone?'Decidido':'Sin decidir',"G.screen='clubMonthly';render()")}
-      ${nav('⚔️','Clubes rivales','',"G.screen='clubRivals';render()")}
+      ${d.seasonSimulated?'':nav('personas','Plantilla ('+d.plantilla.length+' de '+clubMax(d)+')',d.cantera&&d.cantera.length>0?'Cantera: '+d.cantera.length:'',"G.screen='clubPlantilla';render()")
+      +nav('entrenador','Equipo técnico',plural(Object.keys(d.staff||{}).length,'persona','personas'),"G.screen='clubStaff';render()")
+      +nav('acuerdo','Patrocinadores',`${(d.clubSponsors||[]).length} de ${clubSponsorsMax(d)}`,"G.screen='clubSponsors';render()")
+      +nav('calendario','Plan de la temporada',d.monthlyDecisionDone?'Decidido':'Sin decidir',"G.screen='clubMonthly';render()")}
+      ${nav('bandera','Clubes rivales','',"G.screen='clubRivals';render()")}
       ${nav('←','Menú principal','','backToMainMenu()',true)}
     </div>
   </div>`;
@@ -912,16 +913,16 @@ function renderClubPlantilla(){
     if((r.careerWins||0)>=1)tags.push(plural(r.careerWins,'victoria','victorias'));
     else if((r.careerPodiums||0)>=1)tags.push(plural(r.careerPodiums,'podio','podios'));
     if(r.age>=CLUB_DECLIVE_EDAD&&!r.ultima)tags.push('El cuerpo empieza a pesar');
-    if((r.careerDnfs||0)>=3)tags.push(`${r.careerDnfs} abandonos`);
-    if(r.seasonsInClub===1&&(r.careerPodiums||0)>0&&r.age<CLUB_PROMESA_EDAD)tags.push('Promesa confirmada 🌱');
+    if((r.careerDnfs||0)>=3)tags.push(`${r.careerDnfs} sin terminar`);
+    if(r.seasonsInClub===1&&(r.careerPodiums||0)>0&&r.age<CLUB_PROMESA_EDAD)tags.push('Ya no es una promesa');
     // I-28 (v118): la frase con la que llegó envejece; al tercer año cuenta lo que ha hecho aquí
     const frase=(r.seasonsInClub||0)<3?r.bio:`${r.seasonsInClub} temporadas en el club.`;
     return`<div class="pz-tarjeta" style="${specMatch?'border-color:var(--acc)':''}">
       <div style="display:flex;align-items:flex-start;gap:10px">
         <span style="font-size:22px">${r.flag}</span>
         <span class="pz-fila-txt">
-          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${chip('Potencial '+r.potential,potSt[r.potential])}${isCantera?chip('🌱 Cantera'):''}${specMatch?chip('Encaja con la filosofía','border:1px solid var(--acc)'):''}</span>
-          <div class="pz-efectos">${r.age} años · ${specDe(r.spec,r)} · <span class="pz-num">€${r.currentSalary||r.salary}/mes</span></div>
+          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${chip('Potencial '+r.potential,potSt[r.potential])}${isCantera?chip('Cantera'):''}${specMatch?chip('Encaja con la filosofía','border:1px solid var(--acc)'):''}</span>
+          <div class="pz-efectos">${r.age} años · ${specDe(r.spec,r)} · <span class="pz-num">${fmtEur(r.currentSalary||r.salary)}/mes</span></div>
           ${stats(r)}
           <div class="pz-efectos" style="font-style:italic;margin-top:2px">${esc(frase||'')}</div>
           ${tags.length?`<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${tags.map(t=>chip(t)).join('')}</div>`:''}
@@ -929,21 +930,21 @@ function renderClubPlantilla(){
         ${isCantera||d.plantilla.length>CLUB_PLANTILLA.min?`<button class="pz-btn sec" style="width:auto;flex:none;padding:5px 10px;margin:0;font-size:13px" onclick="doClubRelease(${i},'${isCantera?'cantera':'plantilla'}')">Liberar</button>`:''}
       </div>
       <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap">
-        ${Object.entries(CLUB_ROLES).filter(([rid])=>!clubRolNo(r,rid,isCantera)).map(([rid,rl])=>`<button class="pz-chip${(r.role||'normal')===rid?' sel':''}" onclick="doClubSetRole('${isCantera?'cantera':'plantilla'}',${i},'${rid}')" style="cursor:pointer;margin:0;${(r.role||'normal')===rid?'border:2px solid var(--acc);background:var(--card)':'border:1px solid var(--line2);background:var(--card)'}">${rl.emoji} ${gen(rl.label,r)}</button>`).join('')}
+        ${Object.entries(CLUB_ROLES).filter(([rid])=>!clubRolNo(r,rid,isCantera)).map(([rid,rl])=>`<button class="pz-chip${(r.role||'normal')===rid?' sel':''}" onclick="doClubSetRole('${isCantera?'cantera':'plantilla'}',${i},'${rid}')" style="cursor:pointer;margin:0;${(r.role||'normal')===rid?'border:2px solid var(--acc);background:var(--card)':'border:1px solid var(--line2);background:var(--card)'}">${gen(rl.label,r)}</button>`).join('')}
       </div>
       <div class="pz-efectos" style="margin-top:5px"><b>${role.label}:</b> ${role.desc}</div>
     </div>`;
   };
   const fichable=(r,coste,click,etiq,no)=>{const motivo=no||(d.presupuesto>=coste?'':'Sin fondos');
     return `<div class="pz-fila${motivo?'':' navega'}" style="${motivo?'color:var(--ink3)':'cursor:pointer'}" ${motivo?'':`onclick="${click}"`}><span style="font-size:20px">${r.flag}</span>
-      <span class="pz-fila-txt"><b>${esc(r.name)}</b> ${etiq}<div class="pz-efectos">${r.age} años · ${specDe(r.spec,r)} · €${r.salary}/mes · fichaje €${coste}</div>${stats(r)}${r.bio?`<div class="pz-efectos" style="font-style:italic">${esc(r.bio)}</div>`:''}${motivo?motivoHTML(motivo):''}</span></div>`;};
+      <span class="pz-fila-txt"><b>${esc(r.name)}</b> ${etiq}<div class="pz-efectos">${r.age} años · ${specDe(r.spec,r)} · ${fmtEur(r.salary)}/mes · fichaje ${fmtEur(coste)}</div>${stats(r)}${r.bio?`<div class="pz-efectos" style="font-style:italic">${esc(r.bio)}</div>`:''}${motivo?motivoHTML(motivo):''}</span></div>`;};
   const lleno=d.plantilla.length>=clubMax(d),cantLlena=(d.cantera||[]).length>=CLUB_PLANTILLA.cantera;
   el.innerHTML=`<div class="pz">
     ${clubCab('Plantilla',`Sueldos <span class="pz-num">€${fmtMiles(wages)}/mes</span> · €${fmtMiles(wages*12)}/año, que se pagan al cerrar la temporada · presupuesto <span class="pz-num">${fmtEur(d.presupuesto)}</span>`)}
     <div class="pz-label" style="margin:6px 0">Obras del club</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${Object.entries(CLUB_OBRAS).map(([id,o])=>{const owned=d.instalaciones&&d.instalaciones[id],pobre=d.presupuesto<o.cost;
-        return`<div class="pz-fila"><span style="font-size:16px">${o.emoji}</span><span class="pz-fila-txt"><b>${o.label}</b><div class="pz-efectos">${o.desc}</div></span>
+        return`<div class="pz-fila">${icono(o.icon)}<span class="pz-fila-txt"><b>${o.label}</b><div class="pz-efectos">${o.desc}</div></span>
           ${owned?'<span class="pz-diag mas">Hecha</span>':`<button class="pz-btn sec" style="width:auto;padding:5px 10px;margin:0" ${pobre?'disabled':''} onclick="doClubBuyInstalacion('${id}')">${fmtEur(o.cost)}</button>`}</div>`;
       }).join('')}
     </div>
@@ -952,7 +953,7 @@ function renderClubPlantilla(){
     ${(d.cantera||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Cantera (${d.cantera.length} de ${CLUB_PLANTILLA.cantera})</div><p class="pz-efectos" style="margin-bottom:6px">Suben a la plantilla desde los 22 años, si llegan a 55 de media y hay sitio.</p>${d.cantera.map((r,i)=>runnerCard(r,i,true)).join('')}`:''}
     ${(d.mercado||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Quién busca club este año</div>
       <div class="pz-tarjeta" style="padding:2px 14px">${d.mercado.map(r=>fichable(r,r.salary*3,`doClubSign('${r.id}')`,chip('Potencial '+r.potential,potSt[r.potential]),lleno?`Plantilla completa (${clubMax(d)})`:'')).join('')}</div>`:''}
-    ${(d.juveniles||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">🌱 Jóvenes para la cantera</div>
+    ${(d.juveniles||[]).length>0?`<div class="pz-label" style="margin:14px 0 6px">Jóvenes para la cantera</div>
       <p class="pz-efectos" style="margin-bottom:6px">Crecen un 50 % más rápido, pero al principio rinden menos.</p>
       <div class="pz-tarjeta" style="padding:2px 14px">${d.juveniles.map(r=>fichable(r,r.salary*2,`doClubSignYouth('${r.id}')`,'',cantLlena?`Cantera completa (${CLUB_PLANTILLA.cantera})`:'')).join('')}</div>`:''}
   </div>`;
@@ -977,20 +978,20 @@ function renderClubCalendar(){
       return`<div class="pz-tarjeta" style="${van.length?'border-color:var(--acc)':''}">
         <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
           <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${esc(race.name)}</b>${nivelTag(race.tier)}<span class="pz-chip" style="margin:0;border:1px solid var(--line2)">${p.label}</span></span>
-            <div class="pz-efectos">${M[race.month-1]} · ${race.km} km · ${race.cost>0?`€${race.cost} por corredor`:'gratuita'} · premio <span class="pz-num">${fmtEur(race.prize)}</span></div>
+            <div class="pz-efectos">${M[race.month-1]} · ${race.km} km · ${race.cost>0?`${fmtEur(race.cost)} por corredor`:'gratuita'} · premio <span class="pz-num">${fmtEur(race.prize)}</span></div>
             <div class="pz-efectos">${race.desc}</div></span>
           <span class="pz-num">${van.length}/4</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px">
-          ${clubTodos(d).map(r=>{const isSel=ids.includes(r.id),role=etiqueta(CLUB_ROLES[r.role||'normal'],r),va=clubLeVa(r,race);
-            return`<button class="pz-chip" onclick="doClubToggleAssign('${race.id}','${r.id}')" style="cursor:pointer;margin:0;${isSel?'border:2px solid var(--acc);background:var(--card);color:var(--ink)':'border:1px solid var(--line2);background:var(--card);color:var(--ink2)'}">${role.emoji} ${esc(clubNombre(r,d))}${va?' ▲':''}</button>`;}).join('')}
+          ${clubTodos(d).map(r=>{const isSel=ids.includes(r.id),va=clubLeVa(r,race);
+            return`<button class="pz-chip" onclick="doClubToggleAssign('${race.id}','${r.id}')" style="cursor:pointer;margin:0;${isSel?'border:2px solid var(--acc);background:var(--card);color:var(--ink)':'border:1px solid var(--line2);background:var(--card);color:var(--ink2)'}">${esc(clubNombre(r,d))}${va?' ▲':''}</button>`;}).join('')}
         </div>
         ${lista.length?`<div class="pz-efectos" style="margin-top:6px">${lista.join('<br>')}</div>`:''}
       </div>`;}).join('')}
     <p class="pz-efectos">▲ El recorrido le va.</p>
     ${cerradas.length>0?`<div class="pz-label" style="margin:14px 0 6px">Todavía no</div>
       ${cerradas.map(race=>`<div class="pz-opcion pz-bloqueado"><b>${esc(race.name)}</b> ${nivelTag(race.tier)}${motivoHTML([race.repReq>d.reputacion?`Reputación ${race.repReq} (tienes ${d.reputacion})`:'',race.sociosReq>d.socios?`${race.sociosReq} socios (tienes ${d.socios})`:''].filter(Boolean).join(' · '))}</div>`).join('')}`:''}
-    <button class="pz-btn" style="margin-top:10px" onclick="G.screen='clubHub';render()">← Volver al hub</button>
+    <button class="pz-btn" style="margin-top:10px" onclick="G.screen='clubHub';render()">← Volver</button>
   </div>`;
 }
 
@@ -1033,14 +1034,14 @@ function renderClubStaff(){
   const d=G.clubModeData;if(!d){G.screen='clubHub';render();return;}
   hideChrome();
   el.innerHTML=`<div class="pz">
-    ${clubCab('Staff técnico',`Se paga el año entero al cerrar la temporada, y para contratar hay que tener tres meses en caja. Presupuesto: <span class="pz-num">${fmtEur(d.presupuesto)}</span>.`)}
+    ${clubCab('Equipo técnico',`Se paga el año entero al cerrar la temporada, y para contratar hay que tener tres meses en caja. Presupuesto: <span class="pz-num">${fmtEur(d.presupuesto)}</span>.`)}
     ${Object.entries(CLUB_STAFF_TYPES).map(([id,st])=>{const hired=d.staff&&d.staff[id],pobre=d.presupuesto<st.costMonth*3;
       return`<div class="pz-tarjeta" style="${hired?'border-color:var(--acc);border-width:1.5px':''}">
-        <div style="display:flex;align-items:flex-start;gap:10px"><span style="font-size:22px">${st.emoji}</span>
+        <div style="display:flex;align-items:flex-start;gap:10px"><span style="font-size:22px;line-height:1.1">${icono(st.icon)}</span>
           <span class="pz-fila-txt"><b>${st.label}</b>${hired?' <span class="pz-chip mas" style="margin:0">En el club</span>':''}<div class="pz-efectos">${st.desc}</div></span>
-          <span class="pz-num" style="text-align:right">€${st.costMonth}/mes<div class="pz-efectos">€${fmtMiles(st.costMonth*12)}/año</div></span></div>
+          <span class="pz-num" style="text-align:right">${fmtEur(st.costMonth)}/mes<div class="pz-efectos">€${fmtMiles(st.costMonth*12)}/año</div></span></div>
         ${hired?`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubFireStaff('${id}')">Despedir</button>`
-          :pobre?motivoHTML(`Hacen falta €${st.costMonth*3} en caja`):`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubHireStaff('${id}')">Contratar</button>`}
+          :pobre?motivoHTML(`Hacen falta ${fmtEur(st.costMonth*3)} en caja`):`<button class="pz-btn sec" style="margin-top:8px" onclick="doClubHireStaff('${id}')">Contratar</button>`}
       </div>`;}).join('')}
   </div>`;
 }
@@ -1057,13 +1058,13 @@ function renderClubSponsors(){
     ${clubCab('Patrocinadores',`Pagan el ${pct} % del año pase lo que pase y el ${100-pct} % restante si se cumple su objetivo. Si no se cumple, se van, pierdes ${CLUB_SPONSOR_SPLIT.failRep} de reputación y tardan un año en volver a llamar.`)}
     <div class="pz-label" style="margin:6px 0">Firmados: ${firmados.length} de ${clubSponsorsMax(d)}</div>
     ${firmados.map(sp=>`<div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px">
-        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(sp.name)}</b><span class="pz-num">€${sp.monthlyIncome}/mes</span></div>
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(sp.name)}</b><span class="pz-num">${fmtEur(sp.monthlyIncome)}/mes</span></div>
         <div class="pz-efectos">Objetivo: ${sp.objective} · ${(sp.seasonsLeft||1)===1?'queda':'quedan'} ${anios(sp.seasonsLeft||1)}</div>
         <button class="pz-btn sec" style="margin-top:8px" onclick="doClubRemoveSponsor('${sp.id}')">Rescindir contrato</button>
       </div>`).join('')||'<div class="pz-diag">Ninguno todavía.</div>'}
     <div class="pz-label" style="margin:14px 0 6px">Los demás</div>
     ${libres.map(sp=>{const no=clubSponsorNo(sp,d),paga=clubSponsorPaga(sp,d);
-      return `<button class="pz-opcion${no?' pz-bloqueado':''}" ${no?'':`onclick="doClubAddSponsor('${sp.id}')"`}><span style="float:right" class="pz-num">€${paga}/mes</span><b>${esc(sp.name)}</b><div class="pz-efectos">Objetivo: ${sp.objective} · ${anios(sp.duration||1)}${paga>sp.monthlyIncome?' · <span class="pz-mas">encaja con vuestra filosofía y paga un 20 % más</span>':''}</div>${no?motivoHTML(no):''}</button>`;}).join('')}
+      return `<button class="pz-opcion${no?' pz-bloqueado':''}" ${no?'':`onclick="doClubAddSponsor('${sp.id}')"`}><span style="float:right" class="pz-num">${fmtEur(paga)}/mes</span><b>${esc(sp.name)}</b><div class="pz-efectos">Objetivo: ${sp.objective} · ${anios(sp.duration||1)}${paga>sp.monthlyIncome?' · <span class="pz-mas">encaja con vuestra filosofía y paga un 20 % más</span>':''}</div>${no?motivoHTML(no):''}</button>`;}).join('')}
   </div>`;
 }
 
@@ -1109,10 +1110,10 @@ function renderClubMonthly(){
         const no=hecho||isSel?'':opt.no&&opt.no(d)||(clubSinFondos(d,opt.cost)?'Sin fondos':'');   // BUG-15 (v96)
         const cerrada=no||hecho;   // v114: con la decisión tomada se podían seguir tocando, sin que hicieran nada
         return`<button class="pz-opcion${isSel?' sel':''}${cerrada?' pz-bloqueado':''}" ${cerrada?'':`onclick="clubToggleMonthlySel('${a.id}','${opt.id}')"`}>
-          <b>${opt.emoji} ${opt.text}</b><div class="pz-efectos">${opt.desc}${opt.cost?` · −€${opt.cost}`:''}</div>${no?motivoHTML(no):''}
+          <b>${opt.text}</b><div class="pz-efectos">${opt.desc}${opt.cost?` · −${fmtEur(opt.cost)}`:''}</div>${no?motivoHTML(no):''}
         </button>`;
       }).join('')}`).join('')}
-    ${hecho?`<button class="pz-btn" style="margin-top:12px" onclick="G.screen='clubHub';render()">← Volver al hub</button>`
+    ${hecho?`<button class="pz-btn" style="margin-top:12px" onclick="G.screen='clubHub';render()">← Volver</button>`
       :`<button class="pz-btn" style="margin-top:12px" ${allChosen?'':'disabled'} onclick="doClubApplyMonthlyFull()">${allChosen?'Confirmar el plan →':'Elige una opción de cada'}</button>`}
   </div>`;
 }
@@ -1149,13 +1150,13 @@ function renderClubSeasonEnd(){
       <div class="pz-franja-num" style="font-size:40px">Temporada ${d.temporada}</div>
     </div>
     <div class="pz-tarjeta">
-      <p style="margin:0 0 6px;font-style:italic">«${clubCronica(d,c)}»</p>
+      <p style="margin:0 0 6px;font-style:italic">${clubCronica(d,c)}</p>
       ${mote?`<div class="pz-efectos">${mote}</div>`:''}
     </div>
     ${obj?`<div class="pz-diag ${objMet?'mas':'menos'}"><b>Objetivo de temporada${objMet?' cumplido':' no cumplido'}:</b> ${obj.label} · ${clubPremio(objMet?obj.reward:obj.penalty)}</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Resultados</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
-      ${[['Carreras',c.carreras],['Victorias',c.wins],['Podios',c.podiums],['Abandonos',c.dnfs]].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
+      ${[['Carreras',c.carreras],['Victorias',c.wins],['Podios',c.podiums],['Sin terminar',c.dnfs]].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Dinero</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
@@ -1164,7 +1165,7 @@ function renderClubSeasonEnd(){
       ${(d.sponsorOutcomes||[]).map(o=>clubEuros(`${esc(o.name)} · ${esc(o.objective||'')}: ${o.met?'cumplido':'no cumplido, se va'}`,(o.base||0)+(o.bonus||0))).join('')}
       ${c.raceCosts>0?clubEuros('Inscripciones',-c.raceCosts):''}
       ${clubEuros('Sueldos de los corredores',-c.wages)}
-      ${c.staffCost>0?clubEuros('Staff',-c.staffCost):''}
+      ${c.staffCost>0?clubEuros('Equipo técnico',-c.staffCost):''}
       ${clubFila('<b>El año</b>',`<b>${fmtEur(c.netBalance,true)}</b>`,c.netBalance>=0?'pz-mas':'pz-menos')}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Cómo queda el club</div>
@@ -1174,7 +1175,7 @@ function renderClubSeasonEnd(){
       ${clubFila(`Reputación<div class="pz-efectos">${[rDin?`${rDin>0?'+':'−'}${Math.abs(rDin)} por resultados y patrocinadores`:'',c.obj.rep?`${c.obj.rep>0?'+':'−'}${Math.abs(c.obj.rep)} por el objetivo`:''].filter(Boolean).join(' · ')||'Sin cambios'}</div>`,`${entre(d.reputacion-rDin,0,100)} → <b>${f.reputacion}</b>`)}
       ${clubFila(`Cohesión${deCohObj?`<div class="pz-efectos">${[c.obj.cohesion?`${c.obj.cohesion>0?'+':'−'}${Math.abs(c.obj.cohesion)} por el objetivo`:'',c.rojo?'−10 por los números rojos':''].filter(Boolean).join(' · ')}</div>`:''}`,`${deCohObj?`${d.cohesion} → `:''}<b>${f.cohesion}/100</b>`)}
     </div>
-    ${luego!==antes&&CLUB_LEVELS.indexOf(luego)>(d.nivelInicio??0)?`<div class="pz-diag mas"><b>${luego.icon} Ya sois ${luego.label}.</b></div>`:''}
+    ${luego!==antes&&CLUB_LEVELS.indexOf(luego)>(d.nivelInicio??0)?`<div class="pz-diag mas"><b>Ya sois ${luego.label}.</b></div>`:''}
     ${c.rojo?`<div class="pz-diag menos"><b>Cierras en números rojos:</b> ${(d.redSeasons||0)+1} de ${CLUB_RED_SEASONS_MAX} temporadas seguidas.</div>`:''}
     <button class="pz-btn" style="margin-top:12px" onclick="doClubNextSeason()">${d.temporada>=CLUB_ULTIMA_TEMPORADA?'Cerrar la última temporada →':`Temporada ${d.temporada+1} →`}</button>
     <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
@@ -1206,7 +1207,7 @@ function renderClubDissolved(){
   const d=G.clubModeData;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja negativo">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏚️ ${esc(d?.name||'Tu club')}${d?` · ${plural((d.historial||[]).length,'temporada','temporadas')}`:''}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">${esc(d?.name||'Tu club')}${d?` · ${plural((d.historial||[]).length,'temporada','temporadas')}`:''}</div>
       <div class="pz-franja-num" style="font-size:36px">El club se disuelve</div>
     </div>
     <div class="pz-diag menos">${CLUB_RED_SEASONS_MAX} temporadas seguidas en números rojos. La junta no encuentra más
@@ -1267,7 +1268,7 @@ function renderClubEvent(){
   const d=G.clubModeData;if(!d||!d.pendingEvent){G.screen='clubHub';render();return;}
   const ev=d.pendingEvent;
   el.innerHTML=`<div class="pz">
-    <span class="pz-etiqueta fam-gente">📣 Evento del club</span>
+    <span class="pz-etiqueta fam-gente">Evento del club</span>
     <div class="pz-titulo">${esc(ev.title)}</div>
     ${ev.body?`<p class="pz-sub">${esc(ev.body)}</p>`:''}
     ${ev.nuevo?`<div class="pz-diag" style="margin-bottom:10px">${specDe(ev.nuevo.spec,ev.nuevo)} · potencial ${ev.nuevo.potential} · ${['Res','Vel','Sub','Baj'].map((k,i)=>k+' '+ev.nuevo.stats[['resistencia','velocidad','subida','bajada'][i]]).join(' · ')}</div>`:''}

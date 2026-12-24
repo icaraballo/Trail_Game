@@ -341,9 +341,9 @@ function isDNF(r){
 function finishedResults(list){return (list||[]).filter(r=>!isDNF(r));}
 function dnfLabel(r){
   const reason=r?.dnfReason;
-  if(reason==='lesion')  return 'Baja por lesión';
-  if(reason==='abandono')return 'Abandono';
-  return 'No clasificado';
+  if(reason==='lesion')  return 'No corrió, de baja';
+  if(reason==='abandono')return 'No terminó, por abandono';
+  return 'No terminó, por lesión';
 }
 
 function currentWorkPct(quarter){
@@ -542,7 +542,7 @@ function applyRepDecay(cause){
   const before=G.followers||0;
   G.followers=Math.max(0,Math.round(before*(1-pct)));
   const lost=before-G.followers;
-  if(lost>200)setTimeout(()=>showToast('-'+lost+' seguidores 📉'),400);
+  if(lost>200)setTimeout(()=>showToast('−'+fmtMiles(lost)+' seguidores'),400);
 }
 // T71 (v90): eran cinco bloques `if` casi idénticos donde solo cambiaban el
 // umbral, el tier y el filtro. Dos de los cinco excluían las carreras ya
@@ -589,7 +589,7 @@ function checkFollowerThresholds(){
     if(f<nivel.min||G._thresholdsSeen.includes(nivel.min))continue;
     G._thresholdsSeen.push(nivel.min);
     const tier=TIER_LABEL_RACE[nivel.tier]||nivel.tier;
-    setTimeout(()=>showToast('Tu presencia en redes te abre una puerta: invitación '+tier+' la próxima temporada 📩'),1200);
+    setTimeout(()=>showToast('Ya te conocen: el año que viene te invitan a una carrera de nivel '+tier.toLowerCase()),1200);
   }
 }
 function monthlyClubCost(){return G.club?.cost||0;}
@@ -648,10 +648,10 @@ function changeClubRep(delta){
 }
 function clubRepLabel(){
   const r=G.clubReputation||0;
-  if(r>=80) return {text:'Leyenda del club 🏆',color:'var(--ink)'};
-  if(r>=60) return {text:'Referente del club',color:'var(--ink)'};
-  if(r>=40) return {text:'Miembro activo',color:'var(--ink2)'};
-  if(r>=20) return {text:'Miembro reciente',color:'var(--ink3)'};
+  if(r>=80) return {text:'Tu foto está en el local',color:'var(--ink)'};
+  if(r>=60) return {text:'Te preguntan por dónde ir',color:'var(--ink)'};
+  if(r>=40) return {text:'Vienes casi siempre',color:'var(--ink2)'};
+  if(r>=20) return {text:'Ya saben tu nombre',color:'var(--ink3)'};
   return {text:'Recién llegado',color:'var(--ink3)'};
 }
 
@@ -734,7 +734,7 @@ function apuntaCarrera(race){
   if(G.selectedRaces.some(r=>r.id===race.id))return 'Ya la tienes en el calendario';
   if(!carreraPorDelante(race))return 'Esa carrera ya ha pasado';
   const cost=costeCarrera(race);
-  if(cost>0&&G.selectedRaces.reduce((a,r)=>a+(r.cost||0),0)+cost>(G.money||0))return 'Sin presupuesto para esta inscripción';
+  if(cost>0&&G.selectedRaces.reduce((a,r)=>a+(r.cost||0),0)+cost>(G.money||0))return 'No te llega para la inscripción';
   let i=temporadaEmpezada()?G.currentRaceIdx+1:0;
   while(i<G.selectedRaces.length&&G.selectedRaces[i].month<=race.month)i++;
   G.selectedRaces.splice(i,0,{...race,cost});
@@ -853,16 +853,16 @@ function applyYearBalance(delta){
 // T29b: amortización voluntaria. Disponible en Finanzas y entre carreras, para
 // que la deuda sea una decisión recurrente y no un descuento automático.
 window.doPayDebt=(amount)=>{
-  if((G.debt||0)<=0){showToast('No tienes deuda pendiente');return;}
+  if((G.debt||0)<=0){showToast('No debes nada');return;}
   const want=(amount==='all')?Math.min(G.debt,G.money||0):Math.min(Number(amount)||0,G.debt,G.money||0);
-  if(want<=0){showToast('Sin saldo para amortizar');return;}
+  if(want<=0){showToast('No tienes con qué pagarla');return;}
   G.debt-=want; G.money-=want;
   if(G.debt<=0){
     G.debt=0;
-    showToast('✓ Deuda saldada');
+    showToast('Deuda saldada');
     checkDebtEscalation();   // libera forcedFullTime si estaba activo
   } else {
-    showToast(`−€${want} · quedan €${G.debt}`);
+    showToast(`−${fmtEur(want)} · quedan ${fmtEur(G.debt)}`);
   }
   autoSave();render();
 };
@@ -884,7 +884,7 @@ function checkDebtEscalation(){
     G.debtSeasons=0;
     if(G.forcedFullTime){
       G.forcedFullTime=false;
-      if(typeof showToast==='function')showToast('✓ Deuda saldada — vuelves a elegir jornada');
+      if(typeof showToast==='function')showToast('Deuda saldada: vuelves a elegir tu jornada');
     }
     return;
   }
@@ -1020,7 +1020,7 @@ function injuryBlockText(type){
   if(inj.racesBlocked===INJURY_BLOCK_SEASON)
     return 'baja el resto de la temporada (con fisio, el '+Math.round((inj.fisioDiscount||0.5)*100)+' % de las carreras que queden)';
   const sin=injuryRacesBlocked(type,false);
-  if(sin===0)return 'corres, pero con stats reducidos';
+  if(sin===0)return 'corres, pero sales con menos';
   const con=injuryRacesBlocked(type,true);
   const n=x=>x+' carrera'+(x!==1?'s':'');
   return n(sin)+' de baja'+(con<sin?' ('+(con>0?n(con):'ninguna')+' con fisio)':'');
@@ -1133,12 +1133,12 @@ function getLoadWarningMsg(load){
   const mode=G.gameMode||'medio';
   const color=getLoadWarningColor(load);
   const messages={
-    facil:    {n1:'El cuerpo nota el esfuerzo. Considera bajar intensidad.', n2:'Cuerpo cargado — conviene un respiro pronto.', crit:'⚠ Cuerpo al límite — riesgo real de lesión.'},
-    expres:   {n1:'El cuerpo nota el esfuerzo. Considera bajar intensidad.', n2:'Cuerpo cargado — conviene un respiro pronto.', crit:'⚠ Cuerpo al límite — riesgo real de lesión.'},
-    medio:    {n1:'Acumulación de fatiga. Sin descanso, aumenta el riesgo de lesión.', n2:'⚠ Cuerpo muy cargado — riesgo de lesión notable.', crit:'⚠ Cuerpo al límite — riesgo alto de lesión.'},
-    coach:    {n1:'Acumulación de fatiga. Sin descanso, aumenta el riesgo de lesión.', n2:'⚠ Cuerpo muy cargado — riesgo de lesión notable.', crit:'⚠ Cuerpo al límite — riesgo alto de lesión.'},
-    dificil:  {n1:'⚠ Cuerpo cargado — el riesgo de lesión empieza a subir.', n2:'⚠ Cuerpo muy cargado — riesgo de lesión aumentado. Ten cuidado.', crit:'🚨 Cuerpo al límite — riesgo crítico de lesión.'},
-    hardcore: {n1:'⚠ CUERPO CARGADO — vigila cada tramo.', n2:'🚨 CUERPO MUY CARGADO — riesgo de lesión alto.', crit:'🚨 CUERPO AL LÍMITE — riesgo crítico de lesión. Abandona si es posible.'},
+    facil:    {n1:'Las piernas pesan un poco.', n2:'Llevas mucha carga. Conviene un respiro.', crit:'Llevas demasiada carga: puedes lesionarte.'},
+    expres:   {n1:'Las piernas pesan un poco.', n2:'Llevas mucha carga. Conviene un respiro.', crit:'Llevas demasiada carga: puedes lesionarte.'},
+    medio:    {n1:'Las piernas pesan. Sin descanso irá a más.', n2:'Llevas mucha carga: puedes lesionarte.', crit:'Llevas demasiada carga: es fácil que te lesiones.'},
+    coach:    {n1:'Las piernas pesan. Sin descanso irá a más.', n2:'Llevas mucha carga: puedes lesionarte.', crit:'Llevas demasiada carga: es fácil que te lesiones.'},
+    dificil:  {n1:'Llevas carga, y empieza a haber riesgo.', n2:'Llevas mucha carga: es fácil que te lesiones.', crit:'Llevas demasiada carga: vas camino de lesionarte.'},
+    hardcore: {n1:'Llevas carga. Mira cada tramo.', n2:'Llevas mucha carga: es fácil que te lesiones.', crit:'Llevas demasiada carga: vas camino de lesionarte. Se puede abandonar.'},
   };
   const m=messages[mode]||messages.medio;
   const msg=load>=t.criticalLevel?m.crit:(load>=t.warningLevel2?m.n2:m.n1);
@@ -1150,11 +1150,11 @@ function bodyLoadHint(){
   const load=getBodyLoad();
   const fisio=hasFisio();
   const t=getLoadThresholdsByMode();
-  if(load>=t.criticalLevel)return {type:'danger',msg:'El cuerpo está muy al límite. Cualquier esfuerzo añadido tiene riesgo real de lesión.'};
-  if(load>=t.warningLevel2&&!fisio)return {type:'warn',msg:'Llevas semanas con mucha carga. El cuerpo pide un respiro — sin fisio el riesgo aumenta.'};
-  if(load>=t.warningLevel2&&fisio)return {type:'warn',msg:'Acumulación de fatiga notable. El fisio ayuda, pero conviene bajar la intensidad.'};
-  if(load>=t.warningLevel1)return {type:'hint',msg:'Notas algo de carga últimamente. Nada preocupante, pero el cuerpo lo nota.'};
-  if(load>=t.warningLevel1-15)return {type:'hint',msg:'Forma física normal. Llevas buen ritmo de trabajo.'};
+  if(load>=t.criticalLevel)return {type:'danger',msg:'Llevas demasiada carga. Lo próximo que hagas puede romperte.'};
+  if(load>=t.warningLevel2&&!fisio)return {type:'warn',msg:'Semanas de mucha carga, y sin fisio. Un respiro no vendría mal.'};
+  if(load>=t.warningLevel2&&fisio)return {type:'warn',msg:'Llevas mucha carga. El fisio ayuda, pero no hace milagros.'};
+  if(load>=t.warningLevel1)return {type:'hint',msg:'Algo de carga. Nada que no quite una noche larga.'};
+  if(load>=t.warningLevel1-15)return {type:'hint',msg:'Vas bien. Ni cansancio ni agujetas.'};
   return null;
 }
 
@@ -1252,7 +1252,7 @@ function applyTrainingUpTo(q){for(let i=1;i<q;i++)applyQuarterBlock(i);}
 // «Tu bloque de Q1 (Volumen alto): Resistencia 55 → 57 · …», para la previa y el balance.
 function trainingDeltasText(log){
   const d=Object.entries(log?.deltas||{}).map(([k,[a,b]])=>`${statTxt(k)} ${a} → ${b}`);
-  return d.length?d.join(' · '):'sin cambios en los stats';
+  return d.length?d.join(' · '):'todo sigue igual';
 }
 
 // DS01 (v95): lo que suma una carrera a la carga corporal, sin mirar de quién es.
@@ -1278,10 +1278,10 @@ function getSeason(month){
 function getSeasonEffects(month){
   const s=getSeason(month);
   return {
-    invierno:{label:'Invierno ❄',trainingMod:-0.08,note:'El frío y la nieve reducen la efectividad del entrenamiento un 8%.'},
-    primavera:{label:'Primavera 🌿',trainingMod:0.05,note:'Condiciones ideales. Entrenamiento un 5% más efectivo.'},
-    verano:{label:'Verano ☀',trainingMod:0.0,note:'Calor intenso. Hidratación crítica en carreras.'},
-    otoño:{label:'Otoño 🍂',trainingMod:-0.03,note:'Días más cortos, algo menos de efectividad.'},
+    invierno:{label:'Invierno',trainingMod:-0.08,note:'Con frío y nieve, el entreno rinde un 8 % menos.'},
+    primavera:{label:'Primavera',trainingMod:0.05,note:'Con este tiempo, el entreno rinde un 5 % más.'},
+    verano:{label:'Verano',trainingMod:0.0,note:'Hace calor: en carrera se bebe más.'},
+    otoño:{label:'Otoño',trainingMod:-0.03,note:'Se hace de noche antes: el entreno rinde un 3 % menos.'},
   }[s];
 }
 function getTrainingEvent(blockId,q){
@@ -1329,8 +1329,8 @@ function generateMonthlyEvents(){
           id:'work_promotion',
           title:'Tu empresa te ofrece un ascenso',
           options:[
-            {text:`Aceptar (+€${Math.round(20*(modeCfg().workIncomeMult||1))}/mes, −2 h/sem de entreno)`,effect:'work_promotion_accept',value:0},
-            {text:'Rechazar — el entreno es tu prioridad',effect:'nothing',value:0},
+            {text:`Aceptar (+${fmtEur(Math.round(20*(modeCfg().workIncomeMult||1)))}/mes, −2 h/sem de entreno)`,effect:'work_promotion_accept',value:0},
+            {text:'Decir que no',effect:'nothing',value:0},
           ],
           resolved:false,
           _isPromotion:true,
@@ -1352,9 +1352,9 @@ function getNutritionCost(id){
 
 function isNutritionAvailable(n){
   if(n.id!=='nada'&&saleTocado())return {ok:false,reason:'Con la lesión no cambia cómo sales'};
-  if(G.year<n.reqYear)return {ok:false,reason:`Disponible desde año ${n.reqYear}`};
+  if(G.year<n.reqYear)return {ok:false,reason:`Desde el año ${n.reqYear}`};
   // RC-176 (v119): pedía una cosa distinta cada año, y se abría en el 4, se cerraba en el 5 y volvía en el 6
-  if(n.reqNutSponsor&&!G.sponsors?.nutricion)return {ok:false,reason:'Requiere un patrocinador de nutrición'};
+  if(n.reqNutSponsor&&!G.sponsors?.nutricion)return {ok:false,reason:'Hace falta un patrocinador de nutrición'};
   return {ok:true,reason:''};
 }
 // RC-98 (v119): con €0 no se cena ni se compran geles
@@ -1393,7 +1393,7 @@ function checkYearObjectiveMet(ahorro){
 function getRankingHistory(){
   return (G.careerHistory||[]).filter(r=>Number.isFinite(r.ranking)&&r.ranking<900).map(r=>({race:String(r.name||'').substring(0,12),ranking:r.ranking}));
 }
-function rankingTxt(){return G.ranking<900?'#'+G.ranking:'—';}   // 999 = sin ranking
+function rankingTxt(){return G.ranking<900?G.ranking+'.º':'—';}   // 999 = sin ranking
 
 // T126 (v93): `current` acumulaba el negativo de verdad pero se pintaba
 // Math.max(0,current), así que una economía en caída libre se dibujaba como una

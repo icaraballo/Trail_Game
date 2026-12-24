@@ -72,13 +72,13 @@ console.log('\n── RC-31 · La gráfica del ranking es la tuya ──');
 {
   caso('cada carrera apunta tu ranking, y la gráfica acaba en el tuyo', ()=>{const g=corredor({ranking:200,selectedRaces:['pinar','abril'].map(carrera)});corre();const a=g.ranking;g.injuryRacesLeft=0;g.currentRaceIdx=1;corre();const h=ctx.getRankingHistory();return [h.length===2&&h[0].ranking===a&&h[1].ranking===g.ranking,JSON.stringify(h)+' '+g.ranking];});
   caso('abandonar no te mejora', ()=>{const g=corredor({ranking:200,selectedRaces:[carrera('pinar')]});ctx.initRace();ctx.doAbandonConfirmed();const h=ctx.getRankingHistory();return [h.length===1&&h[0].ranking===200,JSON.stringify(h)];});
-  caso('sin ranking no se pinta nada, y con un solo punto no revienta', ()=>{corredor({ranking:999,careerHistory:[{name:'A',year:1,time:0,dnf:true,ranking:999}],activeTab:'runner'});const a=texto();G().careerHistory.push({name:'B',year:1,time:9000,pos:3,ranking:380});const b=html();return !/Evolución ranking/.test(a)&&/Evolución ranking/.test(b)&&!/NaN|undefined/.test(b);});
+  caso('sin ranking no se pinta nada, y con un solo punto no revienta', ()=>{corredor({ranking:999,careerHistory:[{name:'A',year:1,time:0,dnf:true,ranking:999}],activeTab:'runner'});const a=texto();G().careerHistory.push({name:'B',year:1,time:9000,pos:3,ranking:380});const b=html();return !/Tu ranking, carrera a carrera/.test(a)&&/Tu ranking, carrera a carrera/.test(b)&&!/NaN|undefined/.test(b);});
 }
 
 console.log('\n── RC-83 · El entrenador del Club Élite entrena ──');
 {
   caso('los bloques rinden igual que pagándolo aparte', ()=>{const e=o=>{corredor({year:4,...o});return ctx.effForWork(1);};const v=[e({}),e({club:club('elite')}),e({spending:{entrenador:true}}),e({club:club('elite'),spending:{entrenador:true}})];return [Math.abs(v[1]/v[0]-1.2)<1e-9&&v[1]===v[2]&&v[2]===v[3],v.join()];});
-  caso('no te deja pagar dos veces lo que pone el club', ()=>{cerrado({year:4,club:club('elite')});const x=texto();ctx.toggleSpend('entrenador');ctx.toggleSpend('fisio');return /Entrenador personal[^€]*Ya lo pone tu club/.test(x)&&!G().spending.entrenador&&!G().spending.fisio;});
+  caso('no te deja pagar dos veces lo que pone el club', ()=>{cerrado({year:4,club:club('elite')});const x=texto();ctx.toggleSpend('entrenador');ctx.toggleSpend('fisio');return /Entrenador Los bloques[^€]*Ya lo pone tu club/.test(x)&&!G().spending.entrenador&&!G().spending.fisio;});
   caso('si ya lo pagabas, lo puedes quitar', ()=>{cerrado({year:4,club:club('elite'),spending:{entrenador:true}});const x=texto();ctx.toggleSpend('entrenador');return /lo pagas dos veces/.test(x)&&!G().spending.entrenador;});
   caso('los clubes no prometen dorsales ni rivales que no existen', ()=>!T.CLUBS.some(c=>/dorsales VIP|Rivales más duros|Entrenas mejor/.test(c.desc)));
 }
@@ -89,18 +89,18 @@ console.log('\n── RC-86 · Las marcas miran tus abandonos ──');
   const libre={workByQuarter:{1:0,2:0,3:0,4:0}};
   caso('con uno, un 5 % menos; con tres, un 20 %', ()=>{const v=[0,1,2,3,6].map(n=>paga({_abandonsByYear:{5:n}}));return [v.join()==='100,95,95,80,80',v.join()];});
   caso('cuentan esta temporada y la anterior: luego se olvidan', ()=>{const v=[{4:3},{4:1,5:2},{3:3}].map(a=>paga({_abandonsByYear:a,raceAbandonedCount:3}));return [v.join()==='80,80,100',v.join()];});
-  caso('lo que se enseña es lo que se cobra', ()=>{paga({_abandonsByYear:{5:3},screen:'sponsors'});const x=texto();return [/Ingresos actuales \+€80\/año/.test(x)&&/−20 % por 3 abandonos en dos temporadas/.test(x)&&ctx.monthlySponsorIncome()===Math.round(80/12),x.slice(0,400)];});
+  caso('lo que se enseña es lo que se cobra', ()=>{paga({_abandonsByYear:{5:3},screen:'sponsors'});const x=texto();return [/Ahora mismo, \+€80\/año/.test(x)&&/−20 % por 3 abandonos en dos temporadas/.test(x)&&ctx.monthlySponsorIncome()===Math.round(80/12),x.slice(0,400)];});
   caso('abandonar lo dice antes y después, con lo del club', ()=>{const g=corredor({club:club('local'),clubReputation:50,_abandonsByYear:{2:2},selectedRaces:[carrera('pinar')]});ctx.initRace();g.screen='segment';g.bodyLoad=30;
     const antes=limpio(pinta(()=>ctx.doAbandon()));ctx.doAbandonConfirmed();const d=texto();
     return [[antes,d].every(x=>/3 abandonos en dos temporadas: tus patrocinadores pagan un 20 % menos/.test(x)&&/−10 de reputación en tu club/.test(x)&&/carga(?: corporal)? baja 8/.test(x))&&g.clubReputation===40&&g.bodyLoad===22,antes.slice(-500)+' || '+d];});
-  caso('en la preparación se avisa de lo mismo, y ser veterano no promete marcas', ()=>{corredor({_abandonsByYear:{2:1},careerRaceHistory:{pinar:{finished:3,abandoned:0}},selectedRaces:[carrera('pinar')],screen:'preRacePrep'});const x=texto();return /1 abandono en dos temporadas: tus patrocinadores pagan un 5 % menos/.test(x)&&/Finisher veterano/.test(x)&&!/lo valoran/.test(x);});
+  caso('en la preparación se avisa de lo mismo, y ser veterano no promete marcas', ()=>{corredor({_abandonsByYear:{2:1},careerRaceHistory:{pinar:{finished:3,abandoned:0}},selectedRaces:[carrera('pinar')],screen:'preRacePrep'});const x=texto();return /1 abandono en dos temporadas: tus patrocinadores pagan un 5 % menos/.test(x)&&/La has terminado 3 veces/.test(x)&&!/lo valoran/.test(x);});
   caso('la carrera solidaria cuesta €30 y sube un 5 % los contratos, una vez', ()=>{const a=paga({followers:2500,...libre}),d=G().money;ctx.doFameAction('solidaria');const b=ctx.sponsorAnnual();ctx.doFameAction('solidaria');const c=ctx.sponsorAnnual();return [a===115&&b===121&&c===121&&d-G().money===60,[a,b,c,d-G().money].join()];});
   caso('sin €30 no se hace', ()=>{paga({money:10,...libre});const f=G().followers;ctx.doFameAction('solidaria');return G().followers===f&&G().money===10;});
 }
 
 console.log('\n── RC-90 · Exprés ──');
 {
-  caso('la portada no promete ganancias ×1,5', ()=>{corredor({screen:'modeSelect'});const a=texto();corredor({gameMode:'expres',screen:'setup'});const b=texto();return !/×1\.5|×1,5/.test(a+b)&&/inscripciones gratis/.test(a);});
+  caso('la portada no promete ganancias ×1,5', ()=>{corredor({screen:'modeSelect'});const a=texto();corredor({gameMode:'expres',screen:'setup'});const b=texto();return !/×1\.5|×1,5/.test(a+b)&&/sin pagar inscripciones/.test(a);});
   const falla=o=>({...marca('altitudopro'),objKey:'finish4',...o});
   const xp=o=>corredor({gameMode:'expres',year:1,money:500,seasonPhase:2,screen:'expresSeasonBalance',selectedRaces:[carrera('pinar')],raceResults:[res('pinar',9)],sponsors:{ropa:falla({duration:1})},...o});
   const total=()=>{const m=texto().match(/Resultado del año ([+−])€([\d.]+)/);return (m[1]==='+'?1:-1)*m[2].replace('.','');};
@@ -122,14 +122,14 @@ console.log('\n── RC-131 · Dos eventos entre carreras ──');
   caso('dejarlo rinde menos y descansa', ()=>{enMedio('interrupted');const a=rinde();ctx.handleEv('interrupted',1);return [Math.abs(rinde()[0]/a[0]-.65)<.01&&G().bodyLoad===32,G().bodyLoad];});
   caso('los botones lo dicen', ()=>{const c=evento('interrupted').choices.map(x=>x.text).join();return /este bloque rinde al 80 %/.test(c)&&/65 % y la carga baja 8/.test(c)&&/inscripción, y la carga baja 15/.test(evento('injury').choices[0].text);});
   caso('descansar descansa, cura y deja rastro', ()=>{enMedio('injury',{injurySequel:{velocidad:10}});ctx.handleEv('injury',0);const g=G(),f=g.raceResults[1];return [g.bodyLoad===25&&g.currentRaceIdx===2&&f.id==='abril'&&f.dnfReason==='lesion'&&g.careerHistory.length===1&&g.injurySequel.velocidad<10&&g.screen==='preRacePrep',JSON.stringify([g.bodyLoad,g.currentRaceIdx,f,g.injurySequel])];});
-  caso('y el balance lo cuenta', ()=>{G().seasonPhase=2;G().screen='seasonBalance';return /Tendinitis en la rodilla — te quedaste en casa/.test(texto());});
+  caso('y el balance lo cuenta', ()=>{G().seasonPhase=2;G().screen='seasonBalance';return /Tendinitis en la rodilla: te quedaste en casa/.test(texto());});
   caso('pero no como abandono', ()=>G().raceResults.length===2&&ctx.abandonosRecientes()===0&&G().raceAbandonedCount===0);
 }
 
 console.log('\n── RC-134 · Lo que pasa, se cuenta ──');
 {
   caso('las marcas dicen los puntos que suman', ()=>{corredor({screen:'sponsors',sponsors:{ropa:marca('altitudobasic')}});const x=texto();return [/TrailBase Local ?Comodidad en llano · Velocidad \+3/.test(x)&&/AltitudoBasic.*?Mental \+2/.test(x),x.slice(0,600)];});
-  caso('cerrar con deuda avisa de los −3 de Mental, y son 3', ()=>{cerrado({money:0,debt:5000,forcedFullTime:true});const x=texto(),m=G().runner.stats.mental;cierra();return [/cerrar con deuda Mental −3/.test(x)&&m-G().runner.stats.mental===3,m-G().runner.stats.mental];});
+  caso('cerrar con deuda avisa de los −3 de Mental, y son 3', ()=>{cerrado({money:0,debt:5000,forcedFullTime:true});const x=texto(),m=G().runner.stats.mental;cierra();return [/Cerrar el año con deuda Mental −3/.test(x)&&m-G().runner.stats.mental===3,m-G().runner.stats.mental];});
   caso('sin deuda, ni aviso ni castigo', ()=>{cerrado({});const x=texto(),m=G().runner.stats.mental;cierra();return !/cerrar con deuda/.test(x)&&G().runner.stats.mental===m;});
   caso('en Finanzas también', ()=>{corredor({debt:400,activeTab:'finances'});return /te quita 3 de Mental/.test(texto());});
   const llega=cero=>{const g=corredor({selectedRaces:[carrera('pinar')]});ctx.initRace();g.time=9000;g.redZoneZeroHits={energy:cero,hydration:false,legs:false};ctx.finishRace();return /bloque de entreno que tienes a medias rinde la mitad/.test(texto());};

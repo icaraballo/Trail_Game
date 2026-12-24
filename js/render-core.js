@@ -49,8 +49,8 @@ function checkAndUnlockAchievements(cierre){
   const ga=LS.json('globalAchs',{}),nuevos=hoy.filter(a=>!ga[a.id]),dif=DIF_ORDEN.indexOf(meta.difficulty);
   hoy.forEach(a=>{const ya=ga[a.id];if(!ya||(DIF_ORDEN.includes(ya.difficulty)&&dif>DIF_ORDEN.indexOf(ya.difficulty)))ga[a.id]={...meta};});
   LS.set('globalAchs',JSON.stringify(ga));
-  if(nuevos.length>3)showToast(`🏆 ${nuevos.length} logros nuevos`);
-  else nuevos.forEach(a=>showToast(`${a.rarity==='joke'?'😄':'🏆'} Logro: ${a.label}`));
+  if(nuevos.length>3)showToast(`${nuevos.length} logros nuevos`);
+  else nuevos.forEach(a=>showToast(`Logro: ${a.label}`));
   return hoy;
 }
 // RC-101 (v114): una sola puerta a los logros, que apunta de dónde vienes. «Ver todos» no lo hacía, y su
@@ -59,7 +59,7 @@ window.abrirLogros=()=>{
   if(G.screen!=='achievements'){G._achPrev=G.screen;G._achPrevTab=G.activeTab;}
   G.screen='achievements';render();
 };
-const ACH_ICONO={'':'🏃',expres:'⚡',coach:'📋',club:'🏕️',cn:'🐕',ut:'🏔'};
+const ACH_ICONO={'':'corredor',expres:'rayo',coach:'entrenador',club:'bandera',cn:'perro',ut:'temporada'};
 function renderAchievements(){
   const el=$main();
   if(!G._achF)G._achF={mode:'all',rarity:'all',status:'all',tab:'all'};
@@ -69,7 +69,7 @@ function renderAchievements(){
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista (§ 2 Comunes): la rareza como escala
   // de grises (más rara, más oscura), no como colores; filtros como chips. Sin hex.
   const RARITY={easy:{l:'Fácil',st:'border:1px solid var(--line2);color:var(--ink2)'},medium:{l:'Medio',st:'background:var(--tier-regional);color:var(--ink)'},
-    hard:{l:'Difícil',st:'background:var(--tier-nacional);color:var(--card)'},legendary:{l:'Legendario',st:'background:var(--tier-elite);color:var(--card)'},joke:{l:'😄 Secreto',st:'border:1px dashed var(--line2);color:var(--ink2)'}};
+    hard:{l:'Difícil',st:'background:var(--tier-nacional);color:var(--card)'},legendary:{l:'Legendario',st:'background:var(--tier-elite);color:var(--card)'},joke:{l:'Secreto',st:'border:1px dashed var(--line2);color:var(--ink2)'}};
   const rb=a=>{const r=RARITY[a.rarity]||{l:'',st:''};return`<span class="pz-chip" style="${r.st};margin:0">${r.l}</span>`;};
   const totalUnlocked=ACHIEVEMENTS.filter(a=>globalAchs[a.id]).length;   // en el navegador quedan ids de logros que ya no existen
   let list=ACHIEVEMENTS.filter(a=>{
@@ -85,13 +85,13 @@ function renderAchievements(){
   const tabBtn=(label,val)=>{const active=f.tab===val;return`<button onclick="G._achF.tab='${val}';render()" style="flex:1 0 22%;padding:10px 6px;border:none;border-bottom:2.5px solid ${active?'var(--acc)':'transparent'};background:transparent;color:${active?'var(--ink)':'var(--ink3)'};font:inherit;font-size:14px;font-weight:${active?'600':'500'};cursor:pointer">${label}</button>`;};
   el.innerHTML=`<div class="pz">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-      <div><div class="pz-titulo" style="margin:0">🏅 Logros</div><div class="pz-efectos"><span class="pz-num">${totalUnlocked}</span> de ${ACHIEVEMENTS.length} conseguidos</div></div>
+      <div><div class="pz-titulo" style="margin:0">Logros</div><div class="pz-efectos"><span class="pz-num">${totalUnlocked}</span> de ${ACHIEVEMENTS.length} conseguidos</div></div>
       <button class="pz-btn sec" style="width:auto;padding:7px 12px;margin:0" onclick="G.screen=G._achPrev||'modeSelect';if(G._achPrevTab)G.activeTab=G._achPrevTab;render()">← Volver</button>
     </div>
     <div style="display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0">${[['Todos','all'],['Carrera','normal'],['Exprés','expres'],['Entrenador','coach'],['Club','club'],['Canicross','cn'],['Ultra','ut']].map(([l,v])=>tabBtn(l,v)).join('')}</div>
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Rareza</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip('Todos','rarity','all')}${chip('Fácil','rarity','easy')}${chip('Medio','rarity','medium')}${chip('Difícil','rarity','hard')}${chip('Legendario','rarity','legendary')}${chip('😄 Secreto','rarity','joke')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip('Todos','rarity','all')}${chip('Fácil','rarity','easy')}${chip('Medio','rarity','medium')}${chip('Difícil','rarity','hard')}${chip('Legendario','rarity','legendary')}${chip('Secreto','rarity','joke')}</div>
       <div class="pz-label" style="margin-bottom:6px">Estado</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${chip('Todos','status','all')}${chip('Conseguidos','status','unlocked')}${chip('Pendientes','status','pending')}</div>
     </div>
@@ -103,9 +103,9 @@ function renderAchievements(){
         const unlocked=!!meta;
         const isJoke=ach.rarity==='joke';
         const isHardDiff=unlocked&&(meta.difficulty==='dificil'||meta.difficulty==='hardcore');
-        const modeIcon=f.tab==='all'?ACH_ICONO[ach.mode||'']+' ':'';
+        const modeIcon=f.tab==='all'?icono(ACH_ICONO[ach.mode||''])+' ':'';
         return`<div class="pz-fila" style="align-items:flex-start;${!unlocked?'color:var(--ink3)':''}">
-          <span style="font-size:18px;margin-top:1px;${unlocked?'':'opacity:.5'}">${unlocked?'🏆':'🔒'}</span>
+          <span style="font-size:18px;margin-top:1px;${unlocked?'':'opacity:.5'}">${icono(unlocked?'trofeo':'candado')}</span>
           <span class="pz-fila-txt">
             <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>${modeIcon}${unlocked||!isJoke?esc(ach.label):'???'}</b>${rb(ach)}${ach.excl?'<span class="pz-chip" style="margin:0;border:1px solid var(--line2)">Exclusivo</span>':''}${isHardDiff?'<span class="pz-chip" style="margin:0;border:1.5px solid var(--acc)">En difícil</span>':''}</span>
             <div class="pz-efectos">${unlocked||!isJoke?esc(ach.desc):'???'}</div>
@@ -122,15 +122,15 @@ function renderAchievements(){
 function seasonMonthLabel(){
   const M=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   // v115: en la Carrera de Vida, el año de la partida; en los modos sueltos, la temporada (RC-39 y RC-56)
-  if(finVista()==='club')return G.carreraVida?'A'+G.year:'T'+(G.clubModeData.temporada||1);
+  if(finVista()==='club')return G.carreraVida?String(G.year):String(G.clubModeData.temporada||1);
   if(coachViewActive()){
     const cr=(G.coachSelectedRaces||[])[G.coachRaceIdx||0];
-    return (G.carreraVida?'A'+coachYearDe(G):'T'+(G.coachSeason||1))+' · '+(cr?M[cr.month||1]:'—');
+    return (G.carreraVida?coachYearDe(G):G.coachSeason||1)+' · '+(cr?M[cr.month||1]:'—');
   }
-  if(prEnFase())return 'A'+G.prote.anio+' · '+M[G.prote.mes];
-  if(G.canicrossMode)return 'A'+(G.cnSeason||1)+' · '+(!G.cnEmpezada&&/^canicross(Preseason|CreateDog)$/.test(G.screen)?'Sep':M[cnMonth()]);
+  if(prEnFase())return G.prote.anio+' · '+M[G.prote.mes];
+  if(G.canicrossMode)return (G.cnSeason||1)+' · '+(!G.cnEmpezada&&/^canicross(Preseason|CreateDog)$/.test(G.screen)?'Sep':M[cnMonth()]);
   const curRace=G.selectedRaces&&G.selectedRaces[G.currentRaceIdx||0];
-  return 'A'+G.year+' · '+(curRace?M[curRace.month||1]:(['','T1','T2','T3','T4'][G.currentQuarter||1]));
+  return G.year+' · '+(curRace?M[curRace.month||1]:QUARTERS[(G.currentQuarter||1)-1].months.split(' · ')[0]);
 }
 // ══════════════════════════════════════
 //  CHASIS (v102 · dirección visual)
@@ -153,6 +153,23 @@ const ICONOS={
   guardar:'<path d="M5.5 4h10.5l3 3v12a1 1 0 01-1 1H6.5a1 1 0 01-1-1z"/><path d="M8.5 4v4.5h6.5V4M8.5 20v-6h7v6"/>',
   aviso:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>',
   candado:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  trofeo:'<path d="M8 4h8v5a4 4 0 01-8 0zM8 5.5H4.5V7A3.5 3.5 0 008 10.5M16 5.5h3.5V7a3.5 3.5 0 01-3.5 3.5M12 13v4M8.5 20h7M10 20c0-2 .5-3 2-3s2 1 2 3"/>',
+  medalla:'<circle cx="12" cy="14.5" r="5.5"/><path d="M9 9.8L6 3.5h4l2 4 2-4h4l-3 6.3M12 12v5"/>',
+  rayo:'<path d="M13 3L5.5 13.5H11L10 21l8-11h-5.5z"/>',
+  campana:'<path d="M6 16.5c1.2-1.2 1.5-2.7 1.5-5.5a4.5 4.5 0 019 0c0 2.8.3 4.3 1.5 5.5zM10 19.5a2 2 0 004 0M12 6.5V4"/>',
+  personas:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3.4 2.6-5 5.5-5s4.9 1.6 5.5 5M15.5 5.800a3 3 0 010 5.400M17 14.300c2 .6 3.1 2.2 3.5 4.7"/>',
+  acuerdo:'<path d="M6.5 3.500h8l4 4v13h-12zM14 3.500V8h4.500M9.5 12h5M9.5 15h3"/><path d="M12 18.500c1-1 1.5-1 2 0s1 .5 2-.5"/>',
+  megafono:'<path d="M4 10v4h3l9 4.500v-13L7 10zM8 14.500l1.2 5h2.300l-1-4M19 10c.8 1.2.8 2.8 0 4"/>',
+  cruz:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  charla:'<path d="M4.5 5.500h15v10.500h-8L7 19.500V16H4.500zM8.5 9.500h7M8.5 12.500h4.5"/>',
+  pesas:'<path d="M9 12h6M6.5 7.500v9M9 6v12M15 6v12M17.5 7.500v9M4 10.500v3M20 10.500v3"/>',
+  bandera:'<path d="M6 21V4M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0"/>',
+  camara:'<rect x="3.5" y="7" width="11.5" height="10.5" rx="2"/><path d="M15 11l5.5-3v8.500L15 13.500z"/>',
+  microfono:'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11.500a6 6 0 0012 0M12 17.500V21M9 21h6"/>',
+  libro:'<path d="M12 6.500C10 5 7.5 4.8 4 5v13c3.5-.2 6 0 8 1.5 2-1.5 4.5-1.7 8-1.500V5c-3.5-.2-6 0-8 1.500zM12 6.500v13"/>',
+  grafica:'<path d="M4 4v16h16M7.5 15.500l4-5 3 2.5 5-6.5"/>',
+  ciclo:'<path d="M19 12a7 7 0 01-12.5 4.300M5 12a7 7 0 0112.5-4.300M17.5 4v4h-4M6.5 20v-4h4"/>',
+  balanza:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6.500a2.8 2.8 0 005 0zM19 7l-2.5 6.500a2.8 2.8 0 005 0z"/>',
   bombilla:'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
 };
 // Piezas de pantalla del sistema (paso 6). El consejo sale abierto; «Entendido» lo pliega a
@@ -178,7 +195,7 @@ function renderGlosario(){
   const el=$main();hideChrome();
   const porModo={};Object.entries(FICHAS_SISTEMA).forEach(([id,f])=>{(porModo[f.modo]=porModo[f.modo]||[]).push([id,f]);});
   el.innerHTML=`<div class="pz">
-    <div class="pz-titulo">📚 Glosario</div>
+    <div class="pz-titulo">Glosario</div>
     <div class="pz-sub">Cómo funciona cada sistema, en tres frases. Las fichas salen una vez en la partida y se quedan aquí.</div>
     ${Object.entries(porModo).map(([m,l])=>`<div class="pz-label" style="margin:14px 0 6px">${esc(m)}</div>
       <div class="pz-tarjeta ut-filas">${l.map(([id,f])=>`<div class="pz-fila" style="align-items:flex-start"><span class="pz-fila-txt"><b>${esc(f.titulo)}</b><div class="pz-efectos">${f.frases.map(x=>esc(x)).join(' ')}</div></span></div>`).join('')}</div>`).join('')}
@@ -192,6 +209,12 @@ function nivelTag(tier,label){
   const st={local:'border:1px solid var(--line2);color:var(--ink2)',regional:'background:var(--tier-regional);color:var(--ink)',
     nacional:'background:var(--tier-nacional);color:var(--card)',elite:'background:var(--tier-elite);color:var(--card)'}[tier]||'border:1px solid var(--line2)';
   return `<span class="pz-chip" style="${st};margin:0">${label||TIER_LABEL_RACE[tier]||''}</span>`;
+}
+// RC-151 (v127): «Mirar el mapa (+35 s, seguro)» se escribe junto, para que las pruebas lean lo que promete, y se
+// pinta en dos líneas: la decisión y, debajo, lo que cuesta.
+function opcionHTML(txt){
+  const m=/^([\s\S]*?) \((.+)\)$/.exec(txt);if(!m)return `<b>${txt}</b>`;
+  return `<b>${m[1]}</b><div class="pz-efectos">${m[2].charAt(0).toUpperCase()+m[2].slice(1)}</div>`;
 }
 function motivoHTML(txt){return `<div class="pz-motivo">${icono('candado')}${txt}</div>`;}
 function icono(k){return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]||''}</svg>`;}
@@ -250,8 +273,8 @@ function updateFinBar(){
   const rotulo=(id,txt)=>{const x=document.getElementById(id+'-top');if(x&&x.textContent!==txt)x.textContent=txt;};
   rotulo('fb-money',club?'Presupuesto':vista==='coach'?'Ganancias':'Dinero');
   rotulo('fb-year',club?(G.carreraVida?'Año':'Temp.'):vista==='coach'&&!G.carreraVida?'Temp. · Mes':'Año · Mes');
-  rotulo('fb-rank',vista==='corredor'?'Global':'Reput.');
-  rotulo('fb-specrank',club?'Socios':vista==='coach'?'Atletas':'Espec.');
+  rotulo('fb-rank',vista==='corredor'?'Ranking':'Reputación');
+  rotulo('fb-specrank',club?'Socios':vista==='coach'?'Atletas':'Especialidad');
   const nb=document.getElementById('fb-net');
   if(nb){
     nb.textContent=fmtEur(net,true)+'/mes';
@@ -280,16 +303,16 @@ function updateFinBar(){
       dv.textContent=fmtEur(-debt);
       const cfg=modeCfg().bankruptcy||{soft:500,hard:null};
       dc.title=G.forcedFullTime
-        ?(cfg.hard!=null?`Jornada completa forzosa hasta saldar. Si la deuda llega a €${cfg.hard} se acaba la carrera deportiva.`
+        ?(cfg.hard!=null?`Jornada completa forzosa hasta saldar. Si la deuda llega a ${fmtEur(cfg.hard)}, se acabó.`
                         :'Jornada completa forzosa hasta saldar la deuda.')
-        :`Números rojos: −3 mental por temporada. A partir de €${cfg.soft} vuelves a jornada completa y se cancela el staff.`;
+        :`Números rojos: −3 mental por temporada. A partir de ${fmtEur(cfg.soft)} vuelves a jornada completa y te quedas sin fisio ni entrenador.`;
     }
   }
   document.getElementById('fb-year').textContent=seasonMonthLabel();   // H15-bis (v95)
   ['fb-rank','fb-specrank'].forEach(id=>{const x=document.getElementById(id)?.parentElement;if(x)x.style.display=G.canicrossMode?'none':'';});
-  document.getElementById('fb-rank').textContent=club?club.reputacion||0:vista==='coach'?G.coachReputation||0:G.ranking<900?'#'+G.ranking:'—';
+  document.getElementById('fb-rank').textContent=club?club.reputacion||0:vista==='coach'?G.coachReputation||0:G.ranking<900?G.ranking+'.º':'—';
   const sr=document.getElementById('fb-specrank');
-  if(sr)sr.textContent=club?fmtMiles(club.socios||0):vista==='coach'?coachAtletasVivos().length:G.specRanking<900?'#'+G.specRanking:'—';
+  if(sr)sr.textContent=club?fmtMiles(club.socios||0):vista==='coach'?coachAtletasVivos().length:G.specRanking<900?G.specRanking+'.º':'—';
   // T06 (v82): aviso permanente si el guardado está fallando. Un toast se pisa
   // con los otros cinco que se encolan al terminar una carrera; esto se queda.
   const sv=document.getElementById('fb-save');
@@ -313,15 +336,17 @@ function updateFinBar(){
 // ══════════════════════════════════════
 //  HELPERS GENERALES
 // ══════════════════════════════════════
-function fmt(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return h>0?h+'h '+pad(m)+'m '+pad(ss)+'s':pad(m)+'m '+pad(ss)+'s';}
+// «3 h 51 min 36 s», «1 min 30 s», «45 s» (RC-151, v127)
+function fmt(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return [h?h+' h':'',h||m?m+' min':'',ss||!(h||m)?ss+' s':''].filter(Boolean).join(' ');}
+function masMenos(n){return (n<0?'−':'+')+Math.abs(n);}   // el menos de verdad, no el guion
 function pad(n){return String(n).padStart(2,'0');}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // v102 (chasis): barras con tokens. Energía, hidratación y piernas en azul (Cuerpo);
 // ámbar o rojo solo cuando bajan. El segundo parámetro (color) ya no se usa.
 function rbar(v){const p=Math.max(0,Math.min(100,Math.round(v)));const c=p>50?'var(--cuerpo)':p>25?'var(--avi-bar)':'var(--neg)';return `<div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${c}"></div></div>`;}
 function srow(label,val){const p=Math.max(0,Math.min(100,Math.round(val)));const c=p>=70?'var(--pos)':p>=50?'var(--cuerpo)':p>=35?'var(--avi-bar)':'var(--neg)';return `<div class="bar-row"><span class="bar-label">${label}</span><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${c}"></div></div><span class="bar-pct">${Math.round(val)}</span></div>`;}
-function raceStats(){const r=G.runner;return `<div class="card">${[['Energía',r.energy],['Hidratación',r.hydration],['Piernas',r.legs]].map(([l,v])=>`<div class="bar-row"><span class="bar-label" style="color:${v<25?'var(--neg)':'var(--ink2)'}">${l}${v<25?' ⚠':''}</span>${rbar(v)}<span class="bar-pct" style="color:${v<25?'var(--neg)':'var(--ink)'}">${Math.round(v)}%</span></div>`).join('')}</div>`;}
-function progBar(){const segs=curSegs();const done=segs.slice(0,G.seg).reduce((a,s)=>a+s.km,0);const total=segs.reduce((a,s)=>a+s.km,0);const pct=total>0?Math.round(done/total*100):0;return `<div class="prog-wrap"><div class="prog-meta"><span>${done}km hechos</span><span>${total-done}km restantes</span></div><div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div></div>`;}
+function raceStats(){const r=G.runner;return `<div class="card">${[['Energía',r.energy],['Hidratación',r.hydration],['Piernas',r.legs]].map(([l,v])=>`<div class="bar-row"><span class="bar-label" style="color:${v<25?'var(--neg)':'var(--ink2)'}">${l}${v<25?'':''}</span>${rbar(v)}<span class="bar-pct" style="color:${v<25?'var(--neg)':'var(--ink)'}">${Math.round(v)} %</span></div>`).join('')}</div>`;}
+function progBar(){const segs=curSegs();const done=segs.slice(0,G.seg).reduce((a,s)=>a+s.km,0);const total=segs.reduce((a,s)=>a+s.km,0);const pct=total>0?Math.round(done/total*100):0;return `<div class="prog-wrap"><div class="prog-meta"><span>${done} km hechos</span><span>${total-done} km restantes</span></div><div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div></div>`;}
 function topBar(){const race=G.selectedRaces[G.currentRaceIdx];return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="font-size:12px;color:var(--ink3)">${race?.name||''} · ${G.seg+1}/${curSegs().length}</span><span style="font-size:13px;font-weight:600">${fmt(G.time)}</span></div>`;}
 // T102 (v88): sin optional chaining sobre statBonus, un sponsor o club sin ese
 // campo lanzaba TypeError en una función que corre en cada tramo de carrera.
@@ -351,7 +376,7 @@ function updateTabNav(){
     :isCanicross
     ?{game:['corredor','Corredor'],calendar:['calendario','Calendario'],finances:['finanzas','Finanzas'],runner:['perro','Perro'],fame:['equipo','Equipo']}
     :{game:['temporada','Temporada'],calendar:['calendario','Calendario'],finances:['finanzas','Finanzas'],
-      runner:['corredor',isCoach?'Atleta':'Corredor'],fame:['reputacion','Reputación']};
+      runner:['corredor',isCoach?'Atleta':'Corredor'],fame:['reputacion',isCoach?'Reputación':'Seguidores']};
   ['game','calendar','finances','runner','fame'].forEach(t=>{
     const btn=document.getElementById('tab-'+t);
     if(!btn)return;
@@ -611,15 +636,15 @@ function renderSaveScreen(){
     <div class="pz-efectos" style="margin:2px 0 14px">v${GAME_BUILD} · <button class="enlace-priv" onclick="showPrivacy()">Privacidad</button></div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
       <span class="pz-label" style="flex:1">Partidas guardadas</span>
-      ${B('🏅 Logros','abrirLogros()')}
-      ${B('📖 Tutorial','showTutorial()')}
-      ${B('📚 Glosario',"G._glosPrev='saveScreen';G.screen='glosario';render()")}
+      ${B('Logros','abrirLogros()')}
+      ${B('Tutorial','showTutorial()')}
+      ${B('Glosario',"G._glosPrev='saveScreen';G.screen='glosario';render()")}
     </div>
     ${slots.map(({slot,data,info})=>{
       const lbl=slotLabel(data);
       // PUB-02 (v99): lo que no se puede abrir ya no se pinta como «vacía».
       if(info&&(info.kind==='future'||info.kind==='broken')) return `<div class="pz-tarjeta" style="border-style:dashed;border-color:var(--line2)">
-        <b>Ranura ${slot+1} — no se puede abrir</b>
+        <b>Ranura ${slot+1}: no se puede abrir</b>
         <div class="pz-diag ojo">${info.kind==='future'
           ?`La guardó la v${info.build} y esta página es la v${GAME_BUILD}. Recarga la página para abrirla.`
           :`Hay una partida, pero ${esc(info.why)}. Copia sus datos antes de borrarla.`}</div>
@@ -628,14 +653,14 @@ function renderSaveScreen(){
         </div>
       </div>`;
       if(!lbl) return `<div class="pz-tarjeta" style="border-style:dashed;border-color:var(--line2);display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span class="pz-efectos">Ranura ${slot+1} — vacía</span>${B('Nueva partida',`startNewInSlot(${slot})`,true)}
+        <span class="pz-efectos">Ranura ${slot+1}, vacía</span>${B('Nueva partida',`startNewInSlot(${slot})`,true)}
       </div>`;
       return `<div class="pz-tarjeta">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">${lbl.runName?`«${esc(lbl.runName)}»`:lbl.name}</b><span class="pz-efectos">Ranura ${slot+1}${slot===G._saveSlot&&hayPartida()?' · jugando':''}</span></div>
-        ${lbl.ended?`<div class="pz-diag menos">📉 Carrera terminada</div>`:''}
-        <div class="pz-efectos">${lbl.runName?esc(lbl.name)+' · ':''}${lbl.linea||`Año ${lbl.year} · Global ${lbl.ranking} · ${lbl.spec} ${lbl.specRanking}`}</div>
+        ${lbl.ended?`<div class="pz-diag menos">Carrera terminada</div>`:''}
+        <div class="pz-efectos">${lbl.runName?esc(lbl.name)+' · ':''}${lbl.linea||`Año ${lbl.year} · ranking ${lbl.ranking} · ${lbl.spec} ${lbl.specRanking}`}</div>
         <div class="pz-efectos">${lbl.mode}${lbl.phase?' · '+lbl.phase:''}${lbl.totalKm?' · '+lbl.totalKm+' km':''} · ${lbl.date}</div>
-        <div class="pz-efectos">🏆 ${logrosDe(data)}</div>
+        <div class="pz-efectos">${logrosDe(data)}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
           ${B('Cargar',`cargarRanura(${slot})`,true)}${hayPartida()?B(slot===G._saveSlot?'Guardar ahora':'Sobreescribir',`saveCurrentToSlot(${slot})`):''}${B('Exportar',`exportSlotToClipboard(${slot})`)}${B('Borrar',`confirmDeleteSlot(${slot})`)}
         </div>
@@ -675,7 +700,7 @@ window.loadSlot=slot=>{
     if(savedBuild>0&&savedBuild<GAME_BUILD){
       setTimeout(()=>showToast(`Partida de v${savedBuild} actualizada a v${GAME_BUILD} ✓`),300);
     } else if(savedBuild===0){
-      setTimeout(()=>showToast('Partida antigua cargada — datos actualizados automáticamente ✓'),300);
+      setTimeout(()=>showToast('Partida antigua, puesta al día ✓'),300);
     }
   }catch(err){
     console.error('[loadSlot] Error al cargar ranura',slot,err);
@@ -756,20 +781,20 @@ window.doImport=(slot)=>{
 function renderModeSelect(){
   const el=$main();
   const modes=[
-    {id:'facil',    label:'Fácil',    desc:'Rivales accesibles · sin penalizaciones duras · para descubrir el juego'},
-    {id:'medio',    label:'Medio',    desc:'Lesiones frecuentes · economía ajustada · el modo base actual'},
-    {id:'dificil',  label:'Difícil',  desc:'Errores tienen consecuencias · sponsors exigentes · élite inalcanzable'},
-    {id:'hardcore', label:'Hardcore', desc:'Material importa · fractura = temporada perdida · sin red de seguridad'},
+    {id:'facil',    label:'Fácil',    desc:'Para aprender. Los rivales se dejan ganar y casi nada es grave'},
+    {id:'medio',    label:'Medio',    desc:'El primer año ganas alguna. El dinero llega justo'},
+    {id:'dificil',  label:'Difícil',  desc:'Los errores se pagan, y las marcas aprietan'},
+    {id:'hardcore', label:'Hardcore', desc:'Una fractura es un año. A la élite casi no se le gana'},
   ];
   const otherModes=[
-    {id:'expres',        icon:'⚡',  label:'Carrera Exprés',  desc:'3 temporadas · sin jornada laboral · inscripciones gratis', available:true,  lockable:false},
-    {id:'infinite_prog', icon:'📈',  label:'Modo infinito',   desc:'Dificultad progresiva · sin techo · próximamente',   available:false, lockable:false},
-    {id:'coach',         icon:'📋',  label:'Entrenador',      desc:'Lleva un atleta ajeno · honorarios + bonus',          available:true,  lockable:true},
-    {id:'club',          icon:'🏕️', label:'Club',            desc:'Gestiona un club · plantilla · presupuesto',          available:true,  lockable:true},
-    {id:'protectora',    icon:'🏠',  label:'La Protectora',   desc:prLegadoTxt(), available:true, lockable:true, motivo:'Retira a tu primer perro en Canicross para desbloquear'},
-    {id:'canicross',     icon:'🐕',  label:'Canicross',       desc:'Corres con tu perro · el perro no tiene barra, tiene gestos', available:true, lockable:false},
-    {id:'backyard',      icon:'🔔',  label:'Backyard',        desc:'Una vuelta cada hora en punto · gana el último en pie · reto suelto', available:true, lockable:false},
-    {id:'ultratrail',    icon:'🏔',  label:'Ultratrail',      desc:'Unas quince temporadas de ultras con trabajo · objetivos, noches y barreras · en pruebas', available:true, lockable:false},
+    {id:'expres',        icon:'rayo',  label:'Carrera Exprés',  desc:'Tres años de carreras, sin trabajo y sin pagar inscripciones', available:true,  lockable:false},
+    {id:'infinite_prog', icon:'grafica',  label:'Modo infinito',   desc:'Cada año, un poco más difícil. Hasta que no puedas',   available:false, lockable:false},
+    {id:'coach',         icon:'entrenador',  label:'Entrenador',      desc:'Las piernas las pone otra persona. Lo demás, tú',          available:true,  lockable:true},
+    {id:'club',          icon:'bandera', label:'Club',            desc:'Tres corredores, un local prestado y las cuentas',          available:true,  lockable:true},
+    {id:'protectora',    icon:'casa',  label:'La Protectora',   desc:prLegadoTxt(), available:true, lockable:true, motivo:'Se abre al retirar a tu primer perro en Canicross'},
+    {id:'canicross',     icon:'perro',  label:'Canicross',       desc:'Corres con tu perro. No tiene barra: tiene gestos', available:true, lockable:false},
+    {id:'backyard',      icon:'campana',  label:'Backyard',        desc:'Una vuelta cada hora en punto. Gana el último en pie', available:true, lockable:false},
+    {id:'ultratrail',    icon:'temporada',  label:'Ultratrail',      desc:'Media vida corriendo de noche, y el lunes a trabajar. En pruebas', available:true, lockable:false},
   ];
   // Leer desbloqueos del localStorage
   let unlocked={coach:false,club:false,protectora:false};
@@ -780,7 +805,7 @@ function renderModeSelect(){
   // Orden: jugables, bloqueados, próximamente
   const rank=m=>!m.available?2:(m.lockable&&!unlocked[m.id])?1:0;
   const otros=otherModes.slice().sort((a,b)=>rank(a)-rank(b));
-  const icono2=t=>`<span style="width:36px;height:36px;border-radius:9px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0">${t}</span>`;
+  const icono2=t=>`<span style="width:36px;height:36px;border-radius:9px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">${icono(t)}</span>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-oscuro);padding-top:26px">
       <svg class="pz-franja-fondo" viewBox="0 0 300 90" preserveAspectRatio="none" style="height:75%;opacity:.35"><path d="M0 90 L0 62 L40 40 L70 55 L110 18 L150 50 L180 34 L220 60 L260 28 L300 52 L300 90Z" style="fill:var(--carrera)"/></svg>
@@ -790,8 +815,8 @@ function renderModeSelect(){
 
     <div class="pz-tarjeta" style="padding:0;overflow:hidden">
       <div class="pz-fila navega" data-pliega="modegroup-content" onclick="toggleModeGroup()" style="padding:12px 14px">
-        ${icono2('🏃')}
-        <span class="pz-fila-txt"><b>Modo carrera</b><div class="pz-efectos">Gestión completa · 4 niveles de dificultad</div></span>
+        ${icono2('corredor')}
+        <span class="pz-fila-txt"><b>Modo carrera</b><div class="pz-efectos">Trabajo, entreno, dinero y carreras. Cuatro dificultades</div></span>
         ${dif?`<span class="dif-tag dif-${sel}">${bars(dif[1])}<span class="dif-name">${dif[0]}</span></span>`:''}
       </div>
       <div class="carrera-group-content" id="modegroup-content" style="background:var(--soft);padding:8px">
@@ -803,7 +828,7 @@ function renderModeSelect(){
     <div class="pz-tarjeta" style="padding:4px 14px">
       ${otros.map(m=>{
         if(!m.available)return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-efectos">${m.desc}</div></span><span class="pz-efectos">Próximamente</span></div>`;
-        if(m.lockable&&!unlocked[m.id])return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-motivo"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>${m.motivo||'Sigue el arco narrativo en modo carrera para desbloquear'}</div></span></div>`;
+        if(m.lockable&&!unlocked[m.id])return `<div class="pz-fila" style="color:var(--ink3)">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b><div class="pz-motivo"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>${m.motivo||'Se abre jugando el modo carrera'}</div></span></div>`;
         if(m.lockable&&unlocked[m.id]&&m.id!=='protectora')return `<div class="pz-fila" style="flex-wrap:wrap">${icono2(m.icon)}<span class="pz-fila-txt"><b>${m.label}</b> <span class="pz-chip mas">Desbloqueado</span><div class="pz-efectos">${m.desc}</div></span>
           <button class="pz-btn sec" onclick="selectAndConfirm('${m.id}')">Empezar →</button></div>`;
         const isSel=sel===m.id;
@@ -811,7 +836,7 @@ function renderModeSelect(){
       }).join('')}
     </div>
 
-    <button class="pz-btn sec" style="margin-top:12px" onclick="abrirLogros()">🏅 Ver todos los logros</button>
+    <button class="pz-btn sec" style="margin-top:12px" onclick="abrirLogros()">Ver todos los logros</button>
     <button class="pz-btn" style="margin-top:16px" onclick="confirmMode()">Continuar →</button>
     <button class="pz-btn sec" onclick="G.screen='saveScreen';render()">← Volver a partidas guardadas</button>
   </div>`;
@@ -917,11 +942,11 @@ function renderIntro(){
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">Nueva partida · v${GAME_BUILD}</div>
     <div class="pz-titulo">¿Quién corre?</div>
-    <p class="pz-sub">Y empieza tu carrera deportiva.</p>
-    ${G.gameMode==='expres'?`<div class="pz-diag" style="margin-bottom:12px">⚡ <b>Carrera Exprés</b> — 3 temporadas · sin jornada laboral · inscripciones gratis · te preparas antes de cada carrera</div>`:''}
-    ${G.gameMode==='canicross'?`<div class="pz-diag" style="margin-bottom:12px">🐕 <b>Modo Canicross</b> — A continuación crearás tu perro y eliges raza.</div>`:''}
+    <p class="pz-sub">Todo el mundo empieza sin saber atarse bien las zapatillas.</p>
+    ${G.gameMode==='expres'?`<div class="pz-diag" style="margin-bottom:12px"><b>Carrera Exprés.</b> Tres años, sin trabajo y sin inscripciones.</div>`:''}
+    ${G.gameMode==='canicross'?`<div class="pz-diag" style="margin-bottom:12px"><b>Canicross.</b> Después de ti, tu perro.</div>`:''}
     <label class="pz-label" for="runname" style="display:block;margin-bottom:6px">Nombre de la partida</label>
-    <input id="runname" type="text" placeholder="Ej: Temporada del reto, Sin trabajo año 1..." value="${esc(G.runName||'')}" maxlength="30" style="margin-bottom:14px"/>
+    <input id="runname" type="text" placeholder="Por ejemplo: Este año sí" value="${esc(G.runName||'')}" maxlength="30" style="margin-bottom:14px"/>
     <label class="pz-label" for="rname" style="display:block;margin-bottom:6px">Tu nombre</label>
     <input id="rname" type="text" placeholder="Tu nombre" value="${esc(r.name)}" maxlength="22" style="margin-bottom:14px"/>
     ${generoHTML(r.genero,'G.runner.genero')}
@@ -931,10 +956,10 @@ function renderIntro(){
     </div>
     <div class="pz-label" style="margin-bottom:6px">Especialidad</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-      ${[['fondista','Fondista','Fondo y llano rápido'],['montanero',specDe('montanero'),'Subidas y altitud'],['tecnico',specDe('tecnico'),'Descensos difíciles'],['todoterreno','Todoterreno','Equilibrado en todo']].map(([id,l,d])=>`<button class="pz-opcion${r.specialty===id?' sel':''}" style="margin:0" onclick="selSpec('${id}')"><b>${l}</b><div class="pz-efectos">${d}</div></button>`).join('')}
+      ${[['fondista','Fondista','Fondo y llano rápido'],['montanero',specDe('montanero'),'Subidas y altitud'],['tecnico',specDe('tecnico'),'Descensos difíciles'],['todoterreno','Todoterreno','De todo un poco']].map(([id,l,d])=>`<button class="pz-opcion${r.specialty===id?' sel':''}" style="margin:0" onclick="selSpec('${id}')"><b>${l}</b><div class="pz-efectos">${d}</div></button>`).join('')}
     </div>
     <div class="pz-tarjeta">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="pz-label">Stats iniciales</span>${(r.age||25)!==25?'<span class="pz-efectos">frente a la base de 25 años</span>':''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="pz-label">Con lo que empiezas</span>${(r.age||25)!==25?'<span class="pz-efectos">frente a los 25 años</span>':''}</div>
       ${Object.entries(_adj).map(([k,v])=>{const d=v-_base[k];
         return `<div class="bar-row"><span class="bar-label">${statTxt(k)}${d?` <span class="${d>0?'pz-mas':'pz-menos'}" style="font-size:12px">${d>0?'+':''}${d}</span>`:''}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--cuerpo)"></div></div><span class="bar-pct">${v}</span></div>`;}).join('')}
     </div>
@@ -1163,72 +1188,70 @@ window.enviarOpinion=async e=>{
 
 const TUTORIAL_CARDS=[
   {
-    icon:'🔄',
-    title:'El bucle del año',
+    icon:'ciclo',
+    title:'El año',
     text:`<div style="text-align:left;line-height:2">
-      <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">Cada temporada repites este ciclo:</div>
-      <div>📋 <strong>Planificar</strong> — elige carreras, sponsors y jornada laboral</div>
-      <div>💪 <strong>Entrenar</strong> — un bloque por trimestre</div>
-      <div>🏃 <strong>Correr</strong> — da lo mejor en cada tramo</div>
-      <div>📊 <strong>Balance</strong> — revisas cuentas y empiezas más fuerte</div>
+      <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">Cada temporada, lo mismo:</div>
+      <div><strong>Planificar</strong>: jornada, carreras y patrocinadores</div>
+      <div><strong>Entrenar</strong>: un bloque por trimestre</div>
+      <div><strong>Correr</strong>: un ritmo en cada tramo</div>
+      <div><strong>Cerrar el año</strong>: cuentas, y otra vez</div>
     </div>`
   },
   {
-    icon:'💪',
-    title:'Entrenamiento y carga corporal',
-    text:`Entrenar sube tus stats pero acumula <strong>Carga corporal</strong>, y cada carrera también. Si pasa de la raya de la barra puedes lesionarte, y cuanto más difícil es el modo, antes llega. Baja con los bloques suaves, con la recuperación entre carreras y en invierno.
+    icon:'pesas',
+    title:'El entreno y la carga',
+    text:`Entrenar sube tus habilidades y suma <strong>carga</strong>. Cada carrera, también. Si pasa de la raya de la barra puedes lesionarte, y cuanto más difícil es el modo, antes llega. Baja con los bloques suaves, con la recuperación entre carreras y en invierno.
     <div style="margin-top:12px;padding:8px 12px;background:var(--avi-t);border-left:3px solid var(--avi-bar);border-radius:4px;font-size:13px;color:var(--ink)">
-      💡 <strong>Tip:</strong> Nunca vayas a tope todo el rato — el cuerpo necesita recuperarse.
+      Quien entrena duro los cuatro trimestres suele correr dos.
     </div>`
   },
   {
-    icon:'🏃',
+    icon:'corredor',
     title:'En carrera',
-    text:`En cada tramo eliges un ritmo. Ir fuerte gasta <strong>Energía</strong> y <strong>Piernas</strong> más rápido. Usa los <strong>avituallamientos</strong> para recuperar.
+    text:`En cada tramo eliges un ritmo. Cuanto más fuerte, más <strong>energía</strong>, <strong>agua</strong> y <strong>piernas</strong> gastas. En los <strong>avituallamientos</strong> recuperas algo.
     <div style="margin-top:12px;padding:8px 12px;background:var(--neg-t);border-left:3px solid var(--neg);border-radius:4px;font-size:13px;color:var(--ink)">
-      ⚠️ Si Energía o Piernas llegan a <strong>0</strong> antes del final, el cuerpo decide por ti: el rendimiento cae en picado y los siguientes entrenos se resienten.
+      Si algo llega a <strong>0</strong> antes de la meta, vas mucho más despacio y lo arrastras en los siguientes entrenos.
     </div>`
   },
   {
-    icon:'💰',
-    title:'Economía',
-    text:'Tienes gastos fijos de <strong>€95/mes</strong>. El trabajo da ingresos pero recorta horas de entrenamiento. Los <strong>sponsors</strong> pagan cada año y te piden un objetivo: si no lo cumples, hay penalización. Los premios se cobran en la meta; el sueldo y los gastos, al cerrar el año.'
+    icon:'finanzas',
+    title:'El dinero',
+    text:'Vivir cuesta <strong>€95/mes</strong>. El trabajo paga y quita horas de entreno. Los <strong>patrocinadores</strong> pagan una vez al año y piden un objetivo: si no lo cumples, te descuentan una parte. Los premios se cobran en la meta; el sueldo y los gastos, al cerrar el año.'
   },
   {
-    icon:'🩹',
+    icon:'cruz',
     title:'Lesiones',
-    text:`La carga corporal alta aumenta el riesgo. Hay 3 tipos:
+    text:`Con mucha carga es más fácil romperse. Hay tres:
     <div style="text-align:left;margin-top:10px;line-height:2.1">
-      <div>🟡 <strong>${INJURY_TYPES.tendinitis.label}</strong> — ${injuryBlockText('tendinitis')}</div>
-      <div>🟠 <strong>${INJURY_TYPES.rotura.label}</strong> — ${injuryBlockText('rotura')}</div>
-      <div>🔴 <strong>${INJURY_TYPES.fractura.label}</strong> — ${injuryBlockText('fractura')}</div>
+      <div><strong>${INJURY_TYPES.tendinitis.label}</strong>: ${injuryBlockText('tendinitis')}</div>
+      <div><strong>${INJURY_TYPES.rotura.label}</strong>: ${injuryBlockText('rotura')}</div>
+      <div><strong>${INJURY_TYPES.fractura.label}</strong>: ${injuryBlockText('fractura')}</div>
     </div>
     <div style="margin-top:10px;padding:8px 12px;background:var(--avi-t);border-left:3px solid var(--avi-bar);border-radius:4px;font-size:13px;color:var(--ink)">
-      💡 Los stats que quita una lesión se recuperan poco a poco. Con <strong>fisioterapeuta</strong>, las bajas son más cortas y la recuperación más rápida.
+      Lo que quita una lesión vuelve poco a poco. Con <strong>fisio</strong>, antes.
     </div>`
   },
   {
-    icon:'⭐',
-    title:'La pestaña Reputación',
+    icon:'reputacion',
+    title:'Los seguidores',
     text:`<div style="text-align:left;line-height:1.9">
-      <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">Tu presencia en redes te abre puertas:</div>
-      <div>📱 Publica posts, da charlas o aparece en medios para ganar <strong>seguidores</strong></div>
-      <div>🏆 Más seguidores = mejor salario de <strong>sponsors</strong> e invitaciones a carreras</div>
-      <div>⏱ Cada acción cuesta <strong>horas</strong> de las que te dejan libres el trabajo y el entreno</div>
-      <div>💸 Algunas acciones requieren <strong>sponsor activo</strong> para ejecutarse</div>
+      <div>Llegan corriendo bien y dejándote ver: un vídeo, una entrevista, una clase.</div>
+      <div>Con más <strong>seguidores</strong>, las marcas pagan más y te invitan a carreras.</div>
+      <div>Cuesta <strong>horas</strong>: las que dejan libres el trabajo y el entreno.</div>
     </div>`
   },
   {
-    icon:'⚖️',
-    title:'Entrenamiento vs Reputación',
+    icon:'balanza',
+    title:'Las horas',
     text:`<div style="text-align:left;line-height:1.9">
       <div style="font-size:13px;color:var(--ink3);margin-bottom:10px">
-        Cada trimestre tienes horas limitadas. Las que dedicas a entrenar no puedes dedicarlas a las redes — y viceversa.
+        Las que van al entreno no van a dejarte ver, y al revés.
       </div>
-      <div>🏃 <strong>Atleta puro</strong> — entrena a tope, vive de resultados y sponsors deportivos</div>
-      <div>📱 <strong>Atleta mediático</strong> — menos entreno, más presencia, mejores contratos comerciales</div>
-      <div>⚖️ <strong>Equilibrado</strong> — tú decides cada trimestre según cómo va la temporada</div>
-      <div style="margin-top:10px;font-size:12px;color:var(--ink3)">No hay una estrategia correcta. Depende de tus objetivos del año.</div>
+      <div><strong>Solo correr</strong>: más entreno, y vives de los premios</div>
+      <div><strong>Que te conozcan</strong>: menos entreno, mejores contratos</div>
+      <div><strong>Un poco de cada</strong>: lo decides cada trimestre</div>
+
     </div>`
   }
 ];
@@ -1242,7 +1265,7 @@ function _renderTutCard(){
   const isLast=_tutPage===n-1;
   document.getElementById('tut-content').innerHTML=`
     <div style="text-align:center;margin-bottom:20px">
-      <div style="font-size:44px;margin-bottom:10px">${c.icon}</div>
+      <div style="font-size:44px;line-height:1;margin-bottom:10px">${icono(c.icon)}</div>
       <div id="tut-titulo" style="font-size:17px;font-weight:700;margin-bottom:10px">${c.title}</div>
       <div style="font-size:14px;color:var(--ink2);line-height:1.65">${c.text}</div>
     </div>

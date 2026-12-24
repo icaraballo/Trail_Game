@@ -7,6 +7,15 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '127':[
+    '~ El juego se cuenta con una sola voz: frases cortas, en castellano y sin dibujitos. Clásico, Exprés, Entrenador y Club suenan ya como los modos nuevos.',
+    '~ Cada decisión en dos líneas: lo que haces y, debajo, lo que cuesta.',
+    '~ Una palabra por cosa: carga, seguidores, patrocinador, bolsa de vida, trimestre. Y las cifras, siempre escritas igual.',
+    '~ «Reputación» se llama Seguidores, que es lo que era. En Entrenador y en Club sigue siendo reputación.',
+    '~ Un atleta «Quemado» de carácter es ahora «Escéptico». Quemado, solo cuando lo está.',
+    '+ Fichas de ayuda en Clásico, Exprés, Canicross, Entrenador y Club. Salen una vez y se quedan en el Glosario.',
+    '+ Iconos nuevos, de línea, en lugar de los de colores.',
+  ],
   '126':[
     '+ Corredora o corredor: te lo preguntamos al empezar, y el juego te habla como toca. A tus atletas y a los perros, también.',
     '~ Los logros miden lo que dicen: ninguno sale solo ni es imposible, cada uno en su modo, y seis más se pueden ganar en Fácil. Entrenador y Club tienen su pestaña.',

@@ -106,7 +106,7 @@ console.log('\n── RC-65, 69 y 175 · Los eventos ──');
       const dice=(v,re)=>!v||re.test(x);const num=v=>(v>0?'\\+':'−')+Math.abs(v);
       if(!dice(e.reputacion-a.rep,new RegExp(num(e.reputacion-a.rep)+' de reputación'))||!dice(e.socios-a.soc,new RegExp(num(e.socios-a.soc)+' socio'))||!dice(e.cohesion-a.coh,new RegExp(num(e.cohesion-a.coh)+' de cohesión'))
         ||!dice(e.presupuesto-a.din,new RegExp((e.presupuesto>a.din?'\\+':'−')+'€'+Math.abs(e.presupuesto-a.din)))||!dice(e.plantilla.length<a.n,/se va/)||!dice(e.plantilla.length>a.n,/entra en la plantilla/)
-        ||!dice(e.plantilla.length===a.n&&e.plantilla.reduce((s,r)=>s+r.currentSalary,0)!==a.sue,/\/mes a /)||!dice(e.clubSponsors.length<a.pat,/pierdes €/)||!dice(!!o.recorte,/staff cuesta/)||!dice(!!o.abre,/se abre/))falta.push(def.id+'/'+i+': '+x);}}
+        ||!dice(e.plantilla.length===a.n&&e.plantilla.reduce((s,r)=>s+r.currentSalary,0)!==a.sue,/\/mes a /)||!dice(e.clubSponsors.length<a.pat,/pierdes €/)||!dice(!!o.recorte,/equipo técnico cuesta/)||!dice(!!o.abre,/se abre/))falta.push(def.id+'/'+i+': '+x);}}
   t('cada opción dice todo lo que hace', falta.length===0, falta.slice(0,3).join(' · '));
   t('ningún evento enseña una llave sin rellenar', T.CLUB_EVENTS.every(e=>{club({staff:{fisio:true},reputacion:55,socios:40,clubSponsors:[{...T.CLUB_SPONSORS_POOL[0]}]});const v=ctx.clubPreparaEvento?evento(e.id):null;return v&&!/[{}]/.test(JSON.stringify([v.title,v.options.map(o=>o.text)]));}));
   caso('no se puede correr sin contestar', ()=>{const d=club({});todas(d);d.pendingEvent=evento('cle4')||{title:'x',options:[]};ctx.doClubSimulateSeason();return !D().seasonSimulated&&G().screen==='clubEvent';});

@@ -49,12 +49,12 @@ console.log('\n── RC-37 · La última temporada existe ──');
 
 console.log('\n── RC-38 · Retirarse sin atleta lleva a Entrenador ──');
 {
-  partida();ctx.doRetire();pulsa(/Buscar un atleta/);
+  partida();ctx.doRetire();pulsa(/Buscar a quién entrenar/);
   t('sale la oferta', G().screen==='lifeAthleteOffer');
   caso('sin «Ahora no»', ()=>!/Ahora no/.test(texto()));
   const id=G().pendingLifeAthleteOffer.id;
-  caso('se puede volver al resumen, y sigue siendo la misma persona', ()=>pulsa(/← Volver/)&&G().screen==='lifeRetirement'&&pulsa(/Buscar un atleta/)&&G().pendingLifeAthleteOffer.id===id);
-  recarga();pulsa(/Acepto/);
+  caso('se puede volver al resumen, y sigue siendo la misma persona', ()=>pulsa(/← Volver/)&&G().screen==='lifeRetirement'&&pulsa(/Buscar a quién entrenar/)&&G().pendingLifeAthleteOffer.id===id);
+  recarga();pulsa(/^ ?Entrenar a /);
   t('aceptar te hace entrenador', G().lifecyclePhase==='coach'&&G().screen==='coachIntro', G().lifecyclePhase+' '+G().screen);
   t('y empieza el año siguiente, con un año más', G().year===13&&G().runner.age===43, [G().year,G().runner.age].join());
   // el club acaba llamando (C-02: se quedaba en el solapamiento y no llamaba nunca)
@@ -73,7 +73,7 @@ console.log('\n── RC-108 · Tus atletas no se borran ──');
   const g=partida({lifecyclePhase:'overlap',lifeAthlete:vida(0),coachTrainerStyle:'motivador',coachAthlete:pupilo(8),coachPool:[pupilo(8)]});
   g.coachAthleteHistory=[{name:vida(0).name,season:2,completed:false}];
   ctx.doRetire();
-  caso('la retirada habla de quien entrenas hoy', ()=>/entrenador de Rafa/.test(texto())&&!/Txus/.test(texto()));
+  caso('la retirada habla de quien entrenas hoy', ()=>/banquillo con Rafa/.test(texto())&&!/Txus/.test(texto()));
   ctx.confirmLifeCoachTransition();
   t('y es quien sigue contigo', G().coachAthlete.name===pupilo(8).name, G().coachAthlete.name);
   // se fue y aún no has elegido: no vuelve
@@ -161,7 +161,7 @@ console.log('\n── RC-39 · La barra enseña tu dinero de ahora ──');
   G().activeTab='finances';
   caso('y su pestaña Finanzas es la suya', ()=>{const x=texto();return /€840/.test(x)&&!/jornada/i.test(x)&&!/Gastos fijos/.test(x);});
   partida({lifecyclePhase:'coach',year:14,coachAthlete:pupilo(1),coachTrainerStyle:'motivador',money:9000,screen:'coachHome'});
-  caso('en la Carrera de Vida sale el año de verdad', ()=>[/^A14/.test(barra()[2]),barra().join()]);
+  caso('en la Carrera de Vida sale el año de verdad', ()=>[/^14/.test(barra()[2]),barra().join()]);
   partida({money:4321});caso('de corredor, como siempre', ()=>barra()[0]==='€4.321');
 }
 
@@ -190,10 +190,10 @@ console.log('\n── RC-74 · Clásico se acaba a los 60 ──');
   ctx.doNextYear(0);const h=G();h.screen='seasonBalance';
   caso('la de los 60 es la última, y lo dice', ()=>h.runner.age===60&&/última temporada/.test(texto())&&!/Temporada 28/.test(texto()));
   pulsa(/Colgar el dorsal/);
-  caso('se puede terminar ahí, con el diario', ()=>pulsa(/Terminar aquí/)&&G().screen==='retirement'&&/Diario/.test(texto()));
+  caso('se puede terminar ahí, con el diario', ()=>pulsa(/Dejarlo del todo/)&&G().screen==='retirement'&&/Diario/.test(texto()));
   recarga();
   caso('recargar no te devuelve a correr', ()=>[G().screen==='retirement',G().screen]);
-  caso('y aún se puede seguir como entrenador', ()=>pulsa(/← Volver/)&&pulsa(/Buscar un atleta/)&&G().screen==='lifeAthleteOffer');
+  caso('y aún se puede seguir como entrenador', ()=>pulsa(/← Volver/)&&pulsa(/Buscar a quién entrenar/)&&G().screen==='lifeAthleteOffer');
 }
 
 console.log('\n── RC-188 · El botón Corredor/Entrenador en el móvil ──');

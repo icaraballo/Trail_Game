@@ -53,7 +53,7 @@ function renderUtNueva(){
   const sel=G._utNueva||(G._utNueva={perfil:'rodador',edad:30,nombre:'',genero:G.runner?.genero||'m',alucina:'pantalla',tenso:false});
   el.innerHTML=`<div class="pz">
     <div class="pz-franja cierre">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏔 Ultratrail</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">Ultratrail</div>
       <div class="pz-franja-num" style="font-size:44px">Otra vida</div>
       <div class="pz-franja-sub">Unas quince temporadas de ultras con un trabajo de jornada completa.</div>
     </div>
@@ -67,7 +67,7 @@ function renderUtNueva(){
     <p class="pz-efectos">No vienes de nada: vienes de otra vida. Como ultrafondista, lo mejor llega entre los 36 y los 42.</p>
     <div class="pz-label" style="margin:14px 0 6px">Alucinaciones</div>
     <div class="ut-vol">${[['diario','En el diario'],['pantalla','En pantalla'],['todas','Todas']].map(([k,l])=>`<button class="pz-opcion sin-check${sel.alucina===k?' sel':''}" onclick="G._utNueva.alucina='${k}';render()"><b>${l}</b></button>`).join('')}</div>
-    <div class="pz-efectos" style="margin-bottom:8px">De noche, con la cabeza ida. ${sel.alucina==='diario'?'Solo líneas que no son verdad en lo que te va pasando.':sel.alucina==='pantalla'?'Bajo 20 de lucidez, además, el margen y el kilómetro mienten.':'Bajo 10, además, el puesto miente, alguien te adelanta sin existir y ves avituallamientos que no están.'}${sel.alucina==='diario'?'':' Cuando la pantalla miente, te lo avisa un 👁.'}</div>
+    <div class="pz-efectos" style="margin-bottom:8px">De noche, con la cabeza ida. ${sel.alucina==='diario'?'Solo líneas que no son verdad en lo que te va pasando.':sel.alucina==='pantalla'?'Bajo 20 de lucidez, además, el margen y el kilómetro mienten.':'Bajo 10, además, el puesto miente, alguien te adelanta sin existir y ves avituallamientos que no están.'}${sel.alucina==='diario'?'':' Cuando la pantalla miente, te lo avisa.'}</div>
     <div class="pz-tarjeta ut-filas">
       <div class="pz-fila"><span class="pz-fila-txt"><b>Modo tenso en el backyard</b><div class="pz-efectos">El corral corre en tiempo real: un minuto por segundo.</div></span><input type="checkbox" class="pz-interruptor" aria-label="Modo tenso en el backyard" ${sel.tenso?'checked':''} onchange="G._utNueva.tenso=this.checked"></div>
     </div>
@@ -89,7 +89,7 @@ function utLineaTiempo(ci){
       ${ci.fases.map(f=>`<div class="ut-f-${f.id}" style="flex:${f.hasta-f.desde}">${f.hasta-f.desde>=2?f.label:''}</div>`).join('')}
       <div class="ut-hoy" style="left:${pos}%"></div>
     </div>
-    <div class="ut-sem"><span>${ci.actual.label} · semana ${u.semana-ci.actual.desde+1} de ${ci.actual.hasta-ci.actual.desde}</span><span>semana ${ci.obj.semana} 🏁</span></div>`;
+    <div class="ut-sem"><span>${ci.actual.label} · semana ${u.semana-ci.actual.desde+1} de ${ci.actual.hasta-ci.actual.desde}</span><span>semana ${ci.obj.semana}</span></div>`;
 }
 function utTarjetaObjetivo(ci){
   const u=G.ut;
@@ -287,7 +287,7 @@ function utTarjetaBackyard(cal){
     <div class="ut-carr-cab"><div class="pz-titulo">Backyard ${esc(dif.label.toLowerCase())}</div><span class="ut-mes">${utMes(cal.semana)}</span></div>
     <div class="pz-sub" style="margin:2px 0 6px">${BY_KM_VUELTA.toString().replace('.',',')} km cada hora en punto hasta que quede uno · ${dif.n} corredores · suele llegar a ${dif.suele}</div>
     <div class="pz-efectos" style="margin-bottom:8px">El examen de las cinco preparaciones a la vez. No da piedras; da veteranía como nada. Una semana de recuperación por cada diez vueltas.${ganado?` Te llaman porque ganaste el ${esc(BY_EVENTOS[antes].label.toLowerCase())}.`:id!=='mundial'?` Quien gana este recibe la invitación del siguiente.`:''}</div>
-    ${hist?`<div class="pz-diag ${hist.kind==='gana'?'mas':''}">${hist.kind==='gana'?'Nadie más en pie':'DNF'} · ${hist.laps} vueltas</div>`
+    ${hist?`<div class="pz-diag ${hist.kind==='gana'?'mas':''}">${hist.kind==='gana'?'Nadie más en pie':'No terminó'} · ${hist.laps} vueltas</div>`
       :p?`<div class="pz-diag ojo">Aceptada: semana ${cal.semana}. Se nota cómo llegues: la carga y lo que te quede por recuperar cuentan.</div><button class="pz-btn sec ut-quitar" onclick="utQuitar('backyard')">Ya no voy</button>`
       :`<button class="pz-btn" ${no?'disabled':`onclick="utBackyardSi('${id}')"`}>Aceptar la invitación · viaje ${utViaje(UT_BACKYARD)?fmtEur(UT_BACKYARD.viaje):'pagado'}</button>${otra&&!no?`<button class="pz-btn sec" onclick="utBackyardSi('${otra}')">Mejor el ${esc(BY_EVENTOS[otra].label.toLowerCase())} · ${BY_EVENTOS[otra].suele}</button>`:''}${no?motivoHTML(esc(no)):''}`}
   </div>`;
@@ -298,7 +298,7 @@ function utTarjetaCarrera(cal){
   const u=G.ut,r=utDef(cal.id),p=utPlan(cal.id),ex=utExigencia(r);
   const hist=u.historial.find(h=>h.t===u.temporada&&h.id===cal.id);
   const pasada=cal.semana<u.semana||(cal.semana===u.semana&&!utObjetivoHoy());
-  const tag=hist?(hist.kind==='finisher'?'<span class="pz-etiqueta fam-carrera">Finisher</span>':hist.kind==='dns'?'<span class="pz-etiqueta acento">No te presentaste</span>':'<span class="pz-etiqueta acento">No terminada</span>')
+  const tag=hist?(hist.kind==='finisher'?'<span class="pz-etiqueta fam-carrera">Terminada</span>':hist.kind==='dns'?'<span class="pz-etiqueta acento">No te presentaste</span>':'<span class="pz-etiqueta acento">No terminada</span>')
     :p?.tipo==='correr'?'<span class="pz-etiqueta fam-carrera">Inscrito</span>'
     :p?.tipo==='ver'?`<span class="pz-etiqueta fam-gente">${p.hecho?'Fuiste a verla':'Vas a verla'}</span>`
     :p?.tipo==='voluntario'?`<span class="pz-etiqueta fam-gente">${p.hecho?'Fuiste de voluntario':'De voluntario'}</span>`:'';

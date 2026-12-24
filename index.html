@@ -62,7 +62,7 @@ if(!window.DEV_ON){
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v126</title>
+<title>Trail Game · v127</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -219,7 +219,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 @media (max-width:359px){.tab-btn{padding-left:1px;padding-right:1px}.tab-label{font-size:11px}}
 .tab-btn.active .tab-label{font-weight:600}
 /* Icono de línea del chasis: trazo 1,9, color heredado */
-.ico{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .quarter-wrap{border:1.5px solid var(--ink);border-radius:10px;margin-bottom:10px;overflow:hidden}
 .quarter-toggle{display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;background:var(--card);transition:background .15s}
 .quarter-toggle:hover{background:var(--soft)}
@@ -918,31 +918,31 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=126"></script>
-<script src="js/constants.js?v=126"></script>
-<script src="js/state.js?v=126"></script>
-<script src="js/save.js?v=126"></script>
-<script src="js/novedades.js?v=126"></script>
-<script src="js/ventanas.js?v=126"></script>
-<script src="js/race.js?v=126"></script>
-<script src="js/coach.js?v=126"></script>
-<script src="js/club.js?v=126"></script>
-<script src="js/canicross.js?v=126"></script>
-<script src="js/canicross-render.js?v=126"></script>
-<script src="js/protectora.js?v=126"></script>
-<script src="js/protectora-render.js?v=126"></script>
-<script src="js/backyard.js?v=126"></script>
-<script src="js/backyard-render.js?v=126"></script>
-<script src="js/ultra.js?v=126"></script>
-<script src="js/ultra-render.js?v=126"></script>
-<script src="js/ultratrail.js?v=126"></script>
-<script src="js/ultratrail-render.js?v=126"></script>
+<script src="lib/avisos-version.js?v=127"></script>
+<script src="js/constants.js?v=127"></script>
+<script src="js/state.js?v=127"></script>
+<script src="js/save.js?v=127"></script>
+<script src="js/novedades.js?v=127"></script>
+<script src="js/ventanas.js?v=127"></script>
+<script src="js/race.js?v=127"></script>
+<script src="js/coach.js?v=127"></script>
+<script src="js/club.js?v=127"></script>
+<script src="js/canicross.js?v=127"></script>
+<script src="js/canicross-render.js?v=127"></script>
+<script src="js/protectora.js?v=127"></script>
+<script src="js/protectora-render.js?v=127"></script>
+<script src="js/backyard.js?v=127"></script>
+<script src="js/backyard-render.js?v=127"></script>
+<script src="js/ultra.js?v=127"></script>
+<script src="js/ultra-render.js?v=127"></script>
+<script src="js/ultratrail.js?v=127"></script>
+<script src="js/ultratrail-render.js?v=127"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=126"></script>
-<script src="js/render-clasico.js?v=126"></script>
-<script src="js/render-temporada.js?v=126"></script>
+<script src="js/render-core.js?v=127"></script>
+<script src="js/render-clasico.js?v=127"></script>
+<script src="js/render-temporada.js?v=127"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -955,7 +955,7 @@ G=freshState();
 iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   const s=document.createElement('script');
-  s.src='js/devmode.js?v=126';
+  s.src='js/devmode.js?v=127';
   s.onload=()=>render();
   s.onerror=()=>{console.warn('devmode.js no se pudo cargar; se arranca sin panel');window.DEV_ON=false;render();};
   document.body.appendChild(s);

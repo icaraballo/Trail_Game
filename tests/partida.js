@@ -130,7 +130,7 @@ console.log('\n── RC-91 · Canicross sin dinero ──');
 {
   limpia();const g=setG({_saveSlot:0,gameMode:'canicross',canicrossMode:true,cnRev:T.CN_REV,cnMoney:-130,cnSeason:3,screen:'canicrossCalendarSetup'});g.runner.name='Ane';
   const d=ctx.cnAddDog(ctx.cnInitDog('Txuri','husky'));d.bond=60;
-  t('se puede empezar la temporada sin carreras', pulsa(/Empezar temporada/)&&G().screen==='canicrossHub');
+  t('se puede empezar la temporada sin carreras', pulsa(/Empezar la temporada/)&&G().screen==='canicrossHub');
   t('y el hub se pinta', html().length>800&&!/undefined|NaN/.test(html()));
 }
 

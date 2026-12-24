@@ -12,7 +12,7 @@
   },
   "scripts": {
     "lint": "eslint js/*.js",
-    "test": "node tests/smoke.js && node tests/partida.js && node tests/vida.js && node tests/entrenador.js && node tests/club.js && node tests/clasico.js && node tests/carrera.js && node tests/promesas.js && node tests/dificultad.js && node tests/canicross.js && node tests/ultratrail.js && node tests/historia.js && node tests/ventanas.js && node tests/contrato.js && node tests/caja.js",
+    "test": "node tests/smoke.js && node tests/partida.js && node tests/vida.js && node tests/entrenador.js && node tests/club.js && node tests/clasico.js && node tests/carrera.js && node tests/promesas.js && node tests/dificultad.js && node tests/canicross.js && node tests/ultratrail.js && node tests/historia.js && node tests/textos.js && node tests/ventanas.js && node tests/contrato.js && node tests/caja.js",
     "check": "npm run lint && npm test && npm run content",
     "content": "node tests/content.js",
     "teclado": "node tests/bot/teclado.mjs",

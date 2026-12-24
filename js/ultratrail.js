@@ -24,7 +24,7 @@ const UT_TIPO_LABEL={preparacion:'Preparación','100k':'100 km','100m':'100 mill
 const UT_ESCALONES={
   completa:   {label:'Jornada completa',  horas:8, sobrante:200,desc:'Cuarenta horas. Entrenas de noche y los fines de semana.'},
   reducida:   {label:'Jornada reducida',  horas:13,sobrante:130,desc:'Cuatro días: más horas para entrenar, menos sueldo. Un año en números rojos te devuelve a jornada completa.'},
-  material:   {label:'Sponsor de material',horas:13,sobrante:120,viajes:true,materialGratis:true,desc:'Jornada reducida y una marca que te da el material y paga los viajes. Si el índice cae, se va.'},
+  material:   {label:'Patrocinador de material',horas:13,sobrante:120,viajes:true,materialGratis:true,desc:'Jornada reducida y una marca que te da el material y paga los viajes. Si el índice cae, se va.'},
   profesional:{label:'Profesional',       horas:22,sobrante:380,viajes:true,materialGratis:true,desc:'Vives de correr. Si el índice cae, se acaba.'},
 };
 const UT_REDUCIDA_DESDE=4;      // la jornada reducida, a partir del año 4 (§ 9)
@@ -615,7 +615,7 @@ function utExigencia(r){
 // ── El ciclo hacia el próximo objetivo (§ 6) ──
 // Desde que acaba la recuperación hasta la semana de la carrera, en tres fases: base ~50 %,
 // específico ~35 %, afinado ~15 %. Una decisión por fase: el botón del hub avanza la fase entera.
-const UT_FASES=[['base','Base',0.5],['especifico','Específico',0.35],['afinado','Afinado',0.15]];
+const UT_FASES=[['base','Base',0.5],['especifico','Específico',0.35],['afinado','Descarga',0.15]];
 function utCiclo(){
   const u=G.ut,obj=utObjetivoSiguiente();
   if(utBackyardHoy())return {fase:'backyard',obj};
@@ -895,7 +895,7 @@ function utCerrarCarrera(){
     const antes=u.secuelas.length,txt=utSecuela();
     if(u.secuelas.length>antes)utDiario(`${d.name} se cobra algo que no vuelve: ${txt}.`);
   }
-  utDiario(ok?`${d.name}: finisher en ${ultraDur(G.time)}, ${c.fin.pos}.º de ${c.fin.finishers}. ${sem} semana${sem===1?'':'s'} para recuperar.`
+  utDiario(ok?`${d.name}: terminada en ${ultraDur(G.time)}, ${c.fin.pos}.º de ${c.fin.finishers}. ${sem} semana${sem===1?'':'s'} para recuperar.`
     :`${d.name}: te quedas en el km ${c.fin.km||0}. ${sem} semana${sem===1?'':'s'} para recuperar.`);
   if(sube)utDiario(`Lo que te deja ${d.name}: ${sube}.`);
   if(ok)utDiario(`${puntos} punto${puntos===1?'':'s'} de dificultad, ${piedras} piedra${piedras===1?'':'s'} y un ${indice} de índice en esta carrera.`);

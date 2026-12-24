@@ -76,7 +76,7 @@ caso('RC-55 · los puntos sirven: de ellos salen las piedras, y la carrera lo di
 caso('RC-55 · las 100 Millas acortadas no son «La grande»', ()=>{const g=partida({historial:[{t:1,id:'millas',tipo:'100k',kind:'finisher',variante:'acortado',km:110}]});const L=id=>T.ACHIEVEMENTS.find(a=>a.id===id).check();return !L('ut_grande')&&!L('ut_100m');});
 
 console.log('\n── La carrera ──');
-caso('RC-192 · cada ritmo enseña su tiempo y lo que gasta', ()=>{corriendo('macizo');const x=texto();return [/Conservar −\d+ energía · −\d+ agua · −\d+ piernas/.test(x)&&(x.match(/~\d+h \d\dm/g)||[]).length===3,x.slice(-500)];});
+caso('RC-192 · cada ritmo enseña su tiempo y lo que gasta', ()=>{corriendo('macizo');const x=texto();return [/Conservar −\d+ energía · −\d+ agua · −\d+ piernas/.test(x)&&(x.match(/~\d+ h \d+ min/g)||[]).length===3,x.slice(-500)];});
 caso('RC-192 · y es lo que pasa', ()=>{let peor=0;for(const id of ['collado','macizo'])for(const r of ['conservar','steady','push'])for(let i=0;i<4;i++){semilla(ctx,i+3);const g=corriendo(id),c=ctx.ultraCarrera();c.alucina='diario';const p=ctx.ultraPrevision(r),e=g.runner.energy,l=g.runner.legs;ctx.ultraCorrerBloque(r);if(c.caidas||c.despistes)continue;
   peor=Math.max(peor,Math.abs(g.time-p.seg)/p.seg,Math.abs(e-g.runner.energy-p.energy)/100,Math.abs(l-g.runner.legs-p.legs)/100);}return [peor<0.05,peor];});
 caso('RC-192 · mirar los ritmos no cambia la partida', ()=>{const g=corriendo('macizo');const a=JSON.stringify(T.serializableState());html();html();return JSON.stringify(T.serializableState())===a;});
