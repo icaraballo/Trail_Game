@@ -3,45 +3,44 @@
 // ══════════════════════════════════════════════════════════════════
 
 const CN_BREED_MODS={
-  husky:   {speed:-5,  stamina:15, bondDecayPerWeek:0, label:'Husky Siberiano', desc:'Resistencia larga distancia. Débil en calor.'},
-  vizsla:  {speed:15,  stamina:-10,bondDecayPerWeek:0, label:'Vizsla',          desc:'Velocidad en tramos cortos. Se agota rápido.'},
-  malinois:{speed:10,  stamina:5,  bondDecayPerWeek:3, label:'Malinois',        desc:'Intensidad y recuperación rápida. Necesita más entrenamiento o se estresa.'},
-  mestizo: {speed:0,   stamina:0,  bondDecayPerWeek:0, label:'Mestizo',         desc:'Stats equilibrados. Sin pico en nada.'},
+  husky:   {speed:-5,  stamina:15, label:'Husky Siberiano', desc:'Resistencia larga distancia. Débil en calor.'},
+  vizsla:  {speed:15,  stamina:-10,label:'Vizsla',          desc:'Velocidad en tramos cortos. Se agota rápido.'},
+  malinois:{speed:10,  stamina:5,  sinEntreno:12, label:'Malinois',   desc:'Rápido y fuerte. Necesita entrenar: si un mes no lo hace, se estresa.'},
+  mestizo: {speed:0,   stamina:0,  label:'Mestizo',         desc:'Equilibrado. Sin pico en nada.'},
 };
+const CN_ENTRENO_MIN=8;   // horas al mes (el perro solo o juntos) por debajo de las que un malinois se estresa
 
+// Eventos de carrera (RC-94 y RC-75, v122). Cada uno pide su sitio con `si(rs,seg)`: antes la nieve salía a 8 °C y
+// la cuesta, en llano. Lo que hacen: bondMod (vínculo), mentalMod (tu Mental, para siempre), piernas (las tuyas),
+// ritmo {mult,tramos} (los tramos siguientes) y, en las opciones, timeLoss y syncMod. El texto dice lo que hace.
+const CN_AGOTADO=65;   // de fatiga: a partir de aquí el perro no pide apretar (a 100 se para)
+const cnFatigaHoy=rs=>(Number((cnActiveDog()||{}).fatigue)||0)+(rs.fatigueGained||0);
+const cnQuedan=rs=>(rs.numSegs||0)-(rs.currentSeg||0)-1;   // tramos que faltan después de este
 const CN_EVENTS_POS=[
-  {id:'mirada',  text:'[DOG] se gira a mirarte en el km [KM]',                     bondMod:5,  mentalMod:3},
-  {id:'ritmo',   text:'Lleváis el mismo ritmo sin esfuerzo',                        bondMod:8,  speedBonus:2},
-  {id:'rival',   text:'[DOG] ladra al pasar por delante de un rival',               bondMod:4,  mentalMod:5},
-  {id:'cuesta',  text:'[DOG] te arrastra cuesta arriba sin que se lo pidas',        energyBonus:10, bondMod:5},
-  {id:'nieve',   text:'[DOG] encuentra un tramo de nieve virgen y enloquece de alegría', bondMod:6, winterOnly:true},
+  {id:'mirada',  text:'[DOG] se gira a mirarte en el km [KM]',                     bondMod:5,  mentalMod:1},
+  {id:'ritmo',   text:'Lleváis el mismo ritmo sin esfuerzo. El próximo tramo saldrá más rápido', bondMod:8, ritmo:{mult:0.96,tramos:1}, si:rs=>(rs.sync||0)>=60&&cnQuedan(rs)>=1},
+  {id:'rival',   text:'[DOG] ladra al pasar junto a otro equipo',                   bondMod:4,  mentalMod:1, si:rs=>cnRivalCerca(rs)},
+  {id:'cuesta',  text:'[DOG] te arrastra cuesta arriba sin que se lo pidas: +10 de piernas', piernas:10, bondMod:5, si:(rs,seg)=>seg.type==='climb'},
+  {id:'nieve',   text:'[DOG] encuentra nieve sin pisar y enloquece de alegría',      bondMod:6, si:rs=>cnSegSurface(rs,rs.currentSeg)==='nieve'},
 ];
 const CN_EVENTS_NEG=[
-  {id:'olor', text:'[DOG] se para en seco — huele algo, pierdes 15s', timeLoss:15, decision:true,
-   options:[{label:'Esperar con calma (+2 vínculo)',bondMod:2,timeLoss:0},{label:'Tirar de él (-4 vínculo)',bondMod:-4,timeLoss:0}]},
-  {id:'cojera', text:'[DOG] cojea levemente — ¿sigues o reduces ritmo?', decision:true,
-   options:[{label:'Seguir igual (riesgo lesión, -8 vínculo)',bondMod:-8,injuryRisk:true},{label:'Reducir ritmo (+4 vínculo)',bondMod:4,timeLoss:120}]},
-  {id:'dessinc', text:'Lleváis 3 km sin sincronía — el arnés tensa constantemente', bondMod:-5},
+  {id:'olor', text:'[DOG] se para en seco: huele algo', decision:true,
+   options:[{label:'Esperar con calma (+2 vínculo, +15 s)',bondMod:2,timeLoss:15},{label:'Tirar de la línea (−4 vínculo)',bondMod:-4}]},
+  {id:'cojera', text:'[DOG] cojea un poco. ¿Sigues o bajas el ritmo?', decision:true,
+   options:[{label:'Seguir igual (−8 vínculo, riesgo de lesión)',bondMod:-8,injuryRisk:true},{label:'Bajar el ritmo (+4 vínculo, +2 min)',bondMod:4,timeLoss:120}]},
+  {id:'dessinc', text:'No vais a una: el arnés tira a cada paso', bondMod:-5, si:rs=>(rs.sync||0)<50&&(rs.currentSeg||0)>=1},
 ];
 const CN_EVENTS_RARE=[
-  {id:'autopilot',    text:'Modo automático — [DOG] anticipa tus movimientos durante 2 tramos', speedBonus:5, energyBonus:8},
-  {id:'publico_rare', text:'El público os señala a los dos — alguien grita vuestros dos nombres', mentalMod:10, bondMod:5},
+  {id:'autopilot',    text:'[DOG] se adelanta a lo que vas a hacer. Dos tramos más rápidos y +8 de piernas', ritmo:{mult:0.95,tramos:2}, piernas:8, si:rs=>(rs.sync||0)>=70&&cnQuedan(rs)>=2},
+  {id:'publico_rare', text:'El público os señala a los dos. Alguien grita vuestros dos nombres', mentalMod:2, bondMod:5},
 ];
 const CN_EVENTS_SPECIAL=[
-  {id:'ardilla',  text:'🐿️ [DOG] ve una ardilla', timeLoss:10, decision:true,
-   options:[{label:'Controlar bien (+3 vínculo)',bondMod:3,timeLoss:0},{label:'Dejarle ir (-5 vínculo)',bondMod:-5,timeLoss:15}]},
-  {id:'arroyo',   text:'💧 [DOG] encuentra un arroyo — rehidratación gratuita', hydBonus:10},
-  {id:'espectad', text:'🎉 Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:8, bondMod:4},
-  {id:'coj_grave',text:'🐾 [DOG] cojea en km [KM] — ¿retiras o continúas despacio?', decision:true,
-   options:[{label:'Retirar (sin penalización vínculo)',retire:true,bondMod:2},{label:'Continuar (riesgo lesión grave)',injuryRisk:true,injurySevere:true,bondMod:-3}]},
-];
-
-const CN_RIVAL_NAMES=[
-  'Elena & Nala','Carlos & Thor','Ana & Kira','Javi & Bolt','Laura & Max',
-  'Pedro & Zara','Marta & Rex','Iñaki & Txuri','Sara & Nina','Pol & Ares',
-  'Eva & Lola','Tomás & Figo','Noa & Coco','Rubén & Draco','Lidia & Hera',
-  'Diego & Rayo','Claudia & Kira','Andrei & Boss','Miriam & Cuco','Sergio & Nyx',
-  'Verónica & Ares','Pau & Llamp','Sofía & Koda','Alberto & Zeus',
+  {id:'ardilla',  text:'🐿️ [DOG] ve una ardilla', decision:true,
+   options:[{label:'Dejar que mire (+3 vínculo, +15 s)',bondMod:3,timeLoss:15},{label:'Sujetar y seguir (−3 vínculo)',bondMod:-3}]},
+  {id:'arroyo',   text:'💧 [DOG] encuentra un arroyo y bebéis los dos: +10 de piernas', piernas:10},
+  {id:'espectad', text:'🎉 Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:1, bondMod:4},
+  {id:'coj_grave',text:'🐾 [DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
+   options:[{label:'Dejar la carrera (+2 vínculo)',retire:true,bondMod:2},{label:'Seguir (−3 vínculo, riesgo de lesión grave)',injuryRisk:true,injurySevere:true,bondMod:-3}]},
 ];
 
 // ── STATE HELPERS ─────────────────────────────────────
@@ -71,7 +70,10 @@ MODE_STATE.canicross=()=>({
     cnRivals:{}, cnNemesis:{}, cnSeasonShift:{},   // paso 3: rivales persistentes, némesis y nivel de la temporada por tier
     cnNotebook:{},               // paso 4: el cuaderno — por conducta, veces vista, contexto, qué hiciste y tu nota
     cnSeasonWinter:'normal',   // paso 5: frio · normal · suave, sorteado al empezar cada temporada
-    cnCancelledRaces:[],       // paso 5: carreras suspendidas por calor o no corridas por el perro ({raceId,season,why})
+    cnCancelledRaces:[],       // paso 5: carreras suspendidas por calor o no corridas ({raceId,season,why}); la inscripción se paga
+    cnFirme:null,              // v122: la carrera del mes en curso, con la inscripción ya cerrada (no se puede desapuntar)
+    cnEmpezada:false,          // v122: la temporada ha arrancado. Quien adopta entonces no vuelve a «septiembre»
+    cnNoticias:[],             // v122: lo que ha pasado en verano (un perro tuyo que deja de correr…); sale en la pretemporada
     // Paso 6: reparto de horas del mes, equipación contextual, consumibles y economía
     cnHoursTotal:40, cnHoursPlan:{solo:0,perro:0,juntos:0,descanso:0}, cnHoursCmd:'forward',
     cnOwned:{harness:['h_basic'],line:['l_medium'],belt:['b_basic']},
@@ -93,7 +95,7 @@ MODE_STATE.canicross=()=>({
     _cnDogBreed:null,            // raza elegida antes de crear el perro
     _cnDogName:null,
     _cnAdoptionOrigin:null,      // 'cachorro'|'retirado'|…
-    _cnAgingWarned:false,        // ya se avisó de que el perro envejece
+
     _cnDislasiaEvent:false,      // el evento de displasia ya saltó
     _cnHadInjuryLastRace:false,
 });
@@ -137,10 +139,14 @@ function cnPickTemperament(){
 }
 // Ánimo con 60 por defecto solo si falta: un 0 es un 0 (con || se volvía 60).
 function cnMood(v){const n=Number(v);return Number.isFinite(n)?n:60;}
+// Lo mismo con la salud y con tus piernas (E-20, v122): con || un perro a 0 se leía como sano, y a 100 subía.
+function cnSalud(d){const n=Number(d&&d.health);return d&&d.health!=null&&Number.isFinite(n)?n:100;}
+function cnPiernas(rs){return rs.runnerEnergy==null?100:Number(rs.runnerEnergy)||0;}
 function cnHasTrait(d,t){return !!(d&&Array.isArray(d.temperament)&&d.temperament.includes(t));}
 
+// Lo que ha corrido este perro (RC-93, v122): antes el nuevo heredaba las victorias del anterior.
 function cnComputeDogStats(){
-  const results=G.cnRaceResults||[];
+  const id=G.activeDogId,results=(G.cnRaceResults||[]).filter(r=>r.dogId===id);
   const finished=results.filter(r=>!r.dnf);
   return{
     victories:finished.filter(r=>r.pos===1).length,
@@ -183,15 +189,56 @@ function cnMonth(){return CN_MONTHS[Math.max(0,Math.min(5,Number(G.cnMonthIdx)||
 function cnSeasonOver(){return (Number(G.cnMonthIdx)||0)>=6;}
 // Cierra el mes: cobra la manutención del perro y pasa al siguiente (tras marzo, a 6).
 function cnEndMonth(){
+  const d=cnActiveDog();
   cnMonthlyCondition();   // paso 5
   const cost=cnMonthlyDogCost();
   G.cnMoney=(G.cnMoney||0)-cost;   // paso 6: sin suelo, la quiebra existe
-  if(G.cnMinCare){const d=cnActiveDog();if(d)d.health=Math.max(0,(d.health==null?100:d.health)-5);}
+  if(d&&G.cnMinCare)d.health=Math.max(0,cnSalud(d)-5);
+  if(d&&d.displasia&&!d.displasia.tratada)d.health=Math.max(0,cnSalud(d)-5);   // RC-75: lo decía el botón y no pasaba
+  // RC-92: la baja son meses. El mes en que se lesiona no cuenta: ese ya lo había corrido.
+  if(d&&d.injury&&d.injuryMes!==(Number(G.cnMonthIdx)||0)){d.injuryRaces=(d.injuryRaces||0)-1;if(d.injuryRaces<=0)cnCurada(d);}
   G.cnMonthIdx=Math.min(6,(Number(G.cnMonthIdx)||0)+1);
+  cnCierraInscripcion();
   return cost;
 }
+function cnCurada(d){d.injury=null;d.injuryRaces=0;d.injuryMes=null;}
+function cnMesesTxt(n){return n+(n===1?' mes':' meses')+' de baja';}
+// La inscripción del mes en curso queda cerrada: hasta entonces, desapuntarse es gratis (RC-139).
+function cnCierraInscripcion(){
+  const r=cnSeasonOver()?null:(G.cnSelectedRaces||[]).find(x=>x.month===cnMonth());
+  G.cnFirme=r?r.id:null;
+}
+// Una carrera del mes sin correr: la inscripción se pierde igual, como cuando no corréis por el perro.
+function cnNoPresentado(){
+  const done=cnDoneIds(),r=(G.cnSelectedRaces||[]).find(x=>x.month===cnMonth()&&!done.includes(x.id));
+  if(!r)return null;
+  G.cnMoney=(G.cnMoney||0)-(r.cost||0);
+  if(!Array.isArray(G.cnCancelledRaces))G.cnCancelledRaces=[];
+  G.cnCancelledRaces.push({raceId:r.id,season:G.cnSeason,why:'nopresentado'});
+  return r;
+}
+// Lo que cuestan las inscripciones de la temporada: ya pagado y lo que queda por pagar
+function cnInscripciones(){
+  const done=cnDoneIds(),de=f=>(G.cnSelectedRaces||[]).filter(f).reduce((a,r)=>a+(r.cost||0),0);
+  return {pagado:de(r=>done.includes(r.id)),pendiente:de(r=>!done.includes(r.id))};
+}
+// La carrera que habías empezado a preparar y no has corrido: se retoma, no se vuelve a sortear (RC-138).
+function cnAMedias(raceId){const rs=G.cnRaceState;return rs&&!rs.done&&rs.raceId===raceId&&rs.season===(G.cnSeason||1)?rs:null;}
+// ¿Hay alguien a menos de 15 s al acabar este tramo?
+function cnRivalCerca(rs){
+  const n=(rs.currentSeg||0)+1,t=(rs.time||0)+(rs.timePenalty||0);
+  return (rs.rivals||[]).some(r=>Math.abs(cnRivalTime(r,n)-t)<15);
+}
 
-function cnPickEvent(raceMonth){
+// Un evento para el tramo que se acaba de correr: que encaje donde estáis y que no se repita en la carrera.
+function cnPickEvent(rs){
+  const ev=cnSorteaEvento(rs);if(!ev)return null;
+  const seg=(rs.segs||[])[rs.currentSeg]||{km:1};
+  const antes=(rs.segs||[]).slice(0,rs.currentSeg).reduce((a,s)=>a+(s.km||0),0);
+  const {si,...e}=ev;void si;
+  return {...e,km:Math.max(1,Math.round(antes+(seg.km||1)*(0.3+Math.random()*0.7)))};
+}
+function cnSorteaEvento(rs){
   const d=cnActiveDog();if(!d)return null;
   // DEV: fuerza un evento concreto por id, consumido una sola vez, sin tocar
   // las probabilidades reales del resto de jugadores.
@@ -203,38 +250,38 @@ function cnPickEvent(raceMonth){
     }
   }
   if(Math.random()>0.60)return null;
-  const isWinter=raceMonth===12||raceMonth===1||raceMonth===2;
+  const seg=(rs.segs||[])[rs.currentSeg]||{},ya=(rs.eventLog||[]).map(x=>x.event&&x.event.id);
+  const de=(lista,eventType)=>{
+    const pool=lista.filter(e=>!ya.includes(e.id)&&(!e.si||e.si(rs,seg)));
+    return pool.length?{...pool[Math.floor(Math.random()*pool.length)],eventType}:null;
+  };
   const r=Math.random();
-  if(d.bond>=75&&r<0.15)return{...CN_EVENTS_RARE[Math.floor(Math.random()*CN_EVENTS_RARE.length)],eventType:'rare'};
-  if(r<0.3){
-    const pool=CN_EVENTS_SPECIAL;
-    return{...pool[Math.floor(Math.random()*pool.length)],eventType:'special'};
-  }
-  if(r<0.65){
-    const pool=CN_EVENTS_POS.filter(e=>!e.winterOnly||(e.winterOnly&&isWinter));
-    if(!pool.length)return null;
-    return{...pool[Math.floor(Math.random()*pool.length)],eventType:'pos'};
-  }
-  return{...CN_EVENTS_NEG[Math.floor(Math.random()*CN_EVENTS_NEG.length)],eventType:'neg'};
+  if(d.bond>=75&&r<0.15)return de(CN_EVENTS_RARE,'rare');
+  if(r<0.3)return de(CN_EVENTS_SPECIAL,'special');
+  if(r<0.65)return de(CN_EVENTS_POS,'pos');
+  return de(CN_EVENTS_NEG,'neg');
 }
 
-function cnReplaceVars(text){
+function cnReplaceVars(text,km){
   if(!cnActiveDog())return text;
-  const km=Math.floor(Math.random()*7)+1;
-  return text.replace(/\[DOG\]/g,esc(cnActiveDog().name)).replace(/\[KM\]/g,km);
+  return text.replace(/\[DOG\]/g,esc(cnActiveDog().name)).replace(/\[KM\]/g,km||1);
 }
+
+// Mental (decisión de Iñigo, 24-12-2026): quien está tranquilo se hace obedecer. Sube poco a poco.
+function cnSubeMental(n){const s=G.runner&&G.runner.stats;if(s&&n)bumpStat(G.runner,'mental',Math.round(n*statCapMult(s.mental||50)));}
+function cnMentalObed(){const s=G.runner&&G.runner.stats;return ((s&&s.mental!=null?s.mental:50)-50)*0.002;}
 
 function cnApplyEventAuto(ev,rs){
   if(ev.bondMod)rs.bondDelta=(rs.bondDelta||0)+ev.bondMod;
-  if(ev.energyBonus)rs.energyBonus=(rs.energyBonus||0)+ev.energyBonus;
-  if(ev.speedBonus)rs.speedBonus=(rs.speedBonus||0)+(typeof ev.speedBonus==='number'?ev.speedBonus:3);
-  if(ev.mentalMod)bumpStat(G.runner,'mental',(ev.mentalMod||0));
-  if(ev.hydBonus)rs.runnerEnergy=Math.min(100,(rs.runnerEnergy||100)+(ev.hydBonus||0));
-  if(ev.timeLoss)rs.timePenalty=(rs.timePenalty||0)+ev.timeLoss;
+  if(ev.piernas)rs.runnerEnergy=Math.min(100,cnPiernas(rs)+ev.piernas);
+  if(ev.ritmo)rs.impulso={...ev.ritmo};
+  if(ev.mentalMod)cnSubeMental(ev.mentalMod);
 }
+// Lo que llevas ganado de «Lleváis el mismo ritmo» para el tramo que viene
+function cnImpulso(rs){return rs.impulso&&rs.impulso.tramos>0?rs.impulso.mult:1;}
 
 function cnCheckBirthday(){
-  const d=cnActiveDog();if(!d)return;
+  const d=cnActiveDog();if(!d||d.retired)return;
   const key='s'+G.cnSeason;
   if(!G.cnBirthdayToastShown)G.cnBirthdayToastShown={};
   if(G.cnBirthdayToastShown[key])return;
@@ -279,6 +326,8 @@ function cnSegTemp(rs,i){const rf=cnRainFrom(rs);return Math.round((rs.tempReal!
 function cnSegSurface(rs,i){
   const seg=(rs.segs||[])[i]||{};const w=(rs.weatherTimeline||[])[i];
   if(w==='nieve')return 'nieve';
+  // I-32 (v122): las que se corren sobre nieve, con 5 °C o más, son barro
+  if(seg.surface==='nieve'&&rs.tempReal!=null&&rs.tempReal>=5)return 'barro';
   const rf=cnRainFrom(rs);
   if(rf>=0&&i>rf&&(seg.surface==='tierra'||seg.surface==='hierba'))return 'barro';
   return seg.surface;
@@ -289,6 +338,9 @@ function cnWeatherTimeline(n,temp){
   else if(x<0.30){const k=Math.floor(Math.random()*n);for(let i=k;i<n;i++)tl[i]='lluvia';}
   return tl;
 }
+// La temperatura que toca este invierno en una carrera, antes del azar del día (±3 °C)
+function cnTempPrevista(r){return (r.tempBase!=null?r.tempBase:8)+(CN_WINTER_SHIFT[G.cnSeasonWinter]||0);}
+function cnTempTxt(r){const t=cnTempPrevista(r);return `unos ${t} °C`+(t+3>CN_HEAT_CANCEL?' · puede suspenderse por calor':'');}
 // Carreras de la temporada ya resueltas: corridas, suspendidas o no corridas.
 function cnDoneIds(){
   return [...(G.cnRaceResults||[]).filter(r=>r.season===G.cnSeason).map(r=>r.raceId),
@@ -311,7 +363,7 @@ function cnTickCondition(d,days){
 // Cada mes puede aparecer algo: más con fatiga, poca salud o invierno frío.
 function cnMonthlyCondition(){
   const d=cnActiveDog();if(!d||d.condition||d.retired)return;
-  const p=0.08+(Number(d.fatigue)||0)*0.002+((d.health||100)<70?0.05:0)+(G.cnSeasonWinter==='frio'?0.03:0);
+  const p=0.08+(Number(d.fatigue)||0)*0.002+(cnSalud(d)<70?0.05:0)+(G.cnSeasonWinter==='frio'?0.03:0);
   if(Math.random()<p)cnGiveCondition(d);
 }
 
@@ -342,14 +394,16 @@ function cnBehaviourCtx(rs,when){
     surface:when==='seg'?cnSegSurface(rs,rs.currentSeg):seg.surface,
     // estoico: oculta el dolor, sus conductas de lesión salen la mitad de las veces
     injury:!!(d.injury||rs.injuryPending||(d.condition&&d.condition.id==='almohadilla'))&&!(temperament.includes('estoico')&&Math.random()<0.5),
-    rivalNear,mismatch:!!rs.lastMismatch,aid:!!seg.aid};
+    rivalNear,mismatch:!!rs.lastMismatch,aid:!!seg.aid,
+    mojado:when==='seg'&&(cnSegSurface(rs,rs.currentSeg)==='barro'||(rs.weatherTimeline||[])[rs.currentSeg]==='lluvia')};
 }
 function cnPickBehaviour(rs,when){
   const ctx=cnBehaviourCtx(rs,when);
   const cands=[];
   CN_BEHAVIOURS.filter(b=>b.when===when||b.when==='both').forEach(b=>{
     const c=(b.causes||[]).find(c=>cnCauseOk(c,ctx));
-    if(c)cands.push({id:b.id,wants:c.wants||b.wants,distraction:!!b.distraction});
+    // v122: agotado no pide apretar. Haciéndole caso se paraba en la mitad de las carreras largas.
+    if(c&&!((c.wants||b.wants)==='apretar'&&ctx.fatigue>CN_AGOTADO))cands.push({id:b.id,wants:c.wants||b.wants,distraction:!!b.distraction});
   });
   // olfateador: las distracciones salen el doble
   const pool=cands.flatMap(c=>c.distraction&&ctx.temperament.includes('olfateador')?[c,c]:[c]);
@@ -432,10 +486,19 @@ function cnSegTime(race,seg,level,mult){
 // Rivales persistentes. Los 22 de CN_RIVAL_TEAMS van a todas las carreras de sus tiers; el
 // resto del campo son equipos de relleno, también persistentes y atados a un tier
 // (id «f<tier>_<n>»), con nombre, edad y nivel fijos (B2: la edad ya no cambia por carrera).
+// RC-58 (v122): 40 y 40, más que equipos caben en una salida, y sin los perros de los equipos con nombre. Con 24 y
+// hasta 27 de relleno, «Pedro · Cuco» salía dos veces en el Campeonato.
 const CN_FILL_HUMANS=['Elena','Carlos','Ana','Javi','Laura','Pedro','Marta','Iñaki','Sara','Pol','Eva','Tomás',
-  'Noa','Rubén','Lidia','Diego','Claudia','Andrei','Miriam','Sergio','Verónica','Pau','Sofía','Alberto'];
-const CN_FILL_DOGS=['Nala','Thor','Kira','Bolt','Max','Zara','Rex','Txuri','Nina','Ares','Lola','Figo',
-  'Coco','Draco','Hera','Rayo','Boss','Cuco','Nyx','Llamp','Koda','Zeus','Mika','Duna'];
+  'Noa','Rubén','Lidia','Diego','Claudia','Andrei','Miriam','Sergio','Verónica','Pau','Sofía','Alberto',
+  'Nerea','Jon','Rosa','Martín','Aitana','Gorka','Silvia','Adrián','Olga','Quim','Leire','Manu','Berta','Xabier','Inés','Raúl'];
+const CN_FILL_DOGS=['Zara','Rex','Nina','Boss','Cuco','Mika','Duna','Pancho','Canica','Lur','Trasto','Chispa',
+  'Bimba','Gaua','Mendi','Roco','Tango','Pirata','Nube','Sua','Kai','Greta','Moka','Lince','Turrón','Brisa',
+  'Otto','Vilma','Sira','Tito','Menta','Neska','Poli','Curro','Dingo','Roble','Ginebra','Tila','Zuri','Bosco'];
+// Un nombre que no lleve ya ningún perro tuyo; si hace falta, uno de reserva
+function cnOtroNombre(n){const mios=cnDogs().map(d=>d.name);return mios.includes(n)?['Sultán','Perla','Golfo','Tizón','Lady'].find(x=>!mios.includes(x))||n:n;}
+// De una lista, uno que no esté usando ningún rival
+function cnLibre(lista,campo){const u=new Set(Object.values(G.cnRivals||{}).map(x=>String(x[campo]||'').split(' ')[0]));
+  const l=lista.filter(x=>!u.has(x)),de=l.length?l:lista;return de[Math.floor(Math.random()*de.length)];}
 function cnRandNormal(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function cnRival(id,tier){
   if(!G.cnRivals||typeof G.cnRivals!=='object')G.cnRivals={};
@@ -443,11 +506,12 @@ function cnRival(id,tier){
   const team=CN_RIVAL_TEAMS.find(t=>t.id===id);
   let st;
   if(team){
-    st={name:team.human+' · '+team.dog,human:team.human,dog:team.dog,level:team.level,style:team.style,age:team.age,dogAge:team.dogAge,tier:Math.min(...team.tiers)};
+    const dog=cnOtroNombre(team.dog);
+    st={name:team.human+' · '+dog,human:team.human,dog,level:team.level,style:team.style,age:team.age,dogAge:team.dogAge,tier:Math.min(...team.tiers)};
   }else{
     const T=CN_TIER_LEVELS[tier]||CN_TIER_LEVELS[1];
     const n=Number(String(id).split('_')[1])||0;
-    const human=CN_FILL_HUMANS[(n+tier*7)%CN_FILL_HUMANS.length],dog=CN_FILL_DOGS[(n*5+tier*3)%CN_FILL_DOGS.length];
+    const human=CN_FILL_HUMANS[(n+tier*7)%CN_FILL_HUMANS.length],dog=cnOtroNombre(CN_FILL_DOGS[(n*7+tier*3)%CN_FILL_DOGS.length]);
     const level=Math.round(Math.max(T.min,Math.min(T.max,T.mean+T.sd*cnRandNormal())));
     st={name:human+' · '+dog,human,dog,level,style:['salidor','remontador','tecnico','regular'][(n+tier)%4],
       age:20+Math.floor(Math.random()*36),dogAge:1+Math.floor(Math.random()*7),tier};
@@ -510,17 +574,30 @@ function cnNemesisId(){
 }
 // Entre temporadas los rivales cumplen años y su perro también: el nivel sigue la edad del
 // perro y, cuando le toca retirarse, el equipo vuelve con uno nuevo, más joven y peor.
+// Un perro que fue tuyo no se sustituye (RC-76, v122): deja de correr y se cuenta. Y nadie corre con más de 65 años:
+// le releva alguien de casa. Devuelve lo que hay que contar.
 function cnAgeRivals(){
-  Object.values(G.cnRivals||{}).forEach(st=>{
+  const noticias=[];
+  Object.entries(G.cnRivals||{}).forEach(([id,st])=>{
     st.age=(st.age||30)+1;st.dogAge=(st.dogAge||3)+1;
     const delta=st.dogAge<=3?3:st.dogAge<=5?0:st.dogAge<=7?-3:-6;
     st.level=Math.max(5,Math.min(97,(st.level||40)+delta));
-    if(st.dogAge>=10){
-      const dog=CN_FILL_DOGS[Math.floor(Math.random()*CN_FILL_DOGS.length)];
-      st.dog=dog;st.name=st.human+' · '+dog;st.dogAge=2;st.level=Math.max(5,st.level-8);st.newDog=true;
-    }else st.newDog=false;
+    if(st.dogAge>=10&&st.exDog){
+      const suyo=st.prote?prPerro(st.prote):cnDogById(Number(id.slice(4)));if(suyo)suyo.yaNoCorre=true;
+      noticias.push(`${st.dog} ya no corre. ${st.human} dice que duerme mucho.`);
+      delete G.cnRivals[id];if(G.cnNemesis)delete G.cnNemesis[id];
+      return;
+    }
+    if(st.dogAge>=10){st.dog=cnOtroNombre(cnLibre(CN_FILL_DOGS,'dog'));st.dogAge=2;st.level=Math.max(5,st.level-8);}
+    if(st.age>65){
+      const ap=String(st.human).split(' ').slice(1).join(' ');
+      st.human=cnLibre(CN_FILL_HUMANS,'human')+(ap?' '+ap:'');st.age=22+Math.floor(Math.random()*14);
+      if(G.cnNemesis)delete G.cnNemesis[id];
+    }
+    st.name=st.human+' · '+st.dog;
   });
   G.cnSeasonShift={};
+  return noticias;
 }
 
 // ── RACE FINISH ───────────────────────────────────────
@@ -535,10 +612,10 @@ function cnFinishRace(){
     rs.time=Math.max(1,Math.min(...rs.rivals.map(r=>cnRivalTime(r)).filter(Number.isFinite))-60);
   }
 
-  // Paso 4 (§ 4.4) · B1: la fatiga de la carrera vuelve al perro y le cuesta salud. Antes
-  // rs.dogHealth se calculaba tramo a tramo y se tiraba al acabar.
-  d.fatigue=Math.max(0,Math.min(100,(Number(d.fatigue)||0)+(rs.fatigueGained||0)-(rs.pack&&rs.pack.recovery?25:0)));
-  d.health=Math.max(0,Math.min(100,(d.health==null?100:d.health)-Math.round((rs.fatigueGained||0)*0.12)));
+  // Paso 4 (§ 4.4) · B1: la fatiga de la carrera vuelve al perro y le cuesta salud.
+  // RC-189 (v122): la comida quitaba 25 y era la única compra que cambiaba la partida.
+  d.fatigue=Math.max(0,Math.min(100,(Number(d.fatigue)||0)+(rs.fatigueGained||0)-(rs.pack&&rs.pack.recovery?12:0)));
+  d.health=Math.max(0,Math.min(100,cnSalud(d)-Math.round((rs.fatigueGained||0)*0.12)));
   const totalBond=rs.bondDelta||0;
   const prevBond=d.bond||0;
   d.bond=Math.max(0,Math.min(100,d.bond+totalBond));
@@ -573,21 +650,19 @@ function cnFinishRace(){
   // Paso 6: nieve o piedra sin escarpines, riesgo real de almohadillas
   if(!rs.injuryPending&&!(rs.pack&&rs.pack.booties)&&(rs.segs||[]).some((sg,i)=>['nieve','piedra'].includes(cnSegSurface(rs,i)))&&Math.random()<0.15)rs.injuryPending='almohadillas';
   if(rs.injuryPending&&rs.forced&&rs.injuryPending==='almohadillas')rs.injuryPending='luxacion';
-  if(d.condition&&!rs.forced&&Math.random()<0.4){d.condition.severity=Math.min(3,d.condition.severity+1);d.condition.daysLeft+=3;}
+  // RC-139: empeorar alargaba unos días algo que siempre se cura al cerrar el mes, o sea nada. Ahora cuesta salud.
+  if(d.condition&&!rs.forced&&Math.random()<0.4){d.condition.severity=Math.min(3,d.condition.severity+1);d.condition.daysLeft+=3;d.health=Math.max(0,cnSalud(d)-10);rs.empeora=true;}
   if(rs.injuryPending){
     d.injury=rs.injuryPending;
-    d.injuryRaces=rs.injuryPending==='luxacion'?2:1;
+    d.injuryRaces=(CN_LESIONES[rs.injuryPending]||{}).meses||1;
+    d.injuryMes=Number(G.cnMonthIdx)||0;d.injuryT=G.cnSeason||1;   // RC-92: cuándo, para contar los meses y la temporada
     // CR-35 (v74): era Math.max(20,...) — con salud ya por debajo de 20
     // (perro descuidado) esto SUBÍA la salud en vez de bajarla. Floor a 0,
     // igual que el resto de restas de salud del archivo.
-    d.health=Math.max(0,(d.health||100)-20);
+    d.health=Math.max(0,cnSalud(d)-20);
   }
-  // T118 (v92): la inscripción se cobraba DENTRO del if(!rs.retired), así que
-  // retirarse salía gratis — y hasta compensaba si la carrera iba mal. Si has
-  // tomado la salida, la inscripción está pagada, termines o no. La versión que
-  // pedía la ficha (cobrar al inscribirse en el calendario) hace falta también
-  // para las carreras a las que te apuntas y no corres, pero eso necesita una
-  // vía de devolución al desapuntarse y es otra tarea.
+  // T118 (v92): si has tomado la salida, la inscripción está pagada, termines o no. Y si no la
+  // tomas, también, al cerrar el mes: cnNoPresentado() (v122).
   G.cnMoney=(G.cnMoney||0)-(race.cost||0);   // paso 6: sin suelo
   if(!rs.retired){
     d.races=(d.races||0)+1;
@@ -605,7 +680,7 @@ function cnFinishRace(){
   G._cnHadInjuryLastRace=!!(rs.injuryPending);
   if(!G.cnRaceResults)G.cnRaceResults=[];
   G.cnRaceResults.push({
-    raceId:race.id,raceName:race.name,season:G.cnSeason||1,
+    raceId:race.id,raceName:race.name,season:G.cnSeason||1,dogId:d.id,
     pos:rs.retired?null:pos,time:totalTime,dnf:!!rs.retired,dnfReason:rs.retired?'abandono':null, // T45 (v89): esta era ya la forma buena; solo se le añade el motivo
     bondDelta:totalBond,prize,km:race.km||0,tier:race.tier||1,
     catPos,temp:rs.tempReal,minSync:rs.minSync==null?Math.round(rs.sync||0):rs.minSync,   // paso 7
@@ -646,7 +721,7 @@ window.doStartCanicross=()=>{
   G.cnSelectedRaces=[];G.cnCurrentRaceIdx=0;G.cnRaceResults=[];
   G.cnMonthIdx=0;G.cnOpenMonths=[];G.cnOpenSeasonMonths=[...CN_MONTHS];
   const f=freshState();   // paso 6: horas, equipación y consumibles de inicio
-  ['cnHoursTotal','cnHoursPlan','cnHoursCmd','cnOwned','cnEquipped','cnConsumables','cnMinCare','cnBrokeSeason'].forEach(k=>{G[k]=f[k];});
+  ['cnHoursTotal','cnHoursPlan','cnHoursCmd','cnOwned','cnEquipped','cnConsumables','cnMinCare','cnBrokeSeason','cnFirme','cnEmpezada','cnNoticias'].forEach(k=>{G[k]=f[k];});
   G.cnVetHistory=[];G.cnBirthdayToastShown={};G.cnRaceState=null;
   G.dogs=[];G.activeDogId=null;G.cnNextDogId=1;G.cnRev=CN_REV;G.cnRivals={};G.cnNemesis={};G.cnSeasonShift={};G.cnNotebook={};G.cnCancelledRaces=[];cnWinterRoll();G._cnDogBreed=null;G._cnDogName=null;
   G.screen='canicrossCreateDog';
@@ -676,7 +751,11 @@ window.doCreateDog=()=>{
     cnActiveDog().peakBond=origin.bondStart;
     cnActiveDog().adoptionOrigin=G._cnAdoptionOrigin;
     if(G._cnAdoptionOrigin==='retirado'){cnActiveDog().commands.forward=1;cnActiveDog().cmdHours.forward=CN_CMD_LEVEL_HOURS[0];}
+    // RC-75: «viene entrenado» llegaba con un año y como un cachorro
+    if(origin.edad){const x=cnActiveDog();x.age=origin.edad;x.speed+=origin.speed||0;x.stamina+=origin.stamina||0;}
   }
+  // Lo que se cuenta de un perro no pasa al siguiente (RC-93)
+  G._cnBondMinReached=false;G._cnDogHealthyStreak=0;G._cnDogHealthyPrev=true;
   G.cnPreseasonDone=[];
   G._cnDogBreed=null;G._cnDogName=null;G._cnAdoptionOrigin=null;
   G.activeTab='game';G.screen='canicrossPreseason';
@@ -742,10 +821,13 @@ function cnApplyMonthHours(){
   if(cnHasTrait(d,'pegajoso')&&bond>0)bond*=1.3;
   // Dejar al perro solo tiene precio: menos de 8 h juntos o descansando en el mes
   if(h.juntos+h.descanso<8)bond-=cnHasTrait(d,'pegajoso')?4:2;
+  // RC-94: el malinois se estresa si no trabaja, salvo que esté de baja o con algo
+  const est=(CN_BREED_MODS[d.breed]||{}).sinEntreno||0;
+  if(est&&!d.injury&&!d.condition&&h.perro+h.juntos<CN_ENTRENO_MIN){bond-=est;setTimeout(()=>showToast(d.name+' apenas ha entrenado y se estresa: −'+est+' de vínculo'),80);}
   d.bond=Math.max(0,Math.min(100,Math.round((d.bond||0)+bond)));
   d.peakBond=Math.max(d.peakBond||0,d.bond);
   // Fatiga, ánimo, salud y la sincronía de base
-  d.fatigue=Math.max(0,Math.min(100,Math.round((Number(d.fatigue)||0)+h.perro*R.perro.fatigue+h.juntos*R.juntos.fatigue+h.descanso*R.descanso.fatigue-10)));
+  d.fatigue=Math.max(0,Math.min(100,Math.round((Number(d.fatigue)||0)+h.perro*R.perro.fatigue+h.juntos*R.juntos.fatigue+h.descanso*R.descanso.fatigue+R.mes.fatigue)));
   const moodTarget=45+(d.bond||0)*0.3;
   d.mood=Math.round(Math.max(0,Math.min(100,cnMood(d.mood)*0.5+moodTarget*0.5+h.descanso*R.descanso.mood+(Math.random()*2-1)*10)));
   d.health=Math.max(0,Math.min(100,Math.round((d.health==null?100:d.health)+h.descanso*R.descanso.health)));
@@ -756,8 +838,12 @@ window.cnAdvanceWeek=()=>{
   if(cnSeasonOver()){showToast('Marzo ya ha terminado: cierra la temporada');return;}
   if(cnHoursUsed()<=0){showToast('Reparte las horas del mes');G.screen='canicrossTrainingSetup';render();return;}
   const doneMonth=cnMonth();   // BUG-17 (v96): el aviso nombra el mes que termina
+  const falta=cnNoPresentado(),d=cnActiveDog(),baja=!!(d&&d.injury);
+  G.cnRaceState=null;   // la carrera que se quedó a medias ya no se corre
   cnApplyMonthHours();
   cnEndMonth();
+  if(falta)setTimeout(()=>showToast(falta.name+': no corristeis y la inscripción se pierde (€'+(falta.cost||0)+')'),100);
+  if(baja&&!d.injury&&!cnSeasonOver())setTimeout(()=>showToast(d.name+' ya puede volver a correr'),200);
   if(cnCheckBroke())return;
   autoSave();render();
   const sig=cnSeasonOver()?'cierra la temporada':'ahora '+CN_MONTH_NAMES[cnMonth()].toLowerCase();
@@ -774,7 +860,7 @@ window.cnBrokeChoice=opt=>{
   const done=cnDoneIds();
   if(opt==='inscripciones'){
     const quitadas=(G.cnSelectedRaces||[]).filter(r=>!done.includes(r.id)&&CN_MONTHS.indexOf(r.month)>=(Number(G.cnMonthIdx)||0));
-    G.cnSelectedRaces=(G.cnSelectedRaces||[]).filter(r=>!quitadas.includes(r));
+    G.cnSelectedRaces=(G.cnSelectedRaces||[]).filter(r=>!quitadas.includes(r));G.cnFirme=null;
     showToast(quitadas.length?'Renuncias a '+quitadas.length+' inscripción(es)':'No quedaban inscripciones');
   }else if(opt==='vender'){
     let total=0;
@@ -836,14 +922,17 @@ function cnEquipStartSync(rs,d){
 }
 
 window.cnStartRace=idx=>{
+  const race=(G.cnSelectedRaces||[])[idx];
+  // RC-138: volver atrás y entrar otra vez no sortea otro día
+  const antes=race&&cnAMedias(race.id);
+  if(antes){G.cnCurrentRaceIdx=idx;G.screen=antes.morning?'canicrossRaceMorning':antes.packUsed?'canicrossSegment':'canicrossPreRace';render();return;}
   if(!cnCanRace()){
     const d=cnActiveDog();
     if(!d){showToast('Sin perro asignado');return;}
+    if(d.injury&&d.injuryRaces>0){showToast(d.name+': '+cnMesesTxt(d.injuryRaces));return;}
     if(d.bond<cnRaceThreshold()){showToast('Vínculo insuficiente — necesitas ≥'+cnRaceThreshold()+' para competir (actual: '+d.bond+')');return;}
-    if(d.injury&&d.injuryRaces>0){showToast(d.name+' está de baja ('+d.injuryRaces+' carreras)');return;}
     showToast('El perro no puede correr ahora');return;
   }
-  const race=(G.cnSelectedRaces||[])[idx];
   if(!race){showToast('Carrera no disponible');return;}
   G.cnCurrentRaceIdx=idx;
   // Achievement tracking
@@ -860,11 +949,11 @@ window.cnStartRace=idx=>{
   const numSegs=segs.length;
   const basePace=def.refPace||240;   // queda por compatibilidad con la recompensa de devmode; el tiempo usa refPace
   G.cnRaceState={
-    raceId:race.id,raceName:race.name,km:race.km,tier:race.tier,month:race.month,
+    raceId:race.id,raceName:race.name,season:G.cnSeason||1,km:race.km,tier:race.tier,month:race.month,
     numSegs,segs,rivals:cnGenerateRivals(race),basePace,
     currentSeg:0,pendingEvent:null,paceChosen:false,
-    time:0,bondDelta:0,energyBonus:0,speedBonus:0,timePenalty:0,
-    dogHealth:cnActiveDog().health,dogBond:cnActiveDog().bond,runnerEnergy:100,
+    time:0,bondDelta:0,impulso:null,timePenalty:0,
+    dogBond:cnActiveDog().bond,runnerEnergy:100,
     eventLog:[],retired:false,injuryPending:null,done:false,
     // Paso 4: sincronía (la barra central), ánimo del día, fatiga ganada y la conducta.
     sync:0,mood:0,fatigueGained:0,behaviour:null,preBehaviour:null,lastMismatch:false,
@@ -878,7 +967,7 @@ window.cnStartRace=idx=>{
   {
     const rs=G.cnRaceState,dd=cnActiveDog();
     rs.mood=Math.max(0,Math.min(100,cnMood(dd.mood)+Math.round((Math.random()*2-1)*10)));
-    rs.sync=Math.max(0,Math.min(100,Math.round(40+(dd.bond||0)*0.5-(cnHasTrait(dd,'miedoso')&&(race.tier||1)>=3?8:0)+(Number(dd.syncBase)||0)+cnEquipStartSync(rs,dd)+(cnHomeDogs().length?4:0))));   // paso 7: el de casa le calma
+    rs.sync=Math.max(0,Math.min(100,Math.round(40+(dd.bond||0)*0.5-(cnHasTrait(dd,'miedoso')&&(race.tier||1)>=3?8:0)+(Number(dd.syncBase)||0)+(cnHomeDogs().length?4:0))));   // paso 7: el de casa le calma
     rs.pack={};   // paso 6: consumibles que llevas (se eligen en la precarrera)
     rs.preBehaviour=cnPickBehaviour(rs,'pre');cnNoteSeen(rs.preBehaviour);
     rs.behaviour=cnPickBehaviour(rs,'seg');cnNoteSeen(rs.behaviour);
@@ -907,7 +996,9 @@ window.cnStartRace=idx=>{
 window.cnGoToRace=()=>{
   // Paso 6: los consumibles elegidos se gastan al tomar la salida
   const rs=G.cnRaceState;
-  if(rs&&rs.pack&&!rs.packUsed){Object.keys(rs.pack).forEach(k=>{if(rs.pack[k])G.cnConsumables[k]=Math.max(0,(Number(G.cnConsumables[k])||0)-1);});rs.packUsed=true;}
+  if(rs&&rs.pack&&!rs.packUsed){Object.keys(rs.pack).forEach(k=>{if(rs.pack[k])G.cnConsumables[k]=Math.max(0,(Number(G.cnConsumables[k])||0)-1);});rs.packUsed=true;
+    // v122: la equipación cuenta aquí, la que llevas puesta. Antes se sumaba al abrir la precarrera, con la de la vez anterior.
+    rs.sync=Math.max(0,Math.min(100,(rs.sync||0)+cnEquipStartSync(rs,cnActiveDog())));}
   G.screen='canicrossSegment';render();
 };
 
@@ -926,6 +1017,7 @@ window.cnMakeDecision=optIdx=>{
   const opt=(ev.options||[])[optIdx];if(!opt)return;
   if(opt.bondMod)rs.bondDelta=(rs.bondDelta||0)+opt.bondMod;
   if(opt.timeLoss)rs.timePenalty=(rs.timePenalty||0)+opt.timeLoss;
+  if(opt.syncMod)rs.sync=Math.max(0,Math.min(100,(rs.sync||0)+opt.syncMod));
   if(opt.injuryRisk){
     let riskChance=0.4;
     if(rs.pack&&rs.pack.booties)riskChance=0.25;   // paso 6: los escarpines protegen las almohadillas
@@ -949,7 +1041,7 @@ function cnObedience(d,rs,cmd){
   const cond=rs.forced?null:cnConditionDef(d);
   const moodPen=((cond||d.injury)?0.20:0)+(cnMood(rs.mood)<35?0.10:0)-((cond&&cond.obed)||0)
     +0.02*cnTempDev(d,cnSegTemp(rs,rs.currentSeg||0));   // paso 5: −0,02 por grado fuera de confort
-  return Math.max(0.15,Math.min(0.95,0.25+(d.bond||0)*0.005+(rs.sync||0)*0.003+mastery*0.15-fatigue*0.004-moodPen-(cnHasTrait(d,'cabezota')?0.15:0)));
+  return Math.max(0.15,Math.min(0.95,0.25+(d.bond||0)*0.005+(rs.sync||0)*0.003+mastery*0.15+cnMentalObed()-fatigue*0.004-moodPen-(cnHasTrait(d,'cabezota')?0.15:0)));
 }
 // ¿Tiene sentido la orden ahora? Las de intención validan la tuya; las de situación, su caso.
 function cnCommandFits(cmd,intent,rs,seg){
@@ -976,7 +1068,7 @@ window.cnDecide=(intentId,cmd)=>{
   const seg=rs.segs?.[rs.currentSeg]||{km:(rs.km||8)/rs.numSegs,type:'flat'};
   const beh=rs.behaviour||{wants:'mantener'};
   // Sin piernas no se sigue al perro que tira: «Apretar» con menos de 40 no cuenta como acierto.
-  const coincide=intent.id===beh.wants&&!(intent.id==='apretar'&&(rs.runnerEnergy||0)<40);
+  const coincide=intent.id===beh.wants&&!(intent.id==='apretar'&&cnPiernas(rs)<40);
   const fits=cmd?cnCommandFits(cmd,intent.id,rs,seg):false;
   const obeys=cmd?Math.random()<cnObedience(d,rs,cmd):false;
   const ok=cmd&&fits&&obeys;
@@ -1009,15 +1101,15 @@ window.cnDecide=(intentId,cmd)=>{
   rs.sync=Math.max(0,Math.min(100,rs.sync+eqSync));
   let tp=cnTempPen(d,tempNow);
   if(rs.pack&&rs.pack.coolvest&&tempNow>cnComfort(d).max)tp*=0.5;
-  if(rs.pack&&rs.pack.coat&&tempNow<-4)tp=Math.max(0,tempNow-cnComfort(d).max)*0.015;
-  const tm=Math.round(cnSegTime(raceDef,segNow,cnTeamLevel(),intent.time*tMult*extraT*snowM*eqT*(1+tp))/factorSync);
+  if(rs.pack&&rs.pack.coat&&tempNow<cnComfort(d).min)tp=0;   // solo valía por debajo de −4 °C: casi nunca
+  const tm=Math.round(cnSegTime(raceDef,segNow,cnTeamLevel(),intent.time*tMult*extraT*snowM*eqT*cnImpulso(rs)*(1+tp))/factorSync);
+  if(rs.impulso&&rs.impulso.tramos>0)rs.impulso.tramos--;
   // Golpe de calor (B3): muy por encima del confort y apretando dos tramos seguidos
   rs.apretarStreak=intent.id==='apretar'?(rs.apretarStreak||0)+1:0;
   if(rs.apretarStreak>=2&&tempNow>cnComfort(d).max+6&&!rs.injuryPending&&Math.random()<0.25)rs.injuryPending='golpe_calor';
   rs.time=(rs.time||0)+tm;
   // Piernas del corredor y fatiga del perro
-  const terr=seg.type==='climb'?1.3:seg.type==='descent'?0.8:1;
-  rs.runnerEnergy=Math.max(0,(rs.runnerEnergy||100)-Math.round(intent.legs*terr));
+  rs.runnerEnergy=Math.max(0,cnPiernas(rs)-cnCostePiernas(intent,seg));
   const staminaFactor=Math.max(0.6,(d.stamina||50)/100);
   let f=intent.fatigue/staminaFactor*(seg.type==='climb'?1.2:seg.type==='descent'?0.85:1)*fMult*extraF;
   if(cnHasTrait(d,'tirador'))f*=1.1;
@@ -1032,13 +1124,14 @@ window.cnDecide=(intentId,cmd)=>{
     setTimeout(()=>showToast(d.name+' se para y no quiere seguir'),50);
   }
 
-  const ev=cnPickEvent(rs.month||1);
-  // Evento 'dessinc': si el perro sabe "Izquierda", se convierte en decisión con opción de controlarlo
+  const ev=cnPickEvent(rs);
+  // Evento 'dessinc': si el perro sabe «Izquierda», se puede parar a recolocarse. Daba −100 s: el mejor atajo del
+  // modo, por una avería (RC-75).
   if(ev&&ev.id==='dessinc'&&(Number(d?.commands?.left)||0)>=1){
     ev.decision=true;
     ev.options=[
-      {label:'Controlar con "Izquierda" (+2 vínculo, −100s)',bondMod:2,timeLoss:-100},
-      {label:'Ignorar y seguir (−5 vínculo)',bondMod:-5,timeLoss:0},
+      {label:'Recolocaros con «Izquierda» (+2 vínculo, +12 sincronía, +10 s)',bondMod:2,syncMod:12,timeLoss:10},
+      {label:'Seguir así (−5 vínculo)',bondMod:-5},
     ];
   }
   // «Deja» acertada corta la distracción: no hay evento negativo en este tramo
@@ -1059,10 +1152,14 @@ window.cnDecide=(intentId,cmd)=>{
   }
 };
 
+// Lo que gasta un tramo en tus piernas: más en subida, menos en bajada
+function cnCostePiernas(intent,seg){return Math.round(intent.legs*(seg.type==='climb'?1.3:seg.type==='descent'?0.8:1));}
+
 window.cnToggleRace=id=>{
   const race=CANICROSS_RACES.find(r=>r.id===id);if(!race)return;
   const sel=G.cnSelectedRaces||[];
   const idx=sel.findIndex(r=>r.id===id);
+  if(idx>=0&&G.cnFirme===id){showToast('La inscripción de '+CN_MONTH_NAMES[race.month].toLowerCase()+' ya está cerrada: si no corréis, se pierde');return;}
   if(idx>=0){G.cnSelectedRaces.splice(idx,1);}
   else{
     // B4: se podían elegir dos del mismo mes y el hub solo enseñaba una; la otra caducaba
@@ -1078,7 +1175,9 @@ window.cnToggleRace=id=>{
 window.cnConfirmCalendar=()=>{
   // RC-91 (v114): se exigía una carrera, y con menos de €15 no hay ninguna que se pueda pagar: la
   // partida se quedaba aquí para siempre. Se puede empezar sin ninguna y apuntarse luego.
-  G.cnSelectedRaces=[...(G.cnSelectedRaces||[])].sort((a,b)=>a.month-b.month);
+  // I-38 (v122): de octubre a marzo. Iba por número de mes y «la primera carrera» era la de enero
+  G.cnSelectedRaces=[...(G.cnSelectedRaces||[])].sort((a,b)=>CN_MONTHS.indexOf(a.month)-CN_MONTHS.indexOf(b.month));
+  G.cnEmpezada=true;cnCierraInscripcion();
   G.activeTab='game';G.screen='canicrossHub';
   autoSave();
   const n=G.cnSelectedRaces.length;
@@ -1087,44 +1186,39 @@ window.cnConfirmCalendar=()=>{
 };
 
 window.cnCallVet=type=>{
-  const d=cnActiveDog();if(!d)return;
-  const cost=type==='complete'?120:50;
+  const d=cnActiveDog(),v=CN_VET[type];if(!d||!v||!d.injury)return;
+  const cost=v.coste;
   if((G.cnMoney||0)<cost){showToast('Sin fondos suficientes');return;}
   G.cnMoney-=cost;
   if(!G.cnVetHistory)G.cnVetHistory=[];
   G.cnVetHistory.push({type,season:G.cnSeason,cost});
   G._cnVetThisSeason=true;
-  if(type==='basic'&&(d.injuryRaces||0)>0){
-    d.injuryRaces=Math.ceil(d.injuryRaces/2);
-    showToast('Revisión completada — baja reducida a '+d.injuryRaces+' carrera(s)');
-  } else if(type==='complete'&&d.injury){
-    d.injuryRaces=Math.max(0,(d.injuryRaces||0)-1);
-    if(d.injuryRaces===0){d.injury=null;showToast(d.name+' se recupera ✓');}
-    else showToast('Tratamiento en curso — '+d.injuryRaces+' carrera(s) de baja');
-  } else {
-    showToast('Revisión completada ✓');
-  }
+  // RC-92: la básica quita un mes de baja; el completo, toda, y algo de salud. Antes la básica «reducía» de 1 a 1.
+  d.injuryRaces=Math.max(0,(d.injuryRaces||0)-v.meses);
+  if(v.salud)d.health=Math.min(100,cnSalud(d)+v.salud);
+  if(d.injuryRaces===0){cnCurada(d);showToast(d.name+' se recupera ✓');}
+  else showToast('Le queda '+cnMesesTxt(d.injuryRaces));
   autoSave();render();
 };
 
+// Por qué un perro deja de correr al cerrar la temporada, si le toca (RC-75 y RC-140)
+function cnFinDeCarrera(d){
+  if(!d||d.retired)return null;
+  if(d.displasia&&(G.cnSeason||1)>=d.displasia.hasta)return 'displasia';
+  return (d.age||1)+1>=CN_EDAD_TOPE?'edad':null;
+}
+
 window.cnEndSeason=()=>{
-  const d=cnActiveDog();
-  if(d&&!d.retired){
-    // Displasia: 8% chance, ages 4-7, once — evaluate BEFORE incrementing age
-    // v111: lo primero, porque al tratarla o ignorarla se vuelve aquí a cerrar la temporada
-    if(d.age>=4&&d.age<=7&&!G._cnDislasiaEvent&&Math.random()<0.08){
-      G._cnDislasiaEvent=true;G.screen='canicrossDisplasia';render();return;
-    }
-    if((d.injuryRaces||0)>0){d.injuryRaces=Math.max(0,d.injuryRaces-1);if(d.injuryRaces===0)d.injury=null;}
-    d.age=(d.age||1)+1;
-    G._cnAgingWarned=d.age>=6;
-    // Neglect health decay age 7+
-    // Paso 7 (§ 4.13): ya no hay muerte. Con la edad baja la salud y el juego sugiere el retiro.
-    if(d.age>=7)d.health=Math.max(1,(d.health||100)-5);
+  const d=cnActiveDog(),fin=cnFinDeCarrera(d);
+  // Displasia: un 8 % entre los 4 y los 7 años, una vez. Lo primero, porque al decidir se vuelve aquí a cerrar.
+  if(d&&!d.retired&&!fin&&d.age>=4&&d.age<=7&&!G._cnDislasiaEvent&&Math.random()<0.08){
+    G._cnDislasiaEvent=true;G.screen='canicrossDisplasia';render();return;
   }
+  if(fin){cnRetireDogAs(d,false);d.porque=fin;}
   // Paso 6: el mini-patrocinio de la temporada, ligado a los seguidores
   G.cnMoney=(G.cnMoney||0)+cnSponsorIncome();
-  cnDoSeasonTransition();
+  // RC-44 (v122): si se retira, la temporada se cierra igual. Antes te quedabas en marzo con el perro nuevo.
+  cnDoSeasonTransition(fin?'canicrossDogRetirement':null);
 };
 
 // Clasificación del circuito de la temporada: [{id|me, name, pts}] ordenada.
@@ -1133,7 +1227,7 @@ function cnCircuitStanding(){
   t.push({id:'me',name:G.runner.name||'Tú',pts:G.cnCircuitPoints||0,me:true});
   return t.sort((a,b)=>b.pts-a.pts||(a.me?-1:1));
 }
-window.cnDoSeasonTransition=function cnDoSeasonTransition(){
+window.cnDoSeasonTransition=function cnDoSeasonTransition(destino){
   // Paso 7: campeón del circuito y reinicio
   const st=cnCircuitStanding();
   if((G.cnCircuitPoints||0)>0&&st[0]&&st[0].me)G.cnCircuitWins=(G.cnCircuitWins||0)+1;
@@ -1150,7 +1244,7 @@ window.cnDoSeasonTransition=function cnDoSeasonTransition(){
     G._cnPerfectSeasons=(G._cnPerfectSeasons||0)+1;
   }
   // Dog healthy streak
-  const dogInjuredThisSeason=!!(cnActiveDog()&&cnActiveDog().injury);
+  const dogInjuredThisSeason=!!(cnActiveDog()&&cnActiveDog().injuryT===thisSeason);
   if(!dogInjuredThisSeason){
     G._cnDogHealthyStreak=(G._cnDogHealthyStreak||0)+1;
   } else {
@@ -1164,15 +1258,21 @@ window.cnDoSeasonTransition=function cnDoSeasonTransition(){
   // ────────────────────────────────────────────────────────────
   G.cnSeason=(G.cnSeason||1)+1;
   G.cnMonthIdx=0;G.cnSelectedRaces=[];G.cnCurrentRaceIdx=0;G.cnOpenMonths=[];
-  G.cnRaceState=null;G.cnMinCare=false;
+  G.cnRaceState=null;G.cnMinCare=false;G.cnFirme=null;G.cnEmpezada=false;
+  // Cumplen años todos, también los de casa (RC-75). De abril a septiembre se cura lo que hubiera (RC-92).
+  cnDogs().forEach(x=>{
+    x.age=(x.age||1)+1;cnCurada(x);x.condition=null;
+    // Paso 7 (§ 4.13): ya no hay muerte. Con la edad baja la salud y el juego sugiere el retiro.
+    if(!x.retired&&x.age>=7)x.health=Math.max(1,cnSalud(x)-5);
+  });
   G.cnPreseasonDone=[];   // paso 6 (§ 2.3): la pretemporada vuelve cada año
   // §0.4 del diseño: el cumpleaños (+3 vínculo) lo daban el hub y la ficha del perro al
   // pintarse. Ahora, aquí, al empezar la temporada: una pantalla no cambia la partida.
   cnCheckBirthday();
   cnWinterRoll();   // paso 5: cada temporada, su invierno
   cnDogs().forEach(x=>{x.fatigue=Math.max(0,(Number(x.fatigue)||0)-40);});   // paso 4: el verano descansa
-  cnAgeRivals();   // paso 3: los rivales cumplen años y su nivel sigue a su perro
-  G.activeTab='game';G.screen='canicrossPreseason';
+  G.cnNoticias=cnAgeRivals();   // paso 3: los rivales cumplen años y su nivel sigue a su perro
+  G.activeTab='game';G.screen=destino||'canicrossPreseason';
   autoSave();render();
 };
 
@@ -1181,16 +1281,18 @@ window.cnResolveDislasia=opt=>{
   if(opt==='treat'){
     if((G.cnMoney||0)<300){showToast('Sin fondos para el tratamiento (€300)');return;}
     G.cnMoney-=300;
+    d.displasia={tratada:true,hasta:(G.cnSeason||1)+2};
     d.speed=Math.round((d.speed||50)*0.85);
     d.stamina=Math.round((d.stamina||50)*0.85);
     showToast('Tratamiento intensivo iniciado 💊');
     cnEndSeason();   // v111: iba directo a la transición y ese año ni cumplía años ni se cobraba el patrocinio
   } else if(opt==='retire'){
-    cnRetireDogAs(d,false);G.screen='canicrossDogRetirement';render();
+    d.displasia={tratada:true,hasta:G.cnSeason||1};
+    cnEndSeason();
   } else if(opt==='ignore'){
-    d.health=Math.max(0,(d.health||100)-5);
+    d.displasia={tratada:false,hasta:(G.cnSeason||1)+1};
     d.bond=Math.max(0,(d.bond||0)-5);
-    showToast(d.name+' nota que no le cuidas. -5 vínculo');
+    showToast(d.name+' nota que no le cuidas. −5 de vínculo');
     cnEndSeason();
   }
 };
@@ -1223,7 +1325,16 @@ function cnRetireDogAs(d,voluntary){
 }
 window.cnRetireDog=()=>{
   const d=cnActiveDog();if(!d)return;
-  cnRetireDogAs(d,true);G.screen='canicrossDogRetirement';autoSave();render();
+  cnRetireDogAs(d,true);d.porque='tu';
+  // RC-44: con marzo terminado, retirarle cierra también la temporada
+  if(cnSeasonOver()){G.cnMoney=(G.cnMoney||0)+cnSponsorIncome();cnDoSeasonTransition('canicrossDogRetirement');return;}
+  G.screen='canicrossDogRetirement';autoSave();render();
+};
+// Antes de decidirlo, qué va a ser de él (E-29)
+window.cnPideRetiro=()=>{
+  const d=cnActiveDog();if(!d||d.retired)return;
+  const q={casa:'Se queda contigo, en casa.',familia:'Se va a vivir con una familia.',deportivo:'Tiene años por delante: seguirá corriendo, con otra persona.',frio:'Se va con una familia de acogida.'}[cnDestiny(d,true)];
+  if(confirm(`¿Retirar a ${d.name}? ${q}${cnSeasonOver()?'':' La temporada está a medias: seguirías con otro perro desde este mes.'}`))cnRetireDog();
 };
 // Tu retiro: lo abre el perro, no lo impone (§ 4.14). Lleva al epílogo.
 function cnRunnerCanRetire(){return (G.runner.age||25)>=45&&cnDogs().filter(x=>x.retired).length>=2;}
@@ -1233,7 +1344,6 @@ window.cnNewDogAfterRetirement=()=>{
   if(cnActiveDog()&&!cnActiveDog().retired)cnActiveDog().retired=true;
   G._cnDogBreed=null;G._cnDogName=null;
   delete G._cnDislasiaEvent;
-  delete G._cnAgingWarned;
   G.screen='canicrossCreateDog';render();
 };
 
@@ -1249,23 +1359,23 @@ const CN_ADOPTION_ORIGINS=[
    desc:'Lo adoptaste de una protectora. Ya sabe confiar. Llega con historia y con ganas de empezar de nuevo.',
    bondStart:15, note:'Vínculo inicial 15'},
   {id:'retirado', icon:'🏅', label:'De corredor retirado',
-   desc:'Su anterior compañero tuvo que dejarlo. Viene entrenado, sabe lo que es una carrera y ya conoce la orden "Adelante".',
-   bondStart:25, note:'Vínculo inicial 25 · sabe "Adelante"'},
+   desc:'Su anterior compañero tuvo que dejarlo. Viene entrenado, sabe lo que es una carrera y ya conoce la orden «Adelante». Rinde desde el primer día, pero os quedan menos años juntos.',
+   bondStart:25, edad:4, speed:2, stamina:4, note:'4 años · vínculo inicial 25 · sabe «Adelante»'},
 ];
 
 const CN_PRESEASON_ACTS=[
   {id:'salida',  icon:'🌄', label:'Primera salida juntos',
    desc:'Un paseo largo por el monte para conoceros. Sin cronómetro, sin presión. Solo vosotros.',
-   bondBonus:8, healthBonus:5, mentalBonus:3},
+   bondBonus:8, healthBonus:5, mentalBonus:2},
   {id:'vet',     icon:'🩺', label:'Revisión veterinaria',
    desc:'Chequeo completo antes de la temporada. El perro sale sano, con las vacunas al día y el chip actualizado.',
    healthBonus:12, bondBonus:2},
   {id:'adiest',  icon:'🎓', label:'Adiestramiento básico',
-   desc:'Primeras sesiones de órdenes juntos. Aprende a leerte. Tú aprendes a leerle a él.',
+   desc:'Primeras sesiones de órdenes juntos. Aprende a leerte, y tú a leerle.',
    bondBonus:7, teachFirst:true},
   {id:'social',  icon:'👥', label:'Entreno con otros equipos',
-   desc:'Os unís a un grupo de canicross. El perro aprende a ignorar distracciones. Vosotros hacéis contactos.',
-   bondBonus:5, mentalBonus:6},
+   desc:'Os unís a un grupo de canicross. Aprendes a mantener la calma con otros perros alrededor.',
+   bondBonus:5, mentalBonus:3},
 ];
 
 window.cnSelectOrigin=id=>{G._cnAdoptionOrigin=id;render();};
@@ -1276,8 +1386,9 @@ window.cnDoPreseasonAct=id=>{
   if(G.cnPreseasonDone.includes(id))return;
   const d=cnActiveDog();
   if(act.bondBonus&&d){d.bond=Math.min(100,(d.bond||0)+act.bondBonus);d.peakBond=Math.max(d.peakBond||0,d.bond);}
-  if(act.healthBonus&&d)d.health=Math.min(100,(d.health||100)+act.healthBonus);
-  if(act.mentalBonus&&G.runner?.stats)bumpStat(G.runner,'mental',act.mentalBonus);
+  if(act.healthBonus&&d)d.health=Math.min(100,cnSalud(d)+act.healthBonus);
+  if(id==='vet'&&d)d.condition=null;   // «el perro sale sano»
+  if(act.mentalBonus)cnSubeMental(act.mentalBonus);
   if(act.teachFirst&&d){d.commands=d.commands||{};if(!(Number(d.commands.forward)||0)){d.commands.forward=1;d.cmdHours=d.cmdHours||{};d.cmdHours.forward=Math.max(d.cmdHours.forward||0,CN_CMD_LEVEL_HOURS[0]);showToast(d.name+' aprende "Adelante" en el entreno ✅');}}
   G.cnPreseasonDone.push(id);
   autoSave();render();

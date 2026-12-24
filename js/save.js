@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=121; // incrementar con cada versión del juego
+const GAME_BUILD=122; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -208,7 +208,7 @@ function migrateState(saved){
    'coachEventLog','coachHuella','coachRoster','coachSponsors','unlockedAchievements',
    'cnVetHistory','cnRaceResults','cnSelectedRaces','rivalIncidents',
    // T48 (v93): los cuatro arrays que se guardaban sin estar declarados
-   'dropbagUsed','cnPreseasonDone','cnOpenMonths','cnOpenSeasonMonths','dogs','cnCancelledRaces']
+   'dropbagUsed','cnPreseasonDone','cnOpenMonths','cnOpenSeasonMonths','dogs','cnCancelledRaces','cnNoticias']
     .forEach(k=>{if(!Array.isArray(merged[k]))merged[k]=Array.isArray(base[k])?[...base[k]]:[];});
   // T48/T51 (v93): race.js ya lee G.terrainCondition sin guarda, así que un save
   // con la clave a null (nada la escribe hoy, pero `{...base,...saved}` deja

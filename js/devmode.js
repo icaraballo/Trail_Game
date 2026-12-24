@@ -1685,8 +1685,8 @@ function devHealthDog(){
   if(!cnActiveDog())return `<div class="dev-empty">Aún no hay perro. ${devBtn('Ir a Canicross',()=>devJumpToCanicross(),{when:'ya'})}</div>`;
   const d=cnActiveDog();
   return `<div class="dev-warn">Provisional: Canicross se reescribe.</div>
-    <div class="dev-note">Ahora: <b>${d.injury?esc(d.injury)+' · '+(d.injuryRaces||0)+' carrera(s)':'sin lesión'}</b></div>
-    <div class="dev-row">${devBtn('Almohadillas (1 carrera)',()=>{d.injury='almohadillas';d.injuryRaces=1;},{when:'ya',cls:'dev-sm'})}${devBtn('Luxación (2 carreras)',()=>{d.injury='luxacion';d.injuryRaces=2;},{when:'ya',cls:'dev-sm'})}${devBtn('Quitar lesión',()=>{d.injury=null;d.injuryRaces=0;},{when:'ya',cls:'dev-sm'})}</div>
+    <div class="dev-note">Ahora: <b>${d.injury?esc(d.injury)+' · '+cnMesesTxt(d.injuryRaces||0):'sin lesión'}</b></div>
+    <div class="dev-row">${devBtn('Almohadillas (1 mes)',()=>{d.injury='almohadillas';d.injuryRaces=1;d.injuryMes=null;},{when:'ya',cls:'dev-sm'})}${devBtn('Luxación (2 meses)',()=>{d.injury='luxacion';d.injuryRaces=2;d.injuryMes=null;},{when:'ya',cls:'dev-sm'})}${devBtn('Quitar lesión',()=>{d.injury=null;d.injuryRaces=0;},{when:'ya',cls:'dev-sm'})}</div>
     <div class="dev-note">Escribe dog.injury y dog.injuryRaces como cnFinishRace(). No resta salud (el juego resta 20 al lesionarse en carrera).</div>
     ${devFieldsBlock('salud-cn')}`;
 }

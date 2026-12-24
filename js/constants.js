@@ -325,7 +325,7 @@ const ACHIEVEMENTS=[
   {id:'cn_dog_10',       rarity:'legendary',mode:'cn',label:'Una vida entera',        desc:'El perro llega a su 10.ª temporada de vida',               check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)>=10:false;}},
   {id:'cn_season_8',     rarity:'legendary',mode:'cn',label:'Ocho inviernos',         desc:'Completar 8 temporadas de canicross',                       check:()=>(G.cnSeason||1)>=9},
   {id:'cn_perfect_3seasons',rarity:'legendary',mode:'cn',label:'Dinastía',            desc:'Ganar todas las carreras en 3 temporadas distintas (mínimo 3 cada una)',check:()=>(G._cnPerfectSeasons||0)>=3},
-  {id:'cn_same_dog_win', rarity:'legendary',mode:'cn',label:'Toda una vida juntos',   desc:'Ganar una carrera con el mismo perro en la temporada 7 o posterior',check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1&&(r.season||0)>=7)},
+  {id:'cn_same_dog_win', rarity:'legendary',mode:'cn',label:'Toda una vida juntos',   desc:'Ganar una carrera con el mismo perro en vuestra séptima temporada o después',check:()=>(G.cnRaceResults||[]).some(r=>{const d=cnDogById(r.dogId);return !!d&&!r.dnf&&r.pos===1&&(r.season||0)-(d.birthSeason||1)>=6;})},
   // ══ CANICROSS — JOKE ══════════════════════════════════════
   {id:'joke_cn_low_bond',       rarity:'joke',mode:'cn',label:'Nos toleramos',        desc:'Competir en una carrera con vínculo por debajo de 20',      check:()=>(G._cnLowBondRaced||0)>=1},
   {id:'joke_cn_dog_dnf',        rarity:'joke',mode:'cn',label:'El perro manda',       desc:'Abandonar 3 carreras por causas relacionadas con el perro',  check:()=>(G._cnDogDnfCount||0)>=3},
@@ -2370,14 +2370,14 @@ const CANICROSS_RACES=[
           {km:1.2,type:'flat',gain:-20,surface:'pista',name:'Recta del aserradero'}]},
   {id:'cn_nocturna',   name:'Nocturna de Linternas',          location:'Cantabria', km:9,  month:11, monthName:'Noviembre', tier:2, prize:200, cost:30, refPace:240, tempBase:6,
     segs:[{km:1.6,type:'flat',gain:0,surface:'pista',name:'Salida con frontales'},{km:2.0,type:'climb',gain:120,surface:'tierra',name:'Subida a oscuras'},
-          {km:1.5,type:'flat',gain:10,surface:'hierba',name:'Collado de las linternas'},{km:2.1,type:'descent',gain:-110,surface:'barro',name:'Bajada resbaladiza'},
+          {km:1.5,type:'flat',gain:10,surface:'hierba',name:'Collado de las linternas',aid:true},{km:2.1,type:'descent',gain:-110,surface:'barro',name:'Bajada resbaladiza'},
           {km:1.8,type:'flat',gain:-20,surface:'pista',name:'Recta iluminada'}]},
   {id:'cn_montseny',   name:'Canicross del Macizo',         location:'Cataluña',  km:7,  month:12, monthName:'Diciembre', tier:1, prize:130, cost:20, refPace:234, tempBase:4,
     segs:[{km:1.4,type:'flat',gain:5,surface:'tierra',name:'Salida del encinar'},{km:1.8,type:'climb',gain:95,surface:'piedra',name:'Subida de la riera'},
           {km:1.6,type:'descent',gain:-70,surface:'tierra',name:'Bajada del castañar'},{km:2.2,type:'flat',gain:-30,surface:'pista',name:'Pista de vuelta'}]},
   {id:'cn_tramuntana', name:'Canicross de la Sierra del Norte',  location:'Mallorca',  km:10, month:12, monthName:'Diciembre', tier:2, prize:220, cost:35, refPace:244, tempBase:10,
     segs:[{km:1.8,type:'flat',gain:10,surface:'pista',name:'Salida del olivar'},{km:2.2,type:'climb',gain:150,surface:'piedra',name:'Camí de pedra en sec'},
-          {km:1.6,type:'flat',gain:10,surface:'piedra',name:'Bancales'},{km:2.0,type:'descent',gain:-130,surface:'piedra',name:'Bajada de la costera'},
+          {km:1.6,type:'flat',gain:10,surface:'piedra',name:'Bancales',aid:true},{km:2.0,type:'descent',gain:-130,surface:'piedra',name:'Bajada de la costera'},
           {km:2.4,type:'flat',gain:-40,surface:'tierra',name:'Recta del torrente'}]},
   {id:'cn_guadarrama', name:'Canicross de la Sierra Fría',           location:'Madrid',    km:8,  month:1,  monthName:'Enero',     tier:1, prize:150, cost:25, refPace:236, tempBase:2,
     segs:[{km:1.6,type:'flat',gain:0,surface:'pista',name:'Salida por la pista'},{km:1.8,type:'climb',gain:95,surface:'tierra',name:'Repecho de los canchos'},
@@ -2387,20 +2387,20 @@ const CANICROSS_RACES=[
     segs:[{km:1.5,type:'flat',gain:5,surface:'tierra',name:'Fageda d’en Jordà'},{km:1.4,type:'climb',gain:80,surface:'tierra',name:'Cráter del Croscat'},
           {km:1.3,type:'descent',gain:-70,surface:'tierra',name:'Bajada de greda'},{km:2.8,type:'flat',gain:-15,surface:'pista',name:'Vuelta por los campos'}]},
   {id:'cn_moncayo',    name:'Canicross del Monte Cano',              location:'Zaragoza',  km:9,  month:2,  monthName:'Febrero',   tier:2, prize:200, cost:30, refPace:246, tempBase:1,
-    segs:[{km:1.5,type:'flat',gain:10,surface:'pista',name:'Salida del santuario'},{km:2.2,type:'climb',gain:160,surface:'nieve',name:'Subida con nieve'},
-          {km:1.4,type:'flat',gain:10,surface:'nieve',name:'Hayedo blanco'},{km:2.0,type:'descent',gain:-140,surface:'piedra',name:'Bajada de las canales'},
+    segs:[{km:1.5,type:'flat',gain:10,surface:'pista',name:'Salida del santuario'},{km:2.2,type:'climb',gain:160,surface:'nieve',name:'Subida al collado'},
+          {km:1.4,type:'flat',gain:10,surface:'nieve',name:'Hayedo de arriba',aid:true},{km:2.0,type:'descent',gain:-140,surface:'piedra',name:'Bajada de las canales'},
           {km:1.9,type:'flat',gain:-40,surface:'tierra',name:'Recta del agua'}]},
   {id:'cn_copa',       name:'Copa Nacional de Canicross',       location:'Itinerante',km:10, month:2,  monthName:'Febrero',   tier:3, prize:400, cost:50, refPace:238, tempBase:5,
     segs:[{km:2.0,type:'flat',gain:5,surface:'pista',name:'Salida rápida'},{km:1.8,type:'climb',gain:110,surface:'tierra',name:'Muro de la Copa'},
-          {km:2.2,type:'flat',gain:10,surface:'hierba',name:'Circuito de praderas'},{km:1.8,type:'descent',gain:-100,surface:'tierra',name:'Bajada técnica'},
+          {km:2.2,type:'flat',gain:10,surface:'hierba',name:'Circuito de praderas',aid:true},{km:1.8,type:'descent',gain:-100,surface:'tierra',name:'Bajada técnica'},
           {km:2.2,type:'flat',gain:-25,surface:'pista',name:'Sprint final'}]},
   {id:'cn_benasque',   name:'Canicross del Valle Alto',    location:'Huesca',    km:12, month:3,  monthName:'Marzo',     tier:3, prize:300, cost:40, refPace:252, tempBase:3,
     segs:[{km:2.0,type:'flat',gain:10,surface:'pista',name:'Salida del valle'},{km:2.4,type:'climb',gain:180,surface:'nieve',name:'Subida a la cabaña'},
-          {km:2.0,type:'flat',gain:15,surface:'nieve',name:'Llano helado'},{km:2.2,type:'descent',gain:-170,surface:'piedra',name:'Bajada de la morrena'},
+          {km:2.0,type:'flat',gain:15,surface:'nieve',name:'Llano de la cabaña',aid:true},{km:2.2,type:'descent',gain:-170,surface:'piedra',name:'Bajada de la morrena'},
           {km:1.6,type:'climb',gain:60,surface:'tierra',name:'Último repecho'},{km:1.8,type:'flat',gain:-50,surface:'pista',name:'Recta del Ésera'}]},
   {id:'cn_campeonato', name:'Campeonato Nacional de Canicross', location:'Itinerante',km:12, month:3,  monthName:'Marzo',     tier:4, prize:600, cost:60, refPace:242, tempBase:8,
     segs:[{km:2.2,type:'flat',gain:5,surface:'pista',name:'Salida del campeonato'},{km:2.0,type:'climb',gain:120,surface:'tierra',name:'Primera subida'},
-          {km:1.8,type:'descent',gain:-90,surface:'piedra',name:'Bajada rota'},{km:2.2,type:'flat',gain:10,surface:'hierba',name:'Pradera central'},
+          {km:1.8,type:'descent',gain:-90,surface:'piedra',name:'Bajada rota'},{km:2.2,type:'flat',gain:10,surface:'hierba',name:'Pradera central',aid:true},
           {km:1.8,type:'climb',gain:95,surface:'barro',name:'Repecho del barro'},{km:2.0,type:'descent',gain:-140,surface:'pista',name:'Bajada a meta'}]},
 ];
 
@@ -2409,28 +2409,28 @@ const CANICROSS_RACES=[
 // Personas inventadas (v99: nada de personas reales). `level` en la escala absoluta 0-100,
 // la misma que cnTeamLevel() del jugador. `style`: salidor · remontador · tecnico · regular.
 const CN_RIVAL_TEAMS=[
-  {id:'r_aguirre',  human:'Elena Aguirre',     dog:'Nala',   breed:'malinois', level:58, style:'remontador', age:34, dogAge:4, tiers:[1,2,3]},
-  {id:'r_lasa',     human:'Unai Lasa',         dog:'Txuri',  breed:'husky',    level:44, style:'regular',    age:27, dogAge:3, tiers:[1,2]},
-  {id:'r_moreno',   human:'Carla Moreno',      dog:'Kira',   breed:'vizsla',   level:63, style:'salidor',    age:31, dogAge:5, tiers:[2,3,4]},
-  {id:'r_benet',    human:'Pau Benet',         dog:'Llamp',  breed:'mestizo',  level:39, style:'tecnico',    age:45, dogAge:6, tiers:[1,2]},
-  {id:'r_quiroga',  human:'Iria Quiroga',      dog:'Breixo', breed:'malinois', level:70, style:'regular',    age:29, dogAge:3, tiers:[3,4]},
-  {id:'r_salcedo',  human:'Rubén Salcedo',     dog:'Draco',  breed:'husky',    level:52, style:'salidor',    age:38, dogAge:4, tiers:[1,2,3]},
-  {id:'r_vidal',    human:'Marta Vidal',       dog:'Lola',   breed:'mestizo',  level:33, style:'regular',    age:52, dogAge:7, tiers:[1]},
-  {id:'r_etxeberria',human:'Ander Etxeberria', dog:'Beltza', breed:'malinois', level:76, style:'remontador', age:33, dogAge:4, tiers:[3,4]},
-  {id:'r_navas',    human:'Lucía Navas',       dog:'Coco',   breed:'vizsla',   level:41, style:'tecnico',    age:24, dogAge:2, tiers:[1,2]},
-  {id:'r_robles',   human:'Diego Robles',      dog:'Rayo',   breed:'husky',    level:48, style:'remontador', age:41, dogAge:5, tiers:[1,2]},
-  {id:'r_ferrer',   human:'Noa Ferrer',        dog:'Koda',   breed:'malinois', level:66, style:'salidor',    age:28, dogAge:3, tiers:[2,3,4]},
-  {id:'r_pallares', human:'Sergi Pallarès',    dog:'Nyx',    breed:'mestizo',  level:36, style:'regular',    age:57, dogAge:6, tiers:[1]},
-  {id:'r_ortega',   human:'Sofía Ortega',      dog:'Hera',   breed:'vizsla',   level:55, style:'tecnico',    age:36, dogAge:4, tiers:[2,3]},
-  {id:'r_garmendia',human:'Iker Garmendia',    dog:'Zeus',   breed:'husky',    level:61, style:'regular',    age:30, dogAge:5, tiers:[2,3]},
-  {id:'r_castro',   human:'Andrea Castro',     dog:'Luna',   breed:'mestizo',  level:29, style:'salidor',    age:19, dogAge:2, tiers:[1]},
-  {id:'r_mendez',   human:'Tomás Méndez',      dog:'Figo',   breed:'malinois', level:80, style:'regular',    age:35, dogAge:4, tiers:[4]},
-  {id:'r_soler',    human:'Clara Soler',       dog:'Ares',   breed:'vizsla',   level:73, style:'remontador', age:42, dogAge:5, tiers:[3,4]},
-  {id:'r_iglesias', human:'Hugo Iglesias',     dog:'Bolt',   breed:'husky',    level:46, style:'tecnico',    age:48, dogAge:4, tiers:[1,2]},
-  {id:'r_arregui',  human:'Maite Arregui',     dog:'Itzal',  breed:'mestizo',  level:57, style:'regular',    age:44, dogAge:6, tiers:[2,3]},
-  {id:'r_campos',   human:'Álex Campos',       dog:'Thor',   breed:'malinois', level:68, style:'tecnico',    age:26, dogAge:3, tiers:[3,4]},
-  {id:'r_bravo',    human:'Rocío Bravo',       dog:'Kala',   breed:'husky',    level:50, style:'remontador', age:39, dogAge:5, tiers:[1,2,3]},
-  {id:'r_lorente',  human:'Javier Lorente',    dog:'Max',    breed:'vizsla',   level:84, style:'salidor',    age:32, dogAge:4, tiers:[4]},
+  {id:'r_aguirre',  human:'Elena Aguirre',     dog:'Nala',   level:58, style:'remontador', age:34, dogAge:4, tiers:[1,2,3]},
+  {id:'r_lasa',     human:'Unai Lasa',         dog:'Txuri',  level:44, style:'regular',    age:27, dogAge:3, tiers:[1,2]},
+  {id:'r_moreno',   human:'Carla Moreno',      dog:'Kira',   level:63, style:'salidor',    age:31, dogAge:5, tiers:[2,3,4]},
+  {id:'r_benet',    human:'Pau Benet',         dog:'Llamp',  level:39, style:'tecnico',    age:45, dogAge:6, tiers:[1,2]},
+  {id:'r_quiroga',  human:'Iria Quiroga',      dog:'Breixo', level:70, style:'regular',    age:29, dogAge:3, tiers:[3,4]},
+  {id:'r_salcedo',  human:'Rubén Salcedo',     dog:'Draco',  level:52, style:'salidor',    age:38, dogAge:4, tiers:[1,2,3]},
+  {id:'r_vidal',    human:'Marta Vidal',       dog:'Lola',   level:33, style:'regular',    age:52, dogAge:7, tiers:[1]},
+  {id:'r_etxeberria',human:'Ander Etxeberria', dog:'Beltza', level:76, style:'remontador', age:33, dogAge:4, tiers:[3,4]},
+  {id:'r_navas',    human:'Lucía Navas',       dog:'Coco',   level:41, style:'tecnico',    age:24, dogAge:2, tiers:[1,2]},
+  {id:'r_robles',   human:'Diego Robles',      dog:'Rayo',   level:48, style:'remontador', age:41, dogAge:5, tiers:[1,2]},
+  {id:'r_ferrer',   human:'Noa Ferrer',        dog:'Koda',   level:66, style:'salidor',    age:28, dogAge:3, tiers:[2,3,4]},
+  {id:'r_pallares', human:'Sergi Pallarès',    dog:'Nyx',    level:36, style:'regular',    age:57, dogAge:6, tiers:[1]},
+  {id:'r_ortega',   human:'Sofía Ortega',      dog:'Hera',   level:55, style:'tecnico',    age:36, dogAge:4, tiers:[2,3]},
+  {id:'r_garmendia',human:'Iker Garmendia',    dog:'Zeus',   level:61, style:'regular',    age:30, dogAge:5, tiers:[2,3]},
+  {id:'r_castro',   human:'Andrea Castro',     dog:'Luna',   level:29, style:'salidor',    age:19, dogAge:2, tiers:[1]},
+  {id:'r_mendez',   human:'Tomás Méndez',      dog:'Figo',   level:80, style:'regular',    age:35, dogAge:4, tiers:[4]},
+  {id:'r_soler',    human:'Clara Soler',       dog:'Ares',   level:73, style:'remontador', age:42, dogAge:5, tiers:[3,4]},
+  {id:'r_iglesias', human:'Hugo Iglesias',     dog:'Bolt',   level:46, style:'tecnico',    age:48, dogAge:4, tiers:[1,2]},
+  {id:'r_arregui',  human:'Maite Arregui',     dog:'Itzal',  level:57, style:'regular',    age:44, dogAge:6, tiers:[2,3]},
+  {id:'r_campos',   human:'Álex Campos',       dog:'Thor',   level:68, style:'tecnico',    age:26, dogAge:3, tiers:[3,4]},
+  {id:'r_bravo',    human:'Rocío Bravo',       dog:'Kala',   level:50, style:'remontador', age:39, dogAge:5, tiers:[1,2,3]},
+  {id:'r_lorente',  human:'Javier Lorente',    dog:'Max',    level:84, style:'salidor',    age:32, dogAge:4, tiers:[4]},
 ];
 // Nivel de los rivales de relleno por tier (§ 5.2): media, desviación, rango y tamaño del campo.
 const CN_TIER_LEVELS={
@@ -2448,7 +2448,7 @@ const CN_SURFACE_MULT={pista:1.00,tierra:1.02,hierba:1.03,piedra:1.06,barro:1.12
 // de «parece», «está cansado», «quiere») y unas causas internas que la pueden producir; cada
 // causa puede llevar su propio `wants`, que es lo que hace ambiguas a algunas frases.
 // Claves de causa: mood, fatigue, temp ('>12', '<5'…), temperament, terrain, surface, tier,
-// injury, rivalNear, mismatch, aid. `distraction:true` marca las que «Deja» puede cortar.
+// injury, rivalNear, mismatch, aid, mojado. `distraction:true` marca las que «Deja» puede cortar.
 const CN_BEHAVIOURS=[
   // ── Antes de la salida (14) ──
   {id:'pre_tira_salida', when:'pre', wants:'apretar',  text:'[DOG] tira del arnés en la línea de salida y no aparta la vista del frente.', causes:[{mood:'>65'},{temperament:'competitivo'}]},
@@ -2472,7 +2472,7 @@ const CN_BEHAVIOURS=[
   {id:'jadeo_ancho',     when:'seg', wants:'conservar',text:'[DOG] jadea con la boca muy abierta y la lengua ancha.', causes:[{temp:'>12'},{fatigue:'>60',terrain:'climb'}]},
   {id:'levanta_pata',    when:'seg', wants:'conservar',text:'[DOG] levanta una pata del suelo cuando os paráis un segundo.', causes:[{injury:true},{surface:'piedra',temperament:'tirador'}]},
   {id:'clavado',         when:'seg', wants:'mantener', text:'[DOG] va clavado a tu ritmo, ni delante ni detrás.', causes:[{mood:'>39',fatigue:'<45'}]},
-  {id:'mira_reojo',      when:'seg', wants:'apretar',  text:'[DOG] mira de reojo al equipo que os adelanta.', causes:[{rivalNear:true},{temperament:'competitivo',mood:'>50'}]},
+  {id:'mira_reojo',      when:'seg', wants:'apretar',  text:'[DOG] mira de reojo al equipo que os adelanta.', causes:[{rivalNear:true}]},
   {id:'sacude_arrancar', when:'seg', wants:'mantener', text:'[DOG] se sacude al empezar el tramo.', causes:[{mood:'>60',wants:'mantener'},{fatigue:'>40',wants:'conservar'}]},
   {id:'cuesta_tira',     when:'seg', wants:'apretar',  text:'En la cuesta, [DOG] baja la cabeza y tira con todo el cuerpo.', causes:[{terrain:'climb',mood:'>55'},{terrain:'climb',temperament:'tirador'}]},
   {id:'bajada_frena',    when:'seg', wants:'conservar',text:'En la bajada, [DOG] frena con las patas delanteras.', causes:[{terrain:'descent',temperament:'miedoso'},{terrain:'descent',fatigue:'>40'}]},
@@ -2481,8 +2481,8 @@ const CN_BEHAVIOURS=[
   {id:'busca_mirada',    when:'seg', wants:'mantener', text:'[DOG] gira la cabeza para mirarte cada pocos pasos.', causes:[{mismatch:true},{temperament:'pegajoso'}]},
   {id:'trote_corto',     when:'seg', wants:'conservar',text:'[DOG] acorta el paso y cambia a un trote corto.', causes:[{fatigue:'>55'}]},
   {id:'zigzag',          when:'seg', wants:'mantener', text:'[DOG] va en zigzag de un lado al otro del camino.', distraction:true, causes:[{temperament:'olfateador'},{mood:'>80'}]},
-  {id:'bebe_charco',     when:'seg', wants:'conservar',text:'[DOG] intenta beber de cada charco que pasa.', distraction:true, causes:[{temp:'>10'},{aid:true}]},
-  {id:'acelera_solo',    when:'seg', wants:'apretar',  text:'[DOG] acelera solo al oír a otro perro detrás.', causes:[{rivalNear:true,mood:'>45'},{temperament:'competitivo'}]},
+  {id:'bebe_charco',     when:'seg', wants:'conservar',text:'[DOG] se va hacia el agua y baja la cabeza.', distraction:true, causes:[{temp:'>10',mojado:true},{aid:true}]},
+  {id:'acelera_solo',    when:'seg', wants:'apretar',  text:'[DOG] acelera solo al oír a otro perro detrás.', causes:[{rivalNear:true,mood:'>45'},{rivalNear:true,temperament:'competitivo'}]},
   {id:'nieve_salta',     when:'seg', wants:'mantener', text:'[DOG] da saltos en la nieve y muerde el suelo.', distraction:true, causes:[{surface:'nieve',mood:'>50'}]},
 ];
 // Rasgos ocultos (§ 4.2): 1 o 2 por perro, nunca en una ficha; se descubren en el cuaderno.
@@ -2530,14 +2530,21 @@ const CN_CONDITIONS=[
 const CN_WEATHER_LABEL={seco:'Seco',lluvia:'Lluvia',nieve:'Nieve'};
 
 // Rediseño de Canicross, paso 6 (TG-Diseno-Canicross § 4.9-4.11).
-// Reparto de horas del mes: lo que da cada hora (valores de partida, calibrables).
+// Reparto de horas del mes: lo que da cada hora. `mes`: lo que se recupera solo de un mes a otro. Con −10 había
+// que descansar casi siempre y cualquier reparto acababa igual (RC-28, v122): se mide con tests/simula-canicross.js.
 const CN_HOURS_TOTAL=40;
 const CN_HOURS_RATES={
-  solo:    {resistencia:0.09,velocidad:0.06,subida:0.03,bajada:0.03,bond:-0.125},
-  perro:   {speed:0.10,stamina:0.08,fatigue:0.5,cmd:1.0},
-  juntos:  {sync:0.20,bond:0.22,cmd:1.5,speed:0.04,resistencia:0.04,fatigue:0.35},
+  solo:    {resistencia:0.135,velocidad:0.09,subida:0.045,bajada:0.045,bond:-0.125},
+  perro:   {speed:0.15,stamina:0.12,fatigue:0.5,cmd:1.0},
+  juntos:  {sync:0.30,bond:0.22,cmd:1.5,speed:0.06,resistencia:0.06,fatigue:0.35},
   descanso:{fatigue:-1.4,mood:0.9,health:0.25,bond:0.08},
+  mes:     {fatigue:-14},
 };
+// Lesiones del perro: cómo se llaman y cuántos meses de baja son (se corre una vez al mes)
+const CN_LESIONES={almohadillas:{label:'Almohadillas rozadas',meses:1},luxacion:{label:'Luxación',meses:2},golpe_calor:{label:'Golpe de calor',meses:1}};
+const CN_VET={basic:{label:'Revisión básica',coste:50,meses:1},complete:{label:'Tratamiento completo',coste:120,meses:12,salud:15}};
+// Con esta edad ya no se compite (RC-140, v122): se podía correr con un perro de 26 años
+const CN_EDAD_TOPE=12;
 const CN_HOURS_LABEL={solo:'Tú solo',perro:'El perro solo',juntos:'Los dos juntos',descanso:'Descanso juntos'};
 // Horas acumuladas en un comando para cada nivel de dominio
 const CN_CMD_LEVEL_HOURS=[10,25,50];
@@ -2561,9 +2568,9 @@ const CN_EQUIP={
 // Consumibles: de aquí sale la presión económica leve. Se eligen en la precarrera.
 const CN_CONSUMABLES=[
   {id:'booties',      name:'Escarpines',              price:18, desc:'Nieve o piedra: sin ellos, riesgo real de almohadillas.'},
-  {id:'coat',         name:'Abrigo del perro',        price:12, desc:'Por debajo de −4 °C, quita la penalización por frío.'},
+  {id:'coat',         name:'Abrigo del perro',        price:12, desc:'Si hace más frío del que lleva bien, no lo nota.'},
   {id:'coolvest',     name:'Chaleco refrigerante',    price:22, desc:'Con calor, la penalización por temperatura se queda en la mitad.'},
-  {id:'recovery',     name:'Comida de recuperación',  price:10, desc:'Después de la carrera, −25 de fatiga.'},
+  {id:'recovery',     name:'Comida de recuperación',  price:10, desc:'Después de la carrera, −12 de fatiga.'},
   {id:'electrolytes', name:'Electrolitos',            price:8,  desc:'Para cuidarle la mañana de la carrera.'},
 ];
 // Mini-patrocinio por temporada, ligado a los seguidores (§ 4.11)
@@ -2574,10 +2581,11 @@ const CN_SPONSOR_CAP=700;
 const CN_CIRCUIT_POINTS=[25,18,15,12,10,8,6,4,2,1];
 // Destinos al retirarse (§ 4.13)
 const CN_DESTINY_TEXT={
-  casa:'[DOG] se queda contigo. Ya no corre, pero viene a la salida y el nuevo le mira a él.',
-  familia:'[DOG] vive ahora con una pareja mayor que pasea despacio. Le mandan fotos en el sofá.',
+  casa:'[DOG] se queda contigo. Ya no corre, pero viene a la salida, y quien llega nuevo no le quita ojo.',
+  familia:'[DOG] vive ahora con una pareja mayor que pasea despacio. Te mandan fotos en el sofá.',
   deportivo:'[DOG] sigue corriendo, con otra persona. Puede que os crucéis en una clasificación.',
-  frio:'[DOG] se retira gastado. Lo recoge una familia de acogida.',
+  frio:'[DOG] ha dado más de lo que tenía. Una familia de acogida viene a por su manta.',
+  desconocido:'No llegasteis a conoceros. [DOG] se va con una familia de acogida y no mira atrás.',
 };
 // Por debajo de este saldo aparece la pantalla de estrechez (no hay game over)
 const CN_BROKE_LINE=-200;

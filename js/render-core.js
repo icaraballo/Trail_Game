@@ -119,7 +119,7 @@ function seasonMonthLabel(){
     return (G.carreraVida?'A'+coachYearDe(G):'T'+(G.coachSeason||1))+' · '+(cr?M[cr.month||1]:'—');
   }
   if(prEnFase())return 'A'+G.prote.anio+' · '+M[G.prote.mes];
-  if(G.canicrossMode)return 'A'+(G.cnSeason||1)+' · '+M[cnMonth()];
+  if(G.canicrossMode)return 'A'+(G.cnSeason||1)+' · '+(!G.cnEmpezada&&/^canicross(Preseason|CreateDog)$/.test(G.screen)?'Sep':M[cnMonth()]);
   const curRace=G.selectedRaces&&G.selectedRaces[G.currentRaceIdx||0];
   return 'A'+G.year+' · '+(curRace?M[curRace.month||1]:(['','T1','T2','T3','T4'][G.currentQuarter||1]));
 }

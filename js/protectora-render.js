@@ -42,7 +42,7 @@ function prPista(id){
   const out=[],n=(G.cnNotebook||{})[id],a=G.prote.aprendido[id],g=prGesto(id);
   if(n&&n.seen>0){
     const c=(n.ctx||[])[0]||{},d=prPerroDe(c.season||1);
-    out.push(`Se lo viste a ${esc(d?d.name:'tu perro')}${n.seen>1?`, ${n.seen} veces`:''}.${n.seen>=4?' Solía ir con '+g.causas.map(k=>PR_CAUSAS[k].label).join(' o con ')+'.':''}`);
+    out.push(`Se lo viste a ${esc(d?d.name:'tu perro')}${n.seen>1?`, ${n.seen} veces`:''}.${n.seen>=4?' De tanto verlo, sabes de qué suele ser: '+g.causas.map(k=>PR_CAUSAS[k].label).join(' o ')+'.':''}`);
     if(n.note)out.push(`Apuntaste: «${esc(n.note)}»`);
   }
   if(a){const t=Object.values(a).reduce((x,y)=>x+y,0);
@@ -50,6 +50,13 @@ function prPista(id){
   return out.join(' ');
 }
 
+// Tu nombre (RC-141): decide socios, familias y voluntarios, y no se veía en ningún sitio
+function prNombreHTML(){
+  const r=G.prote.repu,sig=r<35?35:r<65?65:0;
+  return `<div class="pz-tarjeta"><div class="pr-cab"><span class="pz-label">Tu nombre en la comarca</span><span><span class="pz-num">${Math.floor(r)}</span> <span class="pz-efectos">de 100</span></span></div>
+    <div class="pz-barra" style="margin:6px 0"><div class="pz-relleno" style="width:${Math.min(100,r)}%;background:var(--acc)"></div>${sig?`<div class="pz-umbral" style="left:${sig}%"></div>`:''}</div>
+    <div class="pz-efectos">Trae socios y familias. ${sig?`Con ${sig}, ${sig===35?'llegan voluntarios':'llegan más voluntarios'}: 8 horas más al mes.`:'Tienes todos los voluntarios que caben.'} Sube con cada adopción; baja si mandas perros a otra parte, si te los devuelven y, un poco, cada mes.</div></div>`;
+}
 // ── Cabecera común de las pestañas ──
 function prCabecera(titulo){
   const p=G.prote;
@@ -75,13 +82,14 @@ function renderPrHub(){
         <p class="pr-hist">${prHist(d)}</p>
         ${d.gestos.map(g=>`<div class="pz-diag">${prTxt(prGesto(g.id).text,d)}</div>`).join('')}
         ${lleno?motivoHTML('No queda sitio. Si alguien se va este mes, aún puede entrar.'):''}
-        <div class="pr-dosbtn"><button class="pz-btn" ${lleno?'disabled':`onclick="prAceptar(${d.id})"`}>Hacerle sitio</button><button class="pz-btn sec" onclick="prRechazar(${d.id})">Buscarle otra</button></div></div>`;}).join('')}`
+        <div class="pr-dosbtn"><button class="pz-btn" ${lleno?'disabled':`onclick="prAceptar(${d.id})"`}>Hacerle sitio</button><button class="pz-btn sec" onclick="prRechazar(${d.id})">Buscarle otra</button></div></div>`;}).join('')}
+        <div class="pz-diag" style="margin-bottom:12px">Quien no entre este mes se irá a otra protectora: <span class="pz-menos">−1</span> de nombre.</div>`
       :p.pausa>0?`<div class="pz-diag" style="margin-bottom:12px">Cerrado a nuevas entradas: ${p.pausa===1?'este mes':p.pausa+' meses más'}.</div>`:''}
     <div class="pz-label" style="margin:6px 0">Los que están</div>
-    ${ac.length?ac.map(d=>{const o=p.ofertas.filter(x=>x.perro===d.id).length,g=d.gestos[d.gestos.length-1];
+    ${ac.length?ac.map(d=>{const o=p.ofertas.filter(x=>x.perro===d.id).length,g=prVisto(d);
       return `<button class="pz-tarjeta pr-perro" onclick="${prFicha(d.id)}"><span class="pr-cab"><b>${esc(d.name)}</b><span class="pz-efectos">${prQuien(d)}</span></span>
         ${prLinea(d)}
-        ${g?`<span class="pz-efectos pr-gesto">${prTxt(prGesto(g.id).text,d)}</span>`:''}
+        ${g?`<span class="pz-efectos pr-gesto">${g}</span>`:''}
         <span class="pr-pie"><span class="pz-chip" style="margin:0;background:${d.programa==='basico'?'var(--avi-t)':'var(--acc-t)'};color:var(--ink)">${prProg(d.programa).label} · ${prProg(d.programa).h} h</span>${o?`<span class="pz-chip mas" style="margin:0">${o===1?'Alguien pregunta':o+' preguntan'}</span>`:''}</span></button>`;}).join('')
       :`<div class="pz-tarjeta"><span class="pz-efectos">No hay nadie. El silencio se hace raro.</span></div>`}
     ${sin&&us+5<=h?`<div class="pz-diag ojo" style="margin-bottom:8px">${sin===1?'Uno está':sin+' están'} solo con cuidados y te quedan ${h-us} h.</div>`:''}
@@ -99,8 +107,10 @@ function renderPrFicha(){
   const vistos=[];d.gestos.slice().reverse().forEach(g=>{const x=vistos.find(v=>v.id===g.id);if(x)x.n++;else vistos.push({id:g.id,n:1});});
   $main().innerHTML=`<div class="pz">
     <div class="pr-cab"><div class="pz-titulo" style="margin:0;font-size:30px">${esc(d.name)}</div><span class="pz-efectos">${prQuien(d)}</span></div>
-    <p class="pz-sub" style="font-size:16px;color:var(--ink);margin-top:4px">${prHist(d)}${d.devuelto?' '+prTxt('L{o|a} devolvieron una vez más.',d):''}</p>
-    <div class="pz-tarjeta">${prLinea(d,true)}<div class="pz-efectos" style="display:flex;justify-content:space-between"><span>${prEstado(d)}</span><span>${d.meses?`${d.meses} ${d.meses===1?'mes':'meses'} aquí`:'Recién llegad'+(d.sexo==='hembra'?'a':'o')}</span></div></div>
+    <p class="pz-sub" style="font-size:16px;color:var(--ink);margin-top:4px">${prHist(d)}${d.devuelto?' '+prTxt(d.devuelto>1||d.caso==='devuelto'?'L{o|a} devolvieron una vez más.':'Una familia l{o|a} devolvió.',d):''}</p>
+    <div class="pz-tarjeta">${prLinea(d,true)}<div class="pz-efectos" style="display:flex;justify-content:space-between"><span>${prEstado(d)}</span><span>${d.meses?`${d.meses} ${d.meses===1?'mes':'meses'} aquí`:'Recién llegad'+(d.sexo==='hembra'?'a':'o')}</span></div>
+      ${d.senal!=null?`<div class="pz-diag mas" style="margin-top:6px">${prVisto(d)}</div>`:''}
+      ${d.estado==='acogido'&&d.edad<=6&&d.caso!=='trespatas'?`<div class="pz-efectos" style="margin-top:4px">${d.fis>=PR_FORMA?'Está en forma: suelt{o|a}, podría competir.'.replace('{o|a}',d.sexo==='hembra'?'a':'o'):'Le falta forma para competir. Se coge corriendo.'}</div>`:''}</div>
     <div class="pz-label" style="margin:12px 0 6px">Lo que le has visto</div>
     <div class="cn-cuaderno pr-cuaderno">${vistos.map(g=>{const pi=prPista(g.id);return `<div class="cn-cuaderno-entrada"><div>${prTxt(prGesto(g.id).text,d)}${g.n>1?` <span class="cn-cuaderno-ctx">(${g.n} veces)</span>`:''}</div>${pi?`<div class="cn-cuaderno-ctx">${pi}</div>`:''}</div>`;}).join('')||'<div class="cn-cuaderno-ctx">Aún nada.</div>'}
       <textarea class="cn-cuaderno-nota" maxlength="200" placeholder="Tu nota…" aria-label="Tu nota sobre ${esc(d.name)}" onchange="prNota(${d.id},this.value)">${esc(d.nota||'')}</textarea></div>
@@ -121,13 +131,13 @@ function renderPrPerros(){
   $main().innerHTML=`<div class="pz">${prCabecera('Perros')}
     ${tuyo?`<div class="pz-tarjeta"><div class="pr-cab"><b style="font-size:17px">${esc(tuyo.name)}</b><span class="pz-efectos">corrió contigo</span></div>
       <div class="pz-efectos" style="margin:4px 0">${tuyo.races||0} carreras · ${tuyo.kmTogether||0} km. Ahora vigila la oficina.</div>
-      <button class="pr-enlace" onclick="prTuPerroFamilia()">Buscarle una familia</button></div>`:`<div class="pz-diag" style="margin-bottom:12px">Has venido sin perro. Dura poco.</div>`}
+      <button class="pr-enlace" onclick="prTuPerroFamilia()">Buscarle una familia</button></div>`:`<div class="pz-diag" style="margin-bottom:12px">${(x=>x?`${esc(x.name)} vive con una pareja mayor. Su silla de la oficina sigue donde estaba.`:'Has venido sin perro. Dura poco.')(cnDogs().find(x=>x.desdeOficina))}</div>`}
     <div class="pz-label" style="margin:6px 0">Se quedaron contigo</div>
     <div class="pz-tarjeta ut-filas">${casa.length?casa.map(d=>fila(d,`${prQuien(d)} · ${prHist(d)}`)).join(''):`<div class="pz-fila"><span class="pz-efectos">Nadie todavía. A alguno no lo va a querer nadie más.</span></div>`}</div>
     <div class="pz-label" style="margin:6px 0">Esperando</div>
     <div class="pz-tarjeta ut-filas">${prAcogidos().map(d=>fila(d,`${prEstado(d)} · ${prProg(d.programa).label.toLowerCase()}`)).join('')||'<div class="pz-fila"><span class="pz-efectos">Nadie.</span></div>'}</div>
     <div class="pz-label" style="margin:6px 0">Se fueron</div>
-    <div class="pz-tarjeta ut-filas">${fuera.length?fuera.map(d=>fila(d,`${d.estado==='deporte'?'Corre con '+esc(d.con||'')+'.':esc(d.con||'')} ${PR_CAUSAS[d.causa].era}`)).join(''):'<div class="pz-fila"><span class="pz-efectos">Aún ninguno.</span></div>'}</div>
+    <div class="pz-tarjeta ut-filas">${fuera.length?fuera.map(d=>fila(d,`${d.estado==='deporte'?(d.yaNoCorre?'Corrió':'Corre')+' con '+esc(d.con||'')+'.':esc(d.con||'')} ${PR_CAUSAS[d.causa].era}`)).join(''):'<div class="pz-fila"><span class="pz-efectos">Aún ninguno.</span></div>'}</div>
   </div>`;
 }
 
@@ -173,10 +183,11 @@ function renderPrFinanzas(){
   const p=G.prote,g=prGastos(),n=prNeto(),f=(t,v)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${v>0?'pz-mas':v<0?'pz-menos':''}">${fmtEur(v,true)}</span></div>`;
   $main().innerHTML=`<div class="pz">${prCabecera('Finanzas')}
     <div class="pz-tarjeta ut-filas">
-      ${f('Subvención',PR_SUBVENCION)}${f(`Socios <div class="pz-efectos">${fmtMiles(G.followers||0)} personas te siguieron corriendo</div>`,prSocios())}
+      ${f('Subvención',PR_SUBVENCION)}${f(`Socios <div class="pz-efectos">${fmtMiles(G.followers||0)} personas te siguieron corriendo${(G.followers||0)>PR_SOCIOS_TOPE?`. A partir de ${fmtMiles(PR_SOCIOS_TOPE)} ya no se apuntan más`:''}</div>`,prSocios())}
       ${f('Comida y cuidados',-g.comida)}${f('Programas de este mes',-g.programas)}${f('Mantenimiento',-g.obras)}
       <div class="pz-fila"><span class="pz-fila-txt"><b>Al mes</b></span><span class="pz-fila-dato ${n<0?'pz-menos':'pz-mas'}">${fmtEur(n,true)}</span></div></div>
-    ${consejoHTML('pr_nombre','Tu nombre abre puertas.','Las adopciones no dan dinero, pero hacen que la gente confíe: llegan más socios, más familias y, con el tiempo, voluntarios.')}
+    ${prNombreHTML()}
+    ${consejoHTML('pr_nombre','Tu nombre abre puertas.','Las adopciones no dan dinero, pero hacen que la gente confíe.')}
     <div class="pz-label" style="margin:12px 0 6px">Últimos movimientos</div>
     <div class="pz-tarjeta ut-filas">${p.movs.slice(-14).reverse().map(m=>f(`${esc(m.t)} <span class="pz-efectos">· ${PR_MESES[m.m].slice(0,3).toLowerCase()}</span>`,m.n)).join('')||'<div class="pz-fila"><span class="pz-efectos">Todavía nada.</span></div>'}</div>
   </div>`;
@@ -197,7 +208,9 @@ function renderPrMes(){
 function renderPrEvento(){
   hideChrome();
   const e=PR_EVENTOS.find(x=>x.id===G.prote.evento);if(!e){G.screen='proteHub';render();return;}
-  const ef=o=>[o.d?`<span class="${o.d>0?'pz-mas':'pz-menos'}">${fmtEur(o.d,true)}</span>`:'',o.h?`<span class="pz-menos">${o.h<0?'−':'+'}${Math.abs(o.h)} h</span> este mes`:''].filter(Boolean).join(' · ');
+  const ef=o=>[o.d?`<span class="${o.d>0?'pz-mas':'pz-menos'}">${fmtEur(o.d,true)}</span>`:'',o.h?`<span class="pz-menos">${o.h<0?'−':'+'}${Math.abs(o.h)} h</span> este mes`:'',
+    o.r?`<span class="${o.r>0?'pz-mas':'pz-menos'}">${o.r>0?'+':'−'}${Math.abs(o.r)}</span> de nombre`:'',o.s?`<span class="${o.s>0?'pz-mas':'pz-menos'}">${o.s>0?'a los perros les viene bien':'a los perros les sienta mal'}</span>`:'',
+    o.una&&e.id!=='voluntario'?'no se repite':''].filter(Boolean).join(' · ');
   $main().innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">${icono('casa')}${PR_MESES[G.prote.mes]}</div>
     <div class="pz-titulo">${e.titulo}</div><p class="pz-sub" style="font-size:16px;color:var(--ink)">${e.text}</p>
@@ -226,7 +239,7 @@ function renderPrCrisis(){
     <p class="pz-sub">Esto no es una empresa. Pero el pienso se paga igual.</p>
     ${op('campania','Campaña de donaciones',`Una mesa en la plaza: <span class="pz-mas">+€${prCampaniaDa()}</span> y 12 horas menos este mes.`,!p.campania,'Ya hubo una hace poco: una al año')}
     ${op('federacion','Pedir ayuda a la federación',`<span class="pz-mas">+€500</span>. Se acuerdan de ti. Solo se puede pedir una vez.`,!p.federacion,'Ya ayudaron una vez')}
-    ${op('pausa','No admitir a nadie tres meses','Los que están, están. Los demás, a otra parte.',!p.pausa,'Ya está cerrada la puerta')}
+    ${op('pausa','No admitir a nadie tres meses','Los que están, están. Los demás, a otra parte. <span class="pz-menos">−3</span> de nombre.',!p.pausa,'Ya está cerrada la puerta')}
     <button class="pz-btn sec" onclick="G.screen='proteHub';G.activeTab='game';render()">Seguir así</button>
   </div>`;
 }
@@ -234,10 +247,14 @@ function renderPrFin(){
   hideChrome();
   const p=G.prote,f=p.fin||{tipo:'llaves',recolocados:[]},c=p.cont,rec=p.perros.filter(d=>(f.recolocados||[]).includes(d.id)),tuyo=prTuPerro();
   const total=c.familia+c.deporte+c.casa+rec.length;
+  // RC-76: hablaba de la chica de dieciséis años aunque le hubieras dicho que no
+  const texto=f.tipo==='llaves'?((p.hechos||[]).includes('voluntario')?'La que vino con dieciséis años sin haber tenido perro abre ahora todas las mañanas. Le has enseñado a mirar las orejas.'
+    :'Se las queda la veterinaria, la que venía los jueves. Te ha pedido el cuaderno. Se lo dejas abierto por la primera página.')
+    :rec.length?'No daban las cuentas. Pero nadie se ha quedado fuera: han venido de cuatro protectoras y cada uno tiene sitio.':'No daban las cuentas. Dentro no quedaba nadie: el último se fue antes que tú.';
   $main().innerHTML=`<div class="pz">
     <div class="pz-franja cierre"><div class="pz-franja-num" style="font-size:38px">${f.tipo==='llaves'?'Las llaves':'La puerta'}</div><div class="pz-franja-sub">${p.anio} ${p.anio===1?'año':'años'} · ${total} perros</div></div>
-    <p class="pz-sub" style="font-size:16px;color:var(--ink)">${f.tipo==='llaves'?'La que vino con dieciséis años sin haber tenido perro abre ahora todas las mañanas. Le has enseñado a mirar las orejas.':'No daban las cuentas. Pero nadie se ha quedado fuera: han venido de cuatro protectoras y cada uno tiene sitio.'}</p>
-    ${rec.length?`<div class="pz-label" style="margin:10px 0 6px">${f.tipo==='llaves'?'Se quedan, con otra gente':'Dónde están ahora'}</div><div class="pz-tarjeta ut-filas">${rec.map((d,i)=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(d.name)}</b><div class="pz-efectos">${f.tipo==='llaves'?prEstado(d):['En la del valle, en el chenil del sol.','Con una casa de acogida del pueblo.','En la de la capital. Tienen veterinaria.','Con una voluntaria, «solo unos días».'][i%4]}</div></span></div>`).join('')}</div>`:''}
+    <p class="pz-sub" style="font-size:16px;color:var(--ink)">${texto}</p>
+    ${rec.length?`<div class="pz-label" style="margin:10px 0 6px">${f.tipo==='llaves'?'Se quedan, con otra gente':'Dónde están ahora'}</div><div class="pz-tarjeta ut-filas">${rec.map((d,i)=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(d.name)}</b><div class="pz-efectos">${f.tipo==='llaves'?prEstado(d):['En la de la costa, en el chenil del sol.','Con una casa de acogida del pueblo.','En la de la capital. Tienen veterinaria.','Con una voluntaria, «solo unos días».'][i%4]}</div></span></div>`).join('')}</div>`:''}
     <div class="pr-tres"><div><span class="pz-num pr-grande">${c.familia}</span><div class="pz-efectos">en familia</div></div><div><span class="pz-num pr-grande">${c.deporte}</span><div class="pz-efectos">corriendo</div></div><div><span class="pz-num pr-grande">${c.casa}</span><div class="pz-efectos">contigo</div></div></div>
     ${c.podios?`<div class="pz-diag mas" style="margin-top:12px">Perros que llegaron rotos han subido ${c.podios} ${c.podios===1?'vez':'veces'} al podio.</div>`:''}
     <div class="pz-tarjeta" style="margin-top:12px">${tuyo?`${esc(tuyo.name)} baja contigo la cuesta. Va suelt${tuyo.sex==='hembra'?'a':'o'}. Va a tu lado.`:prCasa().length?`${esc(prCasa()[0].name)} baja contigo la cuesta. Va a tu lado.`:'Bajas la cuesta. Detrás se oye ladrar.'}</div>

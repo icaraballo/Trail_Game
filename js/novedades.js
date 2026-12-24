@@ -7,6 +7,18 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '122':[
+    '~ Canicross: repartir las horas del mes se nota. Se entrena más, y quien solo descansa se queda atrás.',
+    '~ Una lesión son uno o dos meses de baja, no el resto del año, y el veterinario la acorta de verdad.',
+    '+ Avituallamientos en las carreras de 9 km o más: «Agua» por fin sirve. Y tu Mental ayuda a que te haga caso.',
+    '~ Lo que pasa en carrera mira dónde estáis: nieve si hay nieve, cuestas en las cuestas. Cada opción dice lo que cuesta.',
+    '~ Un perro agotado ya no pide apretar. En las largas, hazle caso.',
+    '~ La inscripción se paga aunque no corráis. Hasta que llega su mes, desapuntarse es gratis.',
+    '~ La displasia y la edad ponen final a la carrera de un perro, y retirarle cierra la temporada.',
+    '~ La Protectora: un mes mirándole enseña gestos que no engañan, y lo que empieces después cunde más.',
+    '+ Tu nombre en la comarca se ve, y cada suceso dice lo que mueve. Lo que arreglas, arreglado se queda.',
+    '~ Los finales y las historias cuentan lo que pasó de verdad, y tus perros cumplen años contigo.',
+  ],
   '121':[
     '~ Clásico: las ligas se pueden ganar y dan todo su premio. Antes de unirte ves con cuántas carreras cuentas.',
     '~ Tus seguidores dan lo que dice la pantalla: inscripciones más baratas, marcas antes de tiempo y, arriba del todo, cualquier carrera.',

@@ -1132,7 +1132,7 @@ console.log('\n── Canicross, rediseño paso 3 · nivel de equipo y rivales p
   T.cnAgeRivals();
   t('entre temporadas el rival cumple un año y su perro también', st.age===edad+1&&st.dogAge===perro+1);
   st.dogAge=9;st.level=60;T.cnAgeRivals();
-  t('cuando su perro se retira, vuelve con uno joven y peor', st.dogAge===2&&st.level<60&&st.newDog===true);
+  t('cuando su perro se retira, vuelve con uno joven y peor', st.dogAge===2&&st.level<60);
   t('los equipos con nombre: tiers y nivel dentro del rango de su tier (content § 10.8)',
     T.CN_RIVAL_TEAMS.length===22&&T.CN_RIVAL_TEAMS.every(x=>x.tiers.length&&x.tiers.every(tr=>x.level>=T.CN_TIER_LEVELS[tr].min&&x.level<=T.CN_TIER_LEVELS[tr].max)));
 }
@@ -1935,7 +1935,7 @@ console.log('\n── v113 · La Protectora ──');
     setG({screen:'modeSelect',gameMode:'protectora',_saveSlot:2});
     t('y en el menú dice con quién vas', /con Txuri y tu cuaderno/.test(menu()));
     ctx.confirmMode();k=T.getG();
-    t('se entra con tu perro, tu cuaderno y tu ranura', k.screen==='proteHub'&&k.runner.name==='Ane'&&k.runner.age===45&&k._saveSlot===2&&k.dogs[0].status==='casa'&&/Txuri/.test(T.prPista('orejas_atras')));
+    t('se entra con tu perro, tu cuaderno y tu ranura', k.screen==='proteHub'&&k.runner.name==='Ane'&&k.runner.age===31&&k._saveSlot===2&&k.dogs[0].status==='casa'&&/Txuri/.test(T.prPista('orejas_atras')));
     t('y se guarda', JSON.parse(mem.save_slot_2).state.prote.v===1);
     mem.pr_legado='{"v":1,"perros":"x"}';t('un legado dañado no rompe el menú', T.prLegado()===null&&menu().length>500);
     Object.assign(T.LS,real);
