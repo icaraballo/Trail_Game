@@ -1,11 +1,11 @@
-// Entrenador (v116): una comprobación por cada RC de la tanda 4 de la revisión de la v113, con las funciones del
+// Entrenador (v116 y v117): una comprobación por cada RC de las tandas 4 y 4b de la revisión de la v113, con las funciones del
 // juego y pulsando los botones que pinta cada pantalla.
 //   node tests/entrenador.js                 el juego del repo
 //   TG_JS=<carpeta> node tests/entrenador.js otra copia de js/ (para ver que lo viejo falla)
 // El equilibrio (cuánto se gana y cuándo) se mide aparte: tests/simula-entrenador.js
 const {build,scorer,domStub,semilla}=require('./_bundle');
 const {T,ctx}=build(['freshState','LS','RACES_DB','COACH_ATHLETE_POOL','LIFE_ATHLETE_POOL','LIFE_EXTRA_ATHLETES','RIVALS_POOL','COACH_INJURY_TYPES','COACH_SPONSORS_POOL',
-  'COACH_MID_RACE_EVENTS','COACH_BETWEEN_EVENTS','COACH_POST_RACE_DIALOGUES','TRAINER_STYLES','coachBuildRaceData','coachObjectiveMet','generateCoachSeasonObjective','checkClubOffer']);
+  'COACH_MID_RACE_EVENTS','COACH_BETWEEN_EVENTS','COACH_POST_RACE_DIALOGUES','TRAINER_STYLES','coachBuildRaceData','coachObjectiveMet','generateCoachSeasonObjective','checkClubOffer','TRAINER_TRAITS']);
 const t=scorer();semilla(ctx,116);ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const pinta=domStub(ctx),G=()=>T.getG(),copia=x=>JSON.parse(JSON.stringify(x));
@@ -260,5 +260,111 @@ console.log('\n── RC-174 y dinero ──');
   // palmarés
   g=partida({coachSeason:5,coachActiveIdx:0,screen:'coachHub'});g.coachAthleteHistory=[1,2,3,4].map(s=>({name:'Marta Solà',season:s,wins:0,podiums:0,bestPos:9,trust:60,completed:true}));
   g.activeTab='game';caso('cinco temporadas con uno es un atleta (C-33)', ()=>{const x=pinta(()=>ctx.renderCoachRepTab()).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');return [/Atletas 1 Temporadas 5/.test(x),x.match(/Atletas.{0,30}/)?.[0]];});
+}
+console.log('\n── RC-200 · Los rasgos: cómo se ganan ──');
+{
+  // Una temporada de cuatro carreras decidiendo siempre lo mismo
+  const temporada=(o,pasa=true)=>{const g=G();g.coachSelectedRaces=['pinar','copa','junio','octubre'].map(carr);
+    for(let k=0;k<4;k++){g.coachPendingEvent=null;g.coachInjury=null;if(o.carga!=null)g.coachBodyLoad=o.carga;if(o.bloque)ctx.doCoachTraining(o.bloque);
+      ctx.doCoachStartRace();g.coachPreRaceBlock=o.ajuste||'nothing';ctx.doCoachLaunchRace();ctx.doCoachSkipRace();if(o.puesto){g.coachRaceData.finalPos=o.puesto;g.coachRaceData.dnfEn=null;}ctx.doCoachRaceFinish();}
+    ctx.doCoachVerBalance();const r=g.coachTrait;if(pasa){g.coachTrust=75;ctx.doCoachNextSeason();}return r;};
+  const nace=o=>{semilla(ctx,21);partida({coachAthlete:atleta(5,55)});return temporada(o);};
+  const SUAVE={bloque:'recuperacion',ajuste:'taper_race',carga:0,puesto:8},DURO={bloque:'volumen',carga:50,puesto:8};
+  t('de entrada no tienes ninguno', partida().coachTrait===null&&!ctx.coachRasgo().t);
+  t('solo recuperación y descargas: Protector', nace(SUAVE)==='protector', G().coachTrait);
+  t('solo bloques duros con carga: Exigente', nace(DURO)==='exigente', G().coachTrait);
+  t('hablar antes de cada carrera: Comunicador', nace({ajuste:'mental_talk',carga:0,puesto:8})==='comunicador', G().coachTrait);
+  t('podios: Ganador', nace({carga:0,puesto:2})==='ganador', G().coachTrait);
+  t('nada en especial: Equilibrado', nace({carga:0,puesto:8})==='equilibrado', G().coachTrait);
+  t('descansar cuando va cargado no te hace Protector', nace({bloque:'recuperacion',carga:80,puesto:8})==='equilibrado', G().coachTrait);
+  caso('y puede cambiar (C-43)', ()=>{nace(SUAVE);const a=G().coachTrait;temporada(DURO);temporada(DURO);return [a==='protector'&&G().coachTrait==='exigente',a+' → '+G().coachTrait];});
+  caso('es tuyo: cambiar de atleta no lo cambia', ()=>{const g=partida({coachActiveIdx:0,coachReputation:45,coachAthlete:atleta(0)});g.coachRoster=[hueco(atleta(0)),{...hueco(atleta(1)),coachTrait:'exigente'}];g.coachTrait='ganador';ctx.switchCoachSlot(1);return G().coachAthlete.name==='Ana Vilaró'&&G().coachTrait==='ganador';});
+  caso('lo que haces con cada atleta, en cambio, se apunta aparte', ()=>{const g=partida({coachActiveIdx:0,coachReputation:45});g.coachRoster=[hueco(atleta(5)),hueco(atleta(1))];ctx.doCoachTraining('volumen');ctx.switchCoachSlot(1);const otro=JSON.stringify(G().coachCuenta);ctx.switchCoachSlot(0);return [otro==='{}'&&G().coachCuenta.exigente>0,otro];});
+  caso('el balance lo cuenta', ()=>{semilla(ctx,21);partida({coachAthlete:atleta(5,55)});temporada({carga:0,puesto:2},false);return /Ya se sabe qué entrenador eres: 🏆 Ganador/.test(texto());});
+  caso('mirarlo dos veces no cuenta dos veces', ()=>{html();ctx.doCoachVerBalance();return G().coachHuella.length===1;});
+  caso('se guarda', ()=>{ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return G().coachTrait==='ganador'&&G().coachHuella.length===1;});
+}
+
+console.log('\n── RC-200 · Lo que hacen ──');
+{
+  const con=(r,o={})=>{const g=partida(o);g.coachTrait=r;return g;};
+  // Un atleta de cada carácter, joven y con la misma forma
+  const de=(p,edad=25,v=55)=>({...atleta(T.COACH_ATHLETE_POOL.findIndex(a=>a.personality===p),v),age:edad});
+  const ra=(r,p,edad)=>{con(r,{coachAthlete:de(p,edad)});return ctx.coachRasgo();};
+  const mapa=['protector','ganador','comunicador','exigente','equilibrado'].map(r=>['rebelde','motivado','obediente','quemado','perfeccionista'].map(p=>({encaja:'+',choca:'-',poco:'='}[ra(r,p).rel]||'.')).join('')).join(' ');
+  t('con quién encaja (+) y choca (-) cada uno, como en el diseño', mapa==='--.+. ++.-- ...++ ..+-+ =====', mapa);
+  t('desde los 33 cambia con Protector y con Exigente', ra('protector','rebelde',33).rel==='encaja'&&ra('exigente','obediente',33).rel==='choca'&&ra('ganador','motivado',33).rel==='encaja');
+  t('encajar deja lo malo a la mitad; chocar, lo bueno', ra('exigente','perfeccionista').ef.cargaDuro===2&&ra('exigente','perfeccionista').ef.duro===0.2&&ra('exigente','quemado').ef.duro===0.1&&ra('exigente','quemado').ef.cargaDuro===4);
+  const cierra=(r,p,pos,o={},x={})=>{semilla(ctx,2);const g=con(r,{coachAthlete:de(p),coachTrust:60,coachTrainerStyle:null,...o});ctx.cierraCarreraAtleta(carr('copa'),{pos,time:9000,...x});return g;};
+  const conf=(...a)=>cierra(...a).coachTrust;
+  // Protector
+  const lesiones=r=>{let n=0;for(let i=1;i<=400;i++){semilla(ctx,i);const g=con(r,{coachAthlete:de('obediente'),coachBodyLoad:80});ctx.cierraCarreraAtleta(carr('copa'),{pos:12,time:9000});if(g.coachInjury)n++;}return n;};
+  const l0=lesiones(null),l1=lesiones('protector');t('Protector: menos lesiones', l1<l0*0.75&&l1>0, l0+' y '+l1);
+  const vuelve=r=>20-cierra(r,'obediente',12,{coachInjurySequel:{subida:20}}).coachInjurySequel.subida;
+  t('y la secuela vuelve el doble de rápido', vuelve('protector')===2*vuelve(null), vuelve(null)+' y '+vuelve('protector'));
+  const sube=(r,b)=>{con(r,{coachAthlete:de('obediente')});return ctx.coachEfectosBloque({id:b,effects:{resistencia:10}})[0][1];};
+  t('pero los bloques duros dan menos, y los suaves igual', sube('protector','volumen')<sube(null,'volumen')&&sube('protector','recuperacion')===sube(null,'recuperacion'));
+  // Exigente
+  t('Exigente: los bloques duros dan más', sube('exigente','volumen')>sube(null,'volumen'));
+  const carga=r=>{const g=con(r,{coachAthlete:de('motivado')});g.coachRaceResults=[{pos:3,dnf:false}];ctx.doCoachTraining('velocidad');return g.coachBodyLoad;};
+  t('y cargan más', carga('exigente')===16&&carga(null)===12, carga(null)+' y '+carga('exigente'));
+  caso('lo mismo que dice el botón', ()=>{con('exigente',{coachAthlete:de('motivado'),screen:'coachTraining'});return /\+16 carga/.test(texto());});
+  const dos=(r,b2='velocidad')=>{const g=con(r,{coachAthlete:de('motivado'),coachTrust:60});ctx.doCoachTraining('volumen');g.coachRaceIdx=1;const a=g.coachTrust;g.screen='coachTraining';const av=/Otro seguido le cuesta 4/.test(texto());ctx.doCoachTraining(b2);return {d:g.coachTrust-a,av};};
+  t('dos duros seguidos cuestan confianza, y avisa antes', dos('exigente').d===dos(null).d-4&&dos('exigente').av&&!dos(null).av, dos(null).d+' y '+dos('exigente').d);
+  t('uno suave después, no', dos('exigente','recuperacion').d===dos(null,'recuperacion').d);
+  // Ganador
+  t('Ganador: cada carrera carga más', cierra('ganador','obediente',5).coachBodyLoad===cierra(null,'obediente',5).coachBodyLoad+4);
+  t('un mal puesto cuesta más, y uno bueno no', conf('ganador','obediente',14)===conf(null,'obediente',14)-4&&conf('ganador','obediente',5)===conf(null,'obediente',5));
+  const tiron=(r,pos)=>{const g=con(r,{coachAthlete:de('obediente')});g.coachRaceResults=[{pos,dnf:false}];ctx.doCoachTraining('volumen');return g.coachLastTraining.effMult;};
+  t('y tras un podio se entrena mejor', tiron('ganador',2)===1.3&&tiron('ganador',7)===1&&tiron(null,2)===1, tiron('ganador',2));
+  // Comunicador
+  const charla=r=>{const g=con(r,{coachAthlete:de('obediente'),coachTrust:40,coachPreRaceBlock:'mental_talk'});ctx.aplicaAjusteSalida();return g.coachTrust-40;};
+  t('Comunicador: hablar da más', charla(null)===6&&charla('comunicador')===9, charla(null)+' y '+charla('comunicador'));
+  caso('Mental sube solo, un punto cada dos carreras', ()=>{const g=con('comunicador',{coachAthlete:de('obediente'),coachSelectedRaces:['pinar','copa','junio','octubre'].map(carr)}),a=g.coachAthlete.currentStats.mental;for(let i=0;i<4;i++){g.coachBodyLoad=0;ctx.cierraCarreraAtleta(carr('copa'),{pos:12,time:9000});}return [g.coachAthlete.currentStats.mental-a===2,g.coachAthlete.currentStats.mental-a];});
+  t('pero delegar cuesta', conf('comunicador','obediente',12,{},{delegada:true})===56&&conf(null,'obediente',12,{},{delegada:true})===60);
+  // Equilibrado
+  t('Equilibrado: un mal resultado duele la mitad', conf(null,'obediente',18)===56&&conf('equilibrado','obediente',18)===59, conf(null,'obediente',18)+' y '+conf('equilibrado','obediente',18));
+  // La relación
+  t('encajar suma y chocar resta en cada carrera', conf('ganador','motivado',9)>conf(null,'motivado',9)&&conf('ganador','quemado',9)===conf(null,'quemado',9)-4);
+  caso('una baja por lesión no cuenta', ()=>{const g=con('ganador',{coachAthlete:de('quemado'),coachTrust:60});ctx.applyCoachInjury(copia(T.COACH_INJURY_TYPES[0]));const a=g.coachTrust;ctx.doCoachSaltarCarrera();return g.coachTrust===a;});
+  caso('el resumen de la carrera lo enseña', ()=>{cierra('ganador','quemado',9);G().screen='coachPostRace';return /Por tu forma de entrenar −4 confianza/.test(texto());});
+  // Lo que se lee
+  caso('la ficha del atleta lo dice todo', ()=>T.TRAINER_TRAITS.every(x=>{con(x.id,{coachAthlete:de('obediente')});const h=pinta(()=>ctx.renderCoachAthleteTab()).replace(/<[^>]*>/g,' '),r=ctx.coachRasgo();return h.includes(x.label)&&[...r.bien,...r.mal].every(y=>h.includes(y))&&!/undefined|NaN/.test(h);}));
+  caso('y la de Reputación, con qué se gana cada uno', ()=>{con(null);const h=pinta(()=>ctx.renderCoachRepTab()).replace(/<[^>]*>/g,' ');return T.TRAINER_TRAITS.every(x=>h.includes(x.gana))&&/Aún no se sabe/.test(h);});
+  caso('al elegir atleta se ve con quién encajas', ()=>{con('ganador',{coachAthlete:null,screen:'coachSelect',coachPool:[0,2,6].map(i=>atleta(i))});const x=texto();return [(x.match(/Encaja con tu forma/g)||[]).length===1&&(x.match(/Choca con tu forma/g)||[]).length===1,x.slice(0,300)];});
+}
+
+console.log('\n── RC-200 · El desencanto ──');
+{
+  const F=v=>({...atleta(5,v),age:25}),con=(r,o={})=>{const g=partida({coachAthlete:F(72),coachSeason:2,coachTrust:60,...o});g.coachTrait=r;return g;};
+  const FLOJO=T.RACES_DB.filter(r=>!['nacional','elite'].includes(r.tier)).slice(0,4).map(r=>r.id),flojo=()=>FLOJO.map(carr);
+  const tras=(g,x={})=>{semilla(ctx,3);ctx.cierraCarreraAtleta(g.coachSelectedRaces[g.coachRaceIdx],{pos:9,time:9000,...x});return g.coachPendingEvent?.id;};
+  // Protector
+  let g=con('protector',{coachSelectedRaces:flojo()});
+  g.screen='coachHome';caso('Protector: con nivel y sin carreras duras, se ve venir', ()=>/te lo va a decir/.test(texto())&&/Choca con tu forma/.test(texto()));
+  g.screen='coachCalendar';caso('el calendario también lo avisa', ()=>/chocáis/.test(texto()));
+  t('y lo dice', tras(g)==='queja_protector', g.coachPendingEvent?.id);
+  g.screen='coachEvent';caso('con el nombre de la carrera, la que entra y la que sale', ()=>[/(Gran Trail|Maratón|Ultra|Trail) [^.]*\. ¿Por qué no me dejas correr ahí/.test(texto())&&/entra .* en lugar de/.test(texto()),texto().slice(0,300)]);
+  caso('ceder la mete en el calendario, y da confianza', ()=>{const a=g.coachTrust,corrida=g.coachSelectedRaces[0].id;ctx.doCoachEventChoice(0);const l=g.coachSelectedRaces;return [l.length===4&&l.some(r=>ctx.coachEsDura(r))&&l[0].id===corrida&&l.every((r,i)=>!i||r.month>l[i-1].month)&&g.coachTrust>a&&g.coachCuenta.protector<0,l.map(r=>r.id).join()];});
+  t('y dejáis de chocar', ctx.coachRasgo().rel==='', ctx.coachRasgo().por);
+  caso('negarse cuesta 8 y te afianza', ()=>{g=con('protector',{coachSelectedRaces:flojo()});tras(g);const a=g.coachTrust;ctx.doCoachEventChoice(1);return [a-g.coachTrust===8&&g.coachCuenta.protector>0,a-g.coachTrust];});
+  t('una vez por temporada', tras(g)!=='queja_protector');
+  t('con una nacional en el calendario, nada', tras(con('protector'))!=='queja_protector');
+  t('y sin nivel, tampoco', tras(con('protector',{coachAthlete:F(55),coachSelectedRaces:flojo()}))!=='queja_protector');
+  caso('con dos carreras el año se le hace corto, y ceder añade otra', ()=>{g=con('protector',{coachAthlete:F(55),coachSelectedRaces:['pinar','copa'].map(carr)});const q=tras(g);ctx.doCoachEventChoice(0);return [q==='queja_protector'&&g.coachSelectedRaces.length===3,q];});
+  // Ganador
+  const gan=(carga,p1,p2)=>{const x=con('ganador');x.coachBodyLoad=carga;tras(x,{pos:p1});x.coachPendingEvent=null;x.coachInjury=null;x.coachBodyLoad=carga;return [tras(x,{pos:p2}),x];};
+  t('Ganador: dos sin podio y con carga', gan(65,8,9)[0]==='queja_ganador');
+  t('con un podio, o descansado, no', gan(65,2,9)[0]!=='queja_ganador'&&gan(0,8,9)[0]!=='queja_ganador');
+  caso('ceder le descansa', ()=>{const x=gan(65,8,9)[1],a=x.coachBodyLoad;ctx.doCoachEventChoice(0);return a-x.coachBodyLoad===15;});
+  // Exigente
+  const exi=b2=>{const x=con('exigente',{coachBodyLoad:50});ctx.doCoachTraining('volumen');tras(x);x.coachPendingEvent=null;x.coachInjury=null;x.coachBodyLoad=60;ctx.doCoachTraining(b2);return tras(x);};
+  t('Exigente: dos bloques duros seguidos con carga', exi('velocidad')==='queja_exigente');
+  t('con uno suave en medio, no', exi('recuperacion')!=='queja_exigente');
+  // Comunicador
+  g=con('comunicador');t('Comunicador: tras delegar', tras(g,{delegada:true})==='queja_comunicador', g.coachPendingEvent?.id);
+  caso('prometer que estarás se cobra si no estás, y se avisa', ()=>{ctx.doCoachEventChoice(0);const dice=g.coachPromesa===true;ctx.doCoachStartRace();const avisa=/Le dijiste que estarías/.test(texto()),a=g.coachTrust;ctx.cierraCarreraAtleta(g.coachSelectedRaces[1],{pos:12,time:9000,delegada:true});return [dice&&avisa&&a-g.coachTrust===12&&g.coachPromesa===false,a-g.coachTrust];});
+  caso('enseñarle a correr sin ti sube Mental', ()=>{g=con('comunicador');tras(g,{delegada:true});const a=g.coachAthlete.currentStats.mental;ctx.doCoachEventChoice(1);return g.coachAthlete.currentStats.mental===a+2&&g.coachCuenta.comunicador<0;});
+  t('sin rasgo, o Equilibrado, no sale ninguna', ['equilibrado',null].every(r=>{for(let i=1;i<=150;i++){const x=con(r,{coachSelectedRaces:flojo(),coachBodyLoad:70,coachDuros:2});semilla(ctx,i);x.coachRaceResults=[1,2].map(()=>({pos:9,dnf:false,delegated:true}));ctx.generateCoachBetweenEvent();if(/^queja_/.test(x.coachPendingEvent?.id||''))return false;}return true;}));
 }
 t.done('ENTRENADOR CUADRA');

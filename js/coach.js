@@ -46,13 +46,121 @@ function updateEmotionalState(){
   }
 }
 // ── Estilos de entrenador (E10) ─────────────────────────────────────────────
-function updateCoachTrait(){
-  if(!G.coachDecisionLog)return;
-  const log=G.coachDecisionLog;
-  const hist=G.coachAthleteHistory||[];
-  for(const t of TRAINER_TRAITS){
-    try{if(t.condition(log,hist)){G.coachTrait=t.id;return;}}catch(e){}
-  }
+// ── Tu rasgo de entrenador (RC-200, v117) ───────────────────────────────────
+// Es tuyo, no del atleta: vive fuera de los huecos (G.coachTrait) y se decide al cerrar cada temporada.
+function coachMedia(a){const v=Object.values(a.currentStats||a.baseStats||{});return v.reduce((x,y)=>x+y,0)/(v.length||1);}
+function coachEsDura(r){return ['nacional','elite'].includes(r&&r.tier);}
+// Está para carreras duras y en su calendario no hay ninguna
+function coachPideDuras(s){const l=s.coachSelectedRaces||[];return l.length>0&&coachMedia(s.coachAthlete)>=COACH_RASGO.nivel&&!l.some(coachEsDura);}
+// Cómo encaja un rasgo con un atleta: {rel:'encaja'|'choca'|'poco'|'', por}. `s` es un hueco o G.
+function coachEncaje(t,s){
+  const a=s.coachAthlete,n=(s.coachSelectedRaces||[]).length;
+  if(t.poco)return {rel:'poco',por:'Se lleva bien con cualquiera, sin más.'};
+  if(t.id==='protector'&&coachPideDuras(s))return {rel:'choca',por:'Tiene nivel para una carrera nacional y este año no corre ninguna.'};
+  if(t.mayores&&(a.age||24)>=COACH_RASGO.mayor)return {rel:t.mayores[0],por:t.mayores[1]};
+  if(t.encaja&&t.encaja[a.personality])return {rel:'encaja',por:t.encaja[a.personality]};
+  if(t.choca&&t.choca[a.personality])return {rel:'choca',por:t.choca[a.personality]};
+  if(t.id==='protector'&&n>0&&n<3)return {rel:'choca',por:'Con menos de tres carreras, el año se le hace corto.'};
+  return {rel:'',por:''};
+}
+// Lo que hace tu rasgo con ese atleta. El juego y las fichas leen de aquí: `ef` son las cifras ya con la relación dentro.
+function coachRasgo(s=G){
+  const t=TRAINER_TRAITS.find(x=>x.id===G.coachTrait);
+  if(!t||!s.coachAthlete)return {t:null,rel:'',por:'',conf:0,ef:{},bien:[],mal:[]};
+  const {rel,por}=coachEncaje(t,s),ef={},lista=(o,k)=>Object.entries(o).map(([q,v])=>{ef[q]=v*k;return COACH_EFECTO_TXT[q](v*k);});
+  const bien=lista(t.bueno,rel==='choca'?COACH_RASGO.mitad:1),mal=lista(t.malo,rel==='encaja'?COACH_RASGO.mitad:1);
+  return {t,rel,por,conf:COACH_RASGO.conf[rel]||0,ef,bien,mal};
+}
+function coachPc(v){return Math.round(Math.abs(v)*100)+' %';}
+const COACH_EFECTO_TXT={
+  lesion:v=>`${coachPc(v)} menos de riesgo de lesión`,
+  secuela:v=>`las secuelas se curan un ${coachPc(v)} más rápido`,
+  duro:v=>`volumen, velocidad y técnico dan un ${coachPc(v)} ${v>0?'más':'menos'}`,
+  tiron:v=>`tras un podio, el siguiente entreno rinde un ${coachPc(v)} más`,
+  cargaCarrera:v=>`cada carrera le carga ${v} puntos más`,
+  malPuesto:v=>`acabar del 11.º para atrás, o vaciarse, cuesta ${-v} de confianza más`,
+  charla:v=>`hablar con tu atleta da un ${coachPc(v)} más de confianza`,
+  mental:v=>`Mental sube solo: un punto cada ${Math.round(1/v)} carreras que diriges`,
+  delega:v=>`delegar cuesta ${-v} de confianza`,
+  delegaRitmo:v=>`y sin ti corre un ${String(Math.round(v*1000)/10).replace('.',',')} % más lento`,
+  cargaDuro:v=>`cada bloque duro le carga ${v} puntos más`,
+  repite:v=>`dos bloques duros seguidos cuestan ${-v} de confianza`,
+  colchon:v=>`un mal resultado quita un ${coachPc(v)} menos de confianza`,
+};
+// Hablar con el atleta: lo que da de más un Comunicador
+function coachCharla(d){return d>0?Math.round(d*(1+(coachRasgo().ef.charla||0))):d;}
+// ── La huella: lo que haces esta temporada con este atleta, hacia cada rasgo ──
+function coachApunta(k,n){if(!G.coachCuenta||typeof G.coachCuenta!=='object')G.coachCuenta={};G.coachCuenta[k]=(G.coachCuenta[k]||0)+n;}
+function coachApuntaGesto(c){
+  const H=COACH_HUELLA;
+  if(c.huella)Object.entries(c.huella).forEach(([k,n])=>coachApunta(k,n));
+  else if(c.bodyLoad<0)coachApunta('protector',H.gesto);
+  else if(c.bodyLoad>0||c.trust<=-3)coachApunta('exigente',H.gesto);
+  else if(c.trust>=4)coachApunta('comunicador',H.gesto);
+}
+// Puntos de la temporada en curso, llevados a cuatro carreras para que correr más no sea ser más de todo
+function coachPuntosHuella(){
+  const H=COACH_HUELLA,c=G.coachCuenta||{},rs=G.coachRaceResults||[],fin=rs.filter(r=>!r.dnf),k=4/Math.max(2,rs.length);
+  const p={protector:c.protector||0,ganador:c.ganador||0,comunicador:c.comunicador||0,exigente:c.exigente||0};
+  p.ganador+=fin.filter(r=>r.pos<=3).length*H.podio+fin.filter(r=>r.pos===1).length*H.victoria+rs.filter(r=>!r.baja&&coachEsDura(r)).length*H.dura;
+  Object.keys(p).forEach(q=>{p[q]*=k;});
+  const n=(G.coachSelectedRaces||[]).length;
+  if(n>0&&(n<3||coachPideDuras(G)))p.protector+=H.flojo;
+  return p;
+}
+function coachRasgoDe(p){
+  const H=COACH_HUELLA,l=Object.entries(p).map(([id,v])=>[id,v+(id===G.coachTrait?H.inercia:0)]).filter(([,v])=>v>=H.umbral).sort((a,b)=>b[1]-a[1]);
+  return l.length?l[0][0]:'equilibrado';
+}
+// Al cerrar la temporada: la media de las dos últimas de cada atleta que llevas
+function coachCierraHuella(){
+  if(!(G.coachRaceResults||[]).length)return;
+  if(!Array.isArray(G.coachHuella))G.coachHuella=[];
+  const e={name:G.coachAthlete.name,season:G.coachSeason,puntos:coachPuntosHuella(),antes:G.coachTrait||null},m={};
+  G.coachHuella.push(e);
+  if(G.coachHuella.length>6)G.coachHuella.shift();
+  const ult=G.coachHuella.slice(-COACH_HUELLA.temporadas*Math.max(1,coachAtletasVivos().length));
+  Object.keys(e.puntos).forEach(k=>{m[k]=ult.reduce((a,x)=>a+(x.puntos[k]||0),0)/ult.length;});
+  G.coachTrait=e.ahora=coachRasgoDe(m);
+}
+function coachSinPodio(r){return r.dnf||r.pos>3;}
+// Lo que se ve venir, antes de que te lo diga (las condiciones, en COACH_ENTRE_SI)
+function coachAvisoRasgo(){
+  const {t}=coachRasgo(),rs=(G.coachRaceResults||[]).filter(r=>!r.baja),u=rs[rs.length-1],quedan=(G.coachSelectedRaces||[]).length-(G.coachRaceIdx||0);
+  if(!t||quedan<=1||(G.coachEventLog||[]).some(e=>e.evtId==='queja_'+t.id))return '';
+  if(t.id==='protector'&&COACH_ENTRE_SI.queja_protector())return 'Quiere correr más, o más duro. Si el calendario sigue así, te lo va a decir.';
+  if(t.id==='ganador'&&u&&coachSinPodio(u)&&G.coachBodyLoad>=50)return 'La última acabó sin podio y lleva mucha carga. Otra igual, y te lo va a decir.';
+  if(t.id==='exigente'&&G.coachDuros>=1&&G.coachBodyLoad>45)return 'Viene de un bloque duro. Otro seguido con esta carga, y te lo va a decir.';
+  return '';
+}
+// Una línea con el encaje: en la ficha de tu atleta y en la de los candidatos
+function coachEncajeHTML(s){
+  const r=coachRasgo(s);if(r.rel!=='encaja'&&r.rel!=='choca')return '';
+  return `<div class="pz-diag ${r.rel==='encaja'?'mas':'ojo'}">${r.t.emoji} <b>${r.rel==='encaja'?'Encaja':'Choca'} con tu forma de entrenar</b> (${r.t.label}). ${r.por} <span class="${r.conf>0?'pz-mas':'pz-menos'}">${r.conf>0?'+':'−'}${Math.abs(r.conf)} confianza por carrera</span></div>`;
+}
+function coachRasgoFichaHTML(){
+  const r=coachRasgo();if(!r.t)return '';
+  const l=(x,cl,sg)=>`<div class="pz-efectos"><span class="${cl}">${sg}</span> ${x}</div>`;
+  return `<div class="pz-label" style="margin:14px 0 6px">Tu forma de entrenar</div>
+    <div class="pz-tarjeta"><b>${r.t.emoji} ${r.t.label}</b><div class="pz-efectos" style="margin-bottom:6px">${r.t.desc}</div>
+      ${r.bien.map(x=>l(x,'pz-mas','+')).join('')}${(r.mal.length?r.mal:['no destaca en nada']).map(x=>l(x,'pz-menos','−')).join('')}
+      ${r.rel==='poco'?`<div class="pz-efectos" style="margin-top:6px">${r.por} <span class="pz-mas">+${r.conf} confianza por carrera</span></div>`:''}
+      ${coachEncajeHTML(G)}
+      ${r.rel==='encaja'?'<div class="pz-efectos">Como encajáis, lo malo se nota la mitad.</div>':r.rel==='choca'?'<div class="pz-efectos">Como chocáis, lo bueno se nota la mitad.</div>':''}
+    </div>`;
+}
+// Reputación: qué fama tienes, con qué se gana cada una y hacia dónde tiras este año
+function coachFamaHTML(){
+  const t=TRAINER_TRAITS.find(x=>x.id===G.coachTrait),p=coachPuntosHuella(),U=COACH_HUELLA.umbral;
+  const hay=!!G.coachAthlete&&((G.coachRaceResults||[]).length>0||Object.keys(G.coachCuenta||{}).length>0);
+  const barra=v=>`<div class="pz-barra" style="margin-top:3px"><div class="pz-relleno" style="width:${Math.max(0,Math.min(100,Math.round(v/U*100)))}%;background:${v>=U?'var(--pos)':'var(--acc)'}"></div></div>`;
+  return `<div class="pz-label" style="margin:14px 0 6px">Qué entrenador eres</div>
+    <div class="pz-tarjeta">
+      <b>${t?t.emoji+' '+t.label:'Aún no se sabe'}</b>
+      <div class="pz-efectos">${t?t.desc:'Se decide al cerrar tu primera temporada.'} Sale de lo que haces en las dos últimas temporadas, con todos tus atletas, y puede cambiar.</div>
+      <div class="pz-label" style="margin:10px 0 0">${hay?`Hacia dónde tiras este año con ${esc(G.coachAthlete.name)}`:'Con qué se gana'}</div>
+      ${TRAINER_TRAITS.map(x=>`<div style="margin-top:8px"><div class="pz-efectos">${x.emoji} <b>${x.label}</b>: ${x.gana}.</div>${hay&&!x.poco?barra(p[x.id]):''}</div>`).join('')}
+    </div>`;
 }
 // type: string id único | label: texto legible | positive: bool
 function logCoachDecision(type, label, positive){
@@ -75,7 +183,7 @@ function coachSlotKeys(){
     'coachGels','coachGelsUsed','coachRadioUsed','coachAidExtras','coachPreRaceBlock',
     'coachSeasonObjective','coachInjury','coachInjurySequel','coachEarningsIni','coachLiquidada','coachSponsors','coachSponsorPool',
     'coachRadioWindowOpen','coachTrainingSelected','coachPool','_coachSlotNotifs',
-    'coachEmotionalState','coachDecisionLog','coachTrainerStyle','coachTrait'];
+    'coachEmotionalState','coachDecisionLog','coachTrainerStyle','coachCuenta','coachDuros','coachPromesa'];
 }
 
 // T101 (v88): saveCoachSlot guardaba el MISMO objeto que G (coachAthlete,
@@ -237,6 +345,7 @@ function renderCoachSelect(){
         </div>
         <p style="margin:8px 0;font-style:italic;color:var(--ink2)">«${a.bio}»</p>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${coachChip(pl.emoji+' '+pl.label)}<span class="pz-efectos">${pl.desc}</span></div>
+        ${coachEncajeHTML({coachAthlete:a})}
         ${Object.entries(a.baseStats).map(([k,v])=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
           <span class="pz-efectos" style="width:78px">${coachStatTxt(k)}</span>
           <div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div>
@@ -273,6 +382,7 @@ function estrenaAtleta(a){
   // `G.coachDecisionLog=G.coachDecisionLog||[]` y por tanto heredaba el log del
   // atleta anterior: sus decisiones aparecían en el historial del recién fichado.
   G.coachEmotionalState='fresco';G.coachDecisionLog=[];
+  G.coachCuenta={};G.coachDuros=0;G.coachPromesa=false;
   generateCoachSeasonObjective();
   generateCoachSponsorPool();
   saveCoachSlot();
@@ -376,7 +486,7 @@ function renderCoachHome(){
   // resaltado en familia gente. Estilo, rasgo, personalidad y estado en chips neutros.
   const fila=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
   const st=G.coachTrainerStyle?TRAINER_STYLES[G.coachTrainerStyle]:null;
-  const trait=G.coachTrait?TRAINER_TRAITS.find(t=>t.id===G.coachTrait):null;
+  const mio=coachRasgo().t,aviso=coachAvisoRasgo();   // RC-200 (v117)
   const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
   const lesion=G.coachInjury&&G.coachInjury.racesLeft>0;
   const adelantado=coachAdelantado();   // RC-56 (v115)
@@ -391,11 +501,13 @@ function renderCoachHome(){
         <span style="font-size:28px">${a.flag}</span>
         <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">Temporada ${G.coachSeason} · ${SPEC_LABEL[a.spec]||a.spec}</div></span>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${coachChip(pl.emoji+' '+pl.label)}${coachChip(es.emoji+' '+es.label,es.desc)}${st?coachChip(st.emoji+' '+st.label):''}${trait?coachChip(trait.emoji+' '+trait.label,trait.desc):''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${coachChip(pl.emoji+' '+pl.label)}${coachChip(es.emoji+' '+es.label,es.desc)}${st?coachChip(st.emoji+' '+st.label):''}${mio?coachChip(mio.emoji+' '+mio.label,mio.desc):''}</div>
       <div style="display:flex;justify-content:space-between;margin:12px 0 4px"><span class="pz-label">Confianza del atleta</span><span class="pz-num">${G.coachTrust}/100 · ${trustLabel}</span></div>
       <div class="pz-barra"><div class="pz-relleno" style="width:${G.coachTrust}%;background:${trustColor}"></div></div>
       ${G.coachTrust<umbral?`<div class="pz-diag menos" style="margin-top:6px"><b>Confianza crítica.</b> Si acaba la temporada por debajo de ${umbral}, no renueva.</div>`:''}
     </div>
+    ${coachEncajeHTML(G)}
+    ${aviso?`<div class="pz-diag ojo">${aviso}</div>`:''}
     ${relevoHTML()}
     ${coachSeRetira()?`<div class="pz-diag ojo"><b>Última temporada.</b> Tiene ${a.age} años y al acabarla se retira.</div>`:''}
     ${G.coachPendingEvent?`<button class="pz-opcion sin-check fam-gente" style="border-color:var(--gente);border-width:1.5px" onclick="G.screen='coachEvent';render()">
@@ -448,12 +560,22 @@ function coachBloqueRecomendado(race){
 function coachYaEntreno(){return !!G.coachLastTraining&&G.coachLastTraining.idx===(G.coachRaceIdx||0);}
 const COACH_BLOQUES_LESION=['recuperacion','cruzado','taper'];
 const COACH_CARGA_BLOQUE={volumen:15,velocidad:12,tecnico:10,recuperacion:-10,taper:-15,cruzado:4};
+function coachEsDuro(id){return (COACH_CARGA_BLOQUE[id]||0)>=10;}
+function coachCargaDe(id){return (COACH_CARGA_BLOQUE[id]??8)+(coachEsDuro(id)?coachRasgo().ef.cargaDuro||0:0);}
 // Lo que suma un bloque de media, con lo tuyo dentro: [[stat, puntos], …]
 function coachEfectosBloque(b){
-  const st=TRAINER_STYLES[G.coachTrainerStyle]||{},E=COACH_ENTRENO;
+  const st=TRAINER_STYLES[G.coachTrainerStyle]||{},E=COACH_ENTRENO,mio=1+(coachEsDuro(b.id)?coachRasgo().ef.duro||0:0);
   return Object.entries(b.effects).filter(([,v])=>v!==0)
-    .map(([k,v])=>[k,v*E.escala*(v>0&&st.trainingBonus===k?1+E.estilo:v>0&&st.trainingPenalty===k?1-E.estilo:1)]);
+    .map(([k,v])=>[k,v*E.escala*(v>0&&st.trainingBonus===k?1+E.estilo:v>0&&st.trainingPenalty===k?1-E.estilo:1)*(v>0?mio:1)]);
 }
+// Los decimales se guardan para la siguiente vez, como en Clásico (trainingCarry). Devuelve lo que ha subido.
+function coachSumaStat(a,k,v){
+  const pico=a.pico||(a.pico={}),raw=v+(pico[k]||0),n=Math.round(raw),antes=a.currentStats[k];
+  pico[k]=raw-n;a.currentStats[k]=Math.max(10,Math.min(100,antes+n));
+  return a.currentStats[k]-antes;
+}
+// Un Ganador, tras un podio: el siguiente entreno rinde más
+function coachTiron(){const u=(G.coachRaceResults||[]).slice(-1)[0];return u&&!u.dnf&&u.pos<=3?coachRasgo().ef.tiron||0:0;}
 // C-19 (v116): en el solapamiento, las horas que le dedicas son lo que rinden sus entrenos
 function coachHorasEff(){
   if(!(G.carreraVida&&G.lifecyclePhase==='overlap'))return 1;
@@ -493,6 +615,9 @@ function renderCoachTraining(){
       if(pers==='motivado'&&(G.coachRaceResults||[]).slice(-1)[0]?.dnf)warnings.push({type:'ojo',msg:`Viene de un abandono. Se va a pasar para compensar: 5 puntos más de carga.`});
       if(load>80)warnings.push({type:'menos',msg:`Carga corporal ${Math.round(load)} % — solo considera Recuperación activa o Descarga.`});
       if(baja)warnings.push({type:'menos',msg:'Con la lesión solo puede hacer trabajo suave: recuperación, cruzado o descarga.'});
+      const mio=coachRasgo().ef;   // RC-200 (v117)
+      if(mio.repite&&G.coachDuros>=1)warnings.push({type:'ojo',msg:`🔥 Viene de un bloque duro. Otro seguido le cuesta ${-mio.repite} de confianza.`});
+      if(coachTiron())warnings.push({type:'mas',msg:`🏆 Viene de un podio y se lo recuerdas: hoy rinde un ${coachPc(coachTiron())} más.`});
       if(coachHorasEff()<1)warnings.push({type:'ojo',msg:`🕒 Le dedicas ${G.lifeAthleteHours||0} h a la semana: sus entrenos rinden al ${Math.round(coachHorasEff()*100)} %. Se cambia en tu bloque de entrenamiento.`});
       return warnings.map(w=>`<div class="pz-diag ${w.type}">${w.msg}</div>`).join('');
   })();
@@ -515,7 +640,7 @@ function renderCoachTraining(){
     ${warnings}
     <div class="pz-label" style="margin:14px 0 6px">Elige bloque</div>
     ${TRAINING_BLOCKS.filter(b=>!baja||COACH_BLOQUES_LESION.includes(b.id)).map(b=>{
-      const isRec=b.id===recKey,carga=COACH_CARGA_BLOQUE[b.id]||0;
+      const isRec=b.id===recKey,carga=coachCargaDe(b.id);
       const isSel=G.coachTrainingSelected===b.id;
       return`<button class="pz-opcion${isSel?' sel':''}" onclick="G.coachTrainingSelected='${b.id}';render()">
         <b>${b.name}</b>${isRec?' <span class="pz-chip" style="margin:0 0 0 4px;background:var(--acc-t)">Recomendado</span>':''}
@@ -558,7 +683,7 @@ window.doCoachTraining=blockId=>{
   const a=G.coachAthlete;
   const block=TRAINING_BLOCKS.find(b=>b.id===blockId);
   if(!block||coachYaEntreno()||(G.coachInjury&&G.coachInjury.racesLeft>0&&!COACH_BLOQUES_LESION.includes(blockId)))return;
-  const ev=G.coachPendingEvent?.id,duro=(COACH_CARGA_BLOQUE[blockId]||0)>=10,lesion=G.coachInjury&&G.coachInjury.racesLeft>0;
+  const ev=G.coachPendingEvent?.id,duro=coachEsDuro(blockId),lesion=G.coachInjury&&G.coachInjury.racesLeft>0;
   let actualBlockId=blockId,reactionMsg='',trustDelta=0,effMult=1.0,cargaExtra=0;
   switch(a.personality){
     case'rebelde':
@@ -597,19 +722,20 @@ window.doCoachTraining=blockId=>{
   if(ev==='doubt_crisis'&&effMult>0)effMult*=0.6+Math.random()*0.6;
   if(ev==='overtraining_signal'&&duro)cargaExtra+=5;
   if(ev==='injury_scare'&&['volumen','velocidad'].includes(actualBlockId))cargaExtra+=6;
-  effMult*=coachHorasEff();
-  const sube=[];
+  effMult*=coachHorasEff()*(1+coachTiron());
+  const sube=[],H=COACH_HUELLA,repite=coachRasgo().ef.repite||0;
+  // Tu huella es lo que propones, no lo que cambie por su cuenta; con lesión, lo suave no se elige
+  if(duro)coachApunta('exigente',H.duro+(G.coachBodyLoad>=H.carga?H.duroCargado:0));
+  else if(!lesion&&COACH_CARGA_BLOQUE[blockId]<0)coachApunta('protector',G.coachBodyLoad>=H.carga?H.suaveCargado:H.suave);   // descansar cuando va cargado es sentido común
   if(effMult>0){
-    // los decimales se guardan para el siguiente bloque, como en Clásico (trainingCarry)
-    const pico=a.pico||(a.pico={});
     coachEfectosBloque(usedBlock).forEach(([k,v])=>{
       if(a.currentStats[k]===undefined)return;
-      const raw=v*effMult+(pico[k]||0),n=Math.round(raw),antes=a.currentStats[k];
-      pico[k]=raw-n;
-      a.currentStats[k]=Math.max(10,Math.min(100,antes+n));
-      if(a.currentStats[k]!==antes)sube.push([k,a.currentStats[k]-antes]);
+      const n=coachSumaStat(a,k,v*effMult);
+      if(n)sube.push([k,n]);
     });
-    G.coachBodyLoad=Math.max(0,Math.min(100,(G.coachBodyLoad||0)+(COACH_CARGA_BLOQUE[actualBlockId]??8)+cargaExtra));
+    G.coachBodyLoad=Math.max(0,Math.min(100,(G.coachBodyLoad||0)+coachCargaDe(actualBlockId)+cargaExtra));
+    if(coachEsDuro(actualBlockId)){if(G.coachDuros>=1)trustDelta+=repite;G.coachDuros=(G.coachDuros||0)+1;}
+    else G.coachDuros=0;
   }
   trustDelta=coachConfia(trustDelta);
   G.coachLastTraining={idx:G.coachRaceIdx||0,blockId:actualBlockId,blockName:usedBlock.name,effMult,reactionMsg,trustDelta,sube};
@@ -640,23 +766,30 @@ function renderCoachTrainingReaction(){
   </div>`;
 }
 
+// Lo que se puede correr esta temporada
+function coachCarrerasDisponibles(){return RACES_DB.filter(r=>!(G.coachSeason<=1&&(r.tier==='elite'||(r.reqRanking||999)<25)));}
+// Ceder a «¿por qué no me dejas correr…?»: la dura que entra y, si el año está lleno, la más floja que sale
+function coachCambioDura(){
+  const sel=G.coachSelectedRaces||[],l=coachCarrerasDisponibles().filter(r=>coachEsDura(r)&&r.month>coachMesCorrido()&&!sel.some(x=>x.id===r.id));
+  const entra=l.find(r=>r.tier==='nacional')||l[0];if(!entra)return null;
+  if(sel.length<4)return {entra,sale:null};
+  const quedan=sel.slice(G.coachRaceIdx||0),sale=quedan.find(r=>r.tier==='local')||quedan.find(r=>!coachEsDura(r));
+  return sale?{entra,sale}:null;
+}
 function renderCoachCalendar(){
   const el=$main();
   const a=G.coachAthlete;
   if(!a){G.screen='coachSelect';render();return;}
   const selIds=(G.coachSelectedRaces||[]).map(r=>r.id),corridas=selIds.slice(0,G.coachRaceIdx||0),mes=coachMesCorrido();
   const maxRaces=4;
-  const available=RACES_DB.filter(r=>{
-    if(G.coachSeason===1&&r.tier==='elite')return false;
-    if(G.coachSeason<=1&&(r.reqRanking||999)<25)return false;
-    return true;
-  });
+  const available=coachCarrerasDisponibles(),ra=coachRasgo(),choca=ra.rel==='choca'&&ra.t.id==='protector';
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista (como el Calendario de Clásico).
   el.innerHTML=`<div class="pz">
     <div class="pz-titulo">Calendario del atleta</div>
     <p class="pz-sub">${esc(a.name)} · Temporada ${G.coachSeason} · Máx. ${maxRaces} carreras</p>
     ${corridas.length?'<div class="pz-diag">Con el año empezado solo se cambian las carreras que quedan por delante.</div>':''}
     ${selIds.length>=maxRaces?`<div class="pz-diag mas">Calendario completo — ${maxRaces}/${maxRaces} seleccionadas.</div>`:''}
+    ${choca?`<div class="pz-diag ojo">🛡 <b>Con tu forma de entrenar, chocáis.</b> ${ra.por} <span class="pz-menos">−${-ra.conf} confianza por carrera</span></div>`:''}
     ${QUARTERS.map(q=>{
       const qRaces=available.filter(r=>r.quarter===q.n);
       if(!qRaces.length)return'';
@@ -718,7 +851,7 @@ function coachGelsCaben(n){if(coachGelsGratis())return true;return n*COACH_GEL_C
 const COACH_DIA_NEUTRO={text:'Un día como otro cualquiera.',energyMod:0,legsMod:0};
 function coachEventText(t){
   const a=G.coachAthlete;
-  return (t||'').replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival'));
+  return (t||'').replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival')).replace(/\{\{carrera\}\}/g,()=>esc(coachCambioDura()?.entra.name||'Una de las grandes'));
 }
 function coachPuedePagar(c){return !(c.money<0)||(G.coachEarnings||0)>=-c.money;}
 
@@ -736,7 +869,7 @@ function renderCoachPreRace(){
   const el=$main();
   const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
   if(!race){G.screen='coachHome';render();return;}
-  const a=G.coachAthlete;
+  const a=G.coachAthlete,mio=coachRasgo().ef;
   const gels=coachGelsN();
   // CR-81: la sortea doCoachStartRace(); aquí solo se lee (sin ella, la neutra, como coachBuildRaceData)
   const dc=G.coachDayCondition||COACH_DIA_NEUTRO;
@@ -776,7 +909,7 @@ function renderCoachPreRace(){
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Ajuste de último momento</div>
     ${[{id:'taper_race',label:'Descarga final',desc:'Sesión ligera hoy — el atleta llega más fresco',ef:'+5 % energía'},
-       {id:'mental_talk',label:'Charla motivacional',desc:'Diez minutos a solas antes de salir',ef:`+${coachGana(6)} confianza`},
+       {id:'mental_talk',label:'Charla motivacional',desc:'Diez minutos a solas antes de salir',ef:`+${coachGana(coachCharla(6))} confianza`},
        {id:'nothing',label:'Nada — está listo',desc:'Confías en el trabajo hecho'}
     ].map(opt=>{
       const isSel=(G.coachPreRaceBlock||'nothing')===opt.id;
@@ -785,6 +918,8 @@ function renderCoachPreRace(){
     <button class="pz-btn" style="margin-top:12px" onclick="doCoachLaunchRace()">🏁 Salida — ${esc(race.name)} →</button>
     <button class="pz-btn sec" onclick="doCoachDelegateRace()">📡 Delegar — ${esc(a.name)} corre solo</button>
     <p class="pz-efectos" style="text-align:center;margin:4px 0 8px">Sin ti corre a no fallar: no ganará, y te ganas la mitad de confianza y de nombre.</p>
+    ${mio.delega?`<div class="pz-diag ojo">💬 Contigo se ha acostumbrado a tenerte cerca: delegar cuesta ${-mio.delega} de confianza, y sin ti corre más lento.</div>`:''}
+    ${G.coachPromesa?`<div class="pz-diag menos">Le dijiste que estarías. Si delegas, −${-COACH_RASGO.promesa} de confianza.</div>`:''}
     <button class="pz-btn sec" onclick="G.screen='coachHome';render()">← Volver al hub</button>
   </div>`;
 
@@ -811,8 +946,9 @@ function renderCoachPreRace(){
 
 // El ajuste de última hora. Devuelve la energía de más con la que sale.
 function aplicaAjusteSalida(){
-  if(G.coachPreRaceBlock==='mental_talk'){coachConfia(6);logCoachDecision('mental_talk','Conversación de motivación pre-carrera',true);}
+  if(G.coachPreRaceBlock==='mental_talk'){coachConfia(coachCharla(6));coachApunta('comunicador',COACH_HUELLA.charla);logCoachDecision('mental_talk','Conversación de motivación pre-carrera',true);}
   if(G.coachPreRaceBlock!=='taper_race')return 0;
+  coachApunta('protector',COACH_HUELLA.descarga);
   logCoachDecision('taper_used','Aplicaste taper antes de la carrera objetivo',true);
   return 5;
 }
@@ -1216,7 +1352,8 @@ const COACH_CONF_DNF={agotado:-3,abandono:-1,atajo:-4,cambio:-5};
 const COACH_DNF_TXT={agotado:'Se vació antes de la meta',abandono:'Se retiró por consejo tuyo',evento:'Se retiró por consejo tuyo',atajo:'Descalificación por el atajo',cambio:'Le dejaste a medias'};
 function coachResTxt(r){return r.baja?'Baja':r.dnf?'No terminó':r.pos+'.º';}
 function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=false,rivals=[]}={}){
-  const a=G.coachAthlete,dnf=!!motivo,baja=motivo==='lesion',est=TRAINER_STYLES[G.coachTrainerStyle]||{};
+  const a=G.coachAthlete,dnf=!!motivo,baja=motivo==='lesion',est=TRAINER_STYLES[G.coachTrainerStyle]||{},ra=coachRasgo(),ef=ra.ef;
+  let confMia=0,mental=0;
   const tope=v=>Math.max(0,Math.min(100,v));
   const prize=dnf||pos>8?0:Math.round((race.prize||0)*(PRIZE_TABLE[pos-1]||0)),coachCut=Math.round(prize*0.20);
   const geles=delegada||baja||coachGelsGratis()?0:coachGelsN()*COACH_GEL_COST;
@@ -1229,7 +1366,12 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
   if(!baja){
     // Delegar: la mitad de confianza y de nombre (Iñigo, 24-12-2026)
     const conf=dnf?COACH_CONF_DNF[motivo]||0:pos<=3?(delegada?4:8):pos<=10?(delegada?1:3):pos<=15?0:-4;
-    coachConfia(conf+(dnf||delegada?Math.min(0,est.trustMod||0):est.trustMod||0));
+    coachConfia((conf<0?Math.round(conf*(1+(ef.colchon||0))):conf)+(dnf||delegada?Math.min(0,est.trustMod||0):est.trustMod||0));
+    // Tu rasgo (RC-200, v117): encajar suma si estás y termina; chocar resta siempre
+    const malo=dnf?motivo==='agotado':pos>10;
+    confMia=coachConfia((ra.conf>0&&(dnf||delegada)?0:ra.conf)+(malo?ef.malPuesto||0:0)+(delegada?(ef.delega||0)+(G.coachPromesa?COACH_RASGO.promesa:0):0));
+    G.coachPromesa=false;
+    if(ef.mental&&!delegada)mental=coachSumaStat(a,'mental',ef.mental);
     const rep=dnf?(motivo==='atajo'?-3:parte>0.66?-1:0):pos<=3?(delegada?3:7):pos<=10?(delegada?1:2):0;
     G.coachReputation=tope((G.coachReputation||0)+rep);
   }
@@ -1241,16 +1383,16 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
       if(G.coachNemesis)G.coachNemesis.wins=0;}
   }
   // DS01 (v95): la carga es del atleta y se acumula. Lo que no corre no le pesa; saltarse una es descansar.
-  G.coachBodyLoad=tope((G.coachBodyLoad||0)+(baja?-15:raceLoadGain(race.km)*parte+(est.bodyLoadMod||0)));
-  if(G.coachInjurySequel)devuelveSecuela(G.coachInjurySequel,a.currentStats,COACH_SECUELA.porCarrera);
+  G.coachBodyLoad=tope((G.coachBodyLoad||0)+(baja?-15:raceLoadGain(race.km)*parte+(est.bodyLoadMod||0)+(ef.cargaCarrera||0)));
+  if(G.coachInjurySequel)devuelveSecuela(G.coachInjurySequel,a.currentStats,Math.min(1,COACH_SECUELA.porCarrera*(1+(ef.secuela||0))));
   if(G.coachInjury){
     G.coachInjury.racesLeft=Math.max(0,(G.coachInjury.racesLeft||1)-1);
     if(G.coachInjury.racesLeft===0)G.coachInjury=null;
   } else {
     const load=G.coachBodyLoad,candidates=COACH_INJURY_TYPES.filter(t=>load>=t.causeLoad);
-    if(candidates.length&&Math.random()<(load-65)/100){
+    if(candidates.length&&Math.random()<(load-65)/100*(1+(ef.lesion||0))){
       const inj=candidates[Math.floor(Math.random()*candidates.length)];
-      applyCoachInjury(inj);
+      applyCoachInjury(inj);coachApunta('exigente',COACH_HUELLA.lesion);
     }
   }
   // Lo que dice al acabar (E1: según la confianza). Los textos de abandono no salían nunca.
@@ -1263,6 +1405,8 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
   }
   const res={pos,dnf,dnfReason:motivo||null,prize,coachCut,raceName:race.name||'',tier:race.tier||'local',time:Math.round(time)};
   if(baja)res.baja=true;if(marca)res.marca=true;if(delegada)res.delegated=true;
+  if(confMia)res.confMia=confMia;if(mental)res.mental=mental;
+  if(!coachYaEntreno())G.coachDuros=0;   // una carrera sin entrenar corta la racha de bloques duros
   if(!Array.isArray(G.coachRaceResults))G.coachRaceResults=[];
   G.coachRaceResults.push(res);
   G._lastRaceResult={...res,dialogue:G.coachLastDialogue};
@@ -1272,7 +1416,6 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
   if(motivo==='agotado')logCoachDecision('dnf_carrera','Siguió sin fuerzas y no llegó a la meta',false);
   if(motivo==='atajo')logCoachDecision('atajo','Miraste a otro lado y le descalificaron',false);
   updateEmotionalState();
-  updateCoachTrait();
   // C-26 (v116): tras la última no se sortea nada, porque el cierre del año se lo comía
   if(G.coachRaceIdx<(G.coachSelectedRaces||[]).length&&!G.coachPendingEvent)generateCoachBetweenEvent();
   checkAndUnlockAchievements();   // CR-38 (v76)
@@ -1341,6 +1484,8 @@ function renderCoachPostRace(){
       ${r.prize>0?fila('Premio',fmtEur(r.prize,true),'pz-mas'):''}
       ${r.coachCut>0?fila('Tu comisión (20 %)',fmtEur(r.coachCut,true),'pz-mas'):''}
       ${fila('Confianza del atleta',`${G.coachTrust}/100`,G.coachTrust<coachUmbralRuptura()?'pz-menos':'')}
+      ${r.confMia?fila('Por tu forma de entrenar',`${r.confMia>0?'+':'−'}${Math.abs(r.confMia)} confianza`,r.confMia>0?'pz-mas':'pz-menos'):''}
+      ${r.mental?fila('De tanto hablar contigo',`+${r.mental} Mental`,'pz-mas'):''}
       ${fila('Carga corporal',`${Math.round(G.coachBodyLoad)} %`,G.coachBodyLoad>70?'pz-menos':'')}
     </div>
     ${G.coachPendingEvent?`<div class="pz-tarjeta" style="border-color:var(--gente)"><span class="pz-etiqueta fam-gente">${G.coachPendingEvent.icon||'📋'} Pendiente</span><b style="display:block;margin-top:4px">${G.coachPendingEvent.title}</b><div class="pz-efectos">Hay algo pendiente de resolver</div></div>`:''}
@@ -1384,6 +1529,7 @@ function liquidaTemporada(){
     const met=coachObjectiveMet(obj,G.coachRaceResults);
     G.coachSeasonObjective={...obj,met,confianza:coachConfia(met?obj.reward||8:obj.penalty||-5)};
   }
+  coachCierraHuella();
 }
 window.doCoachVerBalance=()=>{liquidaTemporada();G.screen='coachSeasonEnd';autoSave();render();};
 
@@ -1408,6 +1554,7 @@ function renderCoachSeasonEnd(){
   const thisSeasonLog=log.filter(d=>d.season===G.coachSeason);
 
   const retira=coachSeRetira(),umbral=coachUmbralRuptura();
+  const hu=(G.coachHuella||[]).filter(h=>h.name===a.name&&h.season===G.coachSeason).slice(-1)[0],fama=hu&&TRAINER_TRAITS.find(t=>t.id===hu.ahora),era=hu&&TRAINER_TRAITS.find(t=>t.id===hu.antes);
   const isEnthusiastic=!retira&&trust>=70&&posDecisions>=2&&negDecisions===0;
   const isBreakup=!retira&&trust<umbral;
 
@@ -1463,6 +1610,7 @@ function renderCoachSeasonEnd(){
         ${thisSeasonLog.map(d=>`<div class="pz-diag ${d.positive?'mas':'ojo'}">${esc(d.label)}</div>`).join('')}`:''}
     </div>
     ${obj?`<div class="pz-diag ${objMet?'mas':'menos'}"><b>Objetivo de ${esc(a.name)}${objMet?' cumplido':' no cumplido'}:</b> ${obj.label} · <span class="${objTrustDelta>=0?'pz-mas':'pz-menos'}">${objTrustDelta>=0?'+':''}${objTrustDelta} confianza</span>${obj.fromHistory?' <span class="pz-efectos">(basado en vuestro historial)</span>':''}</div>`:''}
+    ${fama?`<div class="pz-diag">${fama===era?'Como entrenador, sigues igual:':era?`Como entrenador, has cambiado. Antes, ${era.label}; ahora,`:'Ya se sabe qué entrenador eres:'} <b>${fama.emoji} ${fama.label}</b>. ${fama.desc}</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Resultados</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
       ${[['Carreras',results.filter(r=>!r.dnf).length],['Podios',podiums],['Abandonos',dnfs],['Mejor',bestPos<999?bestPos+'.º':'—']].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
@@ -1570,7 +1718,8 @@ function cierraTemporadaAtleta(){
   G.coachRaceResults=[];G.coachLastTraining=null;
   G.coachBodyLoad=Math.max(0,(G.coachBodyLoad||0)-20);
   G.coachEarningsIni=G.coachEarnings||0;G.coachLiquidada=false;G.coachDayCondition=null;
-  devuelveSecuela(G.coachInjurySequel||{},G.coachAthlete.currentStats,COACH_SECUELA.invierno);
+  devuelveSecuela(G.coachInjurySequel||{},G.coachAthlete.currentStats,Math.min(1,COACH_SECUELA.invierno*(1+(coachRasgo().ef.secuela||0))));
+  G.coachCuenta={};G.coachDuros=0;G.coachPromesa=false;
   G.coachPendingEvent=null;G.coachLastDialogue=null;
   G.coachRaceEventPending=null;G.coachEventLog=[];
   G.coachGels=3;G.coachGelsUsed=0;G.coachRadioUsed={};G.coachAidExtras={};G.coachPreRaceBlock=null;
@@ -1736,9 +1885,9 @@ window.addCoachSlot=idx=>{
   saveCoachSlot();
   G.coachActiveIdx=targetIdx;
   const anioHueco=G.coachRoster[targetIdx]?.coachYear??null;   // RC-56: vaciar un hueco no regala otra temporada este año
-  // Hueco vacío, con los valores de una partida nueva. El estilo y el rasgo son tuyos, no del atleta.
+  // Hueco vacío, con los valores de una partida nueva. El estilo es tuyo, no del atleta; el rasgo ni siquiera está en los huecos.
   const fresh=freshState();
-  coachSlotKeys().forEach(k=>{if(!['coachTrainerStyle','coachTrait'].includes(k))G[k]=cloneSlotValue(fresh[k]);});
+  coachSlotKeys().forEach(k=>{if(k!=='coachTrainerStyle')G[k]=cloneSlotValue(fresh[k]);});
   G.coachYear=anioHueco;
   G.coachPool=coachCandidatos();
   G.screen='coachSelect';render();
@@ -1751,7 +1900,7 @@ window.doCoachDelegateRace=()=>{
   if(!race||(G.coachInjury&&G.coachInjury.racesLeft>0))return;
   const a=G.coachAthlete,data=coachBuildRaceData(race,aplicaAjusteSalida());
   data.segments.forEach((s,i)=>{if(s.isAid&&data.dnfEn==null)coachSigue(data,i,coachVaVacio(s));});
-  const time=data.totalTime*1.02,roto=data.dnfEn!=null;
+  const time=data.totalTime*(1.02+(coachRasgo().ef.delegaRitmo||0)),roto=data.dnfEn!=null;
   const r=cierraCarreraAtleta(race,roto?{motivo:data.dnfMotivo,delegada:true,parte:data.segments[data.dnfEn].parte}
     :{pos:Math.max(2,1+data.rivals.filter(x=>x.time<time).length),time,delegada:true,rivals:data.rivals});
   addCoachNotif(`${r.dnf?'✖':r.pos<=3?'🏆':r.pos<=10?'🎯':'📋'} ${race.name} — ${r.dnf?COACH_DNF_TXT[r.dnfReason]:(r.pos<=3?'¡Podio! ':'')+r.pos+'.º'} · ${G.coachLastDialogue}`,'race_result');
@@ -1827,6 +1976,7 @@ function renderCoachAthleteTab(){
       <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="pz-label">Confianza</span><span class="pz-num">${G.coachTrust}/100</span></div>
       <div class="pz-barra"><div class="pz-relleno" style="width:${G.coachTrust}%;background:${G.coachTrust>=60?'var(--pos)':G.coachTrust>=coachUmbralRuptura()?'var(--avi-bar)':'var(--neg)'}"></div></div>
     </div>
+    ${coachRasgoFichaHTML()}
     <div class="pz-label" style="margin:14px 0 6px">Perfil de rendimiento</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
       <div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">Punto fuerte</div><b>${cap(top[0])}</b><div class="pz-num pz-mas">${top[1]}</div></div>
@@ -1877,6 +2027,7 @@ function renderCoachRepTab(){
       <div class="pz-barra" style="margin:8px 0"><div class="pz-relleno" style="width:${rep}%;background:var(--acc)"></div></div>
       <div class="pz-efectos">${repDesc}</div>
     </div>
+    ${coachFamaHTML()}
     <div class="pz-label" style="margin:14px 0 6px">Palmarés acumulado</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
       ${[['Atletas',totalAthletes],['Temporadas',totalSeasons],['Victorias',totalWins],['Podios',totalPodiums]].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
@@ -1926,11 +2077,19 @@ const COACH_ENTRE_SI={
   overtraining_signal:()=>G.coachBodyLoad>=45,
   personal_best_ambition:()=>G.coachBodyLoad>=20,
   rival_obsession:()=>!!G.coachNemesis&&G.coachNemesis.wins>0,
+  // El desencanto (RC-200, v117): lo que tiene que pasar para que te lo diga
+  queja_protector:()=>coachRasgo().rel==='choca'&&(coachPideDuras(G)||(G.coachSelectedRaces||[]).length<3)&&!!coachCambioDura(),
+  queja_ganador:()=>{const l=(G.coachRaceResults||[]).filter(r=>!r.baja).slice(-2);return l.length===2&&l.every(coachSinPodio)&&G.coachBodyLoad>=60;},
+  queja_exigente:()=>G.coachDuros>=2&&G.coachBodyLoad>60,
+  queja_comunicador:()=>!!(G.coachRaceResults||[]).slice(-1)[0]?.delegated,
 };
 function generateCoachBetweenEvent(){
   if(!G.coachAthlete)return;
   const already=(G.coachEventLog||[]).map(e=>e.evtId);
+  const queja=COACH_BETWEEN_EVENTS.find(e=>e.rasgo&&e.rasgo===G.coachTrait&&!already.includes(e.id)&&COACH_ENTRE_SI[e.id]());
+  if(queja){G.coachPendingEvent=queja;return;}
   const pool=COACH_BETWEEN_EVENTS.filter(e=>{
+    if(e.rasgo)return false;
     const times=already.filter(id=>id===e.id).length;
     return Math.random()<(e.prob||0.10)&&times<2&&(!COACH_ENTRE_SI[e.id]||COACH_ENTRE_SI[e.id]());
   });
@@ -1953,10 +2112,14 @@ function renderCoachEvent(){
     <p style="font-style:italic;line-height:1.6">«${desc}»</p>
     ${ev.choices.map((c,ci)=>{
       const meta=[];
-      if(c.trust)meta.push(`<span class="${c.trust>0?'pz-mas':'pz-menos'}">${c.trust>0?'+':''}${coachGana(c.trust)} confianza</span>`);
+      if(c.trust)meta.push(`<span class="${c.trust>0?'pz-mas':'pz-menos'}">${c.trust>0?'+':''}${coachGana(coachCharla(c.trust))} confianza</span>`);
       if(c.bodyLoad)meta.push(`<span class="${c.bodyLoad<0?'pz-mas':'pz-menos'}">${c.bodyLoad>0?'+':''}${c.bodyLoad} carga</span>`);
       if(c.money)meta.push(`<span class="${c.money>0?'pz-mas':'pz-menos'}">${c.money>0?'+':'−'}€${Math.abs(c.money)}</span>`);
       if(c.reputation)meta.push(`<span class="pz-mas">+${c.reputation} reputación</span>`);
+      if(c.stat)Object.entries(c.stat).forEach(([k,v])=>meta.push(`<span class="pz-mas">+${v} ${coachStatTxt(k)}</span>`));
+      if(c.promesa)meta.push(`si luego delegas, <span class="pz-menos">−${-COACH_RASGO.promesa} confianza</span>`);
+      const cambio=c.carreraDura&&coachCambioDura();
+      if(cambio)meta.push(`entra ${esc(cambio.entra.name)}${cambio.sale?` en lugar de ${esc(cambio.sale.name)}`:''}`);
       const ok=coachPuedePagar(c);   // v111: el dinero sale de tus ganancias con el atleta
       return`<button class="pz-opcion sin-check${ok?'':' pz-bloqueado'}" ${ok?`onclick="doCoachEventChoice(${ci})"`:''}><b>${coachEventText(c.text)}</b>${meta.length?`<div class="pz-efectos">${meta.join(' · ')}</div>`:''}${ok?'':motivoHTML('No te llega con lo ganado')}</button>`;
     }).join('')}
@@ -1966,7 +2129,14 @@ function renderCoachEvent(){
 window.doCoachEventChoice=choiceIdx=>{
   const ev=G.coachPendingEvent;if(!ev)return;
   const c=ev.choices[choiceIdx];if(!c||!coachPuedePagar(c))return;
-  const delta=coachConfia(c.trust);
+  const delta=coachConfia(coachCharla(c.trust));
+  coachApuntaGesto(c);
+  if(c.promesa)G.coachPromesa=true;
+  if(c.stat)Object.entries(c.stat).forEach(([k,v])=>coachSumaStat(G.coachAthlete,k,v));
+  const cambio=c.carreraDura&&coachCambioDura();
+  if(cambio){
+    G.coachSelectedRaces=[...G.coachSelectedRaces.filter(r=>r.id!==cambio.sale?.id),cambio.entra].sort((a,b)=>a.month-b.month);
+  }
   if(c.bodyLoad)G.coachBodyLoad=Math.max(0,Math.min(100,(G.coachBodyLoad||0)+(c.bodyLoad||0)));
   if(c.money)G.coachEarnings=Math.max(0,(G.coachEarnings||0)+c.money);   // v111: iba a G.money, el dinero del corredor
   if(c.reputation)G.coachReputation=Math.min(100,(G.coachReputation||0)+(c.reputation||0));

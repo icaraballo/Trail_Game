@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=116; // incrementar con cada versión del juego
+const GAME_BUILD=117; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -205,7 +205,7 @@ function migrateState(saved){
    'seasonDiary','aidSelected','paceLog','rivalChildren','lifePendingAthletes',
    'dropbagItems','workPromotionsUsed','repInvitations',
    'coachSelectedRaces','coachRaceResults','coachAthleteHistory','coachDecisionLog',
-   'coachEventLog','coachRoster','coachSponsors','unlockedAchievements',
+   'coachEventLog','coachHuella','coachRoster','coachSponsors','unlockedAchievements',
    'cnVetHistory','cnRaceResults','cnSelectedRaces','rivalIncidents',
    // T48 (v93): los cuatro arrays que se guardaban sin estar declarados
    'dropbagUsed','cnPreseasonDone','cnOpenMonths','cnOpenSeasonMonths','dogs','cnCancelledRaces']

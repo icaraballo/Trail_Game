@@ -120,7 +120,11 @@ function freshState(){
     coachAthlete:null,        // atleta seleccionado {id,name,flag,spec,personality,age,bio,baseStats,currentStats,monthlyFee}
     coachReputation:0,        // 0-100 reputación como entrenador
     coachTrainerStyle:null,   // estilo elegido: 'motivador'|'cientifico'|'conservador'|'agresivo'
-    coachTrait:null,          // rasgo emergente calculado automáticamente
+    coachTrait:null,          // tu rasgo (TRAINER_TRAITS): se decide al cerrar cada temporada; tuyo, no del atleta (v117)
+    coachHuella:[],           // v117: [{name,season,puntos:{rasgo:n},antes,ahora}] de las últimas temporadas cerradas
+    coachCuenta:{},           // v117: {rasgo: puntos} por lo que decides esta temporada con este atleta
+    coachDuros:0,             // v117: bloques duros seguidos
+    coachPromesa:false,       // v117: le dijiste que en la próxima estarías
     _lastRaceResult:null,     // datos de la última carrera para pantalla post-carrera
     coachSeason:1,            // temporada con el atleta actual
     coachTemporadas:0,        // v116: años que llevas de entrenador, con quien sea (Carrera de Vida)

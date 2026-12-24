@@ -1152,25 +1152,48 @@ const TRAINER_STYLES={
     reactionBad:'Demasiada presión. El atleta empieza a dudar.'},
 };
 
-// ── Rasgos emergentes del entrenador (E13) ──────────────────────────────────
-// Se calculan automáticamente del historial de decisiones
+// ── Los rasgos del entrenador (E13; con efecto desde la v117, RC-200, idea de Iñigo) ──────────
+// Cómo eres de entrenador lo decide lo que haces (COACH_HUELLA) y se nota en tus atletas, para bien y para mal.
+// `bueno` y `malo` son lo que cambia respecto a no tener rasgo; lo aplica y lo pinta coachRasgo() (coach.js).
+// `encaja` y `choca` dicen con quién y por qué; `mayores`, lo mismo desde COACH_RASGO.mayor años.
 const TRAINER_TRAITS=[
   {id:'protector',  label:'Protector',   emoji:'🛡',
-   desc:'Siempre priorizas la salud del atleta. Se nota.',
-   condition:(log)=>log.filter(d=>d.positive&&(d.type==='taper_used'||d.type==='injury_scare_rest')).length>=3},
+   desc:'Primero el cuerpo, luego el puesto.',
+   gana:'recuperación, descargas, descansos y calendarios flojos',
+   bueno:{lesion:-0.4,secuela:1},malo:{duro:-0.15},
+   encaja:{quemado:'Necesitaba a alguien que no le metiera prisa.'},
+   choca:{rebelde:'Quiere guerra, y siente que le frenas.',motivado:'Le sobran ganas, y siente que le atas.'},
+   mayores:['encaja','A su edad, que cuides el cuerpo se agradece.']},
   {id:'ganador',    label:'Ganador',     emoji:'🏆',
-   desc:'Tienes olfato para los podios. Tu historial lo demuestra.',
-   condition:(log,hist)=>(hist||[]).reduce((s,h)=>s+(h.wins||0),0)>=3},
+   desc:'Tienes olfato para los podios, y se corre para eso.',
+   gana:'podios, victorias y carreras nacionales o élite',
+   bueno:{tiron:0.3},malo:{cargaCarrera:4,malPuesto:-4},
+   encaja:{motivado:'Quiere ganar tanto como tú.',rebelde:'Le pican los retos, y tú se los das.'},
+   choca:{quemado:'Ya le exprimieron una vez.',perfeccionista:'Ya se exige bastante sin que nadie le mire el puesto.'}},
   {id:'comunicador',label:'Comunicador', emoji:'💬',
-   desc:'Sabes escuchar. Los atletas confían en ti como persona.',
-   condition:(log)=>log.filter(d=>d.positive&&d.type==='mental_talk').length>=3},
+   desc:'Sabes escuchar. Confían en ti como persona.',
+   gana:'charlas antes de salir y respuestas que escuchan',
+   bueno:{charla:0.5,mental:0.5},malo:{delega:-4,delegaRitmo:0.03},
+   encaja:{quemado:'Necesita hablar antes que correr.',perfeccionista:'Quiere saber el porqué de todo, y se lo cuentas.'}},
   {id:'exigente',   label:'Exigente',    emoji:'🔥',
-   desc:'Empujas duro. Los resultados son buenos, pero hay desgaste.',
-   condition:(log)=>log.filter(d=>!d.positive&&d.type==='forced_injury').length>=2},
+   desc:'Empujas fuerte. Da resultados, y desgasta.',
+   gana:'bloques duros, sobre todo con carga, y lesiones',
+   bueno:{duro:0.2},malo:{cargaDuro:4,repite:-4},
+   encaja:{obediente:'Le das un plan duro y lo cumple.',perfeccionista:'Tiene el listón donde tú.'},
+   choca:{quemado:'No le queda sitio para más presión.'},
+   mayores:['choca','A su edad, tanta carga pasa factura.']},
   {id:'equilibrado',label:'Equilibrado', emoji:'⚖️',
-   desc:'Ni demasiado blando ni demasiado duro. Consistente.',
-   condition:(log)=>log.filter(d=>d.positive).length>=4&&log.filter(d=>!d.positive).length<=1},
+   desc:'Ni demasiado blando ni demasiado duro.',
+   gana:'no pasarte en nada',
+   bueno:{colchon:-0.5},malo:{},poco:true},
 ];
+// conf: confianza por carrera según la relación · mitad: lo que queda de la cara mala si encaja, o de la buena si
+// choca · nivel: media desde la que pide carreras duras · promesa: lo que cuesta delegar si le dijiste que estarías
+const COACH_RASGO={conf:{encaja:2,poco:1,choca:-4},mitad:0.5,mayor:33,nivel:70,promesa:-8};
+// Lo que suma cada cosa que haces hacia un rasgo, por temporada de cuatro carreras. Quien no llega a `umbral` en
+// ninguno es Equilibrado; el rasgo que ya tienes se conserva con `inercia` menos.
+const COACH_HUELLA={umbral:3,inercia:0.5,temporadas:2,duro:0.5,duroCargado:0.5,carga:45,suave:1,suaveCargado:0.3,descarga:0.2,charla:0.75,
+  gesto:0.75,podio:1,victoria:0.3,dura:0.3,lesion:1.5,flojo:2};
 
 // RC-73 (v116): según cómo va (el depósito más bajo), y «grupo de cabeza» solo si va entre los cinco primeros
 const COACH_NARRATIVES={
@@ -1473,6 +1496,32 @@ const COACH_BETWEEN_EVENTS=[
      {text:'"La vida personal es la base de todo. Dales tiempo real esta semana."',trust:+5,bodyLoad:-5},
      {text:'"Es un momento de sacrificio. El deporte de alto nivel exige eso."',trust:-3},
      {text:'"Buscamos un equilibrio. Entrenos más cortos, más presencia en casa."',trust:+4,bodyLoad:-8},
+   ]},
+  // El desencanto (RC-200, v117): uno por rasgo tuyo. No van por sorteo: salen cuando se cumple lo suyo (COACH_ENTRE_SI),
+  // una vez por temporada, y el juego lo avisa antes. Ceder te aleja del rasgo; negarte lo afianza y cuesta.
+  {id:'queja_protector',rasgo:'protector',icon:'🏔',title:'Quiere más',
+   desc:'"{{carrera}}. ¿Por qué no me dejas correr ahí? Estoy para eso, y lo sabes."',
+   choices:[
+     {text:'"Tienes razón. La corres."',trust:+6,carreraDura:true,huella:{protector:-2}},
+     {text:'"Este año no. Primero, el cuerpo."',trust:-8,huella:{protector:+2}},
+   ]},
+  {id:'queja_ganador',rasgo:'ganador',icon:'⚙️',title:'No soy una máquina',
+   desc:'"Dos carreras sin podio y ya me miras distinto. No soy una máquina, ¿sabes?"',
+   choices:[
+     {text:'"Es verdad. Esta semana, a descansar."',trust:+5,bodyLoad:-15,huella:{ganador:-2}},
+     {text:'"El podio está ahí. Aprieta."',trust:-8,bodyLoad:+5,huella:{ganador:+2}},
+   ]},
+  {id:'queja_exigente',rasgo:'exigente',icon:'🥵',title:'Me duele todo',
+   desc:'"Me duele todo y solo me pides más."',
+   choices:[
+     {text:'"Vale. Esta semana aflojamos."',trust:+5,bodyLoad:-15,huella:{exigente:-2}},
+     {text:'"Si duele, es que funciona."',trust:-8,bodyLoad:+5,huella:{exigente:+2}},
+   ]},
+  {id:'queja_comunicador',rasgo:'comunicador',icon:'📡',title:'Sin ti no sé correr',
+   desc:'"No estabas, y no supe correr. Sin tu voz me pierdo."',
+   choices:[
+     {text:'"En la próxima estoy contigo."',trust:+5,promesa:true,huella:{comunicador:+1}},
+     {text:'"Sabes correr sin mí. Fíate de ti."',trust:-6,stat:{mental:2},huella:{comunicador:-2}},
    ]},
 ];
 

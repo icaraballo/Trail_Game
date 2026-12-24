@@ -7,6 +7,13 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '117':[
+    '+ Entrenador: cómo entrenas cuenta. Protector, Ganador, Comunicador, Exigente o Equilibrado, cada uno con su lado bueno y su lado malo.',
+    '~ No se elige: sale de lo que haces en tus dos últimas temporadas, y puede cambiar. El balance del año te lo dice.',
+    '+ Con unos atletas encajas y con otros chocas. Se ve al elegir a quién entrenar.',
+    '+ Cuatro conversaciones nuevas cuando aprietas o frenas demasiado. Se ven venir, y toca ceder o plantarse.',
+    '+ En Reputación, con qué se gana cada forma de entrenar y hacia dónde tiras este año.',
+  ],
   '116':[
     '~ Entrenador: el puesto depende de tu atleta. Entrenar, los geles, la radio y los consejos cambian la carrera.',
     '+ Resistencia cuida las piernas, Nutrición la energía y Mental los malos momentos. Quien va vacío puede no llegar.',

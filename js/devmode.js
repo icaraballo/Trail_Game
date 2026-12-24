@@ -1677,6 +1677,9 @@ function devHealthCoach(){
   let h=`<div class="dev-note">Ahora: <b>${G.coachInjury?esc(G.coachInjury.label)+' · '+G.coachInjury.racesLeft+' carrera(s)':'sin lesión'}</b></div>
     <div class="dev-row">${COACH_INJURY_TYPES.map(inj=>devBtn(esc(inj.label),()=>applyCoachInjury(inj),{when:'ya',cls:'dev-sm'})).join('')}${devBtn('Quitar lesión',()=>{G.coachInjury=null;devuelveSecuela(G.coachInjurySequel||{},G.coachAthlete.currentStats,1);},{when:'ya',cls:'dev-sm'})}</div>
     <div class="dev-note">Quitar no devuelve los stats que quitó la lesión (el juego tampoco lo hace al curarse).</div>`;
+  const mio=TRAINER_TRAITS.find(x=>x.id===G.coachTrait);
+  h+=`<div class="dev-note"><b>Tu rasgo</b>: ${mio?mio.label:'ninguno'} (al cerrar la temporada se vuelve a decidir)</div>
+    <div class="dev-row">${TRAINER_TRAITS.map(x=>devBtn(x.label,()=>{G.coachTrait=x.id;},{when:'ya',cls:'dev-sm'})).join('')}</div>`;
   h+=devFieldsBlock('salud-coach');
   return h;
 }
