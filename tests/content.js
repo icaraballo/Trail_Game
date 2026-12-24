@@ -91,7 +91,7 @@ function estadoLleno(){
     careerHistory:hist,raceResults:hist.slice(0,6),totalCareerKm:99999,
     injuryHistory:[{year:1,type:'fractura'},{year:2,type:'rotura'}],
     personalBests:Object.fromEntries(T.RACES_DB.map(r=>[r.name,3600])),
-    raceFinishedCount:99,raceAbandonedCount:0,gameMode:'dificil',
+    raceAbandonedCount:0,gameMode:'dificil',
     sponsors:{1:{name:'a'},2:{name:'b'},3:{name:'c'},4:{name:'d'}},
     _abandonsByYear:{},unlockedAchievements:[],
     selectedRaces:T.RACES_DB.slice(0,6).map(r=>({...r})),

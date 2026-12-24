@@ -204,7 +204,7 @@ console.log('\n── RC-114 · Lo que no cuadraba ──');
   // el año de entrenador, no el del atleta
   g=partida({gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',year:20,coachReputation:80,coachSeason:2});
   for(let i=0;i<3;i++){G().coachTrust=70;ctx.doCoachNewAthlete();ctx.doCoachSelect(G().coachPool[0].id);}
-  G().coachReputation=80;T.checkClubOffer();caso('la oferta de club cuenta todos tus años', ()=>[G().screen==='clubOffer'&&/Temporada 4 como entrenador/.test(texto()),G().screen]);
+  G().coachReputation=80;T.checkClubOffer();caso('la oferta de club cuenta todos tus años', ()=>[G().screen==='clubOffer'&&/Temporada 4 en el banquillo/.test(texto()),G().screen]);
   // el cuerpo, a su edad
   const oferta=edad=>{const x=partida({gameMode:'medio',carreraVida:true,lifecyclePhase:'runner',year:14,coachAthlete:null,screen:'lifeAthleteOffer',pendingLifeAthleteOffer:copia(T.LIFE_ATHLETE_POOL[0])});x.runner.age=edad;return texto();};
   t('«el cuerpo te lo pide» no sale con 27 años', !/El cuerpo te lo pide/.test(oferta(27))&&/El cuerpo te lo pide/.test(oferta(38)));

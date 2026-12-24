@@ -7,6 +7,16 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '126':[
+    '+ Corredora o corredor: te lo preguntamos al empezar, y el juego te habla como toca. A tus atletas y a los perros, también.',
+    '~ Los logros miden lo que dicen: ninguno sale solo ni es imposible, cada uno en su modo, y seis más se pueden ganar en Fácil. Entrenador y Club tienen su pestaña.',
+    '~ El día cuadra: si nieva hay nieve, con sol no hay barro, y un día malo dice si es calor, nevada o temporal.',
+    '~ Lo que te pasa en carrera pasa donde toca: la subida sin fin, subiendo; el último descenso, bajando.',
+    '~ Ya no hay decisiones tontas: cada opción gana en algo. Y si engañas a un rival, te pueden pillar.',
+    '~ Tus rivales cumplen años y tienen su ranking: son los mismos de una carrera a otra.',
+    '+ Cada carrera dice dónde se corre, y quien sale y llega al mismo pueblo llega a la misma altura.',
+    '~ Nombres nuevos para unas cuantas personas, sitios y carreras.',
+  ],
   '125':[
     '~ Clásico: las carreras son de quince de verdad, y ganar cuesta desde el primer año. En Difícil y Hardcore ya no eres último para siempre.',
     '+ Resistencia, Nutrición y Mental sirven: gastas menos piernas, las recuperas al comer y aguantas más cuando vas vacío.',

@@ -1497,7 +1497,7 @@ function devClassicRaceExtras(){
   h+=`<div class="dev-row"><select id="dev-seg" class="dev-in">${opts.join('')||'<option value="">Último tramo</option>'}</select>${devBtn('Saltar al tramo',()=>devJumpSeg(devNum('dev-seg',-1)),{when:'ya',need:()=>G.screen==='segment'?null:'Solo desde la pantalla de tramo'})}</div>
     <div class="dev-note">Los tramos saltados cuentan a ritmo base para ti y para los rivales (como doPace con el ritmo neutro), sin gastar reservas ni tirar eventos.</div>`;
   h+=`<div class="dev-row">${devBtn('🔋 Rellenar reservas',()=>{G.runner.energy=100;G.runner.hydration=100;G.runner.legs=100;},{when:'ya'})}</div>`;
-  h+=`<div class="dev-row">Clima ahora: ${['soleado','nublado','extremo'].map(w=>devBtn(w+(G.weather===w?' ✓':''),()=>{G.weather=w;},{when:'ya',cls:'dev-sm'})).join('')}</div>`;
+  h+=`<div class="dev-row">Clima ahora: ${['soleado','nublado',...Object.keys(CLIMA_EXTREMO)].map(w=>devBtn(w+((G.weather==='extremo'?G.clima:G.weather)===w?' ✓':''),()=>{G.clima=CLIMA_EXTREMO[w]?w:null;G.weather=G.clima?'extremo':w;},{when:'ya',cls:'dev-sm'})).join('')}</div>`;
   return h;
 }
 // Como doPace, tramo a tramo: el tiempo del jugador y de cada rival avanza con la base

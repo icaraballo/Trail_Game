@@ -50,7 +50,7 @@ function utPerfilCarrera(r){return `${r.km} km · ${fmtMiles(r.dplus)} m+ · ${r
 // ── Partida nueva ──────────────────────
 function renderUtNueva(){
   const el=$main();hideChrome();
-  const sel=G._utNueva||(G._utNueva={perfil:'rodador',edad:30,nombre:'',alucina:'pantalla',tenso:false});
+  const sel=G._utNueva||(G._utNueva={perfil:'rodador',edad:30,nombre:'',genero:G.runner?.genero||'m',alucina:'pantalla',tenso:false});
   el.innerHTML=`<div class="pz">
     <div class="pz-franja cierre">
       <div class="pz-franja-sub" style="margin:0 0 4px">🏔 Ultratrail</div>
@@ -58,7 +58,8 @@ function renderUtNueva(){
       <div class="pz-franja-sub">Unas quince temporadas de ultras con un trabajo de jornada completa.</div>
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Tu nombre</div>
-    <input type="text" id="ut-nombre" aria-label="Tu nombre" maxlength="30" placeholder="Nombre del corredor" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=cleanSavedText(this.value)" style="width:100%">
+    <input type="text" id="ut-nombre" aria-label="Tu nombre" maxlength="30" placeholder="Tu nombre" value="${esc(sel.nombre)}" oninput="G._utNueva.nombre=cleanSavedText(this.value)" style="width:100%;margin-bottom:14px">
+    ${generoHTML(sel.genero,'G._utNueva.genero')}
     <div class="pz-label" style="margin:14px 0 6px">Cómo corres</div>
     ${UT_PERFILES.map(p=>`<button class="pz-opcion${sel.perfil===p.id?' sel':''}" onclick="G._utNueva.perfil='${p.id}';render()"><b>${p.label}</b><div class="pz-efectos">${esc(p.desc)}</div></button>`).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Con cuántos años debutas</div>
@@ -76,7 +77,7 @@ function renderUtNueva(){
 }
 window.utEmpezar=()=>{
   const p=G._utNueva||{};
-  utNueva({nombre:document.getElementById('ut-nombre')?.value??p.nombre,perfil:p.perfil,edad:p.edad,alucina:p.alucina,tenso:p.tenso});
+  utNueva({nombre:document.getElementById('ut-nombre')?.value??p.nombre,perfil:p.perfil,edad:p.edad,alucina:p.alucina,tenso:p.tenso,genero:p.genero});
   G._utNueva=null;G.screen='utHub';autoSave();render();window.scrollTo(0,0);
 };
 
@@ -97,7 +98,7 @@ function utTarjetaObjetivo(ci){
     return `<div class="pz-tarjeta">
       <span class="pz-etiqueta fam-cuerpo">Recuperación</span>
       <div class="pz-titulo">${ult?esc(ult.name):'Descanso'}</div>
-      <div class="pz-sub" style="margin-bottom:0">Te ${n===1?'queda una semana':`quedan ${n} semanas`} para estar entero.${ci.obj?` Después, el ciclo hacia ${esc(utDef(ci.obj.id).name)}.`:''}</div>
+      <div class="pz-sub" style="margin-bottom:0">Te ${n===1?'queda una semana':`quedan ${n} semanas`} para recuperarte del todo.${ci.obj?` Después, el ciclo hacia ${esc(utDef(ci.obj.id).name)}.`:''}</div>
     </div>`;
   }
   if(ci.fase==='backyard'){const dif=BY_EVENTOS[utBackyardDif()];return `<div class="pz-tarjeta">
@@ -203,7 +204,7 @@ function renderUtFase(){
   el.innerHTML=`<div class="pz">
     <span class="pz-etiqueta fam-cuerpo">${ci.actual.label} · ${n} semana${n===1?'':'s'}</span>
     <div class="pz-titulo">Hacia ${esc(r.name)}</div>
-    <div class="pz-sub">${af?'Las últimas semanas: lo que se construyó ya está. Ahora se trata de llegar entero.'
+    <div class="pz-sub">${af?'Las últimas semanas: lo que se construyó ya está. Ahora se trata de llegar bien.'
       :ci.fase==='base'?'Volumen y fondo. Lo que construyas aquí tarda en irse.':'Imitas lo que pide esta carrera en concreto.'}</div>
     ${fichaHTML('ut_preparaciones')}
     ${utPrepsHTML(r)}
@@ -286,7 +287,7 @@ function utTarjetaBackyard(cal){
     <div class="ut-carr-cab"><div class="pz-titulo">Backyard ${esc(dif.label.toLowerCase())}</div><span class="ut-mes">${utMes(cal.semana)}</span></div>
     <div class="pz-sub" style="margin:2px 0 6px">${BY_KM_VUELTA.toString().replace('.',',')} km cada hora en punto hasta que quede uno · ${dif.n} corredores · suele llegar a ${dif.suele}</div>
     <div class="pz-efectos" style="margin-bottom:8px">El examen de las cinco preparaciones a la vez. No da piedras; da veteranía como nada. Una semana de recuperación por cada diez vueltas.${ganado?` Te llaman porque ganaste el ${esc(BY_EVENTOS[antes].label.toLowerCase())}.`:id!=='mundial'?` Quien gana este recibe la invitación del siguiente.`:''}</div>
-    ${hist?`<div class="pz-diag ${hist.kind==='gana'?'mas':''}">${hist.kind==='gana'?'Último en pie':'DNF'} · ${hist.laps} vueltas</div>`
+    ${hist?`<div class="pz-diag ${hist.kind==='gana'?'mas':''}">${hist.kind==='gana'?'Nadie más en pie':'DNF'} · ${hist.laps} vueltas</div>`
       :p?`<div class="pz-diag ojo">Aceptada: semana ${cal.semana}. Se nota cómo llegues: la carga y lo que te quede por recuperar cuentan.</div><button class="pz-btn sec ut-quitar" onclick="utQuitar('backyard')">Ya no voy</button>`
       :`<button class="pz-btn" ${no?'disabled':`onclick="utBackyardSi('${id}')"`}>Aceptar la invitación · viaje ${utViaje(UT_BACKYARD)?fmtEur(UT_BACKYARD.viaje):'pagado'}</button>${otra&&!no?`<button class="pz-btn sec" onclick="utBackyardSi('${otra}')">Mejor el ${esc(BY_EVENTOS[otra].label.toLowerCase())} · ${BY_EVENTOS[otra].suele}</button>`:''}${no?motivoHTML(esc(no)):''}`}
   </div>`;
@@ -303,7 +304,7 @@ function utTarjetaCarrera(cal){
     :p?.tipo==='voluntario'?`<span class="pz-etiqueta fam-gente">${p.hecho?'Fuiste de voluntario':'De voluntario'}</span>`:'';
   const cab=`<div class="ut-carr-cab"><div class="pz-titulo">${esc(r.name)}</div><span class="ut-mes">${utMes(cal.semana)}</span></div>`;
   if(cal.cancelada)return `<div class="pz-tarjeta pz-bloqueado">${cab}${motivoHTML(`Cancelada este año: ${esc(cal.motivo)}`)}</div>`;
-  const sub=`<div class="pz-sub" style="margin:2px 0 0">${utPerfilCarrera(r)} · ${UT_TIPO_LABEL[r.tipo]}${cal.sede?` · este año en ${esc(cal.sede)}`:''} · semana ${cal.semana}<br>Dificultad ${utPuntos(r)} de 6 · terminarla da ${utPiedrasPor(r)===1?'una piedra':`${utPiedrasPor(r)} piedras`}</div>`;
+  const sub=`<div class="pz-sub" style="margin:2px 0 0">${utPerfilCarrera(r)} · ${UT_TIPO_LABEL[r.tipo]}${r.location?` · ${esc(r.location)}`:''}${cal.sede?` · este año la organiza ${esc(cal.sede)}`:''} · semana ${cal.semana}<br>Dificultad ${utPuntos(r)} de 6 · terminarla da ${utPiedrasPor(r)===1?'una piedra':`${utPiedrasPor(r)} piedras`}</div>`;
   const ejes=`<div class="ut-exig">${UT_EJES.map(([k,l])=>`<div><div class="pz-barra"><div class="pz-relleno" style="width:${ex[k]}%"></div></div><span>${l}</span></div>`).join('')}</div>`;
   // El aviso de solape, también antes de pagar (RC-166)
   const sol=!pasada&&!hist&&(!p||p.tipo==='correr')?utSolape(cal.id):null,solHTML=sol?`<div class="pz-diag ojo" style="margin-bottom:10px">${esc(sol)}</div>`:'';
@@ -485,7 +486,7 @@ function renderUtTemporada(){
       <div class="pz-franja-num" style="font-size:52px">Temporada ${u.temporada}</div>
       <div class="pz-franja-sub">${s.corridas?`${s.finisher} de ${s.corridas} terminada${s.corridas===1?'':'s'} · ${s.km} km de carrera`:'Sin dorsal este año'}</div>
     </div>
-    ${s.h.length?`<div class="pz-tarjeta ut-filas">${s.h.map(h=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(h.name)}</b><div class="pz-efectos">${h.id==='backyard'?`${h.laps} vueltas${h.kind==='gana'?' · último en pie':''}`:h.kind==='finisher'?`${h.pos}.º de ${h.finishers}${h.variante?' *':''}`:h.kind==='dns'?'no te presentaste':`km ${h.km} · ${h.motivo==='barrera'?'fuera de barrera':h.motivo==='lesion'?'lesión':'retirada'}`}</div></span><span class="pz-fila-dato">${h.kind==='finisher'?ultraDur(h.tiempo):'—'}</span></div>`).join('')}</div>`
+    ${s.h.length?`<div class="pz-tarjeta ut-filas">${s.h.map(h=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${esc(h.name)}</b><div class="pz-efectos">${h.id==='backyard'?`${h.laps} vueltas${h.kind==='gana'?' · nadie más en pie':''}`:h.kind==='finisher'?`${h.pos}.º de ${h.finishers}${h.variante?' *':''}`:h.kind==='dns'?'no te presentaste':`km ${h.km} · ${h.motivo==='barrera'?'fuera de barrera':h.motivo==='lesion'?'lesión':'retirada'}`}</div></span><span class="pz-fila-dato">${h.kind==='finisher'?ultraDur(h.tiempo):'—'}</span></div>`).join('')}</div>`
       :`<p class="pz-sub">Un año entero sin correr ninguna. Pasa.</p>`}
     <div class="pz-tarjeta">
       <div class="ut-dos">
@@ -603,7 +604,7 @@ function renderUtMontar(){
     <div class="pz-efectos">Pocos: acaba menos gente, y a algunos les gusta así. Muchos: acaba más, y pierde carácter.</div>
     <div class="pz-label" style="margin:14px 0 6px">Dorsales</div>
     <div class="ut-vol">${UT_MONTAR.dorsales.map(n=>`<button class="pz-opcion sin-check${d.dorsales===n?' sel':''}" onclick="G._utMontar.dorsales=${n};render()"><b class="pz-num">${n}</b></button>`).join('')}</div>
-    <div class="pz-efectos">Cuantos más llenes, más fácil que haya segunda. Pero una salida medio vacía la hunde: vendrán según lo conocido que seas.</div>
+    <div class="pz-efectos">Cuantos más llenes, más fácil que haya segunda. Pero una salida medio vacía la hunde: vendrán según lo que suene tu nombre.</div>
     ${r?`<div class="pz-tarjeta" style="margin-top:12px"><b>${esc(r.name)}</b><div class="pz-efectos">${r.km} km · ${fmtMiles(r.dplus)} m+ · ${r.noches===2?'dos noches':r.noches?'una noche':'de día'} · cierre ${String(r.cierre).replace('.',',')} h · ${utPuntos(r)} puntos de dificultad</div></div>`
       :'<div class="pz-diag ojo">Elige al menos dos sectores.</div>'}
     <button class="pz-btn" style="margin-top:12px" ${r?'onclick="utMontarSi()"':'disabled'}>Que se corra →</button>

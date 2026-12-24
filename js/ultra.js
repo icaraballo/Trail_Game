@@ -17,7 +17,7 @@
 // (subida · bajada · crestas · llano), sector, cómo acaba (avituallamiento · bolsa_vida · meta)
 // y barrera {hora: horas desde la salida}.
 const ULTRA_RACES=[
-  {id:'macizo', name:'Vuelta al Macizo', km:105, dplus:6200, salida:22, cierre:30, month:7,
+  {id:'macizo', name:'Vuelta al Macizo',location:'Pirineo aragonés', km:105, dplus:6200, salida:22, cierre:30, month:7,
    tipo:'100k', aparicion:'anual', semana:29, inscripcion:120, viaje:90, noches:1,
    desc:'105 km y 6.200 m+ alrededor del macizo. Sale el viernes a las diez de la noche.',
    bloques:[
@@ -38,9 +38,9 @@ const ULTRA_RACES=[
    ]},
   // Las otras cuatro de las cinco con las que empieza el modo (decidido el 2026-10-30).
   // Las de preparación salen de día (sin noche ni frontal) y no tienen bolsa de vida.
-  {id:'tresvalles', name:'Trail de los Tres Valles', km:42, dplus:2400, salida:8, dia:1, cierre:11, month:10,
+  {id:'tresvalles', name:'Trail de los Tres Valles',location:'Navarra', km:42, dplus:2400, salida:8, dia:1, cierre:11, month:10,
    tipo:'preparacion', aparicion:'anual', semana:41, inscripcion:45, viaje:40, noches:0,
-   desc:'Maratón de montaña por los tres valles. Sale el sábado a las ocho: no se pisa la noche.',
+   desc:'Los tres valles, uno detrás de otro. Sale el sábado a las ocho: no se pisa la noche.',
    bloques:[
      {km:[0,6],   dplus:350, dminus:80,  tipo:'subida',  sector:'el puente',        fin:'avituallamiento'},
      {km:[6,13],  dplus:600, dminus:150, tipo:'subida',  sector:'la sierra',        fin:'avituallamiento'},
@@ -50,7 +50,7 @@ const ULTRA_RACES=[
      {km:[33,38], dplus:250, dminus:450, tipo:'crestas', sector:'la cañada',        fin:'avituallamiento'},
      {km:[38,42], dplus:100, dminus:520, tipo:'bajada',  sector:'la cañada',        fin:'meta'},
    ]},
-  {id:'collado', name:'Maratón del Collado', km:50, dplus:3000, salida:7, dia:1, cierre:13, month:4,
+  {id:'collado', name:'Los 50 del Collado',location:'La Rioja', km:50, dplus:3000, salida:7, dia:1, cierre:13, month:4,
    tipo:'preparacion', aparicion:'anual', semana:17, inscripcion:55, viaje:50, noches:0,
    desc:'50 km y 3.000 m+ con el collado dos veces. Sale el sábado a las siete, ya de día.',
    bloques:[
@@ -62,8 +62,8 @@ const ULTRA_RACES=[
      {km:[37,44], dplus:300, dminus:600, tipo:'crestas', sector:'las peñas',   fin:'avituallamiento'},
      {km:[44,50], dplus:150, dminus:950, tipo:'bajada',  sector:'las peñas',   fin:'meta'},
    ]},
-  // Rotativa (§ 3): una plaza que cambia de sede cada año; el trazado es el mismo.
-  {id:'branas', name:'Travesía de las Brañas', km:90, dplus:4800, salida:20, cierre:21.5, month:9,
+  // Rotativa (§ 3): cada año la organiza un pueblo; el trazado es el mismo.
+  {id:'branas', name:'Travesía de las Brañas',location:'Asturias', km:90, dplus:4800, salida:20, cierre:21.5, month:9,
    tipo:'100k', aparicion:'rotativa', sedes:['Valdeoria','Bustarga','Cuaña'], semana:38, inscripcion:100, viaje:110, noches:1,
    desc:'90 km de braña en braña. Sale el viernes a las ocho de la tarde: la noche entera por delante.',
    bloques:[
@@ -82,7 +82,7 @@ const ULTRA_RACES=[
    ]},
   // La grande (§ 8): dos noches, sueño obligatorio y dos bolsas de vida (§ 12, escalera).
   // El sorteo llega con el paso 5c; hasta entonces se inscribe como las demás.
-  {id:'millas', name:'Las 100 Millas del Pirineo', km:165, dplus:10000, salida:18, cierre:46, month:8,
+  {id:'millas', name:'Las 100 Millas del Pirineo',location:'Pirineo aragonés', km:165, dplus:10000, salida:18, cierre:46, month:8,
    tipo:'100m', aparicion:'anual', major:true, semana:35, inscripcion:320, viaje:180, noches:2,
    desc:'165 km y 10.000 m+. Sale el viernes a las seis de la tarde y se cierra el domingo. Aquí hay que dormir para terminar.',
    bloques:[
@@ -110,20 +110,20 @@ const ULTRA_RACES=[
      {km:[161,165], dplus:50,   dminus:150, tipo:'llano',   sector:'el pueblo',        fin:'meta'},
    ]},
   // Las otras tres del calendario (2026-10-30). Bienal: años pares (paridad 0) o impares (1).
-  {id:'leire', name:'Ultra Sierra de Leire', km:55, dplus:3300, salida:7, dia:1, cierre:14, month:6,
+  {id:'leire', name:'Ultra Sierra de Orrantz',location:'Navarra', km:55, dplus:3300, salida:7, dia:1, cierre:14, month:6,
    tipo:'preparacion', aparicion:'bienal', paridad:0, semana:24, inscripcion:60, viaje:70, noches:0,
-   desc:'55 km por la sierra, del monasterio a la foz y vuelta. Bienal: solo los años pares.',
+   desc:'55 km por la sierra, de la ermita a la hoz y vuelta. Bienal: solo los años pares.',
    bloques:[
-     {km:[0,8],   dplus:650, dminus:100,  tipo:'subida',  sector:'el monasterio', fin:'avituallamiento'},
+     {km:[0,8],   dplus:650, dminus:100,  tipo:'subida',  sector:'la ermita', fin:'avituallamiento'},
      {km:[8,16],  dplus:500, dminus:300,  tipo:'crestas', sector:'la sierra',     fin:'avituallamiento'},
-     {km:[16,24], dplus:150, dminus:750,  tipo:'bajada',  sector:'la foz',        fin:'avituallamiento', barrera:{hora:6}},
-     {km:[24,32], dplus:700, dminus:100,  tipo:'subida',  sector:'la foz',        fin:'avituallamiento'},
+     {km:[16,24], dplus:150, dminus:750,  tipo:'bajada',  sector:'la hoz',        fin:'avituallamiento', barrera:{hora:6}},
+     {km:[24,32], dplus:700, dminus:100,  tipo:'subida',  sector:'la hoz',        fin:'avituallamiento'},
      {km:[32,40], dplus:450, dminus:400,  tipo:'crestas', sector:'el balcón',     fin:'avituallamiento'},
      {km:[40,48], dplus:700, dminus:250,  tipo:'subida',  sector:'el balcón',     fin:'avituallamiento'},
-     {km:[48,55], dplus:150, dminus:1400, tipo:'bajada',  sector:'el monasterio', fin:'meta'},
+     {km:[48,55], dplus:150, dminus:1400, tipo:'bajada',  sector:'la ermita', fin:'meta'},
    ]},
   // Emergente (§ 3): aparece en el año 4. De invierno: sale de madrugada y acaba de noche.
-  {id:'hielo', name:'Ultra del Hielo', km:100, dplus:5000, salida:6, dia:1, cierre:25, month:3,
+  {id:'hielo', name:'Ultra del Hielo',location:'Pirineo catalán', km:100, dplus:5000, salida:6, dia:1, cierre:25, month:3,
    tipo:'100k', aparicion:'emergente', desde:4, semana:10, inscripcion:110, viaje:120, noches:1,
    desc:'100 km de invierno por el puerto helado y el circo blanco. Sale de noche y acaba de noche.',
    bloques:[
@@ -142,7 +142,7 @@ const ULTRA_RACES=[
      {km:[94,100],dplus:100, dminus:700, tipo:'bajada',  sector:'el embalse',           fin:'meta'},
    ]},
   // La otra de 100 millas: bienal (años impares), sin sorteo. Dos noches junto al mar.
-  {id:'costa', name:'Gran Raid de la Costa', km:170, dplus:8000, salida:20, cierre:42, month:10,
+  {id:'costa', name:'Gran Raid de la Costa',location:'Galicia', km:170, dplus:8000, salida:20, cierre:42, month:10,
    tipo:'100m', aparicion:'bienal', paridad:1, semana:40, inscripcion:260, viaje:150, noches:2,
    desc:'170 km de acantilados, dunas y sierra. Sale el viernes a las ocho de la tarde. Bienal: los años impares, y sin sorteo.',
    bloques:[
@@ -296,7 +296,7 @@ function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales,obje
   G.selectedRaces=[race];G.currentRaceIdx=0;G.seg=0;G.time=0;G.paceLog=[];
   // En el modo llegas con la carga que traigas y con lo que te quede por recuperar (utPiernasSalida)
   G.runner=enModo?{...G.runner,energy:100,hydration:100,legs:utPiernasSalida()}
-    :{...G.runner,name:co.name,age:34,stats:{...co.stats},energy:100,hydration:100,legs:100};
+    :{...G.runner,name:co.name,genero:esElla(co)?'f':'m',age:34,stats:{...co.stats},energy:100,hydration:100,legs:100};
   if(!def.noches)repuesto='sin';   // de día no hace falta frontal
   // El parte: la víspera en el modo; suelta, ahora
   const tiempo=enModo&&G.ut.vispera?.id===def0.id&&G.ut.vispera.tiempo?G.ut.vispera.tiempo:ultraSortearTiempo(def.month);
@@ -335,7 +335,7 @@ function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales,obje
   };
   if(enModo)G.ut.carrera=carreraNueva;else G.ut={carrera:carreraNueva};   // en el modo, la misma carcasa (nada de copias)
   ultraLog(`El parte: ${ULTRA_TIEMPO[tiempo].txt}`);
-  if(sinRivales)ultraLog(`Sales a las ${race.salida}:00, solo, sin dorsal. Nadie te espera en la meta.`);
+  if(sinRivales)ultraLog(`Sales a las ${race.salida}:00, ${yo('sol{o|a}')}, sin dorsal. Nadie te espera en la meta.`);
   else ultraLog(race.noches?`Salida a las ${race.salida}:00. ${rivales.length+1} frontales en la plaza del pueblo.`
     :`Salida a las ${race.salida}:00. ${rivales.length+1} dorsales en la plaza del pueblo.`);
 }
@@ -448,7 +448,7 @@ function ultraCorrerBloque(ritmo){
   if(nReco!=null&&nocheIni&&Math.random()<0.05*[2,1.4,0.8,0.4][nReco]*(1-(c.vet||0)/200)){G.time+=720;c.despistes++;ultraLog(nReco?`Dudas en un cruce ${utDe(b.sector)}. Doce minutos.`:`Te pierdes en ${b.sector}: no lo habías pisado nunca. Doce minutos.`);}
   // Despiste de ruta con la cabeza ida (−12 min, § 14)
   if(c.lucidez<30&&Math.random()<0.45*(1-(c.vet||0)/200)){G.time+=720;c.despistes++;ultraLog(`Te pasas un cruce en ${b.sector}. Doce minutos para volver a la cinta.`);}
-  if(ultraGradoAlucina(c)>=3&&Math.random()<0.4)ultraLog(['Alguien te adelanta sin frontal. Cuando miras, no hay nadie.','Oyes a tu grupo hablando detrás. Vas solo desde hace horas.'][Math.floor(Math.random()*2)]);
+  if(ultraGradoAlucina(c)>=3&&Math.random()<0.4)ultraLog(['Alguien te adelanta sin frontal. Cuando miras, no hay nadie.','Oyes a tu grupo hablando detrás. Hace horas que no va nadie contigo.'][Math.floor(Math.random()*2)]);
   if(c.lucidez<25&&ultraEsNoche(c)&&Math.random()<0.5)ultraLog(['Una roca con forma de perro te mira desde la cuneta.','Oyes a alguien detrás. No hay nadie.','Las balizas se mueven cuando no las miras.'][Math.floor(Math.random()*3)]);
   // Amanecer: recuperas lucidez de golpe (§ 14, momento 4)
   const hIni=(c.salida+t0/3600),hFin=(c.salida+G.time/3600),[cae,sale]=ultraLuz(c.month);

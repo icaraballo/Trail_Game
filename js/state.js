@@ -6,7 +6,7 @@ function freshState(){
   const s={
     screen:'saveScreen',year:1,ranking:999,specRanking:999,money:300,
     gameMode:'medio',
-    runner:{name:'',specialty:'fondista',energy:100,hydration:100,legs:100,age:25,
+    runner:{genero:'m',name:'',specialty:'fondista',energy:100,hydration:100,legs:100,age:25,
       stats:{resistencia:50,velocidad:50,subida:50,bajada:50,nutricion:50,mental:50}},
     workPct:100,trainingHoursPerWeek:5,
     workByQuarter:{1:100,2:100,3:100,4:100},
@@ -32,7 +32,7 @@ function freshState(){
     spending:{fisio:false,entrenador:false,suplementos:false},
     currentRaceIdx:0,raceResults:[],careerHistory:[],
     time:0,seg:0,raceEvent:'',
-    rivals:[],weather:'soleado', // T14 (v82): liveClass eliminado — siempre vacío y se serializaba en cada guardado; ahora se calcula al vuelo con computeLiveClass()
+    rivals:[],clima:null,rivalFichas:{},weather:'soleado', // T14 (v82): liveClass eliminado — siempre vacío y se serializaba en cada guardado; ahora se calcula al vuelo con computeLiveClass()
     rivalIncidents:[],rivalRadio:null,   // T32
     debt:0,debtSeasons:0,forcedFullTime:false,careerEnded:null,   // T29
     debtInterestTotal:0,   // T29b — total de intereses pagados en la carrera
@@ -43,7 +43,7 @@ function freshState(){
     injuryStatus:null,injuryType:null,
     injuryRacesLeft:0,injuryHistory:[],
     injurySequel:{},             // v96: {stat: puntos pendientes de recuperar} tras una lesión
-    raceFinishedCount:0,raceAbandonedCount:0,
+    raceAbandonedCount:0,
     preRaceNutrition:null,dropbagItems:[],
     careerRaceHistory:{},
     monthlyEvents:[],
@@ -213,6 +213,10 @@ function freshState(){
     _firstSponsorObjMet:false,
     _wonWithTaper:false,
     _sponsorRenewals:0,
+    _sponsorsFirmados:0,
+    _cuatroCumplidos:false,
+    sponsorsAcabados:{},         // id → año en que acabó su contrato, cumplido
+    marcasBatidas:[],            // carreras en las que has bajado tu propia marca
     _cleanSponsorSeason:false,
     _clubFisioUsed:false,
     _clubEntrenadorUsed:false,
@@ -243,14 +247,13 @@ function freshState(){
     _clubObjectivesMet:0,
     // ── Express tracking ─────────────────────────────────────────
     _xpTimerAnsweredCareer:0,
-    _xpTimerExpiredCareer:0,
+    xpRespuestas:{bien:0,tarde:0},   // eventos con reloj de la carrera en marcha
     _xpAllTimedInARace:false,
     _xpNoAnswerRace:false,
     _xpPerfectTimedRace:false,
     // ── Canicross tracking ────────────────────────────────────────
     _cnInjuryComeback:false,
     _cnBondRecovered:false,
-    _cnBondMinReached:false,
     _cnLowBondRaced:0,
     _cnDogDnfCount:0,
     _cnDogHealthyStreak:0,
@@ -500,7 +503,7 @@ function sponsorNo(s){
   return [G.year<desde?'Disponible desde el año '+desde+(fama&&desde>fama.patrocinio.year?` (el ${fama.patrocinio.year} con ${fmtMiles(fama.followers)} seguidores)`:''):'',
     s.reqRanking&&G.ranking>s.reqRanking?'Ranking #'+s.reqRanking:''].filter(Boolean).join(' · ');
 }
-function statsSponsorHTML(s){return Object.entries(s.statBonus||{}).map(([k,v])=>k.charAt(0).toUpperCase()+k.slice(1)+' <span class="pz-mas">+'+v+'</span>').join(' · ');}
+function statsSponsorHTML(s){return Object.entries(s.statBonus||{}).map(([k,v])=>statTxt(k)+' <span class="pz-mas">+'+v+'</span>').join(' · ');}
 // Lo que las ligas del año pasado te dan este (RC-35, v121)
 function premioLiga(que){return G.premiosLiga&&G.premiosLiga.year===G.year?G.premiosLiga[que]:null;}
 // RC-84 (v119): lo que paga de verdad cada marca, con tu dificultad y tus seguidores
@@ -949,7 +952,7 @@ function startExpressTimer(defaultChoiceIdx){
     if(num)num.textContent=G._xpTimerVal;
     if(G._xpTimerVal<=0){
       clearExpressTimer();
-      G._xpTimerExpiredCareer=(G._xpTimerExpiredCareer||0)+1; // tracking logros Exprés
+      G.xpRespuestas={...G.xpRespuestas,tarde:(G.xpRespuestas?.tarde||0)+1};
       // T34 (v88): si defaultChoiceIdx no existía no se resolvía nada y el
       // jugador se quedaba encallado en la pantalla del evento sin contador.
       // Ahora cae a la primera opción válida y, si no hay ninguna, cierra el
@@ -1001,7 +1004,7 @@ function saleTocado(){return G.injuryType?comoSales(G.injuryType):null;}
 function bajaTexto(){
   const quedan=racesLeftAfterCurrent(),n=Math.min(G.injuryRacesLeft||0,quedan,G.gameMode==='expres'?1:Infinity);
   if(!quedan)return 'No te quedan carreras este año: no te pierdes ninguna.';
-  if(!n)return 'Puedes correr la siguiente, pero saldrás tocado.';
+  if(!n)return 'Puedes correr la siguiente, pero saldrás con molestias.';
   return n>=quedan?(n===1?'Te pierdes la carrera que queda este año.':`Te pierdes las ${n} carreras que quedan este año.`)
     :n===1?'Te pierdes la próxima carrera.':`Te pierdes las próximas ${n} carreras.`;
 }
@@ -1148,9 +1151,9 @@ function bodyLoadHint(){
   const fisio=hasFisio();
   const t=getLoadThresholdsByMode();
   if(load>=t.criticalLevel)return {type:'danger',msg:'El cuerpo está muy al límite. Cualquier esfuerzo añadido tiene riesgo real de lesión.'};
-  if(load>=t.warningLevel2&&!fisio)return {type:'warn',msg:'Llevas semanas muy cargado. El cuerpo pide un respiro — sin fisio el riesgo aumenta.'};
+  if(load>=t.warningLevel2&&!fisio)return {type:'warn',msg:'Llevas semanas con mucha carga. El cuerpo pide un respiro — sin fisio el riesgo aumenta.'};
   if(load>=t.warningLevel2&&fisio)return {type:'warn',msg:'Acumulación de fatiga notable. El fisio ayuda, pero conviene bajar la intensidad.'};
-  if(load>=t.warningLevel1)return {type:'hint',msg:'Te notas algo cargado últimamente. Nada preocupante, pero el cuerpo lo nota.'};
+  if(load>=t.warningLevel1)return {type:'hint',msg:'Notas algo de carga últimamente. Nada preocupante, pero el cuerpo lo nota.'};
   if(load>=t.warningLevel1-15)return {type:'hint',msg:'Forma física normal. Llevas buen ritmo de trabajo.'};
   return null;
 }
@@ -1248,7 +1251,7 @@ function applyQuarterBlock(q){
 function applyTrainingUpTo(q){for(let i=1;i<q;i++)applyQuarterBlock(i);}
 // «Tu bloque de Q1 (Volumen alto): Resistencia 55 → 57 · …», para la previa y el balance.
 function trainingDeltasText(log){
-  const d=Object.entries(log?.deltas||{}).map(([k,[a,b]])=>`${k.charAt(0).toUpperCase()+k.slice(1)} ${a} → ${b}`);
+  const d=Object.entries(log?.deltas||{}).map(([k,[a,b]])=>`${statTxt(k)} ${a} → ${b}`);
   return d.length?d.join(' · '):'sin cambios en los stats';
 }
 

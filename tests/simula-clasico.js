@@ -1,9 +1,9 @@
 // Equilibrio de Clásico y Exprés (v125): corre carreras y temporadas enteras con las funciones del juego, sin pantalla ni reloj.
-//   node tests/simula-clasico.js [todo|carreras|stats|partidas|expres|ligas] [cuántas]
+//   node tests/simula-clasico.js [todo|carreras|stats|partidas|expres|ligas|logros] [cuántas]
 //   TG_JS=<copia de js/> node tests/simula-clasico.js …   otra copia, para comparar
 // No aprueba ni suspende: enseña cifras. Las de referencia están en TG-race § Dificultad.
 const {build,domStub,semilla}=require('./_bundle');
-const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','SPONSORS_DB','TRAINING_BLOCKS','FAME_ACTIONS','CLUBS','CIRCUITS_DB','STAFF_COSTS','WORK_OPTIONS','LOW_STAT_PENALTIES']);
+const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','SPONSORS_DB','TRAINING_BLOCKS','FAME_ACTIONS','CLUBS','CIRCUITS_DB','STAFF_COSTS','WORK_OPTIONS','LOW_STAT_PENALTIES','ACHIEVEMENTS']);
 domStub(ctx);for(const f of ['render','renderRaceResult','updateFinBar','autoSave','showToast'])ctx[f]=()=>{};ctx.scrollTo=()=>{};
 const G=()=>T.getG(),med=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),R=()=>ctx.Math.random(),pc=x=>String(Math.round(x*100));
 const todas=[...T.RACES_DB,...Object.values(T.SPEC_RACES).flat()],carrera=id=>({...todas.find(r=>r.id===id)});
@@ -114,6 +114,14 @@ const PRUEBAS={
   ligas(N=150){
     console.log('── Ligas: de cada cien años, cuántos se ganan, con todo a … ──');
     for(const m of MODOS)console.log(m.padEnd(9)+[60,75,85,90,97].map(s=>`${s}: `+T.CIRCUITS_DB.map(c=>{let g=0;for(let i=1;i<=N;i++){semilla(ctx,i);let p=0;for(const id of c.raceIds){nueva(id,m,s,20,6);const r=corre({calentar:1,cena:'pasta'});if(!r.dnf)p+=ctx.circuitPoints(r.pos,r.all.length);}g+=p>=c.pointsForPrize;}return c.id.split('_')[0]+' '+pc(g/N);}).join(', ')).join(' | '));
+  },
+  // De cada cien partidas de 15 años, en cuántas sale cada logro y en qué año (el de en medio)
+  logros(N=30){
+    const {T:T2}={T},R={easy:'fácil',medium:'medio',hard:'difícil',legendary:'legendario',joke:'secreto'},cuenta={};let tot=0;
+    for(const m of ['medio','dificil','hardcore'])for(const p of ['novato','normal','bueno'])for(let i=1;i<=N;i++){partida(p,m,i,15);tot++;const g=G();for(const id of g.unlockedAchievements||[])(cuenta[id]=cuenta[id]||{}),((cuenta[id][m]=cuenta[id][m]||[]).push(g.achievementMeta[id].year));}
+    console.log('── Logros de Clásico · % de partidas (año) en Medio, Difícil y Hardcore ──');
+    const mediana=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
+    for(const a of T2.ACHIEVEMENTS.filter(a=>!a.mode)){const c=cuenta[a.id]||{};console.log(R[a.rarity].padEnd(11)+a.label.padEnd(30)+['medio','dificil','hardcore'].map(m=>c[m]?(Math.round(c[m].length/(3*N)*100)+' % (a'+mediana(c[m])+')').padEnd(14):'—'.padEnd(14)).join(''));}
   },
   expres(N=150){
     console.log('── Exprés: victorias·podios de cinco, por temporada ──');

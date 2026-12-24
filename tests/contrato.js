@@ -15,12 +15,11 @@ const t=scorer();
 const PENDIENTE={
   escritos:{
     cnRev:'bien: lo lee save.js para saber si la partida es del Canicross de antes',
-    debtSeasons:'resto, se puede borrar',_xpTimerDefault:'resto',_xpTimerExpiredCareer:'resto',
+    debtSeasons:'resto, se puede borrar',_xpTimerDefault:'resto',
     trainingHoursPerWeek:'resto',lifeAthleteOfferCount:'resto',
   },
   leidos:{
     vacDaysTotal:'bien: es un tope fijo',cnHoursTotal:'bien: es un tope fijo',
-    _sponsorRenewals:'RC-33',_xpAllTimedInARace:'RC-33',_xpPerfectTimedRace:'RC-33',_xpNoAnswerRace:'RC-33',
   },
   claves:{
     'CLUB_ROLES.crewBonus':'idea: roles con personalidad','CLUB_ROLES.dnfShield':'idea: roles con personalidad',

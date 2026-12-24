@@ -68,7 +68,7 @@ const PR_SENALES=[
   '[DOG] ha dormido de lado, con las patas estiradas.',
   '[DOG] te trae una piedra y la deja en el suelo.',
   '[DOG] se ha acercado a olerte la mano.',
-  '[DOG] se sacude entero al salir y echa a andar.',
+  '[DOG] se sacude de arriba abajo al salir y echa a andar.',
   '[DOG] bosteza, se tumba y apoya la cabeza en tu bota.',
   '[DOG] ha comido delante de todos.',
   '[DOG] mueve la cola al oír la furgoneta.',
@@ -105,7 +105,7 @@ const PR_NOMBRES={
   hembra:['Aska','Bruma','Cala','Dana','Estrella','Fara','Gala','Haizea','Iris','Jara','Lluvia','Maca','Niebla','Olivia','Perla','Rula','Sombra','Trufa','Uxue','Vera','Yuca','Zarza'],
 };
 const PR_RAZAS=['mestizo','mestizo','mestizo','mestizo','podenco','galgo','pastor','husky','malinois','vizsla','bodeguero'];
-const PR_RAZA_LABEL={mestizo:'Mestizo',podenco:'Podenco',galgo:'Galgo',pastor:'Cruce de pastor',husky:'Husky',malinois:'Malinois',vizsla:'Vizsla',bodeguero:'Bodeguero'};
+const PR_RAZA_LABEL={mestizo:'Mestiz{o|a}',podenco:'Podenc{o|a}',galgo:'Galg{o|a}',pastor:'Cruce de pastor',husky:'Husky',malinois:'Malinois',vizsla:'Vizsla',bodeguero:'Bodeguer{o|a}'};
 // Quién viene a adoptar. `mal`: lo que ahí no va a salir bien si el perro aún no está suelto.
 const PR_FAMILIAS=[
   {id:'ninos',   text:'Una pareja con dos niños pequeños.',                          mal:['miedo','dolor']},
@@ -169,7 +169,7 @@ function prEl(arr){return arr[Math.floor(Math.random()*arr.length)];}
 function prPeso(obj){const e=Object.entries(obj),t=e.reduce((a,x)=>a+x[1],0);let r=Math.random()*t;for(const [k,v] of e){r-=v;if(r<0)return k;}return e[0][0];}
 function prEnFase(){return G.cnPhase==='protectora'&&!!G.prote;}
 // [DOG] y {macho|hembra}
-function prTxt(t,d){return String(t||'').replace(/\{([^|{}]*)\|([^{}]*)\}/g,(_,m,h)=>d&&d.sexo==='hembra'?h:m).replace(/\[DOG\]/g,esc(d?d.name:'El perro'));}
+function prTxt(t,d){return gen(t,d).replace(/\[DOG\]/g,esc(d?d.name:'El perro'));}
 function prPerro(id){return (G.prote?.perros||[]).find(d=>d.id===id)||null;}
 function prAcogidos(){return (G.prote?.perros||[]).filter(d=>d.estado==='acogido');}
 function prCasa(){return (G.prote?.perros||[]).filter(d=>d.estado==='casa');}      // los que se quedaron contigo
@@ -359,7 +359,7 @@ window.prAdoptar=id=>{
     // Lo que ahí no encaja puede volver. Cuanto más suelto se va, menos.
     const mal=[d.causa,d.causa2].filter(c=>c&&f.mal.includes(c)).length;
     d.vuelve=Math.random()<(mal?0.6*prClamp(1-(d.suelto-PR_LISTO)/55,0.08,1):0.03)?p.anio*12+p.mes+prRnd(1,2):null;
-    d.estado='familia';d.con=f.text;p.cont.familia++;if(d.edad>=9)p.cont.mayores++;
+    d.estado='familia';d.con=f.text;p.cont.familia++;if(d.edad>=9&&!d.contado){d.contado=true;p.cont.mayores++;}   // uno que vuelve no cuenta dos veces
     prRepu(duro?6:3);
     prLog(prTxt('[DOG] se va a casa. '+f.text,d),'familia');
     // Adoptar no da dinero. Una historia que corre de boca en boca, a veces, sí.

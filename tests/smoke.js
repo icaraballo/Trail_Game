@@ -349,8 +349,8 @@ const pintar=domStub(ctx);
 setG({gameMode:'expres',screen:'expresCalendar',year:2,ranking:50,zegamaQual:true,
   selectedRaces:[],expresRaces:[]});
 let html=pintar(()=>T.renderExpresCalendar());
-t('con G.zegamaQual, el calendario exprés dice «Clasificado por tiempo»',
-  html.includes('Clasificado por tiempo'), html.includes('Harrigorri')?'(Harrigorri sí sale)':'(Harrigorri no sale)');
+t('con G.zegamaQual, el calendario exprés dice «Plaza por tiempo»',
+  html.includes('Plaza por tiempo'), html.includes('Harrigorri')?'(Harrigorri sí sale)':'(Harrigorri no sale)');
 setG({gameMode:'expres',screen:'expresCalendar',year:2,ranking:5,zegamaQual:false,
   selectedRaces:[],expresRaces:[]});
 html=pintar(()=>T.renderExpresCalendar());
@@ -359,7 +359,7 @@ setG({gameMode:'expres',screen:'expresCalendar',year:2,ranking:500,zegamaQual:fa
   selectedRaces:[],expresRaces:[]});
 html=pintar(()=>T.renderExpresCalendar());
 t('sin acceso no se anuncia ninguna clasificación',
-  !html.includes('Clasificado por tiempo')&&!html.includes('Invitación por ranking'));
+  !html.includes('Plaza por tiempo')&&!html.includes('Invitación por ranking'));
 
 // El resumen de legado de coachIntro contaba las carreras y no las enseñaba.
 // (Ojo: renderLifeRetirement tiene OTRO resumen distinto que sí las mostraba —
@@ -914,8 +914,8 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     t('weather y dayCondition armados salen en la siguiente carrera', T.getG().weather==='extremo'&&T.getG().dayCondition&&T.getG().dayCondition.id==='dia_especial'&&ctx.devPeek('weather')===undefined);
     ctx.Math=_M;
   }
-  t('DAY_CONDITIONS: los 7 de v97, con sus pesos y en el mismo orden',
-    JSON.stringify(T.DAY_CONDITIONS.map(c=>[c.id,c.w]))===JSON.stringify([['normal',0.40],['buena_noche',0.12],['mala_noche',0.12],['estomago',0.10],['piernas_mal',0.10],['dia_especial',0.08],['calor_extra',0.08]]));
+  t('DAY_CONDITIONS: los 7 de v97, con sus pesos y en el mismo orden, y el frío, que solo sustituye al calor',
+    JSON.stringify(T.DAY_CONDITIONS.map(c=>[c.id,c.w]))===JSON.stringify([['normal',0.40],['buena_noche',0.12],['mala_noche',0.12],['estomago',0.10],['piernas_mal',0.10],['dia_especial',0.08],['calor_extra',0.08],['frio_extra',0]]));
 
   // ¿Qué puede salir ahora?
   {
@@ -1435,7 +1435,7 @@ console.log('\n── Ultratrail · la carcasa del modo (paso 5a) ──');
   t('el botón avanza la fase entera', r==='ok'&&u.semana===finBase);
   r=T.utAvanzar();   // la fase específica pasa por la semana 17, la del Collado
   t('ir a verla se resuelve de paso (se para en la fase, no en la visita)', r==='ok'&&u.semana===ci.fases[1].hasta&&u.planes.find(p=>p.id==='collado').hecho&&u.visitas.length===1);
-  t('el sueldo entra y el viaje se paga', u.movimientos.some(m=>m.v>0)&&u.movimientos.some(m=>/Viaje a Maratón del Collado/.test(m.txt)));
+  t('el sueldo entra y el viaje se paga', u.movimientos.some(m=>m.v>0)&&u.movimientos.some(m=>/Viaje a Los 50 del Collado/.test(m.txt)));
   let vueltas=0;while(r!=='carrera'&&vueltas++<10)r=T.utAvanzar();
   t('se llega a la semana del objetivo y toca correr', r==='carrera'&&u.semana===29&&T.utObjetivoHoy()?.id==='macizo');
   // La carrera, con tu corredor (no con uno de los de la suelta)
@@ -1691,7 +1691,7 @@ console.log('\n── Ultratrail · arco de vida y epílogos (paso 7) ──');
 console.log('\n── Nombres reales fuera (v107, PUB-04) ──');
 {
   const vivos=Object.keys(src).filter(f=>f!=='save.js').map(f=>src[f]).join('\n');
-  t('ninguna carrera ni marca real en los datos ni en los textos', !/Zegama|Aizkorri|Transvulcania|UTMB|Buff Epic|Pirineu|Suunto|Salomon|Clif Bar|Polar Elite|Garmont|Canfranc|Aneto|Chamonix/.test(vivos));
+  t('ninguna carrera ni marca real en los datos ni en los textos', !/Zegama|Aizkorri|Transvulcania|UTMB|Buff Epic|Pirineu|Suunto|Salomon|Clif Bar|Polar Elite|Garmont|Canfranc|Aneto|Chamonix|Monte Perdido|Pedraforca|Bagà|Berguedà|Gisclareny|Llobregat|Guardiola|Veleta|Aridane|Cumbre Vieja|Almanzora|Cogolludo|Cuerda Larga|Fageda|Croscat|Ésera|Goierri|Sierra de Leire|Freemotion|Vertix/.test(vivos));
   const viejo={runner:{name:'X',stats:{}},year:2,money:10,careerHistory:[{name:'Zegama-Aizkorri',pos:1,year:1}],personalBests:{'Buff Epic Trail':3600},seasonDiary:['Ganas la Zegama-Aizkorri con Salomon']};
   const m=T.migrateState(viejo);
   t('una partida vieja carga con los nombres nuevos (historial, récords y textos)', m.careerHistory[0].name==='Maratón de Harrigorri'&&m.personalBests['Gran Trail de los Lagos']===3600&&m.seasonDiary[0]==='Ganas la Maratón de Harrigorri con Sendero');

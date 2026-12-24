@@ -58,7 +58,7 @@
     if(e.classList.contains('pz-opcion'))return 1.4;
     return 1;
   };
-  const RAROS=/\bNaN\b|\bundefined\b|\[object |\bInfinity\b|\bnull\b|\{\{|\$\{/;
+  const RAROS=/\{[^{}]{0,24}\|[^{}]{0,24}\}|\bNaN\b|\bundefined\b|\[object |\bInfinity\b|\bnull\b|\{\{|\$\{/;
   function buscaNaN(o,ruta,prof,out){
     if(prof>6||out.length>5)return;
     for(const k in o){const v=o[k];

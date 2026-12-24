@@ -36,7 +36,7 @@ const BY_EVENTOS={
 // Los cuatro corredores pregenerados del reto (§ 18), uno por arquetipo (§ 21). res = cuánto
 // aguantan las piernas · vel = ritmo · est = estómago · mente = lucidez y ánimo.
 const BY_CORREDORES=[
-  {id:'liebre',    arq:'liebre',    name:'Ane Goikoetxea', flag:'🇪🇸', st:{res:45,vel:82,est:55,mente:50},
+  {id:'liebre',    arq:'liebre',    name:'Ane Urrestarazu', flag:'🇪🇸', st:{res:45,vel:82,est:55,mente:50},
    desc:'Rápida. Le sobra descanso al principio y se rompe pronto.'},
   {id:'metronomo', arq:'metronomo', name:'Pau Rovira',     flag:'🇪🇸', st:{res:66,vel:60,est:66,mente:60},
    desc:'Idéntico cada vuelta, hasta que un día no sale.'},
@@ -50,17 +50,17 @@ const BY_ARQ_LABEL={liebre:'Liebre',metronomo:'Metrónomo',veterano:'Veterano',m
 // Rivales: anónimos hasta que quedan 20 (§ 21); entonces se materializan con nombre de aquí.
 const BY_NOMBRES=[
   ['Iker Salaberria','🇪🇸'],['Marta Oller','🇪🇸'],['Tomás Ibarguren','🇪🇸'],['Nerea Lasa','🇪🇸'],
-  ['Joan Puigcercós','🇪🇸'],['Elena Vilches','🇪🇸'],['Gorka Uriarte','🇪🇸'],['Sara Benavent','🇪🇸'],
+  ['Joan Llobera','🇪🇸'],['Elena Vilches','🇪🇸'],['Gorka Uriarte','🇪🇸'],['Sara Benavent','🇪🇸'],
   ['Lucas Ferrand','🇫🇷'],['Camille Roux','🇫🇷'],['Matteo Brambilla','🇮🇹'],['Giulia Sereni','🇮🇹'],
   ['Jonas Albrecht','🇩🇪'],['Lena Vogt','🇩🇪'],['Rui Carvalho','🇵🇹'],['Inês Moura','🇵🇹'],
   ['Erik Halvorsen','🇳🇴'],['Ingrid Solberg','🇳🇴'],['Tom Whitfield','🇬🇧'],['Kate Ormsby','🇬🇧'],
-  ['Dani Arrieta','🇪🇸'],['Olaia Etxabe','🇪🇸'],['Sergi Pujadas','🇪🇸'],['Carla Maestre','🇪🇸'],
+  ['Dani Berrospe','🇪🇸'],['Olaia Etxabe','🇪🇸'],['Sergi Pujadas','🇪🇸'],['Carla Maestre','🇪🇸'],
 ];
 const BY_BIO={
-  liebre:['Sale como si hubiera premio por llegar antes.','Hace las vueltas en 46 y se tumba al sol.'],
-  metronomo:['Cada vuelta en 52:30, al segundo.','Come lo mismo, a la misma hora, en la misma silla.'],
-  veterano:['Lleva quince backyards. No ha ganado ninguno.','Camina las cuestas desde la primera vuelta.'],
-  mental:['Habla con todo el mundo en el corral.','Dice que viene a ver cuánto aguanta la cabeza.'],
+  liebre:['Sale como si hubiera premio por llegar antes.','Hace las vueltas en 46 y se tumba al sol.','Llega con tiempo de sobra y no sabe qué hacer con él.','Corre las cuestas. Todas.','Ya ha pedido café dos veces.','Mira el reloj al llegar, no al salir.'],
+  metronomo:['Cada vuelta en 52:30, al segundo.','Come lo mismo, a la misma hora, en la misma silla.','Pisa las mismas piedras vuelta tras vuelta.','Lleva las vueltas apuntadas con palotes en el brazo.','Se levanta de la silla en el segundo cencerro. Siempre.','No ha dicho una palabra desde la salida.'],
+  veterano:['Lleva quince backyards. No ha ganado ninguno.','Camina las cuestas desde la primera vuelta.','Se ha traído una butaca de su casa.','Tiene más años que el organizador.','Duerme cuatro minutos y se levanta como si nada.','Conoce el circuito de cuando era un camino de vacas.'],
+  mental:['Habla con todo el mundo en el corral.','Dice que viene a ver cuánto aguanta la cabeza.','Cuenta hacia atrás desde cien, en alto.','Canta cuando va mal. Hoy canta.','Tiene una foto en el bolsillo y no la enseña.','Sonríe cuando empieza a llover.'],
 };
 
 // Esfuerzo de la vuelta: minutos de base y lo que cuesta.
@@ -239,7 +239,7 @@ function byCorrerVuelta(esf){
   b.animo=byClamp(b.animo);
   // La cafeína se cobra con intereses
   b.cafeDeuda=b.cafeDeuda.filter(d=>{if(d.lap===n){b.lucidez=byClamp(b.lucidez-12);byLog('El café ya no hace nada. Al contrario.');return false;}return true;});
-  if(n===1)byLog(b.dia>0.4?'No es tu mejor día: las piernas pesan desde el principio.':b.dia<-0.4?'Hoy vas suelto. De estos días hay pocos.':'Un día normal: ni alas ni plomo.');
+  if(n===1)byLog(b.dia>0.4?'No es tu mejor día: las piernas pesan desde el principio.':b.dia<-0.4?'Hoy van solas las piernas. De estos días hay pocos.':'Un día normal: ni alas ni plomo.');
   b.farol={...b.farol,fuerte:false};
   if(t>=60){
     b.result={kind:'dnf',laps:b.lap,why:`No llegaste al cencerro: vuelta ${n} en ${byMinSeg(t)}.`};
@@ -289,10 +289,11 @@ function byMaterializar(){
   const libres=shuffle(BY_NOMBRES.filter(([nm])=>!usados.has(nm)));
   vivos.filter(r=>!r.name).forEach((r,i)=>{
     const [nm,fl]=libres[i%libres.length];r.name=nm;r.flag=fl;
-    const bios=BY_BIO[r.arq];r.bio=bios[Math.floor(Math.random()*bios.length)];
+    const usadas=new Set(G.by.rivals.map(x=>x.bio)),bios=BY_BIO[r.arq],nuevas=bios.filter(x=>!usadas.has(x)),de=nuevas.length?nuevas:bios;
+    r.bio=de[Math.floor(Math.random()*de.length)];
   });
 }
-// Si quedan pocos, algún rival te farolea a ti (§ 23): llega a la línea el último y entero.
+// Si quedan pocos, algún rival te farolea a ti (§ 23): llega a la línea al final y sin despeinarse.
 // Se decide al ir a la línea, después de tu corral: si te sentaste a la vista y coló, el rival
 // está convencido de que vas peor y no se molesta; si no coló, te lo devuelve con más ganas.
 function byFarolRival(){
@@ -303,7 +304,7 @@ function byFarolRival(){
   if(b.musicaHasta>=b.lap)return;   // con música no le lees, y tampoco te afecta
   const r=s?vivos.find(x=>x.id===s.id)||vivos[0]:vivos[Math.floor(Math.random()*vivos.length)];
   b.animo=byClamp(b.animo-10);
-  byLog(`${r.name||'Alguien'} llega a la línea el último y entero. ${vivos.length===1?'Puede estar mintiendo.':''}`.trim());
+  byLog(`${r.name||'Alguien'} llega a la línea al final y sin despeinarse. ${vivos.length===1?'Puede estar mintiendo.':''}`.trim());
 }
 
 // ── El corral ──────────────────────────
@@ -374,7 +375,7 @@ function byGolpeFarol(v){const b=G.by,x=v/Math.pow(1.6,b.faroles||0);b.faroles=(
 function byFarolTarde(){
   const b=G.by;if(byVivos().length+1<5||b.corral<BY_TARDE_MIN)return false;
   b.corral=0;byGolpeFarol(24);
-  byLog(b.faroles>1?'Otra vez el último a la línea. Ya se lo saben, pero alguno mira.':'Te presentas en la línea 40 segundos antes del cencerro, como si no te hiciera falta descansar.');
+  byLog(b.faroles>1?'Otra vez a la línea al final del todo. Ya se lo saben, pero alguno mira.':'Te presentas en la línea 40 segundos antes del cencerro, como si no te hiciera falta descansar.');
   return true;
 }
 function byFarolFuerte(){
@@ -388,7 +389,7 @@ function byFarolSentado(){
   b.corral-=2;b.farol.vista=b.lap;
   const cuela=Math.random()<0.4+b.lucidez/250;
   b.farol.sentado={id:v[0].id,cuela};
-  if(!cuela){b.animo=byClamp(b.animo-6);byLog(`${v[0].name} te ve sentado y sonríe. No cuela.`);}
+  if(!cuela){b.animo=byClamp(b.animo-6);byLog(`${v[0].name} te ve en la silla y sonríe. No cuela.`);}
   else{b.farolesColados=(b.farolesColados||0)+1;byLog(`Te dejas caer en la silla, a la vista de ${v[0].name}.`);}
   return true;
 }
@@ -410,7 +411,7 @@ function byALaLineaLogica(){
 function bySalir(esf){
   const b=G.by;
   if(!byCorrerVuelta(esf)){
-    if(b.solo)b.result={kind:'nadie',laps:b.lap,why:'Saliste solo y no llegaste a tiempo. Este año no gana nadie.'};
+    if(b.solo)b.result={kind:'nadie',laps:b.lap,why:'Saliste sin nadie más y no llegaste a tiempo. Este año no gana nadie.'};
     return byTerminar();
   }
   if(b.solo){
@@ -426,7 +427,7 @@ function byNoSalgo(){
   let txt=`No sales a la vuelta ${b.lap+1}.`;
   if(vivos.length===1){
     const r=vivos[0],ok=Math.random()<0.75;
-    txt+=ok?` ${r.name} sale solo y completa la vuelta: gana con ${b.lap+1}.`:` ${r.name} sale solo y no llega a tiempo. No gana nadie.`;
+    txt+=ok?gen(` ${r.name} sale sol{o|a} y completa la vuelta: gana con ${b.lap+1}.`,r):gen(` ${r.name} sale sol{o|a} y no llega a tiempo. No gana nadie.`,r);
   }else if(vivos.length===0)txt+=' Nadie más sale. Este año no gana nadie.';
   b.result={kind:'dnf',laps:b.lap,why:txt};
   return byTerminar();

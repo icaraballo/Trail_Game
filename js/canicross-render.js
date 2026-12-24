@@ -155,14 +155,14 @@ function renderCnCorredorTab(){
       <span style="font-size:12px;color:var(--ink3)">Temporada ${G.cnSeason||1}</span>
     </div>
     <div class="stat-grid" style="margin-bottom:14px">
-      <div class="stat"><div class="stat-label">Presupuesto</div><div class="stat-val" style="color:var(--pos)">€${G.cnMoney||0}</div></div>
+      <div class="stat"><div class="stat-label">Presupuesto</div><div class="stat-val" style="color:var(--${(G.cnMoney||0)<0?'neg':'pos'})">${fmtEur(G.cnMoney||0)}</div></div>
       <div class="stat"><div class="stat-label">Mes</div><div class="stat-val">${marchDone?'Terminada':MONTH_NAMES[curMonth]}</div></div>
       <div class="stat"><div class="stat-label">Carreras sel.</div><div class="stat-val">${races.length}</div></div>
     </div>
 
     <div class="card" style="margin-bottom:12px">
       <div class="sec-title-sm">Stats del corredor</div>
-      ${Object.entries(G.runner.stats||{}).filter(([k])=>k!=='nutricion').map(([k,v])=>`<div class="bar-row"><span class="bar-label">${k.charAt(0).toUpperCase()+k.slice(1)}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--acc)"></div></div><span class="bar-pct">${v}</span></div>`).join('')}
+      ${Object.entries(G.runner.stats||{}).filter(([k])=>k!=='nutricion').map(([k,v])=>`<div class="bar-row"><span class="bar-label">${statTxt(k)}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--acc)"></div></div><span class="bar-pct">${v}</span></div>`).join('')}
       <div class="text-hint" style="margin-top:6px">Mental no te hace más rápido: ayuda a que te haga caso cuando le das una orden.</div>
     </div>
 
@@ -172,7 +172,7 @@ function renderCnCorredorTab(){
       if(marchDone)return'';
       return`<div class="pz-tarjeta pz" style="margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="pz-label">Horas de ${MONTH_NAMES[curMonth].toLowerCase()}</span><span class="pz-num">${used} / ${total} h</span></div>
-        <div class="pz-efectos" style="margin:6px 0 8px">${used?['solo','perro','juntos','descanso'].filter(k=>p[k]).map(k=>CN_HOURS_LABEL[k]+' '+p[k]+' h').join(' · ')+' · comando: '+cnCommandLabel(G.cnHoursCmd):'Sin repartir'}</div>
+        <div class="pz-efectos" style="margin:6px 0 8px">${used?['solo','perro','juntos','descanso'].filter(k=>p[k]).map(k=>cnReparto(k)+' '+p[k]+' h').join(' · ')+' · comando: '+cnCommandLabel(G.cnHoursCmd):'Sin repartir'}</div>
         <button class="pz-btn sec" onclick="G.screen='canicrossTrainingSetup';render()">${used?'Cambiar el reparto':'Repartir las horas'}</button>
       </div>`;
     })()}
@@ -319,7 +319,7 @@ function renderCnPerroTab(){
     </div>
     ${((d.age||1)>=8||(d.health==null?100:d.health)<35)?`<div class="pz-diag ojo" style="margin:8px 0">${esc(d.name)} tiene ${d.age} años y salud ${Math.round(cnSalud(d))}: quizá sea el momento de dejarlo.</div>`:''}
     ${(G.cnSeason||1)>1?`<button class="main" style="background:var(--soft);border-color:var(--line2);color:var(--avi)" onclick="cnPideRetiro()">Retirar a ${esc(d.name)}</button>`:''}
-    `:`<div class="note" style="margin-top:8px">${esc(d.name)} está retirado. <button class="secondary" onclick="cnNewDogAfterRetirement()">Adoptar nuevo perro →</button></div>`}
+    `:`<div class="note" style="margin-top:8px">${esc(d.name)} ya no compite. <button class="secondary" onclick="cnNewDogAfterRetirement()">Adoptar nuevo perro →</button></div>`}
   `;
 }
 
@@ -362,7 +362,7 @@ function renderCanicrossTrainingSetup(){
     <div class="pz-titulo">El mes, en horas</div>
     <p class="pz-sub">Tienes ${total} h este mes. Quedan <span class="pz-num">${total-used}</span>.</p>
     <div class="pz-tarjeta">
-      ${['solo','perro','juntos','descanso'].map(k=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${CN_HOURS_LABEL[k]}</b><div class="pz-efectos">${da[k]}</div></span>
+      ${['solo','perro','juntos','descanso'].map(k=>`<div class="pz-fila"><span class="pz-fila-txt"><b>${cnReparto(k)}</b><div class="pz-efectos">${da[k]}</div></span>
         <span class="pz-stepper"><button onclick="cnSetHours('${k}',-2)" ${(p[k]||0)<=0?'disabled':''}>−</button><span class="pz-stepper-n">${p[k]||0}</span><button onclick="cnSetHours('${k}',2)" ${used>=total?'disabled':''}>+</button></span></div>`).join('')}
     </div>
     ${pocoJuntos?`<div class="pz-diag ojo" style="margin-bottom:12px">Con menos de 8 h juntos o descansando, ${d?esc(d.name):'el perro'} lo nota: el vínculo baja.</div>`:''}
@@ -563,7 +563,7 @@ function renderCnFinanzasTab(){
     ${(G.cnVetHistory||[]).length>0?`
     <div class="fin-section">
       <div class="fin-title">Historial veterinario</div>
-      ${G.cnVetHistory.map(v=>`<div class="fin-row"><span>${(CN_VET[v.type]||{}).label||esc(String(v.type))} · T${v.season||1}</span><span class="minus">-€${v.cost}</span></div>`).join('')}
+      ${G.cnVetHistory.map(v=>`<div class="fin-row"><span>${v.type==='revision'?'Revisión de pretemporada':(CN_VET[v.type]||{}).label||esc(String(v.type))} · T${v.season||1}</span><span class="minus">-€${v.cost}</span></div>`).join('')}
     </div>`:''}
 
     ${seasonResults.length>0?`
@@ -1099,6 +1099,7 @@ function renderCnNotebook(){
   </div>`;
 }
 
+function cnReparto(k){return k==='perro'?gen(CN_HOURS_LABEL[k],cnActiveDog()):yo(CN_HOURS_LABEL[k]);}
 // «Se retira gastado» salía también con salud 100 y poco vínculo (E-29)
 function cnDestinyText(x){
   if(x.yaNoCorre)return esc(x.name)+' corrió con otra persona hasta los diez años. Ahora duerme mucho.';

@@ -145,7 +145,7 @@ console.log('\n── RC-68 · Retirarse ──');
 console.log('\n── RC-70 · Roles y cantera ──');
 {
   let d=club({});G().screen='clubPlantilla';let x=texto();const def=id=>T.CLUB_ROLES[id];
-  t('cada botón de rol lleva su nombre', ['capitan','promesa','especialista','gregario','normal'].filter(k=>k!=='promesa').every(k=>new RegExp(def(k).label).test(x)));
+  t('cada botón de rol lleva su nombre', ['capitan','promesa','especialista','gregario','normal'].filter(k=>k!=='promesa').every(k=>new RegExp(def(k).label.replace(/\{(.*)\|(.*)\}/,'($1|$2)')).test(x)));
   caso('y el elegido dice lo que hace', ()=>{ctx.doClubSetRole('plantilla',0,'especialista');return texto().includes(def('especialista').desc);});
   caso('Promesa, solo hasta los 25', ()=>{ctx.doClubSetRole('plantilla',1,'promesa');const no=D().plantilla[1].role;D().plantilla[1].age=24;ctx.doClubSetRole('plantilla',1,'promesa');return no==='normal'&&D().plantilla[1].role==='promesa';});
   caso('los canteranos cobran lo que dice su tarjeta', ()=>{club({});const a=ctx.clubMonthlyWage();D().cantera.push(corredor('z',45,{age:18,currentSalary:60}));return ctx.clubMonthlyWage()===a+60;});

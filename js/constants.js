@@ -74,28 +74,26 @@ const SEASON_OBJECTIVES=[
 // (perfect_full exige cero). Sin DNF en el historial, los agregados son los de siempre.
 //
 // OJO con la fidelidad: se replica lo que hacía cada check, no lo que "debería".
-// En particular win_same_2 solo miraba nombres de RACES_DB (no los de
-// SPEC_RACES) y win_zegama_3 cuenta VICTORIAS, no temporadas distintas. Las dos
-// cosas se conservan; cambiarlas sería tocar la dificultad de dos logros.
+// v126 (RC-33): win_same_2 y win_zegama_3 miran ya temporadas distintas, en cualquier carrera.
 let _CAGG=null,_CAGG_REF=null,_CAGG_LEN=-1;
 function careerAgg(){
   const h=G.careerHistory||[];
   if(_CAGG&&_CAGG_REF===h&&_CAGG_LEN===h.length)return _CAGG;
   const a={
-    n:0, wins:0, podiums:0, maxWinStreak:0, hasUltra:false,
+    n:0, wins:0, podiums:0, maxWinStreak:0, maxSinAbandono:0, hasUltra:false,
     dnfByYear:{},        // año → abandonos y bajas (v96)
     racesByYear:{},      // año → carreras terminadas
     winsByYear:{},       // año → victorias
     winNamesByYear:{},   // año → [nombres ganados]
-    winCountByName:{},   // nombre → victorias (win_zegama_3 cuenta victorias)
-    winYearsByName:{},   // nombre → Set de años (win_same_2 cuenta años distintos)
+    winCountByName:{},   // nombre → victorias
+    winYearsByName:{},   // nombre → Set de años (los de repetir victoria)
   };
-  let racha=0;
+  let racha=0,seguidas=0;
   const porNombre=allRacesByName();
   for(const r of h){
     const y=r.year;
-    if(isDNF(r)){racha=0;a.dnfByYear[y]=(a.dnfByYear[y]||0)+1;continue;}
-    a.n++;
+    if(isDNF(r)){racha=0;seguidas=0;a.dnfByYear[y]=(a.dnfByYear[y]||0)+1;continue;}
+    a.n++;if(++seguidas>a.maxSinAbandono)a.maxSinAbandono=seguidas;
     a.racesByYear[y]=(a.racesByYear[y]||0)+1;
     if(r.pos<=3)a.podiums++;
     if(!a.hasUltra&&porNombre.get(r.name)?.km>=40)a.hasUltra=true;
@@ -112,6 +110,27 @@ function careerAgg(){
   return _CAGG=a;
 }
 
+// El nombre de una habilidad, como se escribe
+function statTxt(k){return k==='nutricion'?'Nutrición':String(k).charAt(0).toUpperCase()+String(k).slice(1);}
+// ── CÓMO SE HABLA DE CADA UNO (RC-60 y decisión 10, v126) ─────
+// Un texto con {o|a} se escribe una vez: «lesionad{o|a}», «{él|ella}». gen() elige. De quién se habla sale del nombre de pila,
+// que es el único sitio donde el juego lo sabe; un nombre nuevo se apunta aquí (tests/historia.js avisa si falta).
+const NOMBRES_ELLA=new Set(('Ainhoa Aitana Amaia Ana Andrea Ane Berta Blanca Camille Carla Celia Chiara Claire Clara Claudia Edurne Elena Élodie Elsa Eva Garbiñe Giulia Inés Inês '
+  +'Ingrid Irati Irene Iria Itziar Judit June Kate Katrin Kiri Laia Laura Leire Lena Lide Lidia Lucía Maialen Maite Marina Mariona Marta Megan Mireia Miren Miriam Nadja Nahia '
+  +'Nekane Nere Nerea Neus Noa Noelia Oihana Olaia Olalla Olga Paula Rocío Rosa Sabrina Saioa Sara Shannon Silvia Sílvia Sofía Tamara Verónica '
+  +'Naia Uxue Garazi Alazne Izaro Nora Ainara Elaia Zuriñe Maddi Aina Manon Lucie Inès Elisa Hazel Riley Mia Selina Aiko Yuna Hana Noor Lotte Fien Aroha Isla Maia Freya Poppy').split(' '));
+// p: un nombre, o cualquiera con name; un perro lo dice él (sex en Canicross, sexo en La Protectora)
+function esElla(p){if(p&&typeof p==='object'){const s=p.sex||p.sexo;if(s)return s==='hembra';p=p.name;}return NOMBRES_ELLA.has(String(p||'').split(' ')[0]);}
+function gen(t,p){const ella=p===true||(!!p&&esElla(p));return String(t??'').replace(/\{([^|{}]*)\|([^{}]*)\}/g,(_,m,f)=>ella?f:m);}
+// De quien juega: lo elige al crear la partida
+function yo(t){return gen(t,G.runner?.genero==='f');}
+function etiqueta(o,p){return o&&{...o,label:gen(o.label,p),desc:gen(o.desc,p)};}
+function specDe(spec,p){return p===undefined?yo(SPEC_LABEL[spec]||spec):gen(SPEC_LABEL[spec]||spec,p);}
+
+// Temporadas acabadas: la que está en marcha no cuenta (RC-33, v126)
+function temporadasHechas(){return Math.max(0,(G.year||1)-1);}
+// check: se mira al acabar cada carrera y al pasar de año. Con cierre:true, solo al cerrar la temporada: lo que dice
+// «una temporada entera» no se da a mitad de año. Lo que no lleva mode es de Clásico y Exprés (modosDeLogro()).
 const ACHIEVEMENTS=[
   // ══ MODO NORMAL — FÁCIL ══════════════════════════════
   {id:'first_race',    rarity:'easy',   label:'Día uno',               desc:'Completar tu primera carrera',                        check:()=>careerAgg().n>=1},
@@ -119,57 +138,57 @@ const ACHIEVEMENTS=[
   {id:'podium_1',      rarity:'easy',   label:'Al podio',              desc:'Conseguir tu primer podio (top 3)',                   check:()=>careerAgg().podiums>=1},
   {id:'win_1',         rarity:'easy',   label:'Primera victoria',      desc:'Ganar una carrera',                                   check:()=>careerAgg().wins>=1},
   {id:'first_sponsor', rarity:'easy',   label:'Primer contrato',       desc:'Firmar el primer contrato de patrocinio',             check:()=>Object.values(G.sponsors||{}).some(Boolean)},
-  {id:'year_3',        rarity:'easy',   label:'En rodaje',             desc:'Completar 3 temporadas',                             check:()=>G.year>=3},
-  {id:'top_100',       rarity:'easy',   label:'Top 100 nacional',      desc:'Alcanzar el puesto 100 del ranking o mejor',                   check:()=>(G.ranking||999)<=100},
+  {id:'year_3',        rarity:'easy',   label:'En rodaje',             desc:'Completar 3 temporadas',                             check:()=>temporadasHechas()>=3},
+  {id:'top_100',       rarity:'easy',   label:'Entre los cien',      desc:'Alcanzar el puesto 100 del ranking o mejor',                   check:()=>(G.ranking||999)<=100},
   {id:'fame_1k',       rarity:'easy',   label:'Micro-influencer',      desc:'Llegar a 1.000 seguidores',                           check:()=>(G.followers||0)>=1000},
   {id:'distance_100',  rarity:'easy',   label:'Primeros 100 km',       desc:'Acumular 100 km en carrera',                         check:()=>(G.totalCareerKm||0)>=100},
   {id:'survived_storm',rarity:'easy',   label:'Superviviente',         desc:'Terminar una carrera con tormenta activa',           check:()=>(G.stormSurvivedCount||0)>=1},
   {id:'fair_play',     rarity:'easy',   label:'Fair play',             desc:'Tomar 3 decisiones honestas en carrera',             check:()=>(G.fairPlayCount||0)>=3},
   // ══ MODO NORMAL — MEDIO ══════════════════════════════
-  {id:'runner_25',     rarity:'medium', label:'Maratoniano de montaña',desc:'Completar 25 carreras',                               check:()=>careerAgg().n>=25},
+  {id:'runner_25',     rarity:'medium', label:'Veinticinco metas',desc:'Completar 25 carreras',                               check:()=>careerAgg().n>=25},
   {id:'podium_3',      rarity:'medium', label:'Tres podios',           desc:'Lograr 3 podios (top 3)',                            check:()=>careerAgg().podiums>=3},
-  {id:'win_5',         rarity:'medium', label:'Campeón en serie',      desc:'Ganar 5 carreras',                                   check:()=>careerAgg().wins>=5},
-  {id:'podium_10',     rarity:'medium', label:'Consagrado',            desc:'Lograr 10 podios',                                   check:()=>careerAgg().podiums>=10},
+  {id:'win_5',         rarity:'medium', label:'Victorias en serie',      desc:'Ganar 5 carreras',                                   check:()=>careerAgg().wins>=5},
+  {id:'podium_10',     rarity:'medium', label:'Diez veces arriba',            desc:'Lograr 10 podios',                                   check:()=>careerAgg().podiums>=10},
   {id:'distance_500',  rarity:'medium', label:'Ultra leguas',          desc:'Acumular 500 km en carrera',                         check:()=>(G.totalCareerKm||0)>=500},
   {id:'distance_1000', rarity:'medium', label:'Mil kilómetros',        desc:'Acumular 1.000 km a lo largo de tu carrera',         check:()=>(G.totalCareerKm||0)>=1000},
   {id:'ultra_finisher',rarity:'medium', label:'Ultra finisher',        desc:'Terminar una carrera de 40 km o más',                check:()=>careerAgg().hasUltra},
   {id:'top_50',        rarity:'medium', label:'Ranking Top 50',        desc:'Alcanzar ranking #50 o mejor',                      check:()=>(G.ranking||999)<=50},
   {id:'wealthy',       rarity:'medium', label:'Financieramente estable',desc:'Ahorrar €5.000',                                   check:()=>(G.money||0)>=5000},
-  {id:'year_5',        rarity:'medium', label:'Veterano',              desc:'Completar 5 temporadas',                            check:()=>G.year>=5},
+  {id:'year_5',        rarity:'medium', label:'Veterano',              desc:'Completar 5 temporadas',                            check:()=>temporadasHechas()>=5},
   {id:'fame_10k',      rarity:'medium', label:'Referente del trail',   desc:'Llegar a 10.000 seguidores',                         check:()=>(G.followers||0)>=10000},
-  {id:'sponsor_2',     rarity:'medium', label:'Bien patrocinado',      desc:'Tener 2 contratos de patrocinio simultáneos',        check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=2},
+  {id:'sponsor_2',     rarity:'easy', label:'Dos marcas detrás',      desc:'Tener 2 contratos de patrocinio simultáneos',        check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=2},
   {id:'win_3_season',  rarity:'medium', label:'Temporada triunfal',    desc:'Ganar 3 o más carreras en la misma temporada',       check:()=>Object.values(careerAgg().winsByYear).some(v=>v>=3)},
-  {id:'no_injury',     rarity:'medium', label:'Cuerpo de hierro',      desc:'Completar una temporada completa sin lesionarse',    check:()=>{const inj=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return finishedResults(G.raceResults).length>=3&&inj===0;}}, // T45 (v89)
-  {id:'no_abandon',    rarity:'medium', label:'Nunca te rindas',       desc:'Terminar 10 carreras consecutivas sin abandono',     check:()=>(G.raceFinishedCount||0)>=10&&(G.raceAbandonedCount||0)===0},
-  {id:'comeback',      rarity:'medium', label:'El regreso',            desc:'Ganar una carrera después de una lesión grave',      check:()=>{const big=(G.injuryHistory||[]).some(i=>i.type==='fractura'||i.type==='rotura');return big&&careerAgg().wins>=1;}},
-  {id:'record_5',      rarity:'medium', label:'Mis marcas',            desc:'Establecer récord personal en 5 carreras distintas', check:()=>Object.keys(G.personalBests||{}).length>=5},
-  {id:'year_8',        rarity:'medium', label:'Leyenda local',         desc:'Completar 8 temporadas',                            check:()=>G.year>=8},
-  {id:'win_same_2',    rarity:'medium', label:'Defensor del título',   desc:'Ganar la misma carrera en 2 temporadas distintas',   check:()=>RACES_DB.some(r=>(careerAgg().winYearsByName[r.name]||{size:0}).size>=2)},
+  {id:'no_injury',     cierre:true, rarity:'medium', label:'Cuerpo de hierro',      desc:'Completar una temporada completa sin lesionarse',    check:()=>{const inj=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return finishedResults(G.raceResults).length>=3&&inj===0;}}, // T45 (v89)
+  {id:'no_abandon',    rarity:'medium', label:'Nunca te rindas',       desc:'Terminar 10 carreras consecutivas sin abandono',     check:()=>careerAgg().maxSinAbandono>=10},
+  {id:'comeback',      rarity:'medium', label:'El regreso',            desc:'Ganar una carrera después de una lesión grave',      check:()=>(G.careerHistory||[]).some(r=>r.vuelve&&r.pos===1)},
+  {id:'record_5',      rarity:'medium', label:'Mis marcas',            desc:'Tener marca propia en 5 carreras distintas', check:()=>Object.keys(G.personalBests||{}).length>=5},
+  {id:'year_8',        rarity:'medium', label:'Leyenda local',         desc:'Completar 8 temporadas',                            check:()=>temporadasHechas()>=8},
+  {id:'win_same_2',    rarity:'medium', label:'Defensor del título',   desc:'Ganar la misma carrera en 2 temporadas distintas',   check:()=>Object.values(careerAgg().winYearsByName).some(a=>a.size>=2)},
   // ══ MODO NORMAL — DIFÍCIL ════════════════════════════
-  {id:'runner_50',     rarity:'hard',   label:'Veterano de verdad',    desc:'Completar 50 carreras',                              check:()=>careerAgg().n>=50},
-  {id:'win_10',        rarity:'hard',   label:'Habitual ganador',       desc:'Ganar 10 carreras',                                  check:()=>careerAgg().wins>=10},
+  {id:'runner_50',     rarity:'hard',   label:'Cincuenta dorsales',    desc:'Completar 50 carreras',                              check:()=>careerAgg().n>=50},
+  {id:'win_10',        rarity:'hard',   label:'Costumbre de ganar',       desc:'Ganar 10 carreras',                                  check:()=>careerAgg().wins>=10},
   {id:'podium_20',     rarity:'hard',   label:'Podio habitual',        desc:'Lograr 20 podios',                                   check:()=>careerAgg().podiums>=20},
   {id:'top_10',        rarity:'hard',   label:'Ranking Top 10',        desc:'Alcanzar ranking #10 o mejor',                      check:()=>(G.ranking||999)<=10},
   {id:'spec_top10',    rarity:'hard',   label:'Top 10 de especialidad',desc:'Alcanzar el ranking #10 en tu especialidad',         check:()=>(G.specRanking||999)<=10},
-  {id:'rich',          rarity:'hard',   label:'El corredor millonario',desc:'Ahorrar €20.000',                                    check:()=>(G.money||0)>=20000},
-  {id:'sponsor_4',     rarity:'hard',   label:'Totalmente patrocinado',desc:'Tener los 4 sponsors simultáneos',                  check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=4},
-  {id:'perfect_season',rarity:'hard',   label:'Temporada perfecta',   desc:'Ganar todas las carreras de un año (mín 3) sin abandonos', check:()=>{const a=careerAgg();return Object.keys(a.racesByYear).some(yr=>a.racesByYear[yr]>=3&&(a.winsByYear[yr]||0)===a.racesByYear[yr]&&((G._abandonsByYear||{})[yr]||0)===0);}},// T11 (v82): _abandonsByYear[año] solo se crea al abandonar, así que una temporada limpia dejaba la clave en undefined y undefined===0 es falso: el logro era imposible justo al cumplirse.
+  {id:'rich',          rarity:'hard',   label:'Dormir tranquilo',desc:'Ahorrar €20.000',                                    check:()=>(G.money||0)>=20000},
+  {id:'sponsor_4',     rarity:'medium',   label:'De pies a cabeza',desc:'Tener los 4 sponsors simultáneos',                  check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=4},
+  {id:'perfect_season',cierre:true, rarity:'hard',   label:'Temporada perfecta',   desc:'Ganar todas las carreras de un año (mín 3) sin abandonos', check:()=>{const a=careerAgg();return Object.keys(a.racesByYear).some(yr=>a.racesByYear[yr]>=3&&(a.winsByYear[yr]||0)===a.racesByYear[yr]&&((G._abandonsByYear||{})[yr]||0)===0);}},// T11 (v82): _abandonsByYear[año] solo se crea al abandonar, así que una temporada limpia dejaba la clave en undefined y undefined===0 es falso: el logro era imposible justo al cumplirse.
   {id:'win_20',        rarity:'hard',   label:'Veinte victorias',      desc:'Ganar 20 carreras',                                  check:()=>careerAgg().wins>=20},
   {id:'distance_2000', rarity:'hard',   label:'Dos mil kilómetros',    desc:'Acumular 2.000 km de carrera',                       check:()=>(G.totalCareerKm||0)>=2000},
   {id:'consecutive_3', rarity:'hard',   label:'Racha ganadora',        desc:'Ganar 3 carreras seguidas',                          check:()=>careerAgg().maxWinStreak>=3},
-  {id:'win_zegama',    rarity:'hard',   label:'Rey del techo vasco',   desc:'Ganar la Maratón de Harrigorri',                           check:()=>(careerAgg().winCountByName['Maratón de Harrigorri']||0)>=1},
-  {id:'year_12',       rarity:'hard',   label:'Doce temporadas',       desc:'Completar 12 temporadas',                           check:()=>G.year>=12&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
+  {id:'win_zegama',    rarity:'hard',   label:'El techo vasco',   desc:'Ganar la Maratón de Harrigorri',                           check:()=>(careerAgg().winCountByName['Maratón de Harrigorri']||0)>=1},
+  {id:'year_12',       rarity:'hard',   label:'Doce temporadas',       desc:'Completar 12 temporadas',                           check:()=>temporadasHechas()>=12},
   {id:'followers_50k', rarity:'hard',   label:'Estrella del trail',    desc:'Llegar a 50.000 seguidores',                         check:()=>(G.followers||0)>=50000},
-  {id:'distance_5000', rarity:'hard',   label:'Cinco mil kilómetros',  desc:'Acumular 5.000 km en carrera',                       check:()=>(G.totalCareerKm||0)>=5000&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
-  {id:'money_50k',     rarity:'hard',   label:'Cincuenta mil euros',   desc:'Ahorrar €50.000',                                    check:()=>(G.money||0)>=50000&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
-  {id:'spec_1',        rarity:'hard',   label:'El mejor en especialidad',desc:'Alcanzar el ranking #1 en tu especialidad',        check:()=>(G.specRanking||999)<=1&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
+  {id:'distance_5000', rarity:'legendary',   label:'Cinco mil kilómetros',  desc:'Acumular 5.000 km en carrera',                       check:()=>(G.totalCareerKm||0)>=5000},
+  {id:'money_50k',     rarity:'legendary',   label:'Cincuenta mil euros',   desc:'Ahorrar €50.000',                                    check:()=>(G.money||0)>=50000},
+  {id:'spec_1',        rarity:'hard',   label:'El mejor en especialidad',desc:'Alcanzar el ranking #1 en tu especialidad',        check:()=>(G.specRanking||999)<=1},
   // ══ MODO NORMAL — LEGENDARIO ═════════════════════════
-  {id:'top_1',         rarity:'legendary',label:'Número 1',            desc:'Alcanzar el ranking #1 mundial',                    check:()=>(G.ranking||999)<=1&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
-  {id:'win_30',        rarity:'legendary',label:'Treinta victorias',   desc:'Ganar 30 carreras',                                  check:()=>careerAgg().wins>=30&&['medio','dificil','hardcore'].includes(G.gameMode||'')},
+  {id:'top_1',         rarity:'legendary',label:'Número 1',            desc:'Alcanzar el ranking #1 mundial',                    check:()=>(G.ranking||999)<=1},
+  {id:'win_30',        rarity:'legendary',label:'Treinta victorias',   desc:'Ganar 30 carreras',                                  check:()=>careerAgg().wins>=30},
   {id:'distance_10k',  rarity:'legendary',label:'Diez mil kilómetros', desc:'Acumular 10.000 km de carrera',                      check:()=>(G.totalCareerKm||0)>=10000},
-  {id:'win_zegama_3',  rarity:'legendary',label:'Leyenda de Harrigorri',   desc:'Ganar la Maratón de Harrigorri en 3 temporadas distintas', check:()=>(careerAgg().winCountByName['Maratón de Harrigorri']||0)>=3},
-  {id:'no_injury_5y',  rarity:'legendary',label:'Indestructible',      desc:'Completar 5 temporadas seguidas sin lesión',         check:()=>{if(G.year<5)return false;const ij=new Set((G.injuryHistory||[]).map(i=>i.year));for(let y=1;y<=G.year-4;y++){let ok=true;for(let i=0;i<5;i++)if(ij.has(y+i)){ok=false;break;}if(ok)return true;}return false;}},
-  {id:'perfect_full',  rarity:'legendary',label:'Invicto total',       desc:'Ganar todas las carreras de una temporada (mín 5)',  check:()=>{const a=careerAgg();return Object.keys(a.racesByYear).some(yr=>a.racesByYear[yr]>=5&&(a.winsByYear[yr]||0)===a.racesByYear[yr]&&!a.dnfByYear[yr]);}}, // v96: con un DNF esa temporada ya no es «invicto»
+  {id:'win_zegama_3',  rarity:'legendary',label:'Leyenda de Harrigorri',   desc:'Ganar la Maratón de Harrigorri en 3 temporadas distintas', check:()=>(careerAgg().winYearsByName['Maratón de Harrigorri']||{size:0}).size>=3},
+  {id:'no_injury_5y',  rarity:'hard',label:'Indestructible',      desc:'Cinco temporadas seguidas corriendo y sin una lesión',         check:()=>{const ij=new Set((G.injuryHistory||[]).map(i=>i.year)),a=careerAgg();let s=0;for(let y=1;y<=temporadasHechas();y++){s=a.racesByYear[y]&&!ij.has(y)?s+1:0;if(s>=5)return true;}return false;}},
+  {id:'perfect_full',  cierre:true, rarity:'legendary',label:'Sin perder una',       desc:'Ganar todas las carreras de una temporada (mín 5)',  check:()=>{const a=careerAgg();return Object.keys(a.racesByYear).some(yr=>a.racesByYear[yr]>=5&&(a.winsByYear[yr]||0)===a.racesByYear[yr]&&!a.dnfByYear[yr]);}}, // v96: con un DNF esa temporada ya no es «invicto»
   // ══ CANICROSS — FÁCIL ════════════════════════════════
   {id:'cn_first_race', rarity:'easy',   mode:'cn',label:'Primera carrera juntos', desc:'Completar la primera carrera de canicross',          check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf).length>=1},
   {id:'cn_bond_50',    rarity:'easy',   mode:'cn',label:'Buen equipo',            desc:'Alcanzar vínculo 50 con tu perro',                   check:()=>(cnActiveDog()?.peakBond||0)>=50},
@@ -179,7 +198,7 @@ const ACHIEVEMENTS=[
   {id:'cn_circuito',    rarity:'hard',   mode:'cn',label:'Campeones del circuito',  desc:'Ganar el circuito de una temporada',                       check:()=>(G.cnCircuitWins||0)>=1},
   {id:'cn_no_forzar',   rarity:'medium', mode:'cn',label:'Sin trampas',             desc:'Ganar una carrera en la que pudiste forzar al perro y no lo hiciste', check:()=>(G.cnWinNoForce||0)>=1},
   {id:'cn_tres_casa',   rarity:'legendary',mode:'cn',label:'La casa llena',         desc:'Retirar tres perros que se quedan contigo',                check:()=>(G.dogs||[]).filter(d=>d.destiny==='casa').length>=3},
-  {id:'cn_frio_8',      rarity:'medium', mode:'cn',label:'Bajo cero',               desc:'Correr una carrera a −8 °C o menos',                        check:()=>(G.cnRaceResults||[]).some(r=>r.temp!=null&&r.temp<=-8)},
+  {id:'cn_frio_8',      rarity:'medium', mode:'cn',label:'Bajo cero',               desc:'Correr una carrera a −4 °C o menos',                        check:()=>(G.cnRaceResults||[]).some(r=>r.temp!=null&&r.temp<=-4)},
   {id:'cn_suspendida',  rarity:'easy',   mode:'cn',label:'Hoy no',                  desc:'Que suspendan una carrera por calor',                       check:()=>(G.cnCancelledRaces||[]).some(c=>c.why==='calor')},
   {id:'cn_sync_100',    rarity:'hard',   mode:'cn',label:'Un solo animal',          desc:'Terminar una carrera sin bajar de 95 de sincronía',          check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.minSync!=null&&r.minSync>=95)},
   {id:'cn_exdog_podio', rarity:'legendary',mode:'cn',label:'Lo que le enseñaste',   desc:'Que un perro tuyo, corriendo con otro, suba al podio contra ti', check:()=>(G.cnExDogPodium||0)>=1},
@@ -197,108 +216,108 @@ const ACHIEVEMENTS=[
   {id:'cn_bond_80',    rarity:'medium', mode:'cn',label:'Compenetrados',          desc:'Alcanzar vínculo 80 con tu perro',                   check:()=>(cnActiveDog()?.peakBond||0)>=80},
   {id:'cn_podium_5',   rarity:'medium', mode:'cn',label:'Dúo de podio',           desc:'Conseguir 5 podios en carreras de canicross',        check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf&&r.pos<=3).length>=5},
   {id:'cn_season_3',   rarity:'medium', mode:'cn',label:'Tres inviernos',         desc:'Completar 3 temporadas de canicross',                check:()=>(G.cnSeason||1)>=4},
-  {id:'cn_dog_5',      rarity:'medium', mode:'cn',label:'Veterano de cuatro patas',desc:'El perro llega a su 5.ª temporada de vida',         check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)>=5:false;}},
-  {id:'cn_no_dnf',     rarity:'medium', mode:'cn',label:'Temporada limpia',       desc:'Completar una temporada entera sin abandonar ninguna carrera',check:()=>{const ss=[...new Set((G.cnRaceResults||[]).map(r=>r.season))];return ss.some(s=>{const sr=(G.cnRaceResults||[]).filter(r=>r.season===s);return sr.length>=3&&sr.every(r=>!r.dnf);});}},
+  {id:'cn_dog_5',      rarity:'medium', mode:'cn',label:'Cinco años a tu lado',desc:'Llegar a vuestra 5.ª temporada juntos',         check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)+1>=5:false;}},
+  {id:'cn_no_dnf',     cierre:true, rarity:'medium', mode:'cn',label:'Temporada limpia',       desc:'Completar una temporada entera sin abandonar ninguna carrera',check:()=>{const ss=[...new Set((G.cnRaceResults||[]).map(r=>r.season))];return ss.some(s=>{const sr=(G.cnRaceResults||[]).filter(r=>r.season===s);return sr.length>=3&&sr.every(r=>!r.dnf);});}},
   // ══ CANICROSS — DIFÍCIL ══════════════════════════════
   {id:'cn_bond_100',   rarity:'hard',   mode:'cn',label:'Alma gemela',            desc:'Alcanzar el vínculo máximo (100) con tu perro',      check:()=>(cnActiveDog()?.peakBond||0)>=100},
   {id:'cn_win_5',      rarity:'hard',   mode:'cn',label:'Cinco victorias juntos', desc:'Ganar 5 carreras de canicross',                      check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf&&r.pos===1).length>=5},
   {id:'cn_season_5',   rarity:'hard',   mode:'cn',label:'Cinco inviernos',        desc:'Completar 5 temporadas de canicross',                check:()=>(G.cnSeason||1)>=6},
-  {id:'cn_dog_8',      rarity:'hard',   mode:'cn',label:'Leyenda peluda',         desc:'El perro llega a su 8.ª temporada de vida',          check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)>=8:false;}},
+  {id:'cn_dog_8',      rarity:'hard',   mode:'cn',label:'Leyenda peluda',         desc:'Llegar a vuestra 8.ª temporada juntos',          check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)+1>=8:false;}},
   // ══ CANICROSS — LEGENDARIO ═══════════════════════════
-  {id:'cn_perfect',    rarity:'legendary',mode:'cn',label:'Perfectos',            desc:'Ganar todas las carreras seleccionadas en una temporada (mín 3)',check:()=>{const ss=[...new Set((G.cnRaceResults||[]).map(r=>r.season))];return ss.some(s=>{const sr=(G.cnRaceResults||[]).filter(r=>r.season===s);return sr.length>=3&&sr.every(r=>!r.dnf&&r.pos===1);});}},
+  {id:'cn_perfect',    cierre:true, rarity:'legendary',mode:'cn',label:'Perfectos',            desc:'Ganar todas las carreras seleccionadas en una temporada (mín 3)',check:()=>{const ss=[...new Set((G.cnRaceResults||[]).map(r=>r.season))];return ss.some(s=>{const sr=(G.cnRaceResults||[]).filter(r=>r.season===s);return sr.length>=3&&sr.every(r=>!r.dnf&&r.pos===1);});}},
   {id:'cn_wins_15',    rarity:'legendary',mode:'cn',label:'Liga perfecta',        desc:'Ganar 15 carreras de canicross en total',             check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf&&r.pos===1).length>=15},
   // ══ DIFÍCIL / HARDCORE — EXCLUSIVOS ══════════════════
   {id:'hc_first_win',  rarity:'hard',      excl:true, label:'Victoria en lo duro',       desc:'Ganar una carrera en modo Difícil o Hardcore',           check:()=>['dificil','hardcore'].includes(G.gameMode||'')&&careerAgg().wins>=1},
-  {id:'hc_no_injury',  rarity:'hard',      excl:true, label:'Acero en lo duro',          desc:'Completar una temporada sin lesión en Difícil o Hardcore',check:()=>{if(!['dificil','hardcore'].includes(G.gameMode||''))return false;const inj=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return finishedResults(G.raceResults).length>=3&&inj===0;}}, // T45 (v89)
+  {id:'hc_no_injury',  cierre:true, rarity:'hard',      excl:true, label:'Acero en lo duro',          desc:'Completar una temporada sin lesión en Difícil o Hardcore',check:()=>{if(!['dificil','hardcore'].includes(G.gameMode||''))return false;const inj=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return finishedResults(G.raceResults).length>=3&&inj===0;}}, // T45 (v89)
   {id:'hc_top10',      rarity:'hard',      excl:true, label:'Top 10 de verdad',          desc:'Alcanzar el ranking #10 jugando en Difícil o Hardcore',  check:()=>['dificil','hardcore'].includes(G.gameMode||'')&&(G.ranking||999)<=10},
-  {id:'hc_survive_3',  rarity:'hard',      excl:true, label:'Superviviente nato',        desc:'Completar 3 temporadas en modo Hardcore',                check:()=>(G.gameMode||'')==='hardcore'&&(G.year||0)>=3},
-  {id:'hc_perfect',    rarity:'legendary', excl:true, label:'Perfección en el abismo',   desc:'Ganar 3+ carreras sin lesión en una temporada en Hardcore',check:()=>{if((G.gameMode||'')!=='hardcore')return false;const si=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return (careerAgg().winsByYear[G.year]||0)>=3&&si===0;}},
+  {id:'hc_survive_3',  rarity:'hard',      excl:true, label:'Tres años en lo peor',        desc:'Completar 3 temporadas en modo Hardcore',                check:()=>(G.gameMode||'')==='hardcore'&&temporadasHechas()>=3},
+  {id:'hc_perfect',    cierre:true, rarity:'legendary', excl:true, label:'Perfección en el abismo',   desc:'Ganar 3+ carreras sin lesión en una temporada en Hardcore',check:()=>{if((G.gameMode||'')!=='hardcore')return false;const si=(G.injuryHistory||[]).filter(i=>i.year===G.year).length;return (careerAgg().winsByYear[G.year]||0)>=3&&si===0;}},
   // ══ MODO NORMAL — FÁCIL (nuevos) ════════════════════════
   {id:'finish_10',       rarity:'easy',   label:'Ya vas en serio',        desc:'Completar 10 carreras',                                            check:()=>careerAgg().n>=10},
   {id:'first_dnf',       rarity:'easy',   label:'Esto también es el trail',desc:'Abandonar una carrera por primera vez',                           check:()=>(G.raceAbandonedCount||0)>=1},
-  {id:'first_pb',        rarity:'easy',   label:'Récord personal',         desc:'Batir tu marca personal por primera vez',                         check:()=>Object.keys(G.personalBests||{}).length>=1},
-  {id:'year_2',          rarity:'easy',   label:'Segunda temporada',       desc:'Completar 2 temporadas',                                          check:()=>(G.year||0)>=2},
-  {id:'first_rival_beat',rarity:'easy',   label:'Cara a cara',             desc:'Superar a un rival nombrado en carrera por primera vez',          check:()=>(G._nemesisDefeatCount||0)>=1},
+  {id:'first_pb',        rarity:'easy',   label:'Récord personal',         desc:'Batir tu marca personal por primera vez',                         check:()=>(G.marcasBatidas||[]).length>=1},
+  {id:'year_2',          rarity:'easy',   label:'Segunda temporada',       desc:'Completar 2 temporadas',                                          check:()=>temporadasHechas()>=2},
+  {id:'first_rival_beat',rarity:'easy',   label:'Cara a cara',             desc:'Llegar por delante de un rival por primera vez',          check:()=>Object.values(G.nemesisLog||{}).some(d=>(d.perdidas||0)>=1)},
   {id:'first_club',      rarity:'easy',   label:'En grupo corres mejor',   desc:'Unirse a cualquier club',                                         check:()=>!!(G.club&&G.club.id!=='none')},
   {id:'first_sponsor_obj',rarity:'easy',  label:'Objetivo cumplido',       desc:'Cumplir el objetivo de un sponsor por primera vez',               check:()=>!!(G._firstSponsorObjMet)},
   // ══ MODO NORMAL — MEDIO (nuevos) ═════════════════════════
   {id:'top_25',          rarity:'medium', label:'Élite emergente',         desc:'Alcanzar el ranking #25 o mejor',                                check:()=>(G.ranking||999)<=25},
-  {id:'money_10k',       rarity:'medium', label:'Cuatro cifras',           desc:'Ahorrar €10.000',                                                check:()=>(G.money||0)>=10000},
+  {id:'money_10k',       rarity:'medium', label:'Cinco cifras',           desc:'Ahorrar €10.000',                                                check:()=>(G.money||0)>=10000},
   {id:'followers_25k',   rarity:'medium', label:'Referente nacional',      desc:'Llegar a 25.000 seguidores',                                     check:()=>(G.followers||0)>=25000},
-  {id:'year_6',          rarity:'medium', label:'Seis temporadas',         desc:'Completar 6 temporadas',                                         check:()=>(G.year||0)>=6},
+  {id:'year_6',          rarity:'medium', label:'Seis temporadas',         desc:'Completar 6 temporadas',                                         check:()=>temporadasHechas()>=6},
   {id:'nemesis_defeat',  rarity:'medium', label:'Cuenta saldada',          desc:'Derrotar a tu rival nemesis en 3 ocasiones distintas',           check:()=>(G._nemesisDefeatCount||0)>=3},
-  {id:'pb_three',        rarity:'medium', label:'Máquina de marcas',       desc:'Batir el récord personal en 3 distancias distintas',             check:()=>Object.keys(G.personalBests||{}).length>=3},
+  {id:'pb_three',        rarity:'medium', label:'Máquina de marcas',       desc:'Batir tu propia marca en 3 carreras distintas',             check:()=>(G.marcasBatidas||[]).length>=3},
   {id:'tapering_win',    rarity:'medium', label:'La descarga perfecta',    desc:'Ganar una carrera tras usar el bloque de tapering la semana previa',check:()=>!!(G._wonWithTaper)},
   {id:'five_dnf',        rarity:'medium', label:'El trail da y el trail quita',desc:'Abandonar 5 carreras a lo largo de la carrera',              check:()=>(G.raceAbandonedCount||0)>=5},
-  {id:'sponsor_renewal', rarity:'medium', label:'Renovación',              desc:'Renovar un contrato de sponsor al terminar su duración',         check:()=>(G._sponsorRenewals||0)>=1},
+  {id:'sponsor_renewal', rarity:'easy', label:'Renovación',              desc:'Volver a firmar con un patrocinador al acabar su contrato, habiéndole cumplido',         check:()=>(G._sponsorRenewals||0)>=1},
   {id:'sponsor_no_penalty',rarity:'medium',label:'Sin penalización',       desc:'Completar una temporada entera sin incumplir ningún objetivo de sponsor',check:()=>!!(G._cleanSponsorSeason)},
   {id:'club_montana',    rarity:'medium', label:'Alta montaña',            desc:'Unirse al Club de Alta Montaña',                                 check:()=>G.club?.id==='montana'},
-  {id:'club_fisio',      rarity:'medium', label:'Fisio incluido',          desc:'Usar el fisio del club por primera vez',                         check:()=>!!(G._clubFisioUsed)},
+  {id:'club_fisio',      rarity:'medium', label:'Fisio incluido',          desc:'Acabar una temporada con el fisio de tu club',                         check:()=>!!(G._clubFisioUsed)},
   {id:'club_loyalty',    rarity:'medium', label:'Leal a los colores',      desc:'Permanecer en el mismo club 3 temporadas seguidas',              check:()=>(G._clubLoyaltyStreak||0)>=3},
   // ══ MODO NORMAL — DIFÍCIL (nuevos) ════════════════════════
   {id:'win_15',          rarity:'hard',   label:'Quince victorias',        desc:'Ganar 15 carreras',                                              check:()=>careerAgg().wins>=15},
   {id:'consecutive_5',   rarity:'hard',   label:'Racha imparable',         desc:'Ganar 5 carreras seguidas',                                      check:()=>careerAgg().maxWinStreak>=5},
-  {id:'money_25k',       rarity:'hard',   label:'Patrocinado de verdad',   desc:'Ahorrar €25.000',                                               check:()=>(G.money||0)>=25000},
-  {id:'year_9',          rarity:'hard',   label:'Nueve temporadas',        desc:'Completar 9 temporadas',                                         check:()=>(G.year||0)>=9},
-  {id:'age_40_podium',   rarity:'hard',   label:'Veterano en el podio',    desc:'Conseguir un podio con el corredor con más de 40 años',          check:()=>(G.runner?.age||0)>=40&&careerAgg().podiums>=1},
+  {id:'money_25k',       rarity:'hard',   label:'Con red debajo',   desc:'Ahorrar €25.000',                                               check:()=>(G.money||0)>=25000},
+  {id:'year_9',          rarity:'medium',   label:'Nueve temporadas',        desc:'Completar 9 temporadas',                                         check:()=>temporadasHechas()>=9},
+  {id:'age_40_podium',   rarity:'hard',   label:'Cuarenta, y al podio',    desc:'Subir al podio con 40 años o más',          check:()=>(G.careerHistory||[]).some(r=>(r.edad||0)>=40&&r.pos<=3)},
   {id:'grand_slam_spec', rarity:'hard',   label:'Grand Slam',              desc:'Ganar las 3 carreras de tu especialidad en el mismo año',        check:()=>{const ids=(SPEC_RACES[G.runner?.specialty]||[]).map(r=>r.name);return Object.values(careerAgg().winNamesByYear).some(ns=>ns.filter(n=>ids.includes(n)).length>=3);}},
   {id:'spec_top5',       rarity:'hard',   label:'Especialista de élite',   desc:'Alcanzar el top 5 en el ranking de tu especialidad',            check:()=>(G.specRanking||999)<=5},
-  {id:'sponsor_3_active',rarity:'hard',   label:'Tres frentes',            desc:'Tener 3 sponsors activos al mismo tiempo',                       check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=3},
+  {id:'sponsor_3_active',rarity:'medium',   label:'Tres frentes',            desc:'Tener 3 sponsors activos al mismo tiempo',                       check:()=>Object.values(G.sponsors||{}).filter(Boolean).length>=3},
   {id:'sponsor_tier4',   rarity:'hard',   label:'Patrocinio élite',        desc:'Firmar con un sponsor de tier 4',                               check:()=>Object.values(G.sponsors||{}).filter(Boolean).some(s=>(s.tier||0)>=4)},
-  {id:'sponsor_all_cats',rarity:'hard',   label:'Cartera completa',        desc:'Tener activo un sponsor de cada categoría al mismo tiempo',      check:()=>['zapatillas','ropa','nutricion','tecnologia'].every(c=>!!G.sponsors?.[c])},
-  {id:'sponsor_negotiate',rarity:'hard',  label:'Negociador',              desc:'Negociar una penalización en lugar de pagarla',                  check:()=>(G._sponsorNegotiations||0)>=1},
+  {id:'sponsor_all_cats',rarity:'medium',   label:'Cartera completa',        desc:'Cumplir con cuatro patrocinadores en la misma temporada',      check:()=>!!(G._cuatroCumplidos)},
+  {id:'sponsor_negotiate',rarity:'hard',  label:'Buena labia',              desc:'Negociar una penalización en lugar de pagarla',                  check:()=>(G._sponsorNegotiations||0)>=1},
   {id:'club_elite',      rarity:'hard',   label:'Élite de élites',         desc:'Unirse al Club Élite Trail',                                    check:()=>G.club?.id==='elite'},
-  {id:'club_full_service',rarity:'hard',  label:'Todo incluido',           desc:'Usar fisio y entrenador del club en la misma temporada',         check:()=>!!(G._clubFisioUsed&&G._clubEntrenadorUsed)},
-  {id:'club_ascent',     rarity:'hard',   label:'Ascenso social',          desc:'Pasar de Sin Club a Club Élite a lo largo de la carrera',        check:()=>!!(G._clubAscent)},
+  {id:'club_full_service',rarity:'hard',  label:'Todo incluido',           desc:'Acabar una temporada con fisio y entrenador del club',         check:()=>!!(G._clubFisioUsed&&G._clubEntrenadorUsed)},
+  {id:'club_ascent',     rarity:'hard',   label:'Ascenso social',          desc:'Llegar al Club Élite habiendo pasado antes por otro club',        check:()=>!!(G._clubAscent)},
   // ══ MODO NORMAL — LEGENDARIO (nuevos) ═════════════════════
   {id:'win_25',          rarity:'legendary',label:'Veinticinco victorias', desc:'Ganar 25 carreras',                                             check:()=>careerAgg().wins>=25},
-  {id:'top_3_world',     rarity:'legendary',label:'El podio del mundo',    desc:'Alcanzar el ranking #3 mundial',                                check:()=>(G.ranking||999)<=3},
-  {id:'km_3000',         rarity:'legendary',label:'Tres mil kilómetros',   desc:'Acumular 3.000 km de carrera',                                  check:()=>(G.totalCareerKm||0)>=3000},
-  {id:'decade_runner',   rarity:'legendary',label:'Una década corriendo',  desc:'Completar 10 temporadas',                                       check:()=>(G.year||0)>=10},
+  {id:'top_3_world',     rarity:'hard',label:'El podio del mundo',    desc:'Alcanzar el ranking #3 mundial',                                check:()=>(G.ranking||999)<=3},
+  {id:'km_3000',         rarity:'hard',label:'Tres mil kilómetros',   desc:'Acumular 3.000 km de carrera',                                  check:()=>(G.totalCareerKm||0)>=3000},
+  {id:'decade_runner',   rarity:'hard',label:'Una década corriendo',  desc:'Completar 10 temporadas',                                       check:()=>temporadasHechas()>=10},
   {id:'money_100k',      rarity:'legendary',label:'Independencia económica',desc:'Ahorrar €100.000',                                            check:()=>(G.money||0)>=100000},
   {id:'win_after_retire',rarity:'legendary',label:'Última bala',           desc:'Ganar una carrera en tu año de retirada',                       check:()=>!!(G._retireYear&&G._retireYear===G.year&&(careerAgg().winsByYear[G.year]||0)>=1)},
-  {id:'ironman_year',    rarity:'legendary',label:'Máquina',               desc:'Completar 8 o más carreras en una sola temporada',              check:()=>Object.values(careerAgg().racesByYear).some(v=>v>=8)},
-  {id:'own_brand',       rarity:'legendary',label:'Tu propia marca',       desc:'Crear tu marca de ropa propia',                                 check:()=>!!(G.ownBrand)},
-  {id:'empire',          rarity:'legendary',label:'Imperio del trail',     desc:'Tener activa tu marca propia más 3 sponsors de tier 3 o superior',check:()=>!!(G.ownBrand)&&Object.values(G.sponsors||{}).filter(s=>s&&(s.tier||0)>=3).length>=3},
+  {id:'ironman_year',    rarity:'medium',label:'Máquina',               desc:'Completar 8 o más carreras en una sola temporada',              check:()=>Object.values(careerAgg().racesByYear).some(v=>v>=8)},
+  {id:'own_brand',       rarity:'hard',label:'Tu propia marca',       desc:'Crear tu marca de ropa propia',                                 check:()=>!!(G.ownBrand)},
+  {id:'empire',          rarity:'hard',label:'Imperio del trail',     desc:'Tener activa tu marca propia más 3 sponsors de tier 3 o superior',check:()=>!!(G.ownBrand)&&Object.values(G.sponsors||{}).filter(s=>s&&(s.tier||0)>=3).length>=3},
   // ══ MODO NORMAL — JOKE ══════════════════════════════════
   {id:'joke_broke',          rarity:'joke',label:'Ruina total',            desc:'Llegar a €0 de dinero',                                          check:()=>(G.money||0)<=0&&careerAgg().n>=1},
   {id:'joke_max_load',       rarity:'joke',label:'Cuerpo de sacrificio',   desc:'Llegar al 100% de carga corporal',                              check:()=>(G.bodyLoad||0)>=100},
   {id:'joke_3injuries',      rarity:'joke',label:'Imán de lesiones',       desc:'Sufrir 3 lesiones en la misma temporada',                       check:()=>(G.injuryHistory||[]).filter(i=>i.year===G.year).length>=3},
-  {id:'joke_last_place',     rarity:'joke',label:'El farolillo rojo',      desc:'Terminar último en una carrera',                                check:()=>(G._lastPlaceCount||0)>=1},
+  {id:'joke_last_place',     rarity:'joke',label:'El farolillo rojo',      desc:'Acabar en el último puesto',                                check:()=>(G._lastPlaceCount||0)>=1},
   {id:'joke_broke_sponsor',  rarity:'joke',label:'Mal cliente',            desc:'Incumplir el objetivo de 3 sponsors distintos a lo largo de la carrera',check:()=>(G._distinctPenaltySponsorIds||[]).length>=3},
   {id:'joke_fire_sponsor',   rarity:'joke',label:'Yo lo rompo',            desc:'Romper 2 contratos de patrocinio anticipadamente',              check:()=>(G._sponsorBreaks||0)>=2},
-  {id:'joke_no_train',       rarity:'joke',label:'¿Entrenar para qué?',    desc:'Completar una temporada entera sin hacer ningún bloque de entrenamiento',check:()=>!!(G._noTrainSeasonDone)},
-  {id:'joke_storm_finish',   rarity:'joke',label:'Mojado pero orgulloso',  desc:'Terminar una carrera con tormenta activa y energía por debajo del 10%',check:()=>(G._stormLowEnergyFinishes||0)>=1},
+  {id:'joke_no_train',       rarity:'joke',label:'¿Entrenar para qué?',    desc:'Completar una temporada entera sin entrenar de verdad',check:()=>!!(G._noTrainSeasonDone)},
+  {id:'joke_storm_finish',   rarity:'joke',label:'Hasta los huesos',  desc:'Terminar una carrera con tormenta activa y energía por debajo del 10%',check:()=>(G._stormLowEnergyFinishes||0)>=1},
   {id:'joke_sabotage',       rarity:'joke',label:'No me preguntes',        desc:'Tomar 3 decisiones de sabotaje a lo largo de la carrera',       check:()=>(G._sabotageCount||0)>=3},
   {id:'joke_helping',        rarity:'joke',label:'El buen samaritano',     desc:'Ayudar a un corredor lesionado en carrera 3 veces',             check:()=>(G._helpingCount||0)>=3},
   {id:'joke_rival_always_wins',rarity:'joke',label:'Mi nemesis me odia',   desc:'Perder contra tu rival nemesis 5 veces seguidas',               check:()=>(G._rivalLossStreak||0)>=5},
   {id:'joke_retire_early',   rarity:'joke',label:'No era para mí',         desc:'Retirarte en el año 1 o 2',                                     check:()=>!!(G._retireYear&&G._retireYear<=2)},
   // ══ MODO EXPRÉS — FÁCIL ══════════════════════════════════
   {id:'xp_first_race',  rarity:'easy',   mode:'expres',label:'Sin tiempo que perder',desc:'Completar tu primera carrera en modo Exprés',              check:()=>(G.gameMode==='expres')&&careerAgg().n>=1},
-  {id:'xp_finish',      rarity:'easy',   mode:'expres',label:'Superviviente',         desc:'Completar las 3 temporadas del modo Exprés',               check:()=>(G.gameMode==='expres')&&(G.year||0)>=3},
-  {id:'xp_timed_response',rarity:'easy', mode:'expres',label:'Reflejos de corredor',  desc:'Responder a un evento temporizado antes de que expire',    check:()=>(G._xpTimerAnsweredCareer||0)>=1},
+  {id:'xp_finish',      rarity:'easy',   mode:'expres',label:'Tres de tres',         desc:'Completar las 3 temporadas del modo Exprés',               check:()=>(G.gameMode==='expres')&&temporadasHechas()>=3},
+  {id:'xp_timed_response',rarity:'easy', mode:'expres',label:'Reflejos',  desc:'Responder a un evento temporizado antes de que expire',    check:()=>(G._xpTimerAnsweredCareer||0)>=1},
   // ══ MODO EXPRÉS — MEDIO ═══════════════════════════════════
   {id:'xp_win_y1',      rarity:'medium', mode:'expres',label:'Rápido y directo',      desc:'Ganar una carrera en la primera temporada de Exprés',      check:()=>(G.gameMode==='expres')&&(G.year||0)<=1&&(careerAgg().winsByYear[1]||0)>=1},
   {id:'xp_podium_5',    rarity:'medium', mode:'expres',label:'Sprint al podio',       desc:'Conseguir 5 podios a lo largo de las 3 temporadas',        check:()=>(G.gameMode==='expres')&&careerAgg().podiums>=5},
-  {id:'xp_all_timed',   rarity:'medium', mode:'expres',label:'Siempre alerta',        desc:'Responder a todos los eventos temporizados de una carrera antes de que expiren',check:()=>!!(G._xpAllTimedInARace)},
+  {id:'xp_all_timed',   rarity:'medium', mode:'expres',label:'Siempre alerta',        desc:'Responder a tiempo a todos los eventos con reloj de una carrera (mínimo 2)',check:()=>!!(G._xpAllTimedInARace)},
   {id:'xp_top50',       rarity:'medium', mode:'expres',label:'En tiempo récord',      desc:'Alcanzar el ranking #50 antes de terminar las 3 temporadas', check:()=>(G.gameMode==='expres')&&(G.ranking||999)<=50},
   {id:'xp_sponsor',     rarity:'medium', mode:'expres',label:'Sponsor express',       desc:'Firmar un contrato de patrocinio dentro del modo Exprés',  check:()=>(G.gameMode==='expres')&&Object.values(G.sponsors||{}).some(Boolean)},
   // ══ MODO EXPRÉS — DIFÍCIL ══════════════════════════════════
   {id:'xp_win_3',       rarity:'hard',   mode:'expres',label:'Tres victorias en tres años',desc:'Ganar al menos una carrera en cada una de las 3 temporadas',check:()=>(G.gameMode==='expres')&&[1,2,3].every(yr=>(careerAgg().winsByYear[yr]||0)>=1)},
   {id:'xp_top25',       rarity:'hard',   mode:'expres',label:'Meteoro',               desc:'Alcanzar el ranking #25 o mejor en 3 temporadas',           check:()=>(G.gameMode==='expres')&&(G.ranking||999)<=25},
-  {id:'xp_no_dnf',      rarity:'hard',   mode:'expres',label:'Sin fisuras',           desc:'Completar las 3 temporadas sin un solo abandono',           check:()=>(G.gameMode==='expres')&&(G.year||0)>=3&&(G.raceAbandonedCount||0)===0},
-  {id:'xp_timed_perfect',rarity:'hard',  mode:'expres',label:'Instinto puro',         desc:'Tomar la decisión óptima en todos los eventos temporizados de una misma carrera',check:()=>!!(G._xpPerfectTimedRace)},
+  {id:'xp_no_dnf',      rarity:'hard',   mode:'expres',label:'Sin fisuras',           desc:'Completar las 3 temporadas sin un solo abandono',           check:()=>(G.gameMode==='expres')&&temporadasHechas()>=3&&(G.raceAbandonedCount||0)===0},
+  {id:'xp_timed_perfect',rarity:'hard',  mode:'expres',label:'Instinto puro',         desc:'Ganar una carrera respondiendo a tiempo a todos sus eventos con reloj (mínimo 2)',check:()=>!!(G._xpPerfectTimedRace)},
   // ══ MODO EXPRÉS — LEGENDARIO ═══════════════════════════════
-  {id:'xp_top10',       rarity:'legendary',mode:'expres',label:'Relámpago',           desc:'Alcanzar el ranking #10 o mejor en solo 3 temporadas',     check:()=>(G.gameMode==='expres')&&(G.ranking||999)<=10},
-  {id:'xp_win_season',  rarity:'legendary',mode:'expres',label:'Temporada perfecta express',desc:'Ganar 3 o más carreras en una misma temporada dentro del modo Exprés',check:()=>(G.gameMode==='expres')&&[1,2,3].some(yr=>(careerAgg().winsByYear[yr]||0)>=3)},
+  {id:'xp_top10',       rarity:'hard',mode:'expres',label:'Relámpago',           desc:'Alcanzar el ranking #10 o mejor en solo 3 temporadas',     check:()=>(G.gameMode==='expres')&&(G.ranking||999)<=10},
+  {id:'xp_win_season',  rarity:'medium',mode:'expres',label:'Temporada perfecta express',desc:'Ganar 3 o más carreras en una misma temporada dentro del modo Exprés',check:()=>(G.gameMode==='expres')&&[1,2,3].some(yr=>(careerAgg().winsByYear[yr]||0)>=3)},
   // ══ MODO EXPRÉS — JOKE ══════════════════════════════════
-  {id:'joke_xp_slow',        rarity:'joke',mode:'expres',label:'Lento o vago',        desc:'No responder a ningún evento temporizado antes de que expire en una carrera',check:()=>!!(G._xpNoAnswerRace)},
+  {id:'joke_xp_slow',        rarity:'joke',mode:'expres',label:'Lentitud o pereza',        desc:'Dejar que se agote el reloj en todos los eventos de una carrera (mínimo 2)',check:()=>!!(G._xpNoAnswerRace)},
   {id:'joke_xp_dnf_y1',      rarity:'joke',mode:'expres',label:'Ni arrancó',          desc:'Abandonar en la primera temporada del modo Exprés',        check:()=>(G.gameMode==='expres')&&(G.year||0)<=1&&(G.raceAbandonedCount||0)>=1},
-  {id:'joke_xp_last',        rarity:'joke',mode:'expres',label:'Express al revés',    desc:'Terminar las 3 temporadas en el puesto 200 del ranking o peor',     check:()=>(G.gameMode==='expres')&&(G.year||0)>=3&&(G.ranking||999)>=200},
-  {id:'joke_xp_no_sponsor',  rarity:'joke',mode:'expres',label:'Solo ante el peligro',desc:'Completar las 3 temporadas sin firmar ningún sponsor',     check:()=>(G.gameMode==='expres')&&(G.year||0)>=3&&!Object.values(G.sponsors||{}).some(Boolean)},
+  {id:'joke_xp_last',        rarity:'joke',mode:'expres',label:'Express al revés',    desc:'Terminar las 3 temporadas en el puesto 200 del ranking o peor',     check:()=>(G.gameMode==='expres')&&temporadasHechas()>=3&&(G.ranking||999)>=200},
+  {id:'joke_xp_no_sponsor',  rarity:'joke',mode:'expres',label:'Sin nadie detrás',desc:'Completar las 3 temporadas sin firmar ningún sponsor',     check:()=>(G.gameMode==='expres')&&temporadasHechas()>=3&&!(G._sponsorsFirmados>0)},
   // ══ CANICROSS — FÁCIL (nuevos) ═══════════════════════════
   {id:'cn_first_podium', rarity:'easy',  mode:'cn',label:'Primer podio juntos',       desc:'Conseguir el primer podio en canicross',                   check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos<=3)},
-  {id:'cn_vet_visit',    rarity:'easy',  mode:'cn',label:'Buen dueño',                desc:'Llevar al perro al veterinario antes de la temporada',      check:()=>(G.cnVetHistory||[]).length>=1},
+  {id:'cn_vet_visit',    rarity:'easy',  mode:'cn',label:'Como debe ser',                desc:'Llevar al perro al veterinario antes de la temporada',      check:()=>(G.cnVetHistory||[]).length>=1},
   {id:'cn_first_dnf',    rarity:'easy',  mode:'cn',label:'El trail también duele',    desc:'Abandonar una carrera de canicross por primera vez',        check:()=>(G.cnRaceResults||[]).some(r=>r.dnf)},
   {id:'cn_dog_named',    rarity:'easy',  mode:'cn',label:'Tiene nombre',              desc:'Ponerle nombre al perro al inicio de la partida',           check:()=>!!(cnActiveDog()?.name&&cnActiveDog().name.trim())},
   {id:'cn_preseason_full',rarity:'easy', mode:'cn',label:'Pretemporada completa',     desc:'Completar todas las actividades de pretemporada disponibles',check:()=>(G.cnPreseasonDone||[]).length>=4},
@@ -308,51 +327,51 @@ const ACHIEVEMENTS=[
   {id:'cn_win_streak_3', rarity:'medium',mode:'cn',label:'Racha juntos',              desc:'Ganar 3 carreras seguidas',                                 check:()=>{let s=0;for(const r of(G.cnRaceResults||[])){if(!r.dnf&&r.pos===1){s++;if(s>=3)return true;}else s=0;}return false;}},
   {id:'cn_season_win',   rarity:'medium',mode:'cn',label:'Temporada triunfal',        desc:'Ganar 3 o más carreras en la misma temporada',              check:()=>{const ss=[...new Set((G.cnRaceResults||[]).map(r=>r.season))];return ss.some(s=>(G.cnRaceResults||[]).filter(r=>r.season===s&&!r.dnf&&r.pos===1).length>=3);}},
   {id:'cn_injury_comeback',rarity:'medium',mode:'cn',label:'Se levanta',              desc:'Ganar una carrera después de que el perro se recupere de una lesión',check:()=>!!(G._cnInjuryComeback)},
-  {id:'cn_cat_win',      rarity:'medium',mode:'cn',label:'Campeón de categoría',      desc:'Ganar en tu categoría de edad (junior, senior o veterano)', check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.catPos===1)},
+  {id:'cn_cat_win',      rarity:'medium',mode:'cn',label:'Lo mejor de tu edad',      desc:'Ganar en tu categoría de edad (junior, senior o veterano)', check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.catPos===1)},
   {id:'cn_tier3_podium', rarity:'medium',mode:'cn',label:'Liga grande',               desc:'Conseguir un podio en una carrera de tier 3 o superior',    check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos<=3&&(r.tier||0)>=3)},
-  {id:'cn_bond_recover', rarity:'medium',mode:'cn',label:'Reconciliados',             desc:'Recuperar el vínculo del perro desde menos de 30 hasta más de 70',check:()=>!!(G._cnBondRecovered)},
+  {id:'cn_bond_recover', rarity:'medium',mode:'cn',label:'Reconciliados',             desc:'Recuperar por encima de 70 un vínculo que habías dejado caer por debajo de 30',check:()=>!!(G._cnBondRecovered)},
   {id:'cn_season_4',     rarity:'medium',mode:'cn',label:'Cuatro inviernos',          desc:'Completar 4 temporadas de canicross',                       check:()=>(G.cnSeason||1)>=5},
   // ══ CANICROSS — DIFÍCIL (nuevos) ═════════════════════════
   {id:'cn_win_10',       rarity:'hard',  mode:'cn',label:'Diez victorias juntos',     desc:'Ganar 10 carreras de canicross',                            check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf&&r.pos===1).length>=10},
   {id:'cn_dog_healthy',  rarity:'hard',  mode:'cn',label:'Perro de hierro',           desc:'Completar 3 temporadas seguidas sin que el perro se lesione',check:()=>(G._cnDogHealthyStreak||0)>=3},
-  {id:'cn_perfect_bond', rarity:'hard',  mode:'cn',label:'Perfecta sincronía',        desc:'Ganar una carrera con el vínculo del perro al máximo (100)', check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1)&&(cnActiveDog()?.peakBond||0)>=100},
+  {id:'cn_perfect_bond', rarity:'hard',  mode:'cn',label:'Perfecta sincronía',        desc:'Ganar una carrera con el vínculo del perro al máximo (100)', check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1&&(r.vinculo||0)>=100)},
   {id:'cn_tier4_win',    rarity:'hard',  mode:'cn',label:'Élite canina',              desc:'Ganar una carrera de tier 4',                               check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1&&r.tier===4)},
-  {id:'cn_vet_category', rarity:'hard',  mode:'cn',label:'Veterano en forma',         desc:'Ganar una carrera con el corredor con más de 45 años',      check:()=>(G.runner?.age||0)>=45&&(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1)},
+  {id:'cn_vet_category', rarity:'hard',  mode:'cn',label:'Cuarenta y cinco, y ganando',         desc:'Ganar una carrera con 45 años o más',      check:()=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1&&(r.edad||0)>=45)},
   {id:'cn_season_6',     rarity:'hard',  mode:'cn',label:'Seis inviernos',            desc:'Completar 6 temporadas de canicross',                       check:()=>(G.cnSeason||1)>=7},
   {id:'cn_win_all_tiers',rarity:'hard',  mode:'cn',label:'Sin techo',                 desc:'Ganar al menos una carrera en cada tier (1, 2, 3 y 4)',     check:()=>[1,2,3,4].every(t=>(G.cnRaceResults||[]).some(r=>!r.dnf&&r.pos===1&&r.tier===t))},
   // ══ CANICROSS — LEGENDARIO (nuevos) ══════════════════════
   {id:'cn_wins_20',      rarity:'legendary',mode:'cn',label:'Veinte victorias',       desc:'Ganar 20 carreras de canicross en total',                   check:()=>(G.cnRaceResults||[]).filter(r=>!r.dnf&&r.pos===1).length>=20},
-  {id:'cn_dog_10',       rarity:'legendary',mode:'cn',label:'Una vida entera',        desc:'El perro llega a su 10.ª temporada de vida',               check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)>=10:false;}},
-  {id:'cn_season_8',     rarity:'legendary',mode:'cn',label:'Ocho inviernos',         desc:'Completar 8 temporadas de canicross',                       check:()=>(G.cnSeason||1)>=9},
+  {id:'cn_dog_10',       rarity:'legendary',mode:'cn',label:'Una vida entera',        desc:'Llegar a vuestra 10.ª temporada juntos',               check:()=>{const d=cnActiveDog();return d?(G.cnSeason||1)-(d.birthSeason||1)+1>=10:false;}},
+  {id:'cn_season_8',     rarity:'hard',mode:'cn',label:'Ocho inviernos',         desc:'Completar 8 temporadas de canicross',                       check:()=>(G.cnSeason||1)>=9},
   {id:'cn_perfect_3seasons',rarity:'legendary',mode:'cn',label:'Dinastía',            desc:'Ganar todas las carreras en 3 temporadas distintas (mínimo 3 cada una)',check:()=>(G._cnPerfectSeasons||0)>=3},
-  {id:'cn_same_dog_win', rarity:'legendary',mode:'cn',label:'Toda una vida juntos',   desc:'Ganar una carrera con el mismo perro en vuestra séptima temporada o después',check:()=>(G.cnRaceResults||[]).some(r=>{const d=cnDogById(r.dogId);return !!d&&!r.dnf&&r.pos===1&&(r.season||0)-(d.birthSeason||1)>=6;})},
+  {id:'cn_same_dog_win', rarity:'hard',mode:'cn',label:'Toda una vida juntos',   desc:'Ganar una carrera con el mismo perro en vuestra séptima temporada o después',check:()=>(G.cnRaceResults||[]).some(r=>{const d=cnDogById(r.dogId);return !!d&&!r.dnf&&r.pos===1&&(r.season||0)-(d.birthSeason||1)>=6;})},
   // ══ CANICROSS — JOKE ══════════════════════════════════════
-  {id:'joke_cn_low_bond',       rarity:'joke',mode:'cn',label:'Nos toleramos',        desc:'Competir en una carrera con vínculo por debajo de 20',      check:()=>(G._cnLowBondRaced||0)>=1},
+  {id:'joke_cn_low_bond',       rarity:'joke',mode:'cn',label:'Nos toleramos',        desc:'Competir en una carrera con el vínculo por debajo de 35',      check:()=>(G._cnLowBondRaced||0)>=1},
   {id:'joke_cn_dog_dnf',        rarity:'joke',mode:'cn',label:'El perro manda',       desc:'Abandonar 3 carreras por causas relacionadas con el perro',  check:()=>(G._cnDogDnfCount||0)>=3},
   {id:'joke_cn_no_cmds',        rarity:'joke',mode:'cn',label:'Improvisados',         desc:'Llegar a la primera carrera sin enseñar ningún comando al perro',check:()=>!!(G._cnRacedWithoutCommands)},
   {id:'joke_cn_broke',          rarity:'joke',mode:'cn',label:'Muy caro este perro',  desc:'Llegar a €0 en canicross',                                  check:()=>(G.cnMoney||0)<=0},
-  {id:'joke_cn_injury_dog',     rarity:'joke',mode:'cn',label:'Mal entrenador',       desc:'El perro se lesiona en 2 temporadas seguidas',              check:()=>!!(G._cnDogInjury2Consecutive)},
+  {id:'joke_cn_injury_dog',     rarity:'joke',mode:'cn',label:'Algo haces mal',       desc:'El perro se lesiona en 2 temporadas seguidas',              check:()=>!!(G._cnDogInjury2Consecutive)},
   {id:'joke_cn_ignore_vet',     rarity:'joke',mode:'cn',label:'El vet puede esperar', desc:'Competir toda una temporada sin llevar al perro al veterinario',check:()=>!!(G._cnIgnoredVetSeason)},
-  {id:'joke_cn_last',           rarity:'joke',mode:'cn',label:'Últimos pero juntos',  desc:'Terminar último en una carrera de canicross',               check:()=>(G._cnLastPlaceCount||0)>=1},
+  {id:'joke_cn_last',           rarity:'joke',mode:'cn',label:'Últimos pero juntos',  desc:'Acabar en el último puesto en canicross',               check:()=>(G._cnLastPlaceCount||0)>=1},
   {id:'joke_cn_preseason_nothing',rarity:'joke',mode:'cn',label:'Sin preparación',   desc:'Llegar a la primera carrera sin hacer ninguna actividad de pretemporada',check:()=>!!(G._cnPreseasonNothing)},
   // ══ ENTRENADOR — FÁCIL (CR-38, v76) ═══════════════════════
-  {id:'coach_first_athlete',rarity:'easy',  mode:'coach',label:'Primer pupilo',         desc:'Aceptar tu primer atleta como entrenador',                 check:()=>!!G.coachAthlete||(G.coachAthleteHistory||[]).length>=1},
+  {id:'coach_first_athlete',rarity:'easy',  mode:'coach',label:'El primero de la lista',         desc:'Empezar a entrenar a tu primer atleta',                 check:()=>!!G.coachAthlete||(G.coachAthleteHistory||[]).length>=1},
   {id:'coach_season_3',  rarity:'easy',  mode:'coach',label:'Tres temporadas guiando',  desc:'Completar 3 temporadas con el mismo atleta',               check:()=>(G.coachAthleteHistory||[]).some((h,_,l)=>l.filter(x=>x.name===h.name).length>=3)},
   {id:'coach_trust_80',  rarity:'easy',  mode:'coach',label:'Confianza plena',          desc:'Alcanzar 80 de confianza con tu atleta',                   check:()=>(G.coachTrust||0)>=80},
   // ══ ENTRENADOR — MEDIA ═════════════════════════════════════
   {id:'coach_wins_10',   rarity:'medium',mode:'coach',label:'Diez victorias en el banquillo',desc:'Sumar 10 victorias entrenando (todos tus atletas)',   check:()=>(G.coachAthleteHistory||[]).reduce((s,h)=>s+(h.wins||0),0)>=10},
   {id:'coach_multi_athlete',rarity:'medium',mode:'coach',label:'Cantera de talentos',   desc:'Entrenar a 3 atletas distintos a lo largo de la carrera',  check:()=>new Set((G.coachAthleteHistory||[]).map(h=>h.name)).size>=3},
-  {id:'coach_rep_60',    rarity:'medium',mode:'coach',label:'Entrenador de confianza',  desc:'Alcanzar reputación de entrenador 60',                     check:()=>(G.coachReputation||0)>=60},
+  {id:'coach_rep_60',    rarity:'medium',mode:'coach',label:'De fiar',  desc:'Alcanzar reputación de entrenador 60',                     check:()=>(G.coachReputation||0)>=60},
   // ══ ENTRENADOR — DIFÍCIL ═══════════════════════════════════
-  {id:'coach_rep_90',    rarity:'hard',  mode:'coach',label:'Entrenador de élite',      desc:'Alcanzar reputación de entrenador 90',                     check:()=>(G.coachReputation||0)>=90},
-  {id:'coach_club_offer',rarity:'hard',  mode:'coach',label:'Ojeado por un club',       desc:'Recibir la oferta de pasar a dirigir un club',             check:()=>!!G._coachClubOfferReceived},
+  {id:'coach_rep_90',    rarity:'hard',  mode:'coach',label:'Banquillo de élite',      desc:'Alcanzar reputación de entrenador 90',                     check:()=>(G.coachReputation||0)>=90},
+  {id:'coach_club_offer',rarity:'hard',  mode:'coach',label:'Suena el teléfono',       desc:'Recibir la oferta de dirigir un club (en la Carrera de Vida)',             check:()=>!!G._coachClubOfferReceived},
   {id:'coach_beat_nemesis',rarity:'hard',mode:'coach',label:'Ajuste de cuentas',        desc:'Superar a un rival que llevaba 2+ carreras ganándole a tu atleta',check:()=>!!G._coachBeatNemesis},
   // ══ ENTRENADOR — LEGENDARIO ════════════════════════════════
-  {id:'coach_5_athletes',rarity:'legendary',mode:'coach',label:'Forjador de leyendas',  desc:'Entrenar a 5 atletas distintos a lo largo de la carrera',  check:()=>new Set((G.coachAthleteHistory||[]).map(h=>h.name)).size>=5},
-  {id:'coach_perfect_season',rarity:'legendary',mode:'coach',label:'Temporada perfecta como entrenador',desc:'Ganar todas las carreras de una temporada con tu atleta (mín. 3)',check:()=>!!G._coachPerfectSeason},
+  {id:'coach_5_athletes',rarity:'legendary',mode:'coach',label:'Cinco a lo alto',  desc:'Llevar al podio a 5 atletas distintos',  check:()=>new Set((G.coachAthleteHistory||[]).filter(h=>(h.podiums||0)>0).map(h=>h.name)).size>=5},
+  {id:'coach_perfect_season',rarity:'legendary',mode:'coach',label:'Banquillo perfecto',desc:'Ganar todas las carreras de una temporada con tu atleta (mín. 3)',check:()=>!!G._coachPerfectSeason},
   {id:'coach_trust_wins',rarity:'legendary',mode:'coach',label:'Vínculo inquebrantable',desc:'Terminar una temporada con confianza 100 y 3 o más victorias',check:()=>(G.coachAthleteHistory||[]).some(h=>h.trust===100&&(h.wins||0)>=3)},
   // ══ CLUB — FÁCIL (CR-38, v76) ══════════════════════════════
-  {id:'cm_found',        rarity:'easy',  mode:'club', label:'Fundador',                 desc:'Fundar tu primer club',                                    check:()=>!!G.clubModeData},
+  {id:'cm_found',        rarity:'easy',  mode:'club', label:'Nace un club',                 desc:'Fundar tu primer club',                                    check:()=>!!G.clubModeData},
   {id:'cm_socios_20',    rarity:'easy',  mode:'club', label:'Club en crecimiento',       desc:'Alcanzar 20 socios',                                       check:()=>(G.clubModeData?.socios||0)>=20},
   {id:'cm_season_3',     rarity:'easy',  mode:'club', label:'Tres temporadas al frente', desc:'Completar 3 temporadas dirigiendo el club',                check:()=>(G.clubModeData?.historial||[]).length>=3},
   // ══ CLUB — MEDIA ═══════════════════════════════════════════
@@ -366,7 +385,7 @@ const ACHIEVEMENTS=[
   {id:'cm_objective_3',  rarity:'hard',  mode:'club', label:'Objetivos cumplidos',       desc:'Cumplir el objetivo de temporada 3 veces',                 check:()=>(G._clubObjectivesMet||0)>=3},
   // ══ CLUB — LEGENDARIO ══════════════════════════════════════
   {id:'cm_season_10',    rarity:'legendary',mode:'club',label:'Una década al frente',    desc:'Completar 10 temporadas dirigiendo el mismo club',         check:()=>(G.clubModeData?.historial||[]).length>=10},
-  {id:'cm_all_rivals',   rarity:'legendary',mode:'club',label:'Rey del territorio',      desc:'Superar en reputación a los 3 clubes rivales a la vez',    check:()=>{const d=G.clubModeData;if(!d||!(d.rivalClubs||[]).length)return false;return d.rivalClubs.every(r=>(d.reputacion||0)>r.rep);}},
+  {id:'cm_all_rivals',   rarity:'legendary',mode:'club',label:'Todo el territorio',      desc:'Superar en reputación a los 3 clubes rivales a la vez',    check:()=>{const d=G.clubModeData;if(!d||!(d.rivalClubs||[]).length)return false;return d.rivalClubs.every(r=>(d.reputacion||0)>r.rep);}},
   // ══ ULTRATRAIL Y BACKYARD (2026-10-30) ═════════════════════
   // Leen G.ut (la carrera deportiva) y G.by (la tirada en curso). Se comprueban al cerrar cada
   // carrera, temporada, backyard o epílogo (ultratrail.js) y al terminar un backyard (backyard.js).
@@ -381,8 +400,8 @@ const ACHIEVEMENTS=[
   {id:'ut_veterania', rarity:'hard',     mode:'ut',label:'Veteranía',            desc:'Llegar a 80 de veteranía',                                    check:()=>(G.ut?.veterania||0)>=80},
   {id:'ut_cuenta',    rarity:'hard',     mode:'ut',label:'Cuentas saldadas',     desc:'Cerrar la cuenta pendiente',                                  check:()=>G.ut?.final?.tipo==='cuenta'&&!!G.ut.final.resultado?.ok},
   {id:'ut_montar',    rarity:'hard',     mode:'ut',label:'Segunda edición',      desc:'Que tu propia carrera tenga segunda edición',                 check:()=>G.ut?.final?.tipo==='montar'&&!!G.ut.final.resultado?.segunda},
-  {id:'by_gana',      rarity:'hard',     mode:'ut',label:'El último',            desc:'Ganar un backyard',                                           check:()=>G.by?.result?.kind==='gana'||(G.ut?.historial||[]).some(h=>h.id==='backyard'&&h.kind==='gana')},
-  {id:'ut_grande',    rarity:'legendary',mode:'ut',label:'La grande',            desc:'Terminar Las 100 Millas del Pirineo',                         check:()=>(G.ut?.historial||[]).some(h=>h.kind==='finisher'&&h.id==='millas'&&h.variante!=='acortado')},
+  {id:'by_gana',      rarity:'hard',     mode:'ut',label:'Última silla en pie',            desc:'Ganar un backyard',                                           check:()=>G.by?.result?.kind==='gana'||(G.ut?.historial||[]).some(h=>h.id==='backyard'&&h.kind==='gana')},
+  {id:'ut_grande',    rarity:'hard',mode:'ut',label:'La grande',            desc:'Terminar Las 100 Millas del Pirineo',                         check:()=>(G.ut?.historial||[]).some(h=>h.kind==='finisher'&&h.id==='millas'&&h.variante!=='acortado')},
   {id:'ut_profesional',rarity:'legendary',mode:'ut',label:'Vivir de esto',       desc:'Llegar a profesional',                                        check:()=>G.ut?.escalon==='profesional'},
   {id:'ut_grande_3',  rarity:'legendary',mode:'ut',label:'Tres veces',           desc:'Terminar la grande tres veces',                               check:()=>(G.ut?.historial||[]).filter(h=>h.kind==='finisher'&&h.id==='millas'&&h.variante!=='acortado').length>=3},
   {id:'by_72',        rarity:'legendary',mode:'ut',label:'Tres días',            desc:'Completar 72 vueltas en un backyard',                         check:()=>(G.by?.lap||0)>=72||(G.ut?.historial||[]).some(h=>(h.laps||0)>=72)},   // eran 100: solo se llegaba sentándose en cada vuelta (RC-15)
@@ -424,6 +443,9 @@ function fmtGain(n){
 }
 // Lo que se pinta. `race.desnivel` sobrevive en los saves antiguos (selectedRaces
 // guarda copias de las carreras), pero ya no se lee: si los tramos están, mandan.
+// D9 (24-12-2026): el juego pasa en una España reconocible pero inventada. Regiones, Pirineo y País Vasco son de verdad; montes,
+// pueblos, ríos, carreras, marcas y personas, no. Cada carrera tiene un solo sitio (location), y se enseña.
+function dondeEs(race){return race&&race.location?race.location+' · ':'';}
 function raceDesnivel(race){
   if(race&&Array.isArray(race.segs)&&race.segs.length)return fmtGain(raceGainTotal(race));
   return (race&&race.desnivel)||'—';
@@ -437,29 +459,29 @@ function raceDesnivel(race){
 function clubRaceKm(race){return (race&&(race.km??race.dist))??0;}
 
 const RACES_DB=[
-  {id:'pinar',    name:'Trail de la Sierra Alta',             type:'20K local',   km:20, cost:30,  prize:60,   reqRanking:999,weather_risk:0.10, month:1, monthName:'Enero',      quarter:1, tier:'local',
+  {id:'pinar',    name:'Trail de la Sierra Alta',location:'Castilla y León',             type:'20K local',   km:20, cost:30,  prize:60,   reqRanking:999,weather_risk:0.10, month:1, monthName:'Enero',      quarter:1, tier:'local',
    segs:[{name:'Llano Salida',km:4,type:'flat',gain:0,base:1100},{name:'Subida Pinar',km:5,type:'climb',gain:600,base:1900},{name:'Cresta',km:4,type:'flat',gain:0,base:1300,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1300},{name:'Sprint',km:3,type:'flat',gain:0,base:800}]},
-  {id:'febrero',  name:'Trail de los Canchos',        type:'25K local',km:25, cost:40,  prize:80,   reqRanking:999,weather_risk:0.25, month:2, monthName:'Febrero',     quarter:1, tier:'local',
-   segs:[{name:'Salida',km:3,type:'flat',gain:0,base:1200},{name:'Subida Granito',km:7,type:'climb',gain:700,base:2200},{name:'Cuerda Larga',km:2,type:'flat',gain:0,base:1400,aid:true},{name:'Subida Cogolludo',km:3,type:'climb',gain:600,base:2400},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2000,aid:true},{name:'Meta',km:2,type:'flat',gain:0,base:1000}]},
-  {id:'copa',     name:'Copa Regional de Trail',  type:'30K regional',km:30, cost:70,  prize:200,  reqRanking:999,weather_risk:0.20, month:3, monthName:'Marzo',       quarter:1, tier:'regional',
-   segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Primera Subida',km:5,type:'climb',gain:600,base:2100},{name:'Collado',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1600},{name:'Ribera',km:5,type:'flat',gain:0,base:1700},{name:'Segundo Repecho',km:5,type:'climb',gain:600,base:2000},{name:'Meta',km:4,type:'descent',gain:-500,base:1200}]},
-  {id:'abril',    name:'Maratón de Montaña de la Sierra',type:'28K media',   km:28, cost:55,  prize:150,  reqRanking:999,weather_risk:0.15, month:4, monthName:'Abril',       quarter:2, tier:'regional',
-   segs:[{name:'Llano Inicio',km:4,type:'flat',gain:0,base:1400},{name:'Subida al pico mayor',km:7,type:'climb',gain:900,base:2500},{name:'Collado',km:2,type:'flat',gain:0,base:1500,aid:true},{name:'Bajada Técnica',km:5,type:'descent',gain:-800,base:2000},{name:'Valle',km:3,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:4,type:'climb',gain:700,base:2200},{name:'Descenso Meta',km:3,type:'descent',gain:-600,base:1700}]},
-  {id:'mayo',     name:'Maratón de Harrigorri',         type:'42K élite',   km:42, cost:100, prize:500,  reqRanking:20,weather_risk:0.25, month:5, monthName:'Mayo',        quarter:2, tier:'elite',   zegamaSpecial:true,
-   segs:[{name:'Salida de la plaza',km:3,type:'flat',gain:0,base:900},{name:'Subida al collado',km:6,type:'climb',gain:700,base:2800},{name:'Cresta de Harrigorri',km:5,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:5,type:'descent',gain:-1000,base:2400},{name:'Valle de Harrigorri',km:3,type:'flat',gain:0,base:1200,aid:true},{name:'Subida a la cumbre norte',km:8,type:'climb',gain:1000,base:3100},{name:'Collado Zelai',km:3,type:'climb',gain:300,base:1800,aid:true},{name:'Descenso Final',km:7,type:'descent',gain:-1100,base:2200},{name:'Meta en Harrigorri',km:2,type:'flat',gain:0,base:900}]},
-  {id:'junio',    name:'Gran Trail de los Lagos',         type:'32K nacional',km:32, cost:90,  prize:300,  reqRanking:30,weather_risk:0.20, month:6, monthName:'Junio',       quarter:2, tier:'nacional',
-   segs:[{name:'Salida Bagà',km:4,type:'flat',gain:0,base:1300},{name:'Repecho Berguedà',km:4,type:'climb',gain:700,base:2300},{name:'Cresta',km:3,type:'climb',gain:600,base:2000,aid:true},{name:'Bajada',km:4,type:'descent',gain:-800,base:1700},{name:'Valle',km:5,type:'flat',gain:0,base:1800,aid:true},{name:'La Pared',km:3,type:'climb',gain:900,base:2600},{name:'Descenso',km:5,type:'descent',gain:-700,base:1700},{name:'Sprint',km:4,type:'flat',gain:0,base:1100}]},
-  {id:'julio',    name:'Maratón Alpino de la Meseta',type:'42K nacional', km:42, cost:110, prize:450,  reqRanking:25,weather_risk:0.35, month:7, monthName:'Julio',       quarter:3, tier:'nacional',
-   segs:[{name:'Salida del puerto',km:5,type:'flat',gain:0,base:1500},{name:'Subida a los Siete Dientes',km:8,type:'climb',gain:900,base:2500},{name:'Collado',km:2,type:'flat',gain:0,base:1800,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-800,base:2000},{name:'Valle del río',km:3,type:'flat',gain:0,base:1500,aid:true},{name:'Subida al pico mayor',km:8,type:'climb',gain:1000,base:2800},{name:'Repecho Final',km:3,type:'climb',gain:700,base:2200,aid:true},{name:'Gran Descenso',km:7,type:'descent',gain:-900,base:2500}]},
-  {id:'agosto',   name:'KV de la Canal · Vertical', type:'12K vertical', km:12, cost:50,  prize:120,  reqRanking:999,weather_risk:0.20, month:8, monthName:'Agosto',      quarter:3, tier:'local',    altitude:true,
-   segs:[{name:'Salida del pueblo',km:2,type:'flat',gain:0,base:900},{name:'Rampa Inicial',km:3,type:'climb',gain:300,base:2000},{name:'Subida Vertical',km:5,type:'climb',gain:700,base:3500,aid:true},{name:'Descenso Rápido',km:2,type:'descent',gain:-700,base:1500}]},
-  {id:'sierra',   name:'Ultra de los Tres Ríos 55',      type:'55K élite',   km:55, cost:130, prize:700,  reqRanking:15,weather_risk:0.30, month:9, monthName:'Septiembre',  quarter:3, tier:'elite',
-   segs:[{name:'Salida Bagà',km:4,type:'flat',gain:0,base:1400},{name:'Primer Repecho',km:6,type:'climb',gain:900,base:2800},{name:'Puig de la Canal',km:3,type:'flat',gain:0,base:1800,aid:true},{name:'Bajada Gisclareny',km:5,type:'descent',gain:-900,base:2000},{name:'Valle Llobregat',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Pedraforca',km:7,type:'climb',gain:1400,base:3200},{name:'Cresta Pedraforca',km:3,type:'climb',gain:400,base:2200,aid:true},{name:'Subida Final',km:5,type:'climb',gain:1000,base:2800,aid:true},{name:'Gran Descenso',km:9,type:'descent',gain:-1300,base:2400},{name:'Meta Guardiola',km:8,type:'flat',gain:0,base:1500}]},
-  {id:'octubre',  name:'Ultra de la Sierra Blanca',     type:'32K media',   km:32, cost:65,  prize:200,  reqRanking:999,weather_risk:0.25, month:10,monthName:'Octubre',     quarter:4, tier:'regional',
-   segs:[{name:'Salida Granada',km:4,type:'flat',gain:0,base:1400},{name:'Subida Veleta',km:7,type:'climb',gain:900,base:2800},{name:'Collado',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-800,base:2200},{name:'Valle',km:4,type:'flat',gain:0,base:1500,aid:true},{name:'Subida Final',km:5,type:'climb',gain:900,base:2600},{name:'Descenso Meta',km:3,type:'descent',gain:-700,base:1800}]},
-  {id:'monteperdido',name:'Trail del Monte Olvidado 50K',type:'50K élite',km:50,cost:150,prize:800,    reqRanking:20,weather_risk:0.40, month:11,monthName:'Noviembre',   quarter:4, tier:'elite',    altitude:true,
-   segs:[{name:'Salida Llano',km:8,type:'flat',gain:0,base:1800},{name:'Primer Repecho',km:6,type:'climb',gain:650,base:2400},{name:'Cresta Alta',km:5,type:'climb',gain:500,base:2100,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-900,base:1800},{name:'Valle del Río',km:8,type:'flat',gain:0,base:1800,aid:true},{name:'La Pared',km:5,type:'climb',gain:750,base:2700},{name:'Descenso Final',km:6,type:'descent',gain:-600,base:1600,aid:true},{name:'Sprint Llegada',km:6,type:'flat',gain:0,base:900}]},
-  {id:'diciembre', name:'San Silvestre de Montaña',type:'15K popular', km:15, cost:20,  prize:40,   reqRanking:999,  weather_risk:0.30, month:12,monthName:'Diciembre',   quarter:4, tier:'local',
+  {id:'febrero',  name:'Trail de los Canchos',location:'Madrid',        type:'25K local',km:25, cost:40,  prize:80,   reqRanking:999,weather_risk:0.25, month:2, monthName:'Febrero',     quarter:1, tier:'local',
+   segs:[{name:'Salida',km:3,type:'flat',gain:0,base:1200},{name:'Subida Granito',km:7,type:'climb',gain:700,base:2200},{name:'La cuerda',km:2,type:'flat',gain:0,base:1400,aid:true},{name:'Subida a los canchos',km:3,type:'climb',gain:600,base:2400},{name:'Bajada Técnica',km:8,type:'descent',gain:-1250,base:2000,aid:true},{name:'Meta',km:2,type:'flat',gain:-50,base:1000}]},
+  {id:'copa',     name:'Copa Regional de Trail',location:'Navarra',  type:'30K regional',km:30, cost:70,  prize:200,  reqRanking:999,weather_risk:0.20, month:3, monthName:'Marzo',       quarter:1, tier:'regional',
+   segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Primera Subida',km:5,type:'climb',gain:600,base:2100},{name:'Collado',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:4,type:'descent',gain:-600,base:1600},{name:'Ribera',km:5,type:'flat',gain:0,base:1700},{name:'Segundo Repecho',km:5,type:'climb',gain:600,base:2000},{name:'Meta',km:4,type:'descent',gain:-600,base:1200}]},
+  {id:'abril',    name:'Trail de Montaña de la Sierra',location:'La Rioja',type:'28K media',   km:28, cost:55,  prize:150,  reqRanking:999,weather_risk:0.15, month:4, monthName:'Abril',       quarter:2, tier:'regional',
+   segs:[{name:'Llano Inicio',km:4,type:'flat',gain:0,base:1400},{name:'Subida al pico mayor',km:7,type:'climb',gain:900,base:2500},{name:'Collado',km:2,type:'flat',gain:0,base:1500,aid:true},{name:'Bajada Técnica',km:5,type:'descent',gain:-900,base:2000},{name:'Valle',km:3,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:4,type:'climb',gain:700,base:2200},{name:'Descenso Meta',km:3,type:'descent',gain:-700,base:1700}]},
+  {id:'mayo',     name:'Maratón de Harrigorri',location:'País Vasco',         type:'42K élite',   km:42, cost:100, prize:500,  reqRanking:20,weather_risk:0.25, month:5, monthName:'Mayo',        quarter:2, tier:'elite',   zegamaSpecial:true,
+   segs:[{name:'Salida de la plaza',km:3,type:'flat',gain:0,base:900},{name:'Subida al collado',km:6,type:'climb',gain:700,base:2800},{name:'Cresta de Harrigorri',km:5,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:5,type:'descent',gain:-1150,base:2400},{name:'Valle de Harrigorri',km:3,type:'flat',gain:0,base:1200,aid:true},{name:'Subida a la cumbre norte',km:8,type:'climb',gain:1000,base:3100},{name:'Collado Zelai',km:3,type:'climb',gain:300,base:1800,aid:true},{name:'Descenso Final',km:7,type:'descent',gain:-1600,base:2200},{name:'Meta en Harrigorri',km:2,type:'flat',gain:-50,base:900}]},
+  {id:'junio',    name:'Gran Trail de los Lagos',location:'Pirineo aragonés',         type:'32K nacional',km:32, cost:90,  prize:300,  reqRanking:30,weather_risk:0.20, month:6, monthName:'Junio',       quarter:2, tier:'nacional',
+   segs:[{name:'Salida del pueblo',km:4,type:'flat',gain:0,base:1300},{name:'Repecho del bosque',km:4,type:'climb',gain:700,base:2300},{name:'Cresta',km:3,type:'climb',gain:600,base:2000,aid:true},{name:'Bajada',km:4,type:'descent',gain:-900,base:1700},{name:'Los lagos',km:5,type:'flat',gain:0,base:1800,aid:true},{name:'La Pared',km:3,type:'climb',gain:900,base:2600},{name:'Descenso',km:5,type:'descent',gain:-1150,base:1700},{name:'Sprint',km:4,type:'flat',gain:-150,base:1100}]},
+  {id:'julio',    name:'Maratón Alpino de la Meseta',location:'Castilla y León',type:'42K nacional', km:42, cost:110, prize:450,  reqRanking:25,weather_risk:0.35, month:7, monthName:'Julio',       quarter:3, tier:'nacional',
+   segs:[{name:'Salida del puerto',km:5,type:'flat',gain:0,base:1500},{name:'Subida a los Siete Dientes',km:8,type:'climb',gain:900,base:2500},{name:'Collado',km:2,type:'flat',gain:0,base:1800,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-900,base:2000},{name:'Valle del río',km:3,type:'flat',gain:0,base:1500,aid:true},{name:'Subida al pico mayor',km:8,type:'climb',gain:1000,base:2800},{name:'Repecho Final',km:3,type:'climb',gain:700,base:2200,aid:true},{name:'Gran Descenso',km:7,type:'descent',gain:-1700,base:2500}]},
+  {id:'agosto',   name:'KV de la Canal · Vertical',location:'Pirineo navarro', type:'12K vertical', km:12, cost:50,  prize:120,  reqRanking:999,weather_risk:0.20, month:8, monthName:'Agosto',      quarter:3, tier:'local',    altitude:true,
+   segs:[{name:'Salida del pueblo',km:2,type:'flat',gain:0,base:900},{name:'Rampa Inicial',km:3,type:'climb',gain:300,base:2000},{name:'Subida Vertical',km:5,type:'climb',gain:700,base:3500,aid:true},{name:'Bajada al refugio',km:2,type:'descent',gain:-300,base:1500}]},
+  {id:'sierra',   name:'Ultra de los Tres Ríos 55',location:'Pirineo catalán',      type:'55K élite',   km:55, cost:130, prize:700,  reqRanking:15,weather_risk:0.30, month:9, monthName:'Septiembre',  quarter:3, tier:'elite',
+   segs:[{name:'Salida del puente',km:4,type:'flat',gain:0,base:1400},{name:'Primer Repecho',km:6,type:'climb',gain:900,base:2800},{name:'El primer río',km:3,type:'flat',gain:0,base:1800,aid:true},{name:'Bajada a las masías',km:5,type:'descent',gain:-900,base:2000},{name:'El segundo río',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida a la horca',km:7,type:'climb',gain:1400,base:3200},{name:'Cresta de la horca',km:3,type:'climb',gain:400,base:2200,aid:true},{name:'Subida Final',km:5,type:'climb',gain:1000,base:2800,aid:true},{name:'Gran Descenso',km:9,type:'descent',gain:-2500,base:2400},{name:'El tercer río y meta',km:8,type:'flat',gain:-300,base:1500}]},
+  {id:'octubre',  name:'Trail de la Sierra Blanca',location:'Andalucía',     type:'32K media',   km:32, cost:65,  prize:200,  reqRanking:999,weather_risk:0.25, month:10,monthName:'Octubre',     quarter:4, tier:'regional',
+   segs:[{name:'Salida del barrio alto',km:4,type:'flat',gain:0,base:1400},{name:'Subida a la Blanca',km:7,type:'climb',gain:900,base:2800},{name:'Collado',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-900,base:2200},{name:'Valle',km:4,type:'flat',gain:0,base:1500,aid:true},{name:'Subida Final',km:5,type:'climb',gain:900,base:2600},{name:'Descenso Meta',km:3,type:'descent',gain:-900,base:1800}]},
+  {id:'monteperdido',name:'Trail del Monte Olvidado 50K',location:'Pirineo aragonés',type:'50K élite',km:50,cost:150,prize:800,    reqRanking:20,weather_risk:0.40, month:11,monthName:'Noviembre',   quarter:4, tier:'elite',    altitude:true,
+   segs:[{name:'Salida Llano',km:8,type:'flat',gain:0,base:1800},{name:'Primer Repecho',km:6,type:'climb',gain:650,base:2400},{name:'Cresta Alta',km:5,type:'climb',gain:500,base:2100,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-900,base:1800},{name:'Valle del Río',km:8,type:'flat',gain:0,base:1800,aid:true},{name:'La Pared',km:5,type:'climb',gain:750,base:2700},{name:'Descenso Final',km:6,type:'descent',gain:-800,base:1600,aid:true},{name:'Sprint Llegada',km:6,type:'flat',gain:-200,base:900}]},
+  {id:'diciembre', name:'San Silvestre de Montaña',location:'Cantabria',type:'15K popular', km:15, cost:20,  prize:40,   reqRanking:999,  weather_risk:0.30, month:12,monthName:'Diciembre',   quarter:4, tier:'local',
    segs:[{name:'Salida',km:3,type:'flat',gain:0,base:900},{name:'Subida',km:4,type:'climb',gain:250,base:1600},{name:'Cresta',km:2,type:'flat',gain:0,base:900,aid:true},{name:'Bajada',km:3,type:'descent',gain:-250,base:1100},{name:'Meta',km:3,type:'flat',gain:0,base:800}]},
 ];
 
@@ -476,11 +498,11 @@ const TRAINING_BLOCKS=[
   {id:'recuperacion',name:'Recuperación activa',desc:'Sin forzar, consolidas lo aprendido.',detail:'Bueno tras lesión o temporada dura.',hours:6,
    effects:{resistencia:1,velocidad:1,subida:1,bajada:1,nutricion:2,mental:3},   // RC-202 (v125): sumaba 17, más que un bloque duro
    flavor:['Sin forzar, sin cronómetro. El cuerpo absorbe lo que lleva meses aprendiendo.','Rodajes suaves al atardecer. La mente se despeja. El cuerpo consolida.','Ritmo conversacional, piernas sueltas. A veces lo mejor que puedes hacer es no hacer nada.']},
-  {id:'taper',name:'Descarga / Tapering',desc:'Bajas el volumen, dejas que el cuerpo se active.',detail:'Solo sube algo la cabeza — llegas fresco y con las piernas listas.',hours:4,
+  {id:'taper',name:'Descarga / Tapering',desc:'Bajas el volumen, dejas que el cuerpo se active.',detail:'Solo sube algo la cabeza — llegas con las piernas listas y ganas de salir.',hours:4,
    effects:{resistencia:0,velocidad:0,subida:0,bajada:0,nutricion:0,mental:2},
    taperBlock:true,
    flavor:['Salidas cortas, muy cortas. El cuerpo agradece el respiro y acumula frescura.','Una semana sin forzar. Los músculos se activan de otra manera.','Ritmo tranquilo, cabeza despejada. Reservas llenas. Ya está todo hecho.']},
-  {id:'cruzado',name:'Entrenamiento cruzado',desc:'Bici, natación o yoga. Mantienes la base sin destruir el cuerpo.',detail:'Ideal con carga muy alta o lesionado: acorta la baja una carrera.',hours:6,
+  {id:'cruzado',name:'Entrenamiento cruzado',desc:'Bici, natación o yoga. Mantienes la base sin destruir el cuerpo.',detail:'Ideal con carga muy alta o con una lesión: acorta la baja una carrera.',hours:6,
    effects:{resistencia:4,velocidad:0,subida:0,bajada:0,nutricion:2,mental:4},
    crossBlock:true,
    flavor:['Pedaladas tranquilas al atardecer. Las piernas descansan, el corazón sigue trabajando.','Una hora en la piscina. El agua lleva el peso. El cuerpo lo agradece.','Yoga y movilidad. No es correr, pero el cuerpo lo necesita igual.']},
@@ -500,7 +522,7 @@ const SPONSORS_DB=[
    bonus:'Comodidad en llano',          statBonus:{velocidad:3},
    objective:'Terminar 2 carreras',     objKey:'finish2',
    salary:50,  duration:1, penaltyPct:0.10},
-  {id:'vertix',      cat:'zapatillas',name:'Vertix Trail',       tier:1,reqYear:1,
+  {id:'vertix',      cat:'zapatillas',name:'Vértice Trail',      tier:1,reqYear:1,
    bonus:'Agarre en bajadas',           statBonus:{bajada:3},
    objective:'Terminar 3 carreras',     objKey:'finish3',
    salary:40,  duration:1, penaltyPct:0.10},
@@ -558,11 +580,11 @@ const SPONSORS_DB=[
    bonus:'Material de élite mundial',   statBonus:{subida:6,bajada:5,velocidad:4},
    objective:'Podio en carrera nacional', objKey:'podioNacional',
    salary:400, duration:3, penaltyPct:0.25},
-  {id:'alpinaelite', cat:'ropa',      name:'Alpina Elite',         tier:4,reqYear:6,reqRanking:20,
+  {id:'alpinaelite', cat:'ropa',      name:'Alpenor',         tier:4,reqYear:6,reqRanking:20,
    bonus:'Equipamiento profesional',    statBonus:{mental:6,resistencia:4},
    objective:'Top 5 en 3 carreras',     objKey:'top5x3',
    salary:350, duration:3, penaltyPct:0.25},
-  {id:'labnutrition',cat:'nutricion', name:'Lab Nutrition Elite',  tier:4,reqYear:6,reqRanking:20,
+  {id:'labnutrition',cat:'nutricion', name:'Laboratorio Nutri',  tier:4,reqYear:6,reqRanking:20,
    bonus:'Nutrición de alto rendimiento', statBonus:{nutricion:8,resistencia:4},
    objective:'Top 10 en 4 carreras',    objKey:'top10x4',
    salary:300, duration:3, penaltyPct:0.25},
@@ -589,8 +611,8 @@ const BETWEEN_EVENTS=[
    choices:[{text:'Descansar: te pierdes la próxima carrera y su inscripción, y la carga baja 15',effect:'skip'},{text:'Correr igualmente (sales con las piernas al 82 %)',effect:'legs_penalty'}]},
   {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te dejan completar el bloque que tienes a medias.',
    choices:[{text:'Recuperar lo que puedas: este bloque rinde al 80 %',effect:'train_emergency'},{text:'Dejarlo y descansar: este bloque rinde al 65 % y la carga baja 8',effect:'train_penalty'}]},
-  {id:'extreme_weather',title:'Condiciones extremas anunciadas',desc:'La próxima carrera tiene previsión de calor extremo o tormenta. Esta vez la previsión no falla.',
-   choices:[{text:'Mantener el plan: habrá mal tiempo y beberás mucho más',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenar una semana en el terreno (€150 · +5 Velocidad, Subida y Bajada en esa carrera)',effect:'special_train',cost:150}]},
+  {id:'extreme_weather',title:'Dan mal tiempo',desc:'Para la próxima carrera anuncian el peor día del mes. Esta vez la previsión no falla.',
+   choices:[{text:'Mantener el plan: será un día duro, y lo pagarás en energía o en agua',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenar una semana en el terreno (€150 · +5 Velocidad, Subida y Bajada en esa carrera)',effect:'special_train',cost:150}]},
   {id:'invite',title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera que no tenías en el calendario.',
    choices:[{text:'Aceptar — correr una prueba extra',effect:'add_race'},{text:'Declinar — mantener el plan',effect:'nothing'}]},
 ];
@@ -602,11 +624,11 @@ const EXPRESS_TIMED_EVENTS=[
    desc:'Entras demasiado fuerte en una bajada rota. Cada segundo cuenta.',
    choices:[
      {text:'Asegurar la trazada (+45 s, +3 piernas)',id:'safe_descent'},
-     {text:'Mantener el ritmo (ganas 30 s; si vas tocado, −8 piernas y −5 energía)',id:'push_descent'},
+     {text:'Mantener el ritmo (ganas 30 s; si vas sin fuerzas, −8 piernas y −5 energía)',id:'push_descent'},
    ]},
   {id:'xp_rival',timed:true,defaultChoice:1,
    title:'⚡ Un rival acelera delante de ti',
-   desc:'Lleva 3 km a tu rueda. De repente clava las botas y acelera. ¿Le sigues?',
+   desc:'Llevabas 3 km a su espalda. De repente acelera. ¿Le sigues?',
    choices:[
      {text:'Seguirle (ganas 25 s; si vas justo, −10 energía y −8 piernas)',id:'follow_rival'},
      {text:'Mantener tu plan (+2 Mental)',id:'hold_rival'},
@@ -636,8 +658,8 @@ const EXPRESS_TIMED_EVENTS=[
    title:'🔀 Bifurcación mal señalizada',
    desc:`Hay dos caminos y la marca está caída. Tienes que decidir ya.`,
    choices:[
-     {text:'Izquierda (4 de cada 10 veces no es: +2:30 min y −6 energía)',id:'fork_left'},
-     {text:'Derecha (4 de cada 10 veces no es: +2:30 min y −6 energía)',id:'fork_right'},
+     {text:'Mirar el mapa (+35 s, seguro)',id:'fork_map'},
+     {text:'Tirar por la que parece (4 de cada 10 veces no es: +1:30 min y −6 energía)',id:'fork_go'},
    ]},
   // ── 6 nuevos timed ──────────────────────────────────────────────
   {id:'xp_rival_wheel',timed:true,defaultChoice:1,
@@ -670,17 +692,17 @@ const EXPRESS_TIMED_EVENTS=[
    ]},
   {id:'xp_heat_cold',timed:true,defaultChoice:0,
    title:'🌡 Golpe brusco de temperatura',
-   desc:'En altura la temperatura ha cambiado de golpe. El cuerpo lo nota ya.',
+   desc:'Al cambiar de ladera ha cambiado el aire. El cuerpo lo nota ya.',
    choices:[
-     {text:'Ajustar el ritmo (+8 hidratación)',id:'adjust_temp'},
-     {text:'Ignorarlo (−8 energía, −5 Resistencia hasta la meta)',id:'ignore_temp'},
+     {text:'Aflojar y beber (+20 s, +8 hidratación)',id:'adjust_temp'},
+     {text:'Ignorarlo (−6 energía)',id:'ignore_temp'},
    ]},
   {id:'xp_double_cramp',timed:true,defaultChoice:0,
    title:'🦵🦵 Calambre doble',
    desc:'Los dos cuádriceps avisan a la vez. Carga corporal muy alta. Ahora.',
    choices:[
      {text:'Estirar (+25 s, +6 piernas)',id:'stretch_double'},
-     {text:'Forzar (si vas muy cargado: −20 piernas y riesgo de tendinitis)',id:'push_double'},
+     {text:'Forzar (si llevas mucha carga: −20 piernas y riesgo de tendinitis)',id:'push_double'},
    ]},
 ];
 
@@ -694,18 +716,18 @@ const EXPRESS_NARRATIVE_EVENTS=[
      {text:'Guardar la compostura (sin coste)',id:'ignore_public'},
    ]},
   {id:'xn_rival_position',
-   title:'📊 Rival a 20 segundos en clasificación',
-   desc:'La pantalla del avituallamiento te muestra que el corredor de delante está a solo 20 segundos.',
+   title:'📊 Tienes a uno a tiro',
+   desc:'Un voluntario te canta la diferencia: el de delante va a menos de un minuto.',
    choices:[
-     {text:'Ir a por él (−10 energía; la mitad de las veces ganas 18 s)',id:'chase_rival'},
+     {text:'Ir a por él (−10 energía; la mitad de las veces ganas 40 s)',id:'chase_rival'},
      {text:'Mantener tu ritmo (sin coste)',id:'hold_position'},
    ]},
   {id:'xn_heat_wave',
    title:'☀ Calor inesperado',
    desc:'El sol ha pegado fuerte desde el último collado. La hidratación se resiente.',
    choices:[
-     {text:'Beber más de lo que llevas (+10 hidratación)',id:'drink_more'},
-     {text:'Seguir al mismo ritmo (−12 hidratación)',id:'keep_heat'},
+     {text:'Parar a la sombra y beber (+20 s, +10 hidratación)',id:'drink_more'},
+     {text:'Seguir al mismo ritmo (−8 hidratación)',id:'keep_heat'},
    ]},
   {id:'xn_breathing',
    title:'🫁 Fallo de respiración en altitud',
@@ -725,36 +747,36 @@ const EXPRESS_NARRATIVE_EVENTS=[
    title:'🌫 Niebla sobre la cresta',
    desc:'Visibilidad muy baja en el collado. El GPS tarda en recalcular. ¿Confías en la memoria o vas despacio?',
    choices:[
-     {text:'GPS y cautela (+15 s)',id:'gps_fog'},
+     {text:'GPS y cautela (+30 s)',id:'gps_fog'},
      {text:'Tirar por intuición (casi la mitad de las veces te desvías: +40 s y −5 energía)',id:'gut_fog'},
    ]},
   {id:'xn_goat',
    title:'🐐 Cabra en el sendero',
-   desc:'Una cabra con sus crías ocupa el paso y no se mueve. Clásico de alta montaña.',
+   desc:'Una cabra con sus crías ocupa el paso y no se mueve.',
    choices:[
      {text:'Rodear por la ladera (+10 s)',id:'go_around'},
      {text:'Espantarla despacio (+5 s; si se asusta, +15 s y −3 Mental)',id:'shoo_goat'},
    ]},
   {id:'xn_dog',
    title:'🐕 Perro entusiasta te sigue',
-   desc:'Un mastín de rebaño te ha tomado por su corredor favorito. Te acompaña los últimos 200m.',
+   desc:'Un mastín de rebaño te ha elegido a ti. Te acompaña los últimos 200m.',
    choices:[
-     {text:'Disfrutarlo (+5 s, +8 Mental, +150 seguidores)',id:'enjoy_dog'},
+     {text:'Disfrutarlo (+20 s, +6 Mental, +150 seguidores)',id:'enjoy_dog'},
      {text:'Ahuyentarlo (sin coste)',id:'shoo_dog'},
    ]},
   {id:'xn_sign_down',
    title:'🪧 Señal torcida por el viento',
    desc:'Una marca de ruta apunta en dirección sospechosa. Dos corredores de detrás te siguen.',
    choices:[
-     {text:'Corregir la señal y continuar (+10 s, +3 Mental)',id:'fix_sign'},
+     {text:'Corregir la señal y continuar (+20 s, +3 Mental)',id:'fix_sign'},
      {text:'Seguir tu instinto (1 de cada 3 veces te equivocas: +30 s)',id:'ignore_sign'},
    ]},
   {id:'xn_retired_rival',
-   title:'🚩 Un rival se retira delante de ti',
-   desc:'El corredor que llevaba tu ritmo se detiene en el borde del sendero. Señala que abandona.',
+   title:'🚩 Uno que lo deja',
+   desc:'Hay un corredor sentado al borde del sendero, con el dorsal en la mano. Venía del pelotón de atrás del todo, doblado.',
    choices:[
-     {text:'Preguntar si está bien (+20 s, +4 Mental, +200 seguidores)',id:'help_retired'},
-     {text:'Aprovechar el hueco (ganas 10 s)',id:'pass_retired'},
+     {text:'Parar a ver si está bien (+30 s, +4 Mental, +200 seguidores)',id:'help_retired'},
+     {text:'Darle ánimos sin parar (sin coste)',id:'pass_retired'},
    ]},
   {id:'xn_endless_climb',
    title:'🏔 La subida que no acaba',
@@ -767,7 +789,7 @@ const EXPRESS_NARRATIVE_EVENTS=[
    title:'🏃 Corredor caído delante',
    desc:'El de delante ha tropezado y está en el suelo. Se incorpora, pero con dificultad.',
    choices:[
-     {text:'Ayudarle a levantarse (+20 s, +4 Mental)',id:'help_fallen'},
+     {text:'Ayudarle a levantarse (+30 s, +4 Mental)',id:'help_fallen'},
      {text:'Preguntar si puede seguir y continuar (+5 s)',id:'check_fallen'},
    ]},
 ];
@@ -830,7 +852,7 @@ const QUARTERS=[
 ];
 const TIER_LABEL_RACE={local:'Local',regional:'Regional',nacional:'Nacional',elite:'Élite'};
 const TIER_LABEL_SPONSOR={1:'Local',2:'Regional',3:'Nacional',4:'Élite'};
-const SPEC_LABEL={fondista:'Fondista',montanero:'Montañero',tecnico:'Técnico',todoterreno:'Todoterreno'};
+const SPEC_LABEL={fondista:'Fondista',montanero:'Montañer{o|a}',tecnico:'Técnic{o|a}',todoterreno:'Todoterreno'};   // se pinta con specDe()
 
 // T54 (v93): había SEIS tablas de etiquetas de modo repartidas por el código y
 // ninguna coincidía con otra — render-core (8 con emoji), render-clasico (solo
@@ -853,6 +875,7 @@ const DAY_CONDITIONS=[
   {id:'piernas_mal',   w:0.10, icon:'🦵', label:'Las piernas llevan días sin recuperar del todo.', energyMod:0, legsMod:-8, hydMod:0},
   {id:'dia_especial',  w:0.08, icon:'⚡', label:'Sin explicación, esta mañana todo fluye.',energyMod:7, legsMod:5,  hydMod:0},
   {id:'calor_extra',   w:0.08, icon:'🌡', label:'Más calor de lo previsto. Bebe antes de salir.',energyMod:-3,legsMod:0, hydMod:-5},
+  {id:'frio_extra',    w:0,    icon:'🥶', label:'Más frío de lo previsto. Tardas en entrar en calor.',energyMod:-3,legsMod:-4, hydMod:0},   // sale en lugar del calor cuando toca frío (RC-71)
 ];
 
 // La ficha de sistema (§ 28 del diseño de Ultratrail): «el jugador tiene que poder jugar sin
@@ -862,7 +885,7 @@ const DAY_CONDITIONS=[
 const FICHAS_SISTEMA={
   ut_fases:{modo:'Ultratrail',titulo:'El ciclo por fases',frases:['Cada objetivo abre un ciclo hacia él: base, específico y afinado.','Una decisión por fase: el plan y el volumen. Las semanas de en medio corren solas.','Sin objetivo, el tiempo pasa de cuatro en cuatro semanas.']},
   ut_preparaciones:{modo:'Ultratrail',titulo:'Las preparaciones',frases:['No se entrenan números: se entrena contra una forma concreta de romperse.','Son cinco, en semáforo contra lo que pide tu próximo objetivo; al tocarlas, el número.','Lo que te falta en carrera se paga en tiempo, energía, piernas y cabeza. La térmica, solo los días de calor.']},
-  ut_carga:{modo:'Ultratrail',titulo:'La carga',frases:['Cada semana de entreno suma carga, y baja sola si no la alimentas.','Por encima de 70 el cuerpo deja de absorber lo que entrenas; al tope, te lesionas.','El afinado sirve para eso: llegar fresco a la salida.']},
+  ut_carga:{modo:'Ultratrail',titulo:'La carga',frases:['Cada semana de entreno suma carga, y baja sola si no la alimentas.','Por encima de 70 el cuerpo deja de absorber lo que entrenas; al tope, te lesionas.','El afinado sirve para eso: llegar con piernas a la salida.']},
   ut_recuperacion:{modo:'Ultratrail',titulo:'Recuperar',frases:['Después de cada carrera el cuerpo pide semanas, más con los años y las secuelas.','No es un bloqueo: reposo total, entrenamiento cruzado o volver ya.','Volver antes está permitido. Si sale mal, son tres semanas más y una secuela que no se va nunca.']},
   ut_sorteo:{modo:'Ultratrail',titulo:'El sorteo de la grande',frases:['Cada piedra es tu nombre una vez más en la lotería: nunca es seguro.','Si entras se gastan todas; si no, quedan para el año que viene, activas dos años.','Hay otras puertas: la lista de espera, un índice alto o haber ido de voluntario, si llevas cuatro años sin correrla.']},
   ut_reco:{modo:'Ultratrail',titulo:'Conocer el recorrido',frases:['Cada carrera se conoce por sectores: desconocido, visto, reconocido o corrido.','De noche te pierdes justo donde no habías estado.','Se sube yendo a verla, con salidas de reconocimiento o corriéndola de día.']},
@@ -907,6 +930,12 @@ const PHASE_LABEL={
 // de G.terrainCondition se protegía a su manera (sin nada, con `||{...}` y con
 // `?.`). Ahora es un dato, freshState() arranca con él y los accesos son directos.
 const TERRAIN_BUENO={id:'bueno',label:'Terreno en buen estado',icon:'✅',descentMult:1.0,climbMult:1.0};
+const SUELOS={
+  nieve:{id:'nieve',label:'Nieve',icon:'❄',descentMult:1.3,climbMult:1.2},
+  barro:{id:'barro',label:'Barro',icon:'🟫',descentMult:1.2,climbMult:1.1},
+  seco: {id:'seco',label:'Polvo seco',icon:'🌵',descentMult:1.15,climbMult:1.0},
+  bueno:TERRAIN_BUENO,
+};
 
 // ══════════════════════════════════════
 //  CONSTANTES DE BALANCE (E2)
@@ -926,7 +955,7 @@ const PACE_COSTS={
 // Los valores coincidían y nada habría avisado cuando dejaran de hacerlo.
 const RACE_STRATEGIES=[
   {id:'conservador',icon:'\u{1F422}',label:'Conservador',
-   desc:'Sales tranquilo. Guardas fuerzas para el final.',
+   desc:'Sales con calma. Guardas fuerzas para el final.',
    detail:'Primer tercio, un 8 % más lento; el último, un 8 % más rápido. Toda la carrera gastas un 15 % menos de energía y piernas.',
    earlyMult:1.08, lateMult:0.92, fatigueMod:-0.15},
   {id:'equilibrado',icon:'\u2696\uFE0F',label:'Equilibrado',
@@ -942,7 +971,13 @@ const RACE_STRATEGY_BY_ID=Object.fromEntries(RACE_STRATEGIES.map(s=>[s.id,s]));
 // Penalización por reservas bajas
 const LOW_STAT_PENALTIES={energy:{threshold:30,timeMult:1.15},hydration:{threshold:20,timeMult:1.20},legs:{threshold:25,timeMult:1.18}};
 // Multiplicadores clima → hidratación
-const WEATHER_HYD_MULT={soleado:1.3,extremo:1.8};
+const WEATHER_HYD_MULT={soleado:1.3};
+// RC-71 (v126): «Condiciones extremas» no decía de qué, y con nieve mandaba beber. sed y gasto (de energía) multiplican lo tuyo.
+const CLIMA_EXTREMO={
+  calor:   {label:'Calor extremo 🥵', sed:1.8,gasto:1,   aviso:'<b>Calor extremo</b> — manda la hidratación. Bebe antes de tener sed.'},
+  nevada:  {label:'Nevada 🌨',        sed:1.4,gasto:1.3, aviso:'<b>Nieva</b> — el frío gasta un 30 % más de energía, y el aire seco da sed.'},
+  temporal:{label:'Temporal 🌧',      sed:1.4,gasto:1.3, aviso:'<b>Lluvia y viento</b> — gastas un 30 % más de energía, y algo más de agua.'},
+};
 const STORM_HYD_MULT={protected:1.3,exposed:2.0};
 // Stat scaling por tipo de terreno
 const STAT_SCALE_PER_KM=0.003;
@@ -1060,7 +1095,7 @@ const COACH_PELOTON=['Oriol Puig','Laia Bonell','Xavi Gómez','Sara Mateu','Iker
   'Ainhoa Zugasti','Hodei Arrizabalaga','Andoni Muguruza','Clément Fabrègues','Élodie Garnier','Matteo Brusadin','Giulia Ferraris','Tiago Queirós',
   'Inês Valadares','Stefan Riedl','Katrin Wessel','Duarte Sampaio','Nil Casadesús','Elsa Bragado'];
 const COACH_ATHLETE_POOL=[
-  {id:'marc',  name:'Marc Puig',      flag:'🇪🇸',spec:'montanero',  personality:'rebelde',  age:24,rivalName:'Oriol Puig',
+  {id:'marc',  name:'Marc Vilaregut', flag:'🇪🇸',spec:'montanero',  personality:'rebelde',  age:24,rivalName:'Oriol Puig',
    bio:'Joven promesa del Pirineo. Talento bruto, pero le cuesta acatar consignas.',
    baseStats:{resistencia:55,velocidad:48,subida:68,bajada:55,nutricion:40,mental:45},monthlyFee:200},
   {id:'ana',   name:'Ana Vilaró',     flag:'🇪🇸',spec:'fondista',   personality:'motivado', age:28,rivalName:'Laia Bonell',
@@ -1075,8 +1110,8 @@ const COACH_ATHLETE_POOL=[
   {id:'pau',   name:'Pau Ferrer',     flag:'🇪🇸',spec:'montanero',  personality:'motivado', age:22,rivalName:'Iker Zubiaurre',
    bio:'Salvaje en las subidas. No sabe gestionar el ritmo en llano todavía.',
    baseStats:{resistencia:48,velocidad:45,subida:72,bajada:52,nutricion:38,mental:60},monthlyFee:180},
-  {id:'marta', name:'Marta Solà',     flag:'🇨🇦',spec:'fondista',   personality:'obediente',age:29,rivalName:'Claire Dubois',
-   bio:'Disciplina de hierro. Volvió a Cataluña para dedicarse al trail a tiempo completo.',
+  {id:'marta', name:'Marta Solà',     flag:'🇪🇸',spec:'fondista',   personality:'obediente',age:29,rivalName:'Claire Dubois',
+   bio:'Disciplina de hierro. Pasó años fuera y volvió a Cataluña para dedicarse al trail a tiempo completo.',
    baseStats:{resistencia:60,velocidad:55,subida:50,bajada:50,nutricion:62,mental:60},monthlyFee:260},
   {id:'iker',  name:'Iker Izaguirre', flag:'🇪🇸',spec:'montanero',  personality:'perfeccionista',age:26,rivalName:'Aitor Elizondo',
    bio:'Analiza cada entrenamiento. Necesita saber el porqué de cada decisión, pero cuando confía en ti rinde al límite.',
@@ -1092,7 +1127,7 @@ const COACH_ATHLETE_POOL=[
 const LIFE_ATHLETE_POOL=[
   {id:'txus',  name:'Txus Olaizola',   rivalName:'Eneko Larralde',flag:'🇪🇸', spec:'montanero',   personality:'rebelde',
    age:22, potential:'bruto',
-   bio:'Pastoreaba ovejas en el Pirineo navarro hasta los 20 años. Físico excepcional, cero técnica. Nadie le ha dicho todavía que puede ser bueno.',
+   bio:'Pastoreaba ovejas en el Pirineo navarro hasta los 20 años. Físico excepcional, cero técnica. Nadie le ha dicho todavía lo que puede llegar a ser.',
    baseStats:{resistencia:60,velocidad:48,subida:70,bajada:44,nutricion:32,mental:52}},
   {id:'noa',   name:'Noa Ferragut',    rivalName:'Paula Ventosa',flag:'🇪🇸', spec:'fondista',    personality:'motivado',
    age:21, potential:'prometedor',
@@ -1141,20 +1176,20 @@ const LIFE_EXTRA_ATHLETES=[
 ];
 const PERSONALITY_LABEL={
   rebelde:       {label:'Rebelde',emoji:'🔴',desc:'Modifica tus planes. Difícil de controlar pero tiene chispa.'},
-  motivado:      {label:'Motivado',emoji:'🟡',desc:'Se entrega al máximo. Puede sobreentrenar si no lo controlas.'},
+  motivado:      {label:'Motivad{o|a}',emoji:'🟡',desc:'Se entrega al máximo. Puede sobreentrenar si no {lo|la} controlas.'},
   obediente:     {label:'Obediente',emoji:'🟢',desc:'Sigue tus instrucciones al pie de la letra.'},
-  quemado:       {label:'Quemado',   emoji:'⚫',desc:'Necesita apoyo emocional. Puede recuperar el nivel con el tiempo.'},
+  quemado:       {label:'Quemad{o|a}',   emoji:'⚫',desc:'Necesita apoyo emocional. Puede recuperar el nivel con el tiempo.'},
   perfeccionista:{label:'Perfeccionista',emoji:'🟣',desc:'Exige feedback constante. Muy sensible a los errores, pero crece mucho con confianza alta.'},
 };
 
 // ── Estado emocional evolutivo ──────────────────────────────────────────────
 // Independiente de la personalidad. Cambia según decisiones, carga y resultados.
 const EMOTIONAL_STATES={
-  fresco:    {label:'Fresco',emoji:'💙',desc:'Motivado, sin desgaste acumulado.'},
-  confiado:  {label:'Confiado',emoji:'💚',desc:'Resultados positivos. Rinde mejor en carrera.'},
-  dudoso:    {label:'Dudoso',emoji:'🟡',desc:'Incertidumbre. Necesita un resultado o un gesto de confianza.'},
-  quemado:   {label:'Quemado',   emoji:'🩶',desc:'Agotado emocionalmente. Con menos de 50 de confianza no renueva.'},
-  recuperado:{label:'Recuperado',emoji:'💜',desc:'Volvió de un bache. Comprometido y agradecido.'},
+  fresco:    {label:'Fresc{o|a}',emoji:'💙',desc:'Motivad{o|a}, sin desgaste acumulado.'},
+  confiado:  {label:'Confiad{o|a}',emoji:'💚',desc:'Resultados positivos. Rinde mejor en carrera.'},
+  dudoso:    {label:'Dudos{o|a}',emoji:'🟡',desc:'Incertidumbre. Necesita un resultado o un gesto de confianza.'},
+  quemado:   {label:'Quemad{o|a}',   emoji:'🩶',desc:'Agotad{o|a} emocionalmente. Con menos de 50 de confianza no renueva.'},
+  recuperado:{label:'Recuperad{o|a}',emoji:'💜',desc:'Volvió de un bache. Comprometid{o|a} y agradecid{o|a}.'},
 };
 
 // Transiciones: qué condiciones llevan a cada estado
@@ -1176,7 +1211,7 @@ const TRAINER_STYLES={
     desc:'Menos lesiones, progresión lenta pero segura.',
     trustMod:+3, bodyLoadMod:-10, perfMod:-1,
     trainingBonus:null, trainingPenalty:'velocidad',
-    reactionGood:'"Me siento protegido. No me has quemado."',
+    reactionGood:'"Me siento protegid{o|a}. No me has quemado."',
     reactionBad:'Algunos atletas necesitan ser empujados más.'},
   agresivo:    {label:'Agresivo',    emoji:'⚡',
     desc:'Carga alta, resultados rápidos. Mayor riesgo de lesión.',
@@ -1289,7 +1324,7 @@ const COACH_POST_RACE_DIALOGUES={
     },
     lowTrust:{
       great:['"Salió bien... aunque no sé muy bien por qué."','"Bien. Pero necesito que te involucres más, coach."'],
-      good: ['"Me siento solo en esto. Necesito más de ti."','"¿Estás ahí? Parece que entreno solo."'],
+      good: ['"Me siento sol{o|a} en esto. Necesito más de ti."','"¿Estás ahí? Parece que entreno sol{o|a}."'],
       bad:  ['"Esto no puede seguir así. Necesito un coach de verdad."'],
       dnf:  ['"Abandoné porque no estaba bien mentalmente. Y tú no lo viste."'],
     },
@@ -1336,7 +1371,7 @@ const COACH_POST_RACE_DIALOGUES={
     dnf:  ['"No tenía sentido continuar sin las condiciones mínimas. Lo calculé."','"Abandonar fue la decisión correcta. Pero no debería haber llegado a eso."'],
     highTrust:{
       great:['"El análisis es bueno. Y confío en que lo haremos mejor la próxima."','"Con más datos y tu apoyo, la siguiente puede ser perfecta."'],
-      good: ['"Errores corregibles. Y tengo un entrenador que me ayuda a verlos. Eso vale."'],
+      good: ['"Errores corregibles. Y tengo quien me ayuda a verlos. Eso vale."'],
       bad:  ['"Mal resultado, pero con tu ayuda encontraremos el fallo. Lo sé."'],
     },
     lowTrust:{
@@ -1371,7 +1406,7 @@ const COACH_SEASON_OBJECTIVES={
   ],
   quemado:[
     {id:'no_injury',  label:'Terminar la temporada sin lesiones graves', reward:+10, penalty:-2,
-     desc:'"Solo quiero llegar sano al final. Nada más."'},
+     desc:'"Solo quiero llegar san{o|a} al final. Nada más."'},
     {id:'two_races',  label:'Completar al menos 2 carreras',          reward:+6, penalty:-3,
      desc:'"Que nadie diga que me rendí antes de empezar."'},
   ],
@@ -1432,7 +1467,7 @@ const COACH_DAY_CONDITIONS=[
   {text:'Ha dormido mal. Las piernas, al 90 % de lo habitual.',energyMod:-3,legsMod:-10},
   {text:'Amanece con las piernas frescas. Buena señal.',energyMod:+4,legsMod:+5},
   {text:'Algo de nervios en el estómago. Normal antes de competir.',energyMod:-2,legsMod:0},
-  {text:'Ha dormido 9 horas. Llega descansado y concentrado.',energyMod:+5,legsMod:+4},
+  {text:'Ha dormido 9 horas. Se le nota en la cara.',energyMod:+5,legsMod:+4},
   {text:'El calor ya aprieta antes de salir. Hidratación clave.',energyMod:0,legsMod:0,hydMod:-8},
   {text:'Condiciones perfectas. Sin viento, temperatura ideal.',energyMod:+3,legsMod:+2},
   {text:'Un pequeño dolor en el tibial. Probablemente nada.',energyMod:0,legsMod:-5},
@@ -1448,11 +1483,11 @@ const COACH_BETWEEN_EVENTS=[
      {text:'"Esto es profesional. No podemos mezclar las cosas."',trust:-6},
    ]},
   {id:'doubt_crisis',prob:0.12,icon:'💭',title:'Crisis de confianza',
-   desc:'"No sé si soy lo suficientemente bueno para esto, coach. Veo los resultados de los demás y me pregunto si tiene sentido seguir."',
+   desc:'"No sé si soy lo suficientemente buen{o|a} para esto. Veo los resultados de los demás y me pregunto si tiene sentido seguir."',
    choices:[
      {text:'"Mira cuánto has avanzado. Los números no mienten."',trust:+6},
      {text:'"El trail no es solo resultados. Es quién eres cuando nadie mira."',trust:+5},
-     {text:'"Si tienes dudas, quizás no estás listo para el siguiente nivel."',trust:-8},
+     {text:'"Si tienes dudas, quizás no estás list{o|a} para el siguiente nivel."',trust:-8},
    ]},
   {id:'equipment_issue',prob:0.10,icon:'👟',title:'Problema con el material',
    desc:'"Las zapatillas me están destrozando los pies. Llevo dos semanas con ampollas y no te digo nada para no preocuparte."',
@@ -1462,7 +1497,7 @@ const COACH_BETWEEN_EVENTS=[
      {text:'"Hay que aguantar. No hay presupuesto ahora."',trust:-3,bodyLoad:+5},
    ]},
   {id:'rival_obsession',prob:0.13,icon:'🎯',title:'El rival en la cabeza',
-   desc:'"{{rival}} volvió a ganar. Lo sigo en redes y... la verdad, me pone muy nervioso comparar."',
+   desc:'"{{rival}} volvió a ganar. {{Lo}} sigo en redes y... la verdad, me pone muy nervios{o|a} comparar."',
    choices:[
      {text:'"Lo que haga {{rival}} es cosa suya. Enfócate en ti."',trust:+4},
      {text:'"Úsalo como motivación. Que te queme por dentro."',trust:+2},
@@ -1490,7 +1525,7 @@ const COACH_BETWEEN_EVENTS=[
      {text:'"Ve a por ello."',trust:+1,bodyLoad:+10},
    ]},
   {id:'injury_scare',prob:0.09,icon:'🩹',title:'Susto con una molestia',
-   desc:'"Me torció el tobillo en el último entrenamiento. No es grave, pero me preocupa. ¿Corro la siguiente carrera?"',
+   desc:'"Me torcí el tobillo en el último entrenamiento. No es grave, pero me preocupa. ¿Corro la siguiente carrera?"',
    choices:[
      {text:'"Descanso total esta semana. De la carrera hablamos luego."',trust:+5,bodyLoad:-8,decisionType:'injury_scare_rest',decisionPositive:true},
      {text:'"Ve al fisio. Si da el visto bueno, corres."',trust:+4},
@@ -1500,7 +1535,7 @@ const COACH_BETWEEN_EVENTS=[
    desc:'"Tuve una caída fea entrenando en bajada técnica. Físicamente estoy bien, pero... me da pánico la bajada ahora. No sé cómo gestionarlo."',
    choices:[
      {text:'"Volvemos a la bajada en entrenos controlados. Paso a paso."',trust:+7,bodyLoad:-5,decisionType:'fear_rehab',decisionPositive:true},
-     {text:'"Es psicológico. Tienes que empujarte a ti mismo."',trust:-3},
+     {text:'"Es psicológico. Nadie puede empujar por ti."',trust:-3},
      {text:'"Evitamos bajadas técnicas este mes. Nos adaptamos."',trust:+4},
    ]},
   {id:'work_conflict',prob:0.09,icon:'💼',title:'Presión laboral',
@@ -1565,11 +1600,11 @@ const COACH_MID_RACE_EVENTS=[
    desc:'"No puedo más, coach. Las piernas no responden. ¿Sigo?"',
    choices:[
      {text:'"Tú puedes. Falta poco. Uno a uno."',trust:+4,legBoost:3},
-     {text:'"Baja el ritmo. Llega, aunque sea el último."',trust:+3,timeMod:+60,legBoost:10},
+     {text:'"Baja el ritmo. Llega, aunque sea de noche."',trust:+3,timeMod:+60,legBoost:10},
      {text:'"Abandona. El cuerpo primero."',trust:-1,dnf:true},
    ]},
   {id:'rival_block',icon:'⚔️',title:'Pegado al rival',
-   desc:'"{{rival}} me lleva bloqueado dos kilómetros en un singletrack. No puedo adelantar. ¿Qué hago?"',
+   desc:'"{{rival}} me lleva bloqueado dos kilómetros en una senda estrecha. No puedo adelantar. ¿Qué hago?"',
    choices:[
      {text:'"Paciencia. Tu momento llega en la bajada."',trust:+2,timeMod:+25},
      {text:'"Presiona. Que sienta que estás ahí."',trust:+1,timeMod:-20},
@@ -1608,7 +1643,7 @@ const COACH_MID_RACE_EVENTS=[
      {text:'"Hay avituallamiento cerca, alguien le ayudará."',trust:-3,timeMod:0},
    ]},
   {id:'nemesis_passes',icon:'🎯',title:'El rival pasa',
-   desc:'"{{rival}} me acaba de adelantar, coach. Va fuerte. ¿Lo sigo o gestiono?"',
+   desc:'"{{rival}} me acaba de adelantar, coach. Va fuerte. ¿{{Lo}} sigo o gestiono?"',
    choices:[
      {text:'"Deja que se vaya. Tu carrera es tuya."',trust:+3,timeMod:+20},
      {text:'"Aguanta su rueda. No le pierdas de vista."',trust:+1,timeMod:-15},
@@ -1629,40 +1664,40 @@ const COACH_RADIO_MESSAGES=[
   {id:'attack',   label:'🗡 Ataca',    desc:'Supera posiciones ahora',     timeMod:-35, energyCost:14},
   {id:'breathe',  label:'🌬 Respira',  desc:'Relaja, baja los hombros',    timeMod:+10, energySave:3, trustBoost:1},
   {id:'focus',    label:'🎯 Enfoca',   desc:'Solo el siguiente km',        timeMod:-5,  trustBoost:2},
-  {id:'silent',   label:'📵 Silencio', desc:'Le dejas decidir solo',       timeMod:0},
+  {id:'silent',   label:'📵 Silencio', desc:'Que decida sin ti',       timeMod:0},
 ];
 const SPEC_RACES={
   fondista:[
-    {id:'sf1',name:'Ultra de los Volcanes',type:'73K ultra',   km:73,cost:200,prize:1000,reqRanking:10,weather_risk:0.30,month:5,monthName:'Mayo',    quarter:2,tier:'elite',  spec:'fondista',
-     segs:[{name:'Salida Los Llanos',km:5,type:'flat',gain:0,base:1500},{name:'Valle Aridane',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Inicial',km:8,type:'climb',gain:900,base:2800},{name:'Cumbre Vieja',km:6,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-1100,base:2200},{name:'Valle Central',km:6,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Roque',km:7,type:'climb',gain:1000,base:3000},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Final',km:6,type:'climb',gain:1500,base:3200},{name:'Gran Descenso',km:9,type:'descent',gain:-1400,base:2500,aid:true},{name:'Llegada Santa Cruz',km:9,type:'flat',gain:0,base:1800}]},
-    {id:'sf2',name:'Ultra Trail del Sur',  type:'42K fondista',km:42,cost:85, prize:300, reqRanking:999,weather_risk:0.15,month:7,monthName:'Julio',    quarter:3,tier:'regional',spec:'fondista',
-     segs:[{name:'Salida Almería',km:5,type:'flat',gain:0,base:1200},{name:'Subida Sierra',km:9,type:'climb',gain:700,base:2400,aid:true},{name:'Collado',km:3,type:'flat',gain:0,base:1500},{name:'Bajada',km:7,type:'descent',gain:-700,base:2000},{name:'Valle Almanzora',km:4,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:7,type:'climb',gain:800,base:2200},{name:'Descenso Meta',km:5,type:'descent',gain:-700,base:1800},{name:'Meta',km:2,type:'flat',gain:0,base:1100}]},
-    {id:'sf3',name:'Ultra del Gran Glaciar',    type:'100K ultra',  km:100,cost:200,prize:1200,reqRanking:15,weather_risk:0.25,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'fondista',
+    {id:'sf1',name:'Ultra de los Volcanes',location:'Canarias',type:'73K ultra',   km:73,cost:200,prize:1000,reqRanking:10,weather_risk:0.30,month:5,monthName:'Mayo',    quarter:2,tier:'elite',  spec:'fondista',
+     segs:[{name:'Salida del llano',km:5,type:'flat',gain:0,base:1500},{name:'Las plataneras',km:5,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Inicial',km:8,type:'climb',gain:900,base:2800},{name:'Cumbre de la ceniza',km:6,type:'climb',gain:800,base:3200,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-1700,base:2200},{name:'Valle Central',km:6,type:'flat',gain:0,base:1800,aid:true},{name:'Subida al roque',km:7,type:'climb',gain:1000,base:3000},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1800,aid:true},{name:'Subida Final',km:6,type:'climb',gain:1500,base:3200},{name:'Gran Descenso',km:9,type:'descent',gain:-2200,base:2500,aid:true},{name:'Llegada al puerto',km:9,type:'flat',gain:-300,base:1800}]},
+    {id:'sf2',name:'Ultra Trail del Sur',location:'Andalucía',  type:'42K fondista',km:42,cost:85, prize:300, reqRanking:999,weather_risk:0.15,month:7,monthName:'Julio',    quarter:3,tier:'regional',spec:'fondista',
+     segs:[{name:'Salida del cortijo',km:5,type:'flat',gain:0,base:1200},{name:'Subida Sierra',km:9,type:'climb',gain:700,base:2400,aid:true},{name:'Collado',km:3,type:'flat',gain:0,base:1500},{name:'Bajada',km:7,type:'descent',gain:-700,base:2000},{name:'La rambla',km:4,type:'flat',gain:0,base:1400,aid:true},{name:'Repecho Final',km:7,type:'climb',gain:800,base:2200},{name:'Descenso Meta',km:5,type:'descent',gain:-800,base:1800},{name:'Meta',km:2,type:'flat',gain:0,base:1100}]},
+    {id:'sf3',name:'Ultra del Gran Glaciar',location:'Pirineo aragonés',    type:'100K ultra',  km:100,cost:200,prize:1200,reqRanking:15,weather_risk:0.25,month:10,monthName:'Octubre', quarter:4,altitude:true,tier:'elite',spec:'fondista',
      // RC-23 (v125): salía en 5h40, más rápido que el récord de 100 km en llano. Ahora, unas 10 h
-     segs:[{name:'Salida del valle',km:8,type:'flat',gain:0,base:2700},{name:'Subida al glaciar 1',km:14,type:'climb',gain:1300,base:5600,aid:true},{name:'Collado 1',km:6,type:'flat',gain:0,base:3600},{name:'Bajada 1',km:10,type:'descent',gain:-1200,base:3950},{name:'Valle Central',km:8,type:'flat',gain:0,base:2700,aid:true},{name:'Subida al glaciar 2',km:14,type:'climb',gain:1700,base:5950},{name:'Collado 2',km:4,type:'flat',gain:0,base:3600,aid:true},{name:'Subida Final',km:10,type:'climb',gain:1500,base:5750,aid:true},{name:'Gran Descenso',km:14,type:'descent',gain:-1400,base:5050},{name:'Meta en el valle',km:12,type:'flat',gain:0,base:2700}]},
+     segs:[{name:'Salida del valle',km:8,type:'flat',gain:0,base:2700},{name:'Subida al glaciar 1',km:14,type:'climb',gain:1300,base:5600,aid:true},{name:'Collado 1',km:6,type:'flat',gain:0,base:3600},{name:'Bajada 1',km:10,type:'descent',gain:-1200,base:3950},{name:'Valle Central',km:8,type:'flat',gain:0,base:2700,aid:true},{name:'Subida al glaciar 2',km:14,type:'climb',gain:1700,base:5950},{name:'Collado 2',km:4,type:'flat',gain:0,base:3600,aid:true},{name:'Subida Final',km:10,type:'climb',gain:1500,base:5750,aid:true},{name:'Gran Descenso',km:14,type:'descent',gain:-2900,base:5050},{name:'Meta en el valle',km:12,type:'flat',gain:-400,base:2700}]},
   ],
   montanero:[
-    {id:'sm1',name:'Skyrace de Harrigorri',          type:'25K vertical',km:25,cost:80, prize:280, reqRanking:999,weather_risk:0.35,month:3,monthName:'Marzo',    quarter:1,tier:'regional',spec:'montanero',
-     segs:[{name:'Salida',km:2,type:'flat',gain:0,base:900},{name:'Subida Continua',km:10,type:'climb',gain:2200,base:3500,aid:true},{name:'Cresta',km:3,type:'flat',gain:0,base:1200},{name:'Bajada Técnica',km:7,type:'descent',gain:-1800,base:2200},{name:'Meta',km:3,type:'flat',gain:0,base:1000}]},
-    {id:'sm2',name:'Trail de las Murallas',     type:'50K montaña', km:50,cost:120,prize:600, reqRanking:20,weather_risk:0.30,month:7,monthName:'Julio',    quarter:3,tier:'nacional',spec:'montanero',
-     segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1100},{name:'Subida 1',km:9,type:'climb',gain:900,base:2800,aid:true},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1600},{name:'Bajada Técnica',km:7,type:'descent',gain:-800,base:2400},{name:'Valle',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Subida 2',km:9,type:'climb',gain:1100,base:3000},{name:'Collado',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Subida 3',km:6,type:'climb',gain:1000,base:2800},{name:'Bajada Final',km:3,type:'descent',gain:-900,base:1900}]},
-    {id:'sm3',name:'Travesía de los Glaciares 55',                type:'55K élite mt',km:55,cost:160,prize:900, reqRanking:12,weather_risk:0.40,month:8,monthName:'Agosto',   quarter:3,tier:'elite',spec:'montanero',
-     segs:[{name:'Salida del valle',km:4,type:'flat',gain:0,base:900},{name:'Subida al lago',km:10,type:'climb',gain:1400,base:3000,aid:true},{name:'El lago',km:4,type:'flat',gain:0,base:1200},{name:'Bajada al pueblo',km:8,type:'descent',gain:-1100,base:2200,aid:true},{name:'Valle Montagne',km:5,type:'flat',gain:0,base:1100,aid:true},{name:'Subida de los vientos',km:9,type:'climb',gain:1300,base:3000},{name:'Cresta del balcón',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Final',km:5,type:'climb',gain:800,base:2600},{name:'Gran descenso final',km:7,type:'descent',gain:-1000,base:2000}]},
+    {id:'sm1',name:'Skyrace de Harrigorri',location:'País Vasco',nieve:true,          type:'25K vertical',km:25,cost:80, prize:280, reqRanking:999,weather_risk:0.35,month:3,monthName:'Marzo',    quarter:1,tier:'regional',spec:'montanero',
+     segs:[{name:'Salida',km:2,type:'flat',gain:0,base:900},{name:'Subida Continua',km:10,type:'climb',gain:1800,base:3500,aid:true},{name:'Cresta',km:3,type:'flat',gain:0,base:1200},{name:'Bajada Técnica',km:7,type:'descent',gain:-1800,base:2200},{name:'Meta',km:3,type:'flat',gain:0,base:1000}]},
+    {id:'sm2',name:'Trail de las Murallas',location:'Cataluña',     type:'50K montaña', km:50,cost:120,prize:600, reqRanking:20,weather_risk:0.30,month:7,monthName:'Julio',    quarter:3,tier:'nacional',spec:'montanero',
+     segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1100},{name:'Subida 1',km:9,type:'climb',gain:900,base:2800,aid:true},{name:'Cresta Alta',km:4,type:'flat',gain:0,base:1600},{name:'Bajada Técnica',km:7,type:'descent',gain:-900,base:2400},{name:'Valle',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Subida 2',km:9,type:'climb',gain:1100,base:3000},{name:'Collado',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Subida 3',km:6,type:'climb',gain:1000,base:2800},{name:'Bajada al refugio',km:3,type:'descent',gain:-600,base:1900}]},
+    {id:'sm3',name:'Travesía de los Glaciares 55',location:'Pirineo aragonés',                type:'55K élite mt',km:55,cost:160,prize:900, reqRanking:12,weather_risk:0.40,month:8,monthName:'Agosto',   quarter:3,altitude:true,tier:'elite',spec:'montanero',
+     segs:[{name:'Salida del valle',km:4,type:'flat',gain:0,base:900},{name:'Subida al lago',km:10,type:'climb',gain:1400,base:3000,aid:true},{name:'El lago',km:4,type:'flat',gain:0,base:1200},{name:'Bajada al pueblo',km:8,type:'descent',gain:-1400,base:2200,aid:true},{name:'Valle de la borda',km:5,type:'flat',gain:0,base:1100,aid:true},{name:'Subida de los vientos',km:9,type:'climb',gain:1300,base:3000},{name:'Cresta del balcón',km:3,type:'flat',gain:0,base:1600,aid:true},{name:'Subida Final',km:5,type:'climb',gain:800,base:2600},{name:'Gran descenso final',km:7,type:'descent',gain:-2100,base:2000}]},
   ],
   tecnico:[
-    {id:'st1',name:'Descenso del Valle',        type:'18K técnico', km:18,cost:55, prize:160, reqRanking:999, weather_risk:0.20,month:5,monthName:'Mayo',     quarter:2,tier:'regional',spec:'tecnico',
+    {id:'st1',name:'Descenso del Valle',location:'Asturias',        type:'18K técnico', km:18,cost:55, prize:160, reqRanking:999, weather_risk:0.20,month:5,monthName:'Mayo',     quarter:2,tier:'regional',spec:'tecnico',
      segs:[{name:'Salida',km:2,type:'flat',gain:0,base:800},{name:'Subida',km:4,type:'climb',gain:400,base:1600},{name:'Cresta',km:2,type:'flat',gain:0,base:900,aid:true},{name:'Bajada Técnica',km:6,type:'descent',gain:-800,base:2000},{name:'Meta',km:4,type:'flat',gain:0,base:1100}]},
-    {id:'st2',name:'TransValles del Norte',  type:'30K técnico', km:30,cost:80, prize:260, reqRanking:25,weather_risk:0.25,month:8,monthName:'Agosto',   quarter:3,tier:'nacional',spec:'tecnico',
+    {id:'st2',name:'TransValles del Norte',location:'Cantabria',  type:'30K técnico', km:30,cost:80, prize:260, reqRanking:25,weather_risk:0.25,month:8,monthName:'Agosto',   quarter:3,tier:'nacional',spec:'tecnico',
      segs:[{name:'Salida',km:3,type:'flat',gain:0,base:1000},{name:'Subida',km:5,type:'climb',gain:600,base:2100},{name:'Cresta',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada Técnica 1',km:5,type:'descent',gain:-700,base:2200},{name:'Puerto',km:4,type:'climb',gain:400,base:1800,aid:true},{name:'Bajada Final',km:6,type:'descent',gain:-900,base:2500},{name:'Meta',km:4,type:'flat',gain:0,base:1100}]},
-    {id:'st3',name:'Travesía Técnica de la Cordillera',  type:'40K técnico', km:40,cost:110,prize:500, reqRanking:15,weather_risk:0.30,month:11,monthName:'Noviembre',quarter:4,tier:'elite',spec:'tecnico',
+    {id:'st3',name:'Travesía Técnica de la Cordillera',location:'Asturias',  type:'40K técnico', km:40,cost:110,prize:500, reqRanking:15,weather_risk:0.30,month:11,monthName:'Noviembre',quarter:4,tier:'elite',spec:'tecnico',
      segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Subida',km:7,type:'climb',gain:700,base:2400},{name:'Alto',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Bajada 1',km:6,type:'descent',gain:-800,base:2300},{name:'Repecho',km:5,type:'climb',gain:500,base:1900,aid:true},{name:'Descenso Final',km:8,type:'descent',gain:-1100,base:2800},{name:'Meta',km:5,type:'flat',gain:0,base:1100}]},
   ],
   todoterreno:[
-    {id:'stt1',name:'Copa Nacional de Trail',        type:'28K mixto',   km:28,cost:65, prize:200, reqRanking:999,weather_risk:0.18,month:4,monthName:'Abril',   quarter:2,tier:'regional',spec:'todoterreno',
-     segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Subida',km:6,type:'climb',gain:500,base:2000},{name:'Cresta',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:6,type:'descent',gain:-500,base:1800},{name:'Llano',km:5,type:'flat',gain:0,base:1300},{name:'Meta',km:4,type:'climb',gain:200,base:1500}]},
-    {id:'stt2',name:'Ultra de las Alquerías',   type:'35K mixto',   km:35,cost:85, prize:320, reqRanking:22,weather_risk:0.22,month:8,monthName:'Agosto',   quarter:3,tier:'nacional',spec:'todoterreno',
-     segs:[{name:'Salida',km:5,type:'flat',gain:0,base:1300},{name:'Subida',km:7,type:'climb',gain:600,base:2200},{name:'Alto',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Bajada',km:7,type:'descent',gain:-600,base:1900},{name:'Valle',km:6,type:'flat',gain:0,base:1500,aid:true},{name:'Meta',km:5,type:'climb',gain:300,base:1700}]},
-    {id:'stt3',name:'Gran Travesía del Sur',      type:'50K mixto',   km:50,cost:130,prize:650, reqRanking:15,weather_risk:0.28,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'todoterreno',
+    {id:'stt1',name:'Copa Interregional de Trail',location:'Castilla-La Mancha',        type:'28K mixto',   km:28,cost:65, prize:200, reqRanking:999,weather_risk:0.18,month:4,monthName:'Abril',   quarter:2,tier:'regional',spec:'todoterreno',
+     segs:[{name:'Salida',km:4,type:'flat',gain:0,base:1200},{name:'Subida',km:6,type:'climb',gain:500,base:2000},{name:'Cresta',km:3,type:'flat',gain:0,base:1100,aid:true},{name:'Bajada',km:6,type:'descent',gain:-700,base:1800},{name:'Llano',km:5,type:'flat',gain:0,base:1300},{name:'Meta',km:4,type:'climb',gain:200,base:1500}]},
+    {id:'stt2',name:'Trail de las Alquerías',location:'Comunidad Valenciana',   type:'35K mixto',   km:35,cost:85, prize:320, reqRanking:22,weather_risk:0.22,month:8,monthName:'Agosto',   quarter:3,tier:'nacional',spec:'todoterreno',
+     segs:[{name:'Salida',km:5,type:'flat',gain:0,base:1300},{name:'Subida',km:7,type:'climb',gain:600,base:2200},{name:'Alto',km:5,type:'flat',gain:0,base:1400,aid:true},{name:'Bajada',km:7,type:'descent',gain:-900,base:1900},{name:'Valle',km:6,type:'flat',gain:0,base:1500,aid:true},{name:'Meta',km:5,type:'climb',gain:300,base:1700}]},
+    {id:'stt3',name:'Gran Travesía del Sur',location:'Andalucía',      type:'50K mixto',   km:50,cost:130,prize:650, reqRanking:15,weather_risk:0.28,month:10,monthName:'Octubre', quarter:4,tier:'elite',spec:'todoterreno',
      segs:[{name:'Salida',km:6,type:'flat',gain:0,base:1500},{name:'Subida Larga',km:8,type:'climb',gain:800,base:2600},{name:'Cima',km:6,type:'flat',gain:0,base:1700,aid:true},{name:'Bajada Técnica',km:8,type:'descent',gain:-900,base:2300},{name:'Llanura',km:7,type:'flat',gain:0,base:1700,aid:true},{name:'Último Puerto',km:6,type:'climb',gain:700,base:2400},{name:'Descenso Meta',km:9,type:'descent',gain:-600,base:2100}]},
   ],
 };
@@ -1735,10 +1770,10 @@ const FAME_ACTIONS=[
 //   invita: una carrera más de ese nivel cada temporada · patrocinio: ese nivel de marca, desde ese año · libre: sin ranking
 const FAME_THRESHOLDS=[
   {followers:200,   label:'Cara conocida',        frase:'Los rivales te reconocen en la salida. De momento, nada más.'},
-  {followers:500,   label:'Conocido local',        frase:'Tu nombre suena en los pueblos. De momento, nada más.'},
+  {followers:500,   label:'Te conocen en el pueblo',        frase:'Tu nombre suena en los pueblos. De momento, nada más.'},
   {followers:1000,  label:'Micro-influencer',      sueldo:1.10},
   {followers:2500,  label:'Voz del trail',         sueldo:1.15, inscripcion:0.9},
-  {followers:5000,  label:'Conocido en el circuito', sueldo:1.20, invita:'regional'},
+  {followers:5000,  label:'Te conocen en el circuito', sueldo:1.20, invita:'regional'},
   {followers:10000, label:'Referente regional',    sueldo:1.28, invita:'nacional'},
   {followers:15000, label:'Figura nacional',       sueldo:1.35, invita:'nacional', patrocinio:{tier:3,year:3}},
   {followers:25000, label:'Embajador del trail',   sueldo:1.42, invita:'elite'},
@@ -1750,7 +1785,7 @@ const FAME_THRESHOLDS=[
 // ══════════════════════════════════════
 const CLUB_RUNNER_POOL=[
   {id:'cr1', name:'Iker Garmendia',  flag:'🇪🇸', spec:'montanero',  age:24, stats:{resistencia:52,velocidad:44,subida:65,bajada:55}, salary:150, potential:'alto',   bio:'Joven del Pirineo. Sube como una cabra.'},
-  {id:'cr2', name:'Amaia Etxeberria',flag:'🇪🇸', spec:'fondista',   age:29, stats:{resistencia:68,velocidad:54,subida:50,bajada:48}, salary:180, potential:'medio',  bio:'Fondo sólido. Gana en los tramos largos.'},
+  {id:'cr2', name:'Amaia Etxezarreta',flag:'🇪🇸', spec:'fondista',   age:29, stats:{resistencia:68,velocidad:54,subida:50,bajada:48}, salary:180, potential:'medio',  bio:'Fondo sólido. Gana en los tramos largos.'},
   {id:'cr3', name:'Josu Markiegi',   flag:'🇪🇸', spec:'tecnico',    age:32, stats:{resistencia:55,velocidad:58,subida:52,bajada:70}, salary:200, potential:'bajo',   bio:'Veterano del circuito. Bajadas de manual.'},
   {id:'cr4', name:'Nere Iturbe',     flag:'🇪🇸', spec:'todoterreno',age:26, stats:{resistencia:60,velocidad:56,subida:58,bajada:58}, salary:170, potential:'alto',   bio:'Polivalente. Se adapta a cualquier terreno.'},
   {id:'cr5', name:'Unai Lazkano',    flag:'🇪🇸', spec:'montanero',  age:21, stats:{resistencia:44,velocidad:48,subida:60,bajada:50}, salary:100, potential:'alto',   bio:'Sub-23 con hambre. Poco rodaje, mucho talento.'},
@@ -1768,7 +1803,7 @@ const CLUB_RUNNER_POOL=[
   // cr1–cr12 se conservan intactos: hay saves con esos ids en plantilla/cantera.
   {id:'cr13',name:'Haritz Zabaleta',   flag:'🇪🇸', spec:'montanero',  age:33, stats:{resistencia:64,velocidad:48,subida:68,bajada:54}, salary:210, potential:'bajo',   bio:'Quince años de vertical en las piernas. Ya no sube igual, pero sabe cuándo apretar.'},
   {id:'cr14',name:'Maialen Otxoa',     flag:'🇪🇸', spec:'montanero',  age:31, stats:{resistencia:61,velocidad:52,subida:64,bajada:57}, salary:185, potential:'medio',  bio:'Llegó tarde al trail desde el esquí de montaña. Nunca pasa frío.'},
-  {id:'cr15',name:'Beñat Sarasola',    flag:'🇪🇸', spec:'montanero',  age:35, stats:{resistencia:66,velocidad:45,subida:66,bajada:50}, salary:165, potential:'bajo',   bio:'El más veterano del valle. Conoce cada senda de memoria.'},
+  {id:'cr15',name:'Beñat Sarasola',    flag:'🇪🇸', spec:'montanero',  age:35, stats:{resistencia:66,velocidad:45,subida:66,bajada:50}, salary:165, potential:'bajo',   bio:'Lleva toda la vida en el valle. Conoce cada senda de memoria.'},
   {id:'cr16',name:'Oihana Barandiaran',flag:'🇪🇸', spec:'montanero',  age:22, stats:{resistencia:46,velocidad:47,subida:63,bajada:49}, salary:105, potential:'alto',   bio:'Sub-23. Ligera como el aire en las rampas, verde en todo lo demás.'},
   {id:'cr17',name:'Julen Zubizarreta', flag:'🇪🇸', spec:'montanero',  age:28, stats:{resistencia:59,velocidad:53,subida:62,bajada:56}, salary:180, potential:'medio',  bio:'Sólido, sin alardes. El corredor que siempre está donde tiene que estar.'},
   {id:'cr18',name:'Lide Arruabarrena', flag:'🇪🇸', spec:'fondista',   age:24, stats:{resistencia:57,velocidad:49,subida:47,bajada:48}, salary:130, potential:'alto',   bio:'Motor diésel. Cuanto más larga la carrera, mejor le va.'},
@@ -1790,7 +1825,7 @@ const CLUB_RUNNER_POOL=[
 // BUG-16 (v96): los textos dicen lo que hace clubCorre(). crewBonus y dnfShield no los lee
 // nadie (idea aparcada: roles con personalidad).
 const CLUB_ROLES={
-  capitan:    {label:'Capitán',    emoji:'⭐',
+  capitan:    {label:'Capit{án|ana}',    emoji:'⭐',
     desc:'Rinde +4 en carrera y sube la cohesión +5 por temporada. Solo hay uno, y es de la plantilla.',
     cohesionBonus:5, perfBonus:4, crewBonus:true},
   promesa:    {label:'Promesa',    emoji:'🌱',
@@ -1799,10 +1834,10 @@ const CLUB_ROLES={
   especialista:{label:'Especialista',emoji:'🎯',
     desc:'+10 en las carreras que le van (▲ en el calendario), y +6 más si su especialidad es la del club (+3 en un club mixto).',
     perfBonus:10, specBonus:true},
-  gregario:   {label:'Gregario',  emoji:'🤝',
+  gregario:   {label:'Gregari{o|a}',  emoji:'🤝',
     desc:'Corredor de apoyo: rinde −3 en carrera.',
     perfBonus:-3, dnfShield:true},
-  normal:     {label:'Corredor',  emoji:'🏃',
+  normal:     {label:'Corredor{|a}',  emoji:'🏃',
     desc:'Sin efecto especial.',
     perfBonus:0},
 };
@@ -1922,8 +1957,8 @@ const CLUB_BIOS={
 
 // ── Cantera juvenil — pool de jóvenes fichables (C12) ────────────────────
 const CLUB_YOUTH_POOL=[
-  {id:'y1',name:'Mikel Iturbe',   flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:38,velocidad:40,subida:52,bajada:42},salary:60, potential:'alto', bio:'Ganador del campeonato juvenil de Navarra.'},
-  {id:'y2',name:'June Garmendia', flag:'🇪🇸',spec:'fondista',   age:19,stats:{resistencia:45,velocidad:38,subida:40,bajada:38},salary:70, potential:'alto', bio:'Viene del cross. Fondo excepcional para su edad.'},
+  {id:'y1',name:'Mikel Iturbe',   flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:38,velocidad:40,subida:52,bajada:42},salary:60, potential:'alto', bio:'Primo de Nere Iturbe. Ganó el campeonato juvenil de Navarra con las zapatillas de ella.'},
+  {id:'y2',name:'June Garmendia', flag:'🇪🇸',spec:'fondista',   age:19,stats:{resistencia:45,velocidad:38,subida:40,bajada:38},salary:70, potential:'alto', bio:'La hermana pequeña de Iker Garmendia. Viene del cross, y le gana en llano desde los quince.'},
   {id:'y3',name:'Ander Zubiaurre',flag:'🇪🇸',spec:'tecnico',    age:17,stats:{resistencia:35,velocidad:44,subida:38,bajada:55},salary:50, potential:'alto', bio:'Natural en la bajada. Nadie le enseñó — es instinto.'},
   {id:'y4',name:'Irati Aizpurua', flag:'🇪🇸',spec:'todoterreno',age:20,stats:{resistencia:42,velocidad:42,subida:44,bajada:44},salary:80, potential:'alto', bio:'Polivalente. Acabó tercera en su primera carrera senior.'},
   {id:'y5',name:'Oier Etxabe',    flag:'🇪🇸',spec:'montanero',  age:18,stats:{resistencia:36,velocidad:38,subida:58,bajada:40},salary:55, potential:'alto', bio:'Escalador nato. Sube como un motor.'},
@@ -2024,16 +2059,16 @@ const CLUB_PERFILES={
   mixta:   {label:'Mixta',   pesos:{resistencia:0.35,velocidad:0.2, subida:0.25,bajada:0.2}, bono:{todoterreno:4,montanero:1,fondista:1,tecnico:1}},
 };
 const CLUB_RACES=[
-  {id:'clr1', name:'Trail Local de Primavera',  km:  21, month:4, cost:0,  tier:'local',    perfil:'mixta',    prize:300,  repReq:0,  sociosReq:0,  desc:'Carrera de club. Ambiente familiar.'},
-  {id:'clr10',name:'Maratón de Harrigorri Open',      km:  42, month:5, cost:150,tier:'elite',    perfil:'tecnica',  prize:2500, repReq:80, sociosReq:80, desc:'La carrera más mítica del País Vasco. Pocas plazas de club.'},
-  {id:'clr2', name:'Circuito del Norte de Trail',      km:  28, month:5, cost:80, tier:'regional', perfil:'tecnica',  prize:600,  repReq:15, sociosReq:0,  desc:'Circuito con varios clubes del norte.'},
-  {id:'clr3', name:'Vertical de la Cruz',       km:  12, month:6, cost:60, tier:'regional', perfil:'vertical', prize:400,  repReq:15, sociosReq:0,  desc:'Vertical de referencia. Sube sin parar.'},
-  {id:'clr9', name:'Campeonato Nacional de Trail',km:  60,month:6, cost:200,tier:'elite',    perfil:'larga',    prize:3000, repReq:70, sociosReq:60, desc:'Lo más alto del trail nacional.'},
-  {id:'clr4', name:'Ultra de la Sierra Verde',              km:  50, month:7, cost:120,tier:'nacional',  perfil:'larga',    prize:1200, repReq:45, sociosReq:30, desc:'Ultra exigente. No todos los que salen llegan.'},
-  {id:'clr5', name:'Vuelta al Pico Agudo',        km:  35, month:8, cost:90, tier:'regional', perfil:'mixta',    prize:700,  repReq:25, sociosReq:15, desc:'Clásica del Goierri. Mucho desnivel.'},
-  {id:'clr6', name:'Copa de Clubes del Norte', km:  42, month:9, cost:0,  tier:'regional', perfil:'larga',    prize:800,  repReq:30, sociosReq:20, desc:'La que se corre contra los clubes de al lado.'},
-  {id:'clr7', name:'Marathon de Montaña',       km:  44, month:10,cost:100,tier:'nacional',  perfil:'mixta',    prize:1500, repReq:45, sociosReq:30, desc:'Nacional. Se nota quién ha entrenado en verano.'},
-  {id:'clr8', name:'Kilómetro Vertical Otoño',  km:  8,  month:11,cost:50, tier:'local',    perfil:'vertical', prize:200,  repReq:0,  sociosReq:0,  desc:'Cierre de temporada. Corto pero letal.'},
+  {id:'clr1', name:'Trail Local de Primavera',location:'Navarra',  km:  21, month:4, cost:0,  tier:'local',    perfil:'mixta',    prize:300,  repReq:0,  sociosReq:0,  desc:'Carrera de club. Ambiente familiar.'},
+  {id:'clr10',name:'Maratón de Harrigorri Open',location:'País Vasco',      km:  42, month:5, cost:150,tier:'elite',    perfil:'tecnica',  prize:2500, repReq:80, sociosReq:80, desc:'La carrera más mítica del País Vasco. Pocas plazas de club.'},
+  {id:'clr2', name:'Circuito del Norte de Trail',location:'Navarra',      km:  28, month:5, cost:80, tier:'regional', perfil:'tecnica',  prize:600,  repReq:15, sociosReq:0,  desc:'Circuito con varios clubes del norte.'},
+  {id:'clr3', name:'Vertical de la Cruz',location:'País Vasco',       km:  12, month:6, cost:60, tier:'regional', perfil:'vertical', prize:400,  repReq:15, sociosReq:0,  desc:'Vertical de referencia. Sube sin parar.'},
+  {id:'clr9', name:'Campeonato Nacional de Trail',location:'Itinerante',km:  60,month:6, cost:200,tier:'elite',    perfil:'larga',    prize:3000, repReq:70, sociosReq:60, desc:'Lo más alto del trail nacional.'},
+  {id:'clr4', name:'Ultra de la Sierra Verde',location:'Navarra',              km:  50, month:7, cost:120,tier:'nacional',  perfil:'larga',    prize:1200, repReq:45, sociosReq:30, desc:'Ultra exigente. No todos los que salen llegan.'},
+  {id:'clr5', name:'Vuelta al Pico Agudo',location:'País Vasco',        km:  35, month:8, cost:90, tier:'regional', perfil:'mixta',    prize:700,  repReq:25, sociosReq:15, desc:'Un clásico de los de aquí. Mucho desnivel.'},
+  {id:'clr6', name:'Copa de Clubes Trail',location:'País Vasco', km:  42, month:9, cost:0,  tier:'regional', perfil:'larga',    prize:800,  repReq:30, sociosReq:20, desc:'La que se corre contra los clubes de al lado. La misma que corrías tú.'},
+  {id:'clr7', name:'Maratón de Montaña',location:'Pirineo navarro',       km:  44, month:10,cost:100,tier:'nacional',  perfil:'mixta',    prize:1500, repReq:45, sociosReq:30, desc:'Nacional. Se nota quién ha entrenado en verano.'},
+  {id:'clr8', name:'Kilómetro Vertical Otoño',location:'País Vasco',  km:  8,  month:11,cost:50, tier:'local',    perfil:'vertical', prize:200,  repReq:0,  sociosReq:0,  desc:'Cierre de temporada. Corto pero letal.'},
 ];
 
 // ── Eventos del club ───────────────────────────────────────────────────────
@@ -2046,19 +2081,19 @@ const CLUB_RACES=[
 // medios (la filosofía Técnica atrae el doble).
 const CLUB_EVENTS=[
   {id:'cle1', title:'Un socio organiza un taller de nutrición para el club',
-   options:[{text:'Apoyarlo delante de todos',repDelta:2,sociosDelta:3,cohesionDelta:3},{text:'Dejarle hacer sin implicarte',sociosDelta:1}]},
+   options:[{text:'Apoyarlo y pagar la comida',repDelta:2,sociosDelta:3,cohesionDelta:3,cost:60},{text:'Dejarle hacer sin implicarte',sociosDelta:1}]},
   {id:'cle2', title:'El ayuntamiento os cede un local para entrenar, si lo arregláis',
    options:[{text:'Aceptar y acondicionarlo',repDelta:4,cost:200,sociosDelta:5},{text:'Rechazarlo: ahora no hay recursos',repDelta:-1}]},
   {id:'cle3', title:'{nuevo}, de {edad} años, quiere correr con vosotros', pide:'sitio',
    options:[{text:'Ficharle',repDelta:1,entra:true},{text:'Decirle que ahora no hay hueco'}]},
   {id:'cle4', title:'Hay tensión entre {quien} y {otro}', tipo:'conflicto', pide:'dos',
-   options:[{text:'Sentarte a mediar',repDelta:2,cohesionDelta:6},{text:'Que lo arreglen entre ellos',cohesionDelta:-5,sociosDelta:-1}]},
+   options:[{text:'Llevártelos a cenar y mediar',repDelta:1,cohesionDelta:6,cost:70},{text:'Que lo arreglen entre ellos',cohesionDelta:-5,sociosDelta:-1}]},
   {id:'cle5', title:'Os invitan a una carrera benéfica',
    options:[{text:'Ir y pagar los dorsales del club',repDelta:3,sociosDelta:4,cost:80},{text:'No podéis permitíroslo este año',repDelta:-1}]},
   {id:'cle6', title:'Una tienda del pueblo quiere su logo en vuestra camiseta',
    options:[{text:'Aceptar',repDelta:1,income:300},{text:'Dejar la camiseta limpia',repDelta:2}]},
   {id:'cle7', title:'Una revista de trail quiere hacer un reportaje sobre el club', tipo:'medios',
-   options:[{text:'Abrirles la puerta',repDelta:4,sociosDelta:6},{text:'Aún no estáis para fotos'}]},
+   options:[{text:'Abrirles la puerta',repDelta:4,sociosDelta:6,cohesionDelta:-2},{text:'Aún no estáis para fotos',cohesionDelta:2}]},
   {id:'cle8', title:'{quien} tiene una oferta de otro club', tipo:'conflicto', pide:'sobra',
    options:[{text:'Subirle el sueldo para que se quede',repDelta:1,sueldo:50},{text:'Dejarle ir',repDelta:-2,seVa:true}]},
 
@@ -2075,7 +2110,7 @@ const CLUB_EVENTS=[
    ]},
   {id:'cle_tension3', title:'{quien} dice que así no corre más', tipo:'conflicto', pide:'sobra', maxCohesion:30,
    options:[
-     {text:'Hablar con calma y escuchar',repDelta:1,cohesionDelta:10},
+     {text:'Escuchar, y pagarle unos días fuera',repDelta:1,cohesionDelta:10,cost:120},
      {text:'Decirle que es su responsabilidad presentarse',repDelta:-2,cohesionDelta:-4,seVa:true},
    ]},
 
@@ -2106,7 +2141,7 @@ const CLUB_EVENTS=[
   // Sin dinero
   {id:'cle_crisis1', title:'El club no llega a fin de mes', maxPresupuesto:500,
    options:[
-     {text:'Organizar una carrera popular',repDelta:2,income:800,sociosDelta:3},
+     {text:'Organizar una carrera popular: os deja a todos reventados',repDelta:2,income:800,sociosDelta:3,cohesionDelta:-6},
      {text:'Pedir ayuda al ayuntamiento',income:400},
      {text:'Recortar el sueldo del staff este año',repDelta:-1,cohesionDelta:-4,recorte:0.4},
    ]},
@@ -2128,7 +2163,7 @@ const EXCLUSIVE_CLUB_RACE=(()=>{
   return {
     ...template,
     id:'copa_clubes',
-    name:'Copa de Clubes Trail',
+    name:'Copa de Clubes Trail',location:'País Vasco',tier:'regional',
     type:'42K exclusiva',
     desc:'Carrera exclusiva para miembros con alta reputación en su club. Rivales top, sin inscripción.',
     month:9,monthName:'Septiembre',quarter:3,
@@ -2306,7 +2341,7 @@ const MONTHLY_EVENTS_POOL=[
   ]},
   // ── Eventos de trabajo (2b) ──────────
   {id:'work_audit', title:'Semana de auditoría en el trabajo — ritmo frenético', requiresWork:true, options:[
-    {text:'Afrontarlo — agotado, entrenamientos menos efectivos (carga +15)',  value:0, loadAdd:15},
+    {text:'Afrontarlo — sin dormir, entrenamientos menos efectivos (carga +15)',  value:0, loadAdd:15},
     {text:'Pedir días de asuntos propios — pierdes €20 pero mantienes el ritmo', value:-20},
   ]},
   {id:'work_overtime', title:'Tu jefe te ofrece horas extra este mes', requiresWork:true, options:[
@@ -2418,7 +2453,7 @@ const CANICROSS_RACES=[
           {km:1.4,type:'flat',gain:10,surface:'tierra',name:'Llano del pinar'},{km:1.7,type:'descent',gain:-80,surface:'piedra',name:'Bajada suelta'},
           {km:1.5,type:'flat',gain:-25,surface:'pista',name:'Recta de meta'}]},
   {id:'cn_volcanic',   name:'Canicross de los Volcanes',             location:'Cataluña',  km:7,  month:1,  monthName:'Enero',     tier:1, prize:120, cost:20, refPace:230, tempBase:4,
-    segs:[{km:1.5,type:'flat',gain:5,surface:'tierra',name:'Fageda d’en Jordà'},{km:1.4,type:'climb',gain:80,surface:'tierra',name:'Cráter del Croscat'},
+    segs:[{km:1.5,type:'flat',gain:5,surface:'tierra',name:'El hayedo'},{km:1.4,type:'climb',gain:80,surface:'tierra',name:'El cráter'},
           {km:1.3,type:'descent',gain:-70,surface:'tierra',name:'Bajada de greda'},{km:2.8,type:'flat',gain:-15,surface:'pista',name:'Vuelta por los campos'}]},
   {id:'cn_moncayo',    name:'Canicross del Monte Cano',              location:'Zaragoza',  km:9,  month:2,  monthName:'Febrero',   tier:2, prize:200, cost:30, refPace:246, tempBase:1,
     segs:[{km:1.5,type:'flat',gain:10,surface:'pista',name:'Salida del santuario'},{km:2.2,type:'climb',gain:160,surface:'nieve',name:'Subida al collado'},
@@ -2431,7 +2466,7 @@ const CANICROSS_RACES=[
   {id:'cn_benasque',   name:'Canicross del Valle Alto',    location:'Huesca',    km:12, month:3,  monthName:'Marzo',     tier:3, prize:300, cost:40, refPace:252, tempBase:3,
     segs:[{km:2.0,type:'flat',gain:10,surface:'pista',name:'Salida del valle'},{km:2.4,type:'climb',gain:180,surface:'nieve',name:'Subida a la cabaña'},
           {km:2.0,type:'flat',gain:15,surface:'nieve',name:'Llano de la cabaña',aid:true},{km:2.2,type:'descent',gain:-170,surface:'piedra',name:'Bajada de la morrena'},
-          {km:1.6,type:'climb',gain:60,surface:'tierra',name:'Último repecho'},{km:1.8,type:'flat',gain:-50,surface:'pista',name:'Recta del Ésera'}]},
+          {km:1.6,type:'climb',gain:60,surface:'tierra',name:'Último repecho'},{km:1.8,type:'flat',gain:-50,surface:'pista',name:'Recta del río'}]},
   {id:'cn_campeonato', name:'Campeonato Nacional de Canicross', location:'Itinerante',km:12, month:3,  monthName:'Marzo',     tier:4, prize:600, cost:60, refPace:242, tempBase:8,
     segs:[{km:2.2,type:'flat',gain:5,surface:'pista',name:'Salida del campeonato'},{km:2.0,type:'climb',gain:120,surface:'tierra',name:'Primera subida'},
           {km:1.8,type:'descent',gain:-90,surface:'piedra',name:'Bajada rota'},{km:2.2,type:'flat',gain:10,surface:'hierba',name:'Pradera central',aid:true},
@@ -2456,7 +2491,7 @@ const CN_RIVAL_TEAMS=[
   {id:'r_ferrer',   human:'Noa Ferrer',        dog:'Koda',   level:66, style:'salidor',    age:28, dogAge:3, tiers:[2,3,4]},
   {id:'r_pallares', human:'Sergi Pallarès',    dog:'Nyx',    level:36, style:'regular',    age:57, dogAge:6, tiers:[1]},
   {id:'r_ortega',   human:'Sofía Ortega',      dog:'Hera',   level:55, style:'tecnico',    age:36, dogAge:4, tiers:[2,3]},
-  {id:'r_garmendia',human:'Iker Garmendia',    dog:'Zeus',   level:61, style:'regular',    age:30, dogAge:5, tiers:[2,3]},
+  {id:'r_garmendia',human:'Iker Zabalgoitia',  dog:'Zeus',   level:61, style:'regular',    age:30, dogAge:5, tiers:[2,3]},
   {id:'r_castro',   human:'Andrea Castro',     dog:'Luna',   level:29, style:'salidor',    age:19, dogAge:2, tiers:[1]},
   {id:'r_mendez',   human:'Tomás Méndez',      dog:'Figo',   level:80, style:'regular',    age:35, dogAge:4, tiers:[4]},
   {id:'r_soler',    human:'Clara Soler',       dog:'Ares',   level:73, style:'remontador', age:42, dogAge:5, tiers:[3,4]},
@@ -2495,9 +2530,9 @@ const CN_BEHAVIOURS=[
   {id:'pre_cola_alta',   when:'pre', wants:'apretar',  text:'[DOG] lleva la cola alta y no para de moverse.', causes:[{mood:'>70'}]},
   {id:'pre_tumbado',     when:'pre', wants:'conservar',text:'[DOG] se tumba en cuanto os paráis un momento.', causes:[{fatigue:'>50'}]},
   {id:'pre_mira_cajon',  when:'pre', wants:'apretar',  text:'[DOG] mira fijo al equipo que tenéis delante en el cajón.', causes:[{temperament:'competitivo'},{mood:'>60',tier:'>2'}]},
-  {id:'pre_tranquilo',   when:'pre', wants:'mantener', text:'[DOG] espera de pie, quieto, con las orejas hacia ti.', causes:[{mood:'>39',fatigue:'<40'}]},
+  {id:'pre_tranquilo',   when:'pre', wants:'mantener', text:'[DOG] espera de pie, sin moverse, con las orejas hacia ti.', causes:[{mood:'>39',fatigue:'<40'}]},
   {id:'pre_lame_pata',   when:'pre', wants:'conservar',text:'[DOG] se lame una pata delantera.', causes:[{injury:true}]},
-  {id:'pre_sacude',      when:'pre', wants:'mantener', text:'[DOG] se sacude entero, como quitándose algo de encima.', causes:[{mood:'>55',wants:'mantener'},{fatigue:'>35',wants:'conservar'}]},
+  {id:'pre_sacude',      when:'pre', wants:'mantener', text:'[DOG] se sacude de arriba abajo, como quitándose algo de encima.', causes:[{mood:'>55',wants:'mantener'},{fatigue:'>35',wants:'conservar'}]},
   {id:'pre_estira',      when:'pre', wants:'mantener', text:'[DOG] se estira hacia delante y luego hacia atrás.', causes:[{fatigue:'<35'}]},
   // ── En el tramo (18) ──
   {id:'tira_sin_mirar',  when:'seg', wants:'apretar',  text:'[DOG] tira del arnés y mira al frente. No se gira.', causes:[{mood:'>70',fatigue:'<30'},{temperament:'competitivo'}]},
@@ -2516,7 +2551,7 @@ const CN_BEHAVIOURS=[
   {id:'trote_corto',     when:'seg', wants:'conservar',text:'[DOG] acorta el paso y cambia a un trote corto.', causes:[{fatigue:'>55'}]},
   {id:'zigzag',          when:'seg', wants:'mantener', text:'[DOG] va en zigzag de un lado al otro del camino.', distraction:true, causes:[{temperament:'olfateador'},{mood:'>80'}]},
   {id:'bebe_charco',     when:'seg', wants:'conservar',text:'[DOG] se va hacia el agua y baja la cabeza.', distraction:true, causes:[{temp:'>10',mojado:true},{aid:true}]},
-  {id:'acelera_solo',    when:'seg', wants:'apretar',  text:'[DOG] acelera solo al oír a otro perro detrás.', causes:[{rivalNear:true,mood:'>45'},{rivalNear:true,temperament:'competitivo'}]},
+  {id:'acelera_solo',    when:'seg', wants:'apretar',  text:'[DOG] acelera sin que se lo pidas al oír a otro perro detrás.', causes:[{rivalNear:true,mood:'>45'},{rivalNear:true,temperament:'competitivo'}]},
   {id:'nieve_salta',     when:'seg', wants:'mantener', text:'[DOG] da saltos en la nieve y muerde el suelo.', distraction:true, causes:[{surface:'nieve',mood:'>50'}]},
 ];
 // Rasgos ocultos (§ 4.2): 1 o 2 por perro, nunca en una ficha; se descubren en el cuaderno.
@@ -2579,7 +2614,7 @@ const CN_LESIONES={almohadillas:{label:'Almohadillas rozadas',meses:1},luxacion:
 const CN_VET={basic:{label:'Revisión básica',coste:50,meses:1},complete:{label:'Tratamiento completo',coste:120,meses:12,salud:15}};
 // Con esta edad ya no se compite (RC-140, v122): se podía correr con un perro de 26 años
 const CN_EDAD_TOPE=12;
-const CN_HOURS_LABEL={solo:'Tú solo',perro:'El perro solo',juntos:'Los dos juntos',descanso:'Descanso juntos'};
+const CN_HOURS_LABEL={solo:'Tú sol{o|a}',perro:'{El perro solo|La perra sola}',juntos:'Los dos juntos',descanso:'Descanso juntos'};
 // Horas acumuladas en un comando para cada nivel de dominio
 const CN_CMD_LEVEL_HOURS=[10,25,50];
 // Equipación que no es mejor sino distinta: se elige antes de cada carrera (§ 4.10).
@@ -2587,7 +2622,7 @@ const CN_EQUIP={
   harness:[
     {id:'h_basic',      name:'Arnés corto básico', price:35,  start:true, desc:'Nada destaca, nada penaliza.'},
     {id:'h_xback',      name:'X-Back competición', price:120, desc:'En llano y carreras de 10 km o más, un 4 % más rápido. En bajada pierdes control (−5 de sincronía).'},
-    {id:'h_freemotion', name:'Freemotion Pro',     price:95,  desc:'En bajadas y curvas, +6 de sincronía. En llano aprovecha peor la tracción (+3 % de tiempo).'},
+    {id:'h_freemotion', name:'Arnés de tiro libre', price:95,  desc:'En bajadas y curvas, +6 de sincronía. En llano aprovecha peor la tracción (+3 % de tiempo).'},
   ],
   line:[
     {id:'l_medium', name:'Línea media',             price:30, start:true, desc:'Equilibrada.'},

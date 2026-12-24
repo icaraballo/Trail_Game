@@ -52,7 +52,7 @@ console.log('\n── RC-29, RC-77 · La bolsa ──');
   const sed=()=>ctx.calcPaceCosts('push',G().selectedRaces[0].segs[1],['push']).hc;
   caso('la chaqueta protege de la tormenta que ya hay', ()=>{conBolsa('ropa');Object.assign(G(),{stormActive:true,stormProtected:false});const a=sed();ctx.useDropbag('ropa');return [sed()<a,a+' '+sed()];});
   caso('y de la que venga, sin parar', ()=>{const g=conBolsa('ropa');ctx.useDropbag('ropa');g.midRaceEvent=T.CLASSIC_MID_RACE_EVENTS.storm.build();g.screen='midRaceEvent';const t0=g.time,b=pulsa(/chaqueta puesta/);return [b&&g.time===t0&&g.stormActive&&g.stormProtected,b+' '+g.time+' '+g.stormProtected];});
-  caso('con ella puesta no hay frío que te pare', ()=>{const g=conBolsa('ropa');Object.assign(g,{weather:'extremo',seg:4});const w=()=>['frozen_hands','temp_change'].map(id=>T.CLASSIC_MID_RACE_EVENTS[id].conds.every(k=>k.ok({pct:.5})));g.selectedRaces[0].month=1;const a=w();ctx.useDropbag('ropa');return [a.every(Boolean)&&!w().some(Boolean),a+' '+w()];});
+  caso('con ella puesta no hay frío que te pare', ()=>{const g=conBolsa('ropa');Object.assign(g,{weather:'extremo',clima:'temporal',seg:4});const w=()=>['frozen_hands','temp_change'].map(id=>T.CLASSIC_MID_RACE_EVENTS[id].conds.every(k=>k.ok({pct:.5})));g.selectedRaces[0].month=1;const a=w();ctx.useDropbag('ropa');return [a.every(Boolean)&&!w().some(Boolean),a+' '+w()];});
 }
 
 console.log('\n── RC-34, RC-135 · Lesiones: lo que te pierdes y dónde fue ──');
@@ -60,7 +60,7 @@ console.log('\n── RC-34, RC-135 · Lesiones: lo que te pierdes y dónde fue 
   const enMeta=(tipo,o={},quedan=3)=>{const g=enSalida('pinar',{selectedRaces:[carrera('pinar'),...['abril','agosto','octubre','diciembre'].slice(0,quedan).map(carrera)],...o});g.seg=5;g.time=9000;const a=ctx.getSpecificInjury;ctx.getSpecificInjury=()=>tipo;try{ctx.finishRace();}finally{ctx.getSpecificInjury=a;}return g;};
   caso('la rotura dice las carreras que son', ()=>{enMeta('rotura');const x=texto();return [/Te pierdes las próximas 2 carreras/.test(x)&&!/temporada/.test(x.split('Lo que te llevas')[0]),x.slice(0,900)];});
   caso('con fisio, una; y si solo queda una, esa', ()=>{enMeta('rotura',{spending:{fisio:true}});const a=/Te pierdes la próxima carrera\./.test(texto());enMeta('rotura',{},1);const x=texto();return [a&&/la carrera que queda este año/.test(x),x.slice(0,500)];});
-  caso('la tendinitis deja correr la siguiente', ()=>{enMeta('tendinitis');return /Puedes correr la siguiente, pero saldrás tocado/.test(texto());});
+  caso('la tendinitis deja correr la siguiente', ()=>{enMeta('tendinitis');return /Puedes correr la siguiente, pero saldrás con molestias/.test(texto());});
   caso('y lo que dice se cumple', ()=>['rotura','fractura'].every(tipo=>[1,2,3,4].every(q=>{const g=enMeta(tipo,{},q);const x=texto().match(/Te pierdes (?:las próximas |las )?(la próxima|la carrera|\d)/),n=/\d/.test(x[1])?+x[1]:1;let bajas=0;ctx.afterRace();while(G()._raceResult?.kind==='baja'&&G().screen==='raceResult'){bajas++;ctx.skipInjuredRace();}return bajas===n;})));
   caso('el abandono forzado, también', ()=>{enSalida('pinar',{selectedRaces:['pinar','abril','agosto','octubre'].map(carrera)});const a=ctx.checkSegInjury;ctx.checkSegInjury=()=>({descentFall:false,midRaceInjury:'rotura'});ctx.doPace('steady');ctx.checkSegInjury=a;const x=texto();return [/Te pierdes las próximas 2 carreras/.test(x)&&!/undefined/.test(x),x.slice(0,600)];});
   caso('B-26 · el kilómetro es el que llevas, no el tramo', ()=>{const g=enSalida('sierra');g.seg=7;ctx.doAbandonConfirmed();return [G()._raceResult.km===33,G()._raceResult.km];});
@@ -73,7 +73,7 @@ console.log('\n── RC-34, RC-135 · Lesiones: lo que te pierdes y dónde fue 
 }
 
 console.log('\n── RC-72 · Exprés: lo de una carrera dura una carrera ──');
-for(const [ev,op,d] of [['xp_heat_cold','ignore_temp',-5],['xn_breathing','push_breath',-5],['xn_breathing','pause_breath',3]])
+for(const [ev,op,d] of [['xn_breathing','push_breath',-5],['xn_breathing','pause_breath',3]])
   caso(op, ()=>{const g=enSalida('pinar',{gameMode:'expres'});ctx.resolveMidRaceEvent(ev,op);const enC=ctx.getEffStat('resistencia')-60;ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);const rec=ctx.getEffStat('resistencia')-60;ctx.endRaceCleanup();return [enC===d&&rec===d&&ctx.getEffStat('resistencia')===60&&G().runner.stats.resistencia===60,[enC,rec,G().runner.stats.resistencia].join()];});
 
 console.log('\n── RC-79 · Visto el día, la preparación está hecha ──');

@@ -62,7 +62,7 @@ function renderUtPre(){
   const bolsa1=race.bloques.find(b=>b.fin==='bolsa_vida');
   el.innerHTML=`<div class="pz">
     <div class="pz-franja" style="background:var(--fill-oscuro)">
-      <div class="pz-franja-sub" style="margin:0 0 4px">🏔 ${fin?(fin.tipo==='cuenta'?'La cuenta pendiente':`Solo, sin dorsal · objetivo ${ultraDur(fin.proyecto.objetivo)}`):enModo?`Ultratrail · temporada ${G.ut.temporada}`:'Ultra · carrera suelta (en pruebas)'}</div>
+      <div class="pz-franja-sub" style="margin:0 0 4px">🏔 ${fin?(fin.tipo==='cuenta'?'La cuenta pendiente':`${yo('Sol{o|a}')}, sin dorsal · objetivo ${ultraDur(fin.proyecto.objetivo)}`):enModo?`Ultratrail · temporada ${G.ut.temporada}`:'Ultra · carrera suelta (en pruebas)'}</div>
       <div class="pz-franja-num" style="font-size:40px">${esc(race.name)}</div>
       <div class="pz-franja-sub">${race.km} km · ${fmtMiles(race.dplus)} m+${solo?'':` · cierre ${String(race.cierre).replace('.',',')} h`}</div>
     </div>
@@ -71,7 +71,7 @@ function renderUtPre(){
     ${piernas<95?`<div class="pz-diag ${piernas<75?'menos':'ojo'}"><b>Sales con las piernas al ${piernas} %.</b> ${G.ut.semana<G.ut.recuperaHasta?`Te ${G.ut.recuperaHasta-G.ut.semana===1?'quedaba una semana':`quedaban ${G.ut.recuperaHasta-G.ut.semana} semanas`} por recuperar${G.ut.carga>40?', y vienes con carga':''}.`:'Vienes con carga.'}</div>`:''}
     ${enModo&&G.ut.vispera?.id===race0.id&&G.ut.vispera.tiempo?`<div class="pz-diag ${['calor','tormenta','frio'].includes(G.ut.vispera.tiempo)?'menos':G.ut.vispera.tiempo==='lluvia'?'ojo':'mas'}"><b>El parte: ${ULTRA_TIEMPO[G.ut.vispera.tiempo].label.toLowerCase()}.</b> ${ULTRA_TIEMPO[G.ut.vispera.tiempo].txt}</div>`:''}
     ${utPerfilHTML(race)}
-    ${solo?`<div class="pz-diag">Sin barreras, sin control y sin puesto. Solo tú y ${ultraDur(fin.proyecto.objetivo)}.</div>`:`<div class="pz-diag ojo"><b>Barreras:</b> ${bars}. Si llegas tarde, fuera, aunque vayas bien.</div>`}
+    ${solo?`<div class="pz-diag">Sin barreras, sin control y sin puesto. Tú y ${ultraDur(fin.proyecto.objetivo)}.</div>`:`<div class="pz-diag ojo"><b>Barreras:</b> ${bars}. Si llegas tarde, fuera, aunque vayas bien.</div>`}
     ${enModo?utRecorridoHTML(race):''}
     ${fichaHTML('ut_barreras')}
     ${enModo?'':`<div class="pz-label" style="margin:14px 0 6px">¿Con quién corres?</div>
@@ -195,7 +195,7 @@ function renderUtBolsa(){
   el.innerHTML=`<div class="pz">
     ${utCabecera()}
     <div class="pz-franja" style="background:var(--fill-oscuro);text-align:center;padding:14px">
-      <div class="pz-franja-sub" style="margin:0 0 2px">Bolsa de vida · parado</div>
+      <div class="pz-franja-sub" style="margin:0 0 2px">Bolsa de vida · en la bolsa</div>
       <div class="pz-franja-num" style="font-size:52px">${parado} min</div>
     </div>
     ${utEstado()}

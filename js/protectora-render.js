@@ -30,7 +30,7 @@ function prLinea(d,grande){
 function prEstadoTxt(d){const s=d.suelto;return s<22?'Encogido, sin fiarse':s<38?'Mira desde lejos':s<PR_LISTO?'Se acerca':s<PR_LISTO_DEPORTE?'Suelto a ratos':'Suelto';}
 function prEstado(d){const t=prEstadoTxt(d);return d.sexo==='hembra'?t.replace('Encogido','Encogida').replace(/^Suelto/,'Suelta'):t;}
 function prEdadTxt(d){return d.edad<=1?'1 año':d.edad>=15?'muy mayor':d.edad+' años';}
-function prQuien(d){return `${PR_RAZA_LABEL[d.raza]||''} · ${prEdadTxt(d)}`;}
+function prQuien(d){return `${gen(PR_RAZA_LABEL[d.raza]||'',d)} · ${prEdadTxt(d)}`;}
 function prHist(d){return prTxt((PR_CASOS.find(c=>c.id===d.caso)||{}).hist||'',d);}
 const prFicha=id=>`G._prFicha=${id};G.screen='proteFicha';render();window.scrollTo(0,0)`;
 

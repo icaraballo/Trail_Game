@@ -102,7 +102,7 @@ console.log('\n── RC-109 · El estilo se pregunta y el primer año está com
   t('no se vuelve a preguntar', G().screen==='coachHome');
   partida({lifecyclePhase:'overlap',lifeAthlete:vida(1)});ctx.doRetire();ctx.confirmLifeCoachTransition();
   caso('al retirarte se dice lo que te llevas y lo que dejas', ()=>/Lo que te llevas/.test(texto())&&/Lo que dejas/.test(texto()));
-  pulsa(/Comenzar/);
+  pulsa(/Al banquillo/);
   t('y si no lo habías elegido, se pregunta', G().screen==='coachStyleSelect', G().screen);
 }
 
@@ -131,7 +131,7 @@ console.log('\n── RC-56 · El tiempo pasa ──');
   // solapamiento: una temporada de atleta por año de corredor
   partida({lifecyclePhase:'overlap',year:12,lifeAthlete:vida(0),screen:'overlapHub'});ctx.goToCoachFromOverlap();estilo();temporada();
   t('en el solapamiento cerrar la del atleta no pasa tu año', G().year===12);
-  caso('la siguiente espera a la tuya', ()=>/cuando cierres la tuya/.test(texto())&&!/Planificar carreras/.test(texto()));
+  caso('la siguiente espera a la tuya', ()=>/cuando cierres la de tus carreras/.test(texto())&&!/Planificar carreras/.test(texto()));
   ctx.doNextYear(0);ctx.goToCoachFromOverlap();
   caso('y al pasar de año se abre', ()=>G().year===13&&/Planificar carreras/.test(texto()));
   // nunca pisas el lado Entrenador

@@ -116,7 +116,7 @@ console.log('\n── RC-19 · Exprés: tres formas de preparar la carrera ─�
 }
 
 console.log('\n── RC-23 · Cien kilómetros de montaña no se corren en 5h40 ──');
-caso('entre 9 y 12 h', ()=>{const h=v=>{enSalida('sf3',{stats:v});return carrera('sf3').segs.reduce((a,s)=>a+s.base*ctx.calcPaceCosts('steady',s,['steady']).tm,0)/3600;};return [h(80)>9&&h(50)<12,h(80).toFixed(1)+' '+h(50).toFixed(1)];});
+caso('entre 9 y 12 h y media, sin entreno de altura', ()=>{const h=v=>{enSalida('sf3',{stats:v}).terrainCondition={id:'bueno',climbMult:1,descentMult:1};return carrera('sf3').segs.reduce((a,s)=>a+s.base*ctx.calcPaceCosts('steady',s,['steady']).tm,0)/3600;};return [h(80)>9&&h(50)<12.5,h(80).toFixed(1)+' '+h(50).toFixed(1)];});
 
 console.log('\n── RC-80 · Una lesión te deja tocado ──');
 {

@@ -93,7 +93,7 @@ const UT_PLANES={
     {id:'mixto',   label:'Un poco de todo',      desc:'Sin foco: sube todo un poco.',gana:{encaje:3,nocturna:2,estomago:2,base:1},carga:6,fis:{velocidad:0.2,subida:0.2,bajada:0.2}},
   ],
   afinado:[
-    {id:'afinar',label:'Afinar de verdad',desc:'Bajas el volumen y llegas fresco. Lo construido se queda.',gana:{},carga:-9},
+    {id:'afinar',label:'Afinar de verdad',desc:'Bajas el volumen y llegas con piernas. Lo construido se queda.',gana:{},carga:-9},
     {id:'seguir',label:'Seguir cargando', desc:'No quieres perder nada. Llegas con las piernas cargadas.',gana:{base:1,encaje:1},carga:3},
     {id:'parar', label:'Parar del todo',  desc:'Descanso casi total. Llegas nuevo, pero algo se pierde.',gana:{},carga:-14,pierdeX:2},
   ],
@@ -102,8 +102,8 @@ const UT_VOLUMEN={suave:{label:'Suave',mult:0.7,carga:0.6},normal:{label:'Normal
 // La tirada larga (§ 6): una por fase de base o específico, con decisión. Pago concreto en una
 // preparación y en la mental; riesgo pequeño de tirón (carga de golpe).
 const UT_TIRADA=[
-  {id:'solo',      label:'Solo, a tu ritmo',          desc:'Cinco horas contigo mismo.',               gana:{base:2},mental:1,riesgo:0.04},
-  {id:'acompanado',label:'Acompañado',                desc:'Se hace corta. Le copias cómo come.',       gana:{base:1,estomago:1},mental:2,riesgo:0.03},
+  {id:'solo',      label:'A tu ritmo, sin nadie',   desc:'Cinco horas contigo.',               gana:{base:2},mental:1,riesgo:0.04},
+  {id:'acompanado',label:'Con compañía',              desc:'Se hace corta. Le copias cómo come.',       gana:{base:1,estomago:1},mental:2,riesgo:0.03},
   {id:'noche',     label:'De noche',                  desc:'Sales a las diez con el frontal.',          gana:{nocturna:3},mental:1,riesgo:0.07},
   {id:'mochila',   label:'Con la mochila cargada',    desc:'El peso de carrera, todo el día.',          gana:{encaje:3},mental:0,riesgo:0.08},
   {id:'nutricion', label:'Probando la comida de carrera',desc:'Lo que vas a comer el día de la carrera.',gana:{estomago:3},mental:0,riesgo:0.03},
@@ -284,7 +284,7 @@ function utProyectos(){
   // cortas no valen. Con los años encima, quedarse a un 5 % ya es mucho (RC-165)
   const mejor=u.historial.filter(h=>h.kind==='finisher'&&h.tiempo&&!h.variante&&utDef(h.id)?.bloques).sort((a,b)=>b.km-a.km||a.tiempo-b.tiempo)[0];
   if(mejor){const obj=Math.round(mejor.tiempo*UT_REFERENCIA);
-    out.push({id:'referencia',label:`El tiempo de referencia en ${mejor.name}`,desc:`Solo, sin dorsal, por el recorrido que conoces. Tu mejor marca son ${ultraDur(mejor.tiempo)}, de la temporada ${mejor.t}: bajar de ${ultraDur(obj)}.`,race:mejor.id,objetivo:obj,km:utDef(mejor.id).km,dias:1});}
+    out.push({id:'referencia',label:`El tiempo de referencia en ${mejor.name}`,desc:`${yo('Sol{o|a}')}, sin dorsal, por el recorrido que conoces. Tu mejor marca son ${ultraDur(mejor.tiempo)}, de la temporada ${mejor.t}: bajar de ${ultraDur(obj)}.`,race:mejor.id,objetivo:obj,km:utDef(mejor.id).km,dias:1});}
   if(u.sorteos.some(x=>!x.entro))out.push({id:'grande',label:'La grande, a tu manera',desc:'El recorrido de Las 100 Millas, sin sorteo y sin reloj: en seis días como mucho.',km:165,dplus:10000,dias:6});
   return out;
 }
@@ -408,7 +408,7 @@ function utCerrarBackyard(){
   utPideRecuperar(sem);
   utSumarVeterania(laps*0.3);
   const sube=UT_PREPS.map(([k,l])=>[l,Math.round(u.prep[k]-antes[k])]).filter(([,v])=>v>0).map(([l,v])=>`${l.toLowerCase()} +${v}`).join(', ');
-  utDiario(`Backyard: ${gana?`último en pie con ${laps} vueltas`:`${laps} vueltas`} (${Math.round(laps*BY_KM_VUELTA)} km). ${sem} semana${sem===1?'':'s'} para recuperar.${sube?` Te deja: ${sube}.`:''}`);
+  utDiario(`Backyard: ${gana?`nadie más en pie: ${laps} vueltas`:`${laps} vueltas`} (${Math.round(laps*BY_KM_VUELTA)} km). ${sem} semana${sem===1?'':'s'} para recuperar.${sube?` Te deja: ${sube}.`:''}`);
   utLogros();
   G.by=null;
   return true;
@@ -482,10 +482,10 @@ function utViaje(d){return utEscalon().viajes?0:d.viaje;}
 function utDiario(txt){const u=G.ut;u.diario.push({t:u.temporada,s:u.semana,txt});if(u.diario.length>30)u.diario.splice(0,u.diario.length-30);}
 
 // Una partida nueva: corredor, edad y la primera temporada.
-function utNueva({nombre,perfil,edad,alucina,tenso}){
+function utNueva({nombre,perfil,edad,alucina,tenso,genero}){
   const p=UT_PERFILES.find(x=>x.id===perfil)||UT_PERFILES[0];
   G.gameMode='ultratrail';
-  G.runner={...freshState().runner,name:String(nombre||'').trim().slice(0,30)||'Corredor',age:UT_EDADES.includes(edad)?edad:30,stats:{...p.stats}};
+  G.runner={...freshState().runner,name:String(nombre||'').trim().slice(0,30)||(genero==='f'?'Corredora':'Corredor'),genero:genero==='f'?'f':'m',age:UT_EDADES.includes(edad)?edad:30,stats:{...p.stats}};
   G.year=1;
   G.ut={temporada:1,semana:1,perfil:p.id,dinero:UT_DINERO_INICIAL,escalon:'completa',
     calendario:utCalendario(1),propias:[],planes:[],historial:[],movimientos:[],diario:[],visitas:[],
@@ -539,7 +539,7 @@ function utNoPuedeInscribirse(id){
   if(!cal||!d)return 'No se corre este año';
   if(cal.cancelada)return `Cancelada este año: ${cal.motivo}`;
   if(cal.semana<=u.semana)return 'Las inscripciones ya están cerradas';
-  if(utPlan(id)?.tipo==='correr')return 'Ya estás inscrito';
+  if(utPlan(id)?.tipo==='correr')return 'Ya tienes dorsal';
   if(d.major)return 'Solo por sorteo: se solicita en enero';
   // El sorteo pendiente guarda su plaza: si no, acababas con «3 de 2 grandes» (RC-167)
   const guarda=['solicitado','espera'].includes(u.sorteo?.estado)?1:0,max=utMaxGrandes(u.temporada);
@@ -566,7 +566,7 @@ function utNoPuedeApuntarse(id){
   if(!cal||!d)return 'No se corre este año';
   if(cal.cancelada)return `Cancelada este año: ${cal.motivo}`;
   if(cal.semana<=u.semana)return 'Ya ha pasado';
-  if(utPlan(id))return utPlan(id).tipo==='correr'?'Ya estás inscrito':'Ya tienes plan para ese fin de semana';
+  if(utPlan(id))return utPlan(id).tipo==='correr'?'Ya tienes dorsal':'Ya tienes plan para ese fin de semana';
   if(u.dinero<utViaje(d))return `Te faltan ${fmtEur(utViaje(d)-u.dinero)} para el viaje`;
   return null;
 }
@@ -1063,7 +1063,7 @@ function utFinDeSemanaReco(id,mitad){
   secs.forEach(sec=>utSubirReco(id,sec,2));
   if(Math.random()<0.06){
     u.recuperaHasta=Math.max(u.recuperaHasta,u.semana+3);u.cicloDesde=u.recuperaHasta;
-    utDiario(`Tres días por ${d.name}, ${km} kilómetros. El último descenso se lleva el tobillo: tres semanas parado.`);
+    utDiario(`Tres días por ${d.name}, ${km} kilómetros. El último descenso se lleva el tobillo: tres semanas sin correr.`);
   }else utDiario(`Tres días por ${d.name}: ${secs.join(', ')}. Ya no es un mapa.`);
   return res;
 }

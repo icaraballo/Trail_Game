@@ -17,31 +17,41 @@
 // dentro de estos tres no hay ninguna sentencia de nivel raíz que dependa de
 // otra (solo tres declaraciones, y las tres son literales).
 
-function checkAndUnlockAchievements(){
+// RC-33 (v126): cada logro, en su modo. Pasar temporadas en Ultratrail daba «Una década corriendo».
+function modosDeLogro(){
+  if(G.canicrossMode||G.gameMode==='canicross')return ['cn'];
+  if(['backyard','ultra','ultratrail'].includes(G.gameMode))return ['ut'];
+  if(G.gameMode==='coach')return ['coach'];
+  if(G.gameMode==='club')return ['club'];
+  if(G.gameMode==='expres')return ['','expres'];
+  if(G.carreraVida)return {overlap:['','coach'],coach:['coach'],club:['club']}[G.lifecyclePhase]||[''];
+  return [''];
+}
+// RC-179: la temporada del modo que juegas. Ponía «año 1» en todos los que no son Clásico
+function anioDeLogro(){
+  if(prEnFase())return G.prote.anio||1;
+  if(G.canicrossMode||G.gameMode==='canicross')return G.cnSeason||1;
+  if(G.gameMode==='ultratrail'&&G.ut)return G.ut.temporada||1;
+  if(G.gameMode==='coach')return coachAnios()||1;
+  if(G.gameMode==='club')return G.clubModeData?.temporada||1;
+  return G.year||1;
+}
+const DIF_ORDEN=['facil','medio','dificil','hardcore'];
+// cierre: se está cerrando la temporada, así que también se miran los de «una temporada entera»
+function checkAndUnlockAchievements(cierre){
   if(!G.unlockedAchievements)G.unlockedAchievements=[];
   if(!G.achievementMeta)G.achievementMeta={};
-  const newUnlocks=[];
-  const diff=G.gameMode==='canicross'?'canicross':(G.gameMode||'medio');
-  ACHIEVEMENTS.forEach(ach=>{
-    if(!G.unlockedAchievements.includes(ach.id)&&ach.check()){
-      G.unlockedAchievements.push(ach.id);
-      G.achievementMeta[ach.id]={difficulty:diff,year:G.year||G.cnSeason||1};
-      newUnlocks.push(ach);
-    }
-  });
-  if(newUnlocks.length>0){
-    const globalAchs=LS.json('globalAchs',{});
-    newUnlocks.forEach(ach=>{
-      if(!globalAchs[ach.id])globalAchs[ach.id]={difficulty:diff,year:G.year||G.cnSeason||1};
-      if(ach.rarity==='joke'){
-        showToast(`😄 Logro: ${ach.label}`);
-      } else {
-        showToast(`🏆 Logro: ${ach.label}`);
-      }
-    });
-    LS.set('globalAchs',JSON.stringify(globalAchs));
-  }
-  return newUnlocks;
+  const modos=modosDeLogro(),meta={difficulty:G.gameMode||'medio',year:anioDeLogro()};
+  const hoy=ACHIEVEMENTS.filter(a=>modos.includes(a.mode||'')&&(!a.cierre||cierre===true)&&!G.unlockedAchievements.includes(a.id)&&a.check());
+  if(!hoy.length)return hoy;
+  hoy.forEach(a=>{G.unlockedAchievements.push(a.id);G.achievementMeta[a.id]={...meta};});
+  // En el navegador queda la vez más difícil. Y solo se avisa de los que no tenías ya de otra partida (G-25)
+  const ga=LS.json('globalAchs',{}),nuevos=hoy.filter(a=>!ga[a.id]),dif=DIF_ORDEN.indexOf(meta.difficulty);
+  hoy.forEach(a=>{const ya=ga[a.id];if(!ya||(DIF_ORDEN.includes(ya.difficulty)&&dif>DIF_ORDEN.indexOf(ya.difficulty)))ga[a.id]={...meta};});
+  LS.set('globalAchs',JSON.stringify(ga));
+  if(nuevos.length>3)showToast(`🏆 ${nuevos.length} logros nuevos`);
+  else nuevos.forEach(a=>showToast(`${a.rarity==='joke'?'😄':'🏆'} Logro: ${a.label}`));
+  return hoy;
 }
 // RC-101 (v114): una sola puerta a los logros, que apunta de dónde vienes. «Ver todos» no lo hacía, y su
 // «Volver» te dejaba en la portada con la partida viva debajo.
@@ -49,6 +59,7 @@ window.abrirLogros=()=>{
   if(G.screen!=='achievements'){G._achPrev=G.screen;G._achPrevTab=G.activeTab;}
   G.screen='achievements';render();
 };
+const ACH_ICONO={'':'🏃',expres:'⚡',coach:'📋',club:'🏕️',cn:'🐕',ut:'🏔'};
 function renderAchievements(){
   const el=$main();
   if(!G._achF)G._achF={mode:'all',rarity:'all',status:'all',tab:'all'};
@@ -60,12 +71,10 @@ function renderAchievements(){
   const RARITY={easy:{l:'Fácil',st:'border:1px solid var(--line2);color:var(--ink2)'},medium:{l:'Medio',st:'background:var(--tier-regional);color:var(--ink)'},
     hard:{l:'Difícil',st:'background:var(--tier-nacional);color:var(--card)'},legendary:{l:'Legendario',st:'background:var(--tier-elite);color:var(--card)'},joke:{l:'😄 Secreto',st:'border:1px dashed var(--line2);color:var(--ink2)'}};
   const rb=a=>{const r=RARITY[a.rarity]||{l:'',st:''};return`<span class="pz-chip" style="${r.st};margin:0">${r.l}</span>`;};
-  const totalUnlocked=Object.keys(globalAchs).length;
+  const totalUnlocked=ACHIEVEMENTS.filter(a=>globalAchs[a.id]).length;   // en el navegador quedan ids de logros que ya no existen
   let list=ACHIEVEMENTS.filter(a=>{
     if(f.tab==='normal'&&a.mode)return false;
-    if(f.tab==='expres'&&a.mode!=='expres')return false;
-    if(f.tab==='cn'&&a.mode!=='cn')return false;
-    if(f.tab==='ut'&&a.mode!=='ut')return false;
+    if(f.tab!=='all'&&f.tab!=='normal'&&a.mode!==f.tab)return false;
     if(f.rarity!=='all'&&a.rarity!==f.rarity)return false;
     const isUnlocked=!!globalAchs[a.id];
     if(f.status==='unlocked'&&!isUnlocked)return false;
@@ -73,13 +82,13 @@ function renderAchievements(){
     return true;
   });
   const chip=(label,field,val)=>`<button class="pz-chip" onclick="G._achF.${field}='${val}';render()" style="cursor:pointer;margin:0;${f[field]===val?'background:var(--ink);color:var(--card);border:1px solid var(--ink)':'background:var(--card);border:1px solid var(--line2);color:var(--ink2)'}">${label}</button>`;
-  const tabBtn=(label,val)=>{const active=f.tab===val;return`<button onclick="G._achF.tab='${val}';render()" style="flex:1;padding:10px 6px;border:none;border-bottom:2.5px solid ${active?'var(--acc)':'transparent'};background:transparent;color:${active?'var(--ink)':'var(--ink3)'};font:inherit;font-size:14px;font-weight:${active?'600':'500'};cursor:pointer">${label}</button>`;};
+  const tabBtn=(label,val)=>{const active=f.tab===val;return`<button onclick="G._achF.tab='${val}';render()" style="flex:1 0 22%;padding:10px 6px;border:none;border-bottom:2.5px solid ${active?'var(--acc)':'transparent'};background:transparent;color:${active?'var(--ink)':'var(--ink3)'};font:inherit;font-size:14px;font-weight:${active?'600':'500'};cursor:pointer">${label}</button>`;};
   el.innerHTML=`<div class="pz">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
       <div><div class="pz-titulo" style="margin:0">🏅 Logros</div><div class="pz-efectos"><span class="pz-num">${totalUnlocked}</span> de ${ACHIEVEMENTS.length} conseguidos</div></div>
       <button class="pz-btn sec" style="width:auto;padding:7px 12px;margin:0" onclick="G.screen=G._achPrev||'modeSelect';if(G._achPrevTab)G.activeTab=G._achPrevTab;render()">← Volver</button>
     </div>
-    <div style="display:flex;border-bottom:1px solid var(--line);margin:12px 0">${tabBtn('Todos','all')}${tabBtn('Carrera','normal')}${tabBtn('Exprés','expres')}${tabBtn('Canicross','cn')}${tabBtn('Ultra','ut')}</div>
+    <div style="display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:12px 0">${[['Todos','all'],['Carrera','normal'],['Exprés','expres'],['Entrenador','coach'],['Club','club'],['Canicross','cn'],['Ultra','ut']].map(([l,v])=>tabBtn(l,v)).join('')}</div>
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Rareza</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip('Todos','rarity','all')}${chip('Fácil','rarity','easy')}${chip('Medio','rarity','medium')}${chip('Difícil','rarity','hard')}${chip('Legendario','rarity','legendary')}${chip('😄 Secreto','rarity','joke')}</div>
@@ -94,7 +103,7 @@ function renderAchievements(){
         const unlocked=!!meta;
         const isJoke=ach.rarity==='joke';
         const isHardDiff=unlocked&&(meta.difficulty==='dificil'||meta.difficulty==='hardcore');
-        const modeIcon=f.tab==='all'?(ach.mode==='cn'?'🐕 ':ach.mode==='expres'?'⚡ ':ach.mode==='ut'?'🏔 ':'🏃 '):'';
+        const modeIcon=f.tab==='all'?ACH_ICONO[ach.mode||'']+' ':'';
         return`<div class="pz-fila" style="align-items:flex-start;${!unlocked?'color:var(--ink3)':''}">
           <span style="font-size:18px;margin-top:1px;${unlocked?'':'opacity:.5'}">${unlocked?'🏆':'🔒'}</span>
           <span class="pz-fila-txt">
@@ -589,20 +598,8 @@ function triggerFade(el){
 function renderSaveScreen(){
   const el=$main();
   const slots=getAllSlots();
-  // DS13 (v95): los logros globales son los mismos para las cinco ranuras y se
-  // leían y recorrían una vez por ranura.
-  let achNormal=0,achCn=0,achExpres=0,achUt=0;
-  try{
-    const ga=LS.json('globalAchs',{});
-    Object.keys(ga).forEach(id=>{
-      const a=ACHIEVEMENTS.find(x=>x.id===id);
-      if(!a)return;
-      if(a.mode==='cn')achCn++;
-      else if(a.mode==='expres')achExpres++;
-      else if(a.mode==='ut')achUt++;
-      else achNormal++;
-    });
-  }catch(e){}
+  // RC-33 (v126): los de esa partida. Las cinco ranuras enseñaban lo mismo, los del navegador
+  const logrosDe=data=>{const n=(data?.state?.unlockedAchievements||[]).filter(id=>ACHIEVEMENTS.some(a=>a.id===id)).length;return n===1?'1 logro':n+' logros';};
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista (§ 2 Comunes): las cinco ranuras como
   // filas y el importar como campo, con el consejo de exportar plegable. Sin hex.
   const B=(txt,click,prim)=>`<button class="pz-btn${prim?'':' sec'}" style="width:auto;padding:7px 12px;margin:0;font-size:14px" onclick="${click}">${txt}</button>`;
@@ -638,7 +635,7 @@ function renderSaveScreen(){
         ${lbl.ended?`<div class="pz-diag menos">📉 Carrera terminada</div>`:''}
         <div class="pz-efectos">${lbl.runName?esc(lbl.name)+' · ':''}${lbl.linea||`Año ${lbl.year} · Global ${lbl.ranking} · ${lbl.spec} ${lbl.specRanking}`}</div>
         <div class="pz-efectos">${lbl.mode}${lbl.phase?' · '+lbl.phase:''}${lbl.totalKm?' · '+lbl.totalKm+' km':''} · ${lbl.date}</div>
-        <div class="pz-efectos">🏆 ${achNormal} · 🐕 ${achCn} · ⚡ ${achExpres} · 🏔 ${achUt}</div>
+        <div class="pz-efectos">🏆 ${logrosDe(data)}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
           ${B('Cargar',`cargarRanura(${slot})`,true)}${hayPartida()?B(slot===G._saveSlot?'Guardar ahora':'Sobreescribir',`saveCurrentToSlot(${slot})`):''}${B('Exportar',`exportSlotToClipboard(${slot})`)}${B('Borrar',`confirmDeleteSlot(${slot})`)}
         </div>
@@ -898,6 +895,11 @@ window.confirmMode=()=>{
   G.screen='intro';render();
 };
 
+// Cómo se le habla a quien juega (decisión 10). guarda: la variable donde se apunta
+function generoHTML(actual,guarda){
+  return `<div class="pz-label" style="margin:0 0 6px">¿Cómo te llamamos?</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">${[['f','Corredora'],['m','Corredor']].map(([g,l])=>`<button class="pz-opcion sin-check${actual===g?' sel':''}" style="margin:0;padding:12px;text-align:center" aria-pressed="${actual===g}" onclick="${guarda}='${g}';render()"><b>${l}</b></button>`).join('')}</div>`;
+}
 function renderIntro(){
   // Preservar focus de inputs (#runname/#rname) tras re-render por cambio edad/especialidad
   const _prevFocusId=document.activeElement&&document.activeElement.id;
@@ -914,26 +916,27 @@ function renderIntro(){
   const _base=SPEC_STATS[r.specialty];
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">Nueva partida · v${GAME_BUILD}</div>
-    <div class="pz-titulo">Crea tu corredor</div>
+    <div class="pz-titulo">¿Quién corre?</div>
     <p class="pz-sub">Y empieza tu carrera deportiva.</p>
     ${G.gameMode==='expres'?`<div class="pz-diag" style="margin-bottom:12px">⚡ <b>Carrera Exprés</b> — 3 temporadas · sin jornada laboral · inscripciones gratis · te preparas antes de cada carrera</div>`:''}
     ${G.gameMode==='canicross'?`<div class="pz-diag" style="margin-bottom:12px">🐕 <b>Modo Canicross</b> — A continuación crearás tu perro y eliges raza.</div>`:''}
     <label class="pz-label" for="runname" style="display:block;margin-bottom:6px">Nombre de la partida</label>
     <input id="runname" type="text" placeholder="Ej: Temporada del reto, Sin trabajo año 1..." value="${esc(G.runName||'')}" maxlength="30" style="margin-bottom:14px"/>
     <label class="pz-label" for="rname" style="display:block;margin-bottom:6px">Tu nombre</label>
-    <input id="rname" type="text" placeholder="Nombre del corredor" value="${esc(r.name)}" maxlength="22"/>
+    <input id="rname" type="text" placeholder="Tu nombre" value="${esc(r.name)}" maxlength="22" style="margin-bottom:14px"/>
+    ${generoHTML(r.genero,'G.runner.genero')}
     <div class="pz-label" style="margin-bottom:6px">Edad inicial</div>
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:18px">
       ${[18,22,25,28,30,35].map(a=>`<button class="pz-opcion sin-check${(r.age||25)===a?' sel':''}" style="padding:10px 0;margin:0;text-align:center" onclick="G.runner.age=${a};G.runner.stats=applyAgeToStats({...SPEC_STATS[G.runner.specialty]},${a});render()"><span class="pz-num" style="font-size:18px">${a}</span></button>`).join('')}
     </div>
     <div class="pz-label" style="margin-bottom:6px">Especialidad</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-      ${[['fondista','Fondista','Fondo y llano rápido'],['montanero','Montañero','Subidas y altitud'],['tecnico','Técnico','Descensos difíciles'],['todoterreno','Todoterreno','Equilibrado en todo']].map(([id,l,d])=>`<button class="pz-opcion${r.specialty===id?' sel':''}" style="margin:0" onclick="selSpec('${id}')"><b>${l}</b><div class="pz-efectos">${d}</div></button>`).join('')}
+      ${[['fondista','Fondista','Fondo y llano rápido'],['montanero',specDe('montanero'),'Subidas y altitud'],['tecnico',specDe('tecnico'),'Descensos difíciles'],['todoterreno','Todoterreno','Equilibrado en todo']].map(([id,l,d])=>`<button class="pz-opcion${r.specialty===id?' sel':''}" style="margin:0" onclick="selSpec('${id}')"><b>${l}</b><div class="pz-efectos">${d}</div></button>`).join('')}
     </div>
     <div class="pz-tarjeta">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="pz-label">Stats iniciales</span>${(r.age||25)!==25?'<span class="pz-efectos">frente a la base de 25 años</span>':''}</div>
       ${Object.entries(_adj).map(([k,v])=>{const d=v-_base[k];
-        return `<div class="bar-row"><span class="bar-label">${k.charAt(0).toUpperCase()+k.slice(1)}${d?` <span class="${d>0?'pz-mas':'pz-menos'}" style="font-size:12px">${d>0?'+':''}${d}</span>`:''}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--cuerpo)"></div></div><span class="bar-pct">${v}</span></div>`;}).join('')}
+        return `<div class="bar-row"><span class="bar-label">${statTxt(k)}${d?` <span class="${d>0?'pz-mas':'pz-menos'}" style="font-size:12px">${d>0?'+':''}${d}</span>`:''}</span><div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${v}%;background:var(--cuerpo)"></div></div><span class="bar-pct">${v}</span></div>`;}).join('')}
     </div>
     <button class="pz-btn" onclick="${G.gameMode==='canicross'?'doStartCanicross':'doStart'}()">Empezar →</button>
   </div>`;

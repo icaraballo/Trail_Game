@@ -41,7 +41,7 @@ function updateEmotionalState(){
 
   if(next!==prev){
     G.coachEmotionalState=next;
-    const es=EMOTIONAL_STATES[next];
+    const es=etiqueta(EMOTIONAL_STATES[next],G.coachAthlete);
     showToast(`${es.emoji} ${G.coachAthlete?.name?.split(' ')[0]||'Atleta'}: estado → ${es.label}`);
   }
 }
@@ -154,7 +154,7 @@ function coachFamaHTML(){
   const t=TRAINER_TRAITS.find(x=>x.id===G.coachTrait),p=coachPuntosHuella(),U=COACH_HUELLA.umbral;
   const hay=!!G.coachAthlete&&((G.coachRaceResults||[]).length>0||Object.keys(G.coachCuenta||{}).length>0);
   const barra=v=>`<div class="pz-barra" style="margin-top:3px"><div class="pz-relleno" style="width:${Math.max(0,Math.min(100,Math.round(v/U*100)))}%;background:${v>=U?'var(--pos)':'var(--acc)'}"></div></div>`;
-  return `<div class="pz-label" style="margin:14px 0 6px">Qué entrenador eres</div>
+  return `<div class="pz-label" style="margin:14px 0 6px">${yo('Qué entrenador{|a} eres')}</div>
     <div class="pz-tarjeta">
       <b>${t?t.emoji+' '+t.label:'Aún no se sabe'}</b>
       <div class="pz-efectos">${t?t.desc:'Se decide al cerrar tu primera temporada.'} Sale de lo que haces en las dos últimas temporadas, con todos tus atletas, y puede cambiar.</div>
@@ -324,7 +324,6 @@ function coachCandidatos(){
   const orden=[a=>nuevo(a)&&deAgencia(a),a=>nuevo(a)&&!deAgencia(a),a=>!nuevo(a)];
   return orden.flatMap(f=>shuffle(todos.filter(f))).slice(0,3).map(a=>({...a,currentStats:{...a.baseStats}}));
 }
-function coachStatTxt(k){return k==='nutricion'?'Nutrición':k.charAt(0).toUpperCase()+k.slice(1);}
 function coachChip(t,title){return`<span class="pz-chip" style="margin:0;background:var(--soft)"${title?` title="${title}"`:''}>${t}</span>`;}
 function renderCoachSelect(){
   const el=$main();
@@ -332,22 +331,23 @@ function renderCoachSelect(){
   const fb=document.getElementById('fin-bar');if(fb)fb.style.display='none';
   const pool=G.coachPool||[];
   el.innerHTML=`<div class="pz">
+    ${G.gameMode==='coach'&&!(G.coachAthleteHistory||[]).length&&!coachAtletasVivos().length?generoHTML(G.runner.genero,'G.runner.genero'):''}
     <div class="pz-titulo">📋 Elige tu atleta</div>
-    <p class="pz-sub">${G._coachUnlockedHint?'Tu nombre como corredor te abre puertas. Elige a quién quieres entrenar.':'Te presentan a tres corredores. Solo puedes entrenar a uno.'}</p>
+    <p class="pz-sub">${G._coachUnlockedHint?'Tu nombre en las carreras te abre puertas. Elige a quién quieres entrenar.':'Te presentan a tres atletas. Solo puedes entrenar a uno.'}</p>
     ${G._coachUnlockedHint?`<div class="pz-diag mas">Con tu historial como atleta, uno de los candidatos es de un nivel que normalmente no llegaría a ti tan pronto.</div>`:''}
     ${pool.map(a=>{
-      const pl=PERSONALITY_LABEL[a.personality];
+      const pl=etiqueta(PERSONALITY_LABEL[a.personality],a);
       return`<button class="pz-opcion sin-check" onclick="doCoachSelect('${a.id}')">
         <div style="display:flex;align-items:center;gap:10px">
           <span style="font-size:24px">${a.flag}</span>
-          <span class="pz-fila-txt"><b>${a.name}</b><div class="pz-efectos">${a.age} años${a.age>=33?' · en declive':a.age<23?' · en formación':''} · ${SPEC_LABEL[a.spec]||a.spec}</div></span>
+          <span class="pz-fila-txt"><b>${a.name}</b><div class="pz-efectos">${a.age} años${a.age>=33?' · en declive':a.age<23?' · en formación':''} · ${specDe(a.spec,a)}</div></span>
           <span style="text-align:right"><div class="pz-efectos">Honorarios</div><span class="pz-num">€${a.monthlyFee}/mes</span></span>
         </div>
         <p style="margin:8px 0;font-style:italic;color:var(--ink2)">«${a.bio}»</p>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${coachChip(pl.emoji+' '+pl.label)}<span class="pz-efectos">${pl.desc}</span></div>
         ${coachEncajeHTML({coachAthlete:a})}
         ${Object.entries(a.baseStats).map(([k,v])=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
-          <span class="pz-efectos" style="width:78px">${coachStatTxt(k)}</span>
+          <span class="pz-efectos" style="width:78px">${statTxt(k)}</span>
           <div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div>
           <span class="pz-num" style="width:24px;text-align:right">${v}</span></div>`).join('')}
       </button>`;
@@ -449,7 +449,7 @@ function renderCoachHome(){
   const el=$main();
   const a=G.coachAthlete;
   if(!a){G.screen='coachSelect';render();return;}
-  const pl=PERSONALITY_LABEL[a.personality];
+  const pl=etiqueta(PERSONALITY_LABEL[a.personality],a);
   const racesSelected=(G.coachSelectedRaces||[]).length>0;
   const allDone=racesSelected&&G.coachRaceIdx>=(G.coachSelectedRaces||[]).length;
   const nextRace=racesSelected?(G.coachSelectedRaces||[])[G.coachRaceIdx]:null;
@@ -487,7 +487,7 @@ function renderCoachHome(){
   const fila=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
   const st=G.coachTrainerStyle?TRAINER_STYLES[G.coachTrainerStyle]:null;
   const mio=coachRasgo().t,aviso=coachAvisoRasgo();   // RC-200 (v117)
-  const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
+  const es=etiqueta(EMOTIONAL_STATES[G.coachEmotionalState||'fresco'],G.coachAthlete);
   const lesion=G.coachInjury&&G.coachInjury.racesLeft>0;
   const adelantado=coachAdelantado();   // RC-56 (v115)
   el.innerHTML=`<div class="pz">
@@ -499,7 +499,7 @@ function renderCoachHome(){
     <div class="pz-tarjeta" style="border-color:var(--acc);border-width:1.5px">
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:28px">${a.flag}</span>
-        <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">Temporada ${G.coachSeason} · ${SPEC_LABEL[a.spec]||a.spec}</div></span>
+        <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">Temporada ${G.coachSeason} · ${specDe(a.spec,a)}</div></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${coachChip(pl.emoji+' '+pl.label)}${coachChip(es.emoji+' '+es.label,es.desc)}${st?coachChip(st.emoji+' '+st.label):''}${mio?coachChip(mio.emoji+' '+mio.label,mio.desc):''}</div>
       <div style="display:flex;justify-content:space-between;margin:12px 0 4px"><span class="pz-label">Confianza del atleta</span><span class="pz-num">${G.coachTrust}/100 · ${trustLabel}</span></div>
@@ -516,10 +516,10 @@ function renderCoachHome(){
     </button>`:''}
     ${lesion?`<div class="pz-diag menos"><b>🩹 ${G.coachInjury.label}</b> · ${G.coachInjury.racesLeft} carrera${G.coachInjury.racesLeft!==1?'s':''} de baja. ${G.coachInjury.desc}</div>`:''}
     ${coachSecuelaTxt()?`<div class="pz-diag">🩹 <b>Secuela:</b> ${coachSecuelaTxt()}. Vuelve poco a poco con cada carrera, y la mitad en invierno.</div>`:''}
-    ${G.coachSeasonObjective?`<div class="pz-diag ${G.coachSeasonObjective.met?'mas':''}"><b>Objetivo de ${esc(a.name)}${G.coachSeasonObjective.met?' (cumplido)':''}:</b> ${G.coachSeasonObjective.label}. <i>${G.coachSeasonObjective.desc}</i></div>`:''}
+    ${G.coachSeasonObjective?`<div class="pz-diag ${G.coachSeasonObjective.met?'mas':''}"><b>Objetivo de ${esc(a.name)}${G.coachSeasonObjective.met?' (cumplido)':''}:</b> ${G.coachSeasonObjective.label}. <i>${gen(G.coachSeasonObjective.desc,a)}</i></div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Temporada</div>
     <div class="pz-tarjeta">
-      <div>${adelantado?`✅ Temporada cerrada. La del año ${coachYearDe(G)} empieza cuando cierres la tuya como corredor.`
+      <div>${adelantado?`✅ Temporada cerrada. La del año ${coachYearDe(G)} empieza cuando cierres la de tus carreras.`
         :!racesSelected?'📅 Aún no has planificado el calendario de esta temporada.'
         :allDone?`✅ Temporada completa: ${results.filter(r=>!r.dnf).length} de ${results.length} carreras terminadas.`
         :`🏃 ${G.coachRaceIdx}/${(G.coachSelectedRaces||[]).length} carreras. Próxima: <b>${esc(nextRace?.name||'—')}</b>`}</div>
@@ -585,7 +585,7 @@ function renderCoachTraining(){
   const el=$main();
   const a=G.coachAthlete;
   if(coachYaEntreno()){G.screen='coachHome';render();return;}
-  const pl=PERSONALITY_LABEL[a.personality];
+  const pl=etiqueta(PERSONALITY_LABEL[a.personality],a);
   const nextRace=(G.coachSelectedRaces||[])[G.coachRaceIdx];
   const nextQ=nextRace?.quarter||1;
 
@@ -627,7 +627,7 @@ function renderCoachTraining(){
     ${nextRace?`<div class="pz-label" style="margin:8px 0 6px">T${nextQ} — carreras del trimestre</div>
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${qRaces.map(r=>{const isNext=r.id===nextRace.id;
-        return`<div class="pz-fila"><span class="pz-fila-txt">${isNext?'<b>→ ':''}${esc(r.name)}${isNext?'</b>':''}<div class="pz-efectos">${MONTH_NAMES[(r.month||1)-1]} · ${r.type} · ${r.km} km · ${raceDesnivel(r)}${isNext?' · próxima':''}</div></span>${nivelTag(r.tier,TIER_LABEL_RACE[r.tier])}</div>`;}).join('')}
+        return`<div class="pz-fila"><span class="pz-fila-txt">${isNext?'<b>→ ':''}${esc(r.name)}${isNext?'</b>':''}<div class="pz-efectos">${MONTH_NAMES[(r.month||1)-1]} · ${dondeEs(r)}${r.type} · ${r.km} km · ${raceDesnivel(r)}${isNext?' · próxima':''}</div></span>${nivelTag(r.tier,TIER_LABEL_RACE[r.tier])}</div>`;}).join('')}
     </div>
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:6px">Perfil — ${esc(nextRace.name)}</div>
@@ -645,7 +645,7 @@ function renderCoachTraining(){
       return`<button class="pz-opcion${isSel?' sel':''}" onclick="G.coachTrainingSelected='${b.id}';render()">
         <b>${b.name}</b>${isRec?' <span class="pz-chip" style="margin:0 0 0 4px;background:var(--acc-t)">Recomendado</span>':''}
         <div class="pz-efectos">${b.desc}</div>
-        <div class="pz-efectos">${coachEfectosBloque(b).map(([k,v])=>`<span class="${v>0?'pz-mas':'pz-menos'}">${v>0?'+':'−'}${String(Math.abs(Math.round(v*10)/10)).replace('.',',')} ${coachStatTxt(k)}</span>`).join(' · ')} · <span class="${carga>0?'pz-menos':'pz-mas'}">${carga>0?'+':'−'}${Math.abs(carga)} carga</span></div>
+        <div class="pz-efectos">${coachEfectosBloque(b).map(([k,v])=>`<span class="${v>0?'pz-mas':'pz-menos'}">${v>0?'+':'−'}${String(Math.abs(Math.round(v*10)/10)).replace('.',',')} ${statTxt(k)}</span>`).join(' · ')} · <span class="${carga>0?'pz-menos':'pz-mas'}">${carga>0?'+':'−'}${Math.abs(carga)} carga</span></div>
       </button>`;
     }).join('')}
     ${G.coachTrainingSelected
@@ -800,12 +800,12 @@ function renderCoachCalendar(){
           const isFull=(selIds.length>=maxRaces&&!isSel)||pasada||hecha;
           return`<button class="pz-opcion${isSel?' sel':''}${isFull?' pz-bloqueado':''}" ${isFull?'':`onclick="doCoachToggleRace('${r.id}')"`}>
             <span style="float:right">${nivelTag(r.tier,TIER_LABEL_RACE[r.tier])}</span><b>${r.name}</b>
-            <div class="pz-efectos">${r.monthName} · ${r.type} · premio <span class="pz-num">€${r.prize}</span>${hecha?' · ya corrida':pasada?' · ese mes ya pasó':''}</div>
+            <div class="pz-efectos">${r.monthName} · ${dondeEs(r)}${r.type} · premio <span class="pz-num">€${r.prize}</span>${hecha?' · ya corrida':pasada?' · ese mes ya pasó':''}</div>
           </button>`;
         }).join('')}`;
     }).join('')}
     ${selIds.length>0
-      ?`<button class="pz-btn" style="margin-top:10px" onclick="doCoachConfirmCalendar()">Confirmar (${selIds.length} carreras) →</button>`
+      ?`<button class="pz-btn" style="margin-top:10px" onclick="doCoachConfirmCalendar()">Confirmar (${plural(selIds.length,'carrera','carreras')}) →</button>`
       :`<p class="pz-efectos" style="text-align:center;margin-top:8px">Selecciona al menos 1 carrera para continuar.</p>`}
     <button class="pz-btn sec" onclick="G.screen='coachHome';G.activeTab='game';render()">← Volver</button>
   </div>`;
@@ -834,9 +834,9 @@ function coachRollDayCondition(){
   // Estado emocional modifica los mods del día de carrera
   const es=G.coachEmotionalState||'fresco';
   let modDc={...dc};
-  if(es==='confiado'){modDc.energyMod=(modDc.energyMod||0)+4;modDc.legsMod=(modDc.legsMod||0)+3;modDc.text=modDc.text+' (Estado confiado: +ligero extra)';}
+  if(es==='confiado'){modDc.energyMod=(modDc.energyMod||0)+4;modDc.legsMod=(modDc.legsMod||0)+3;modDc.text=modDc.text+' Y se le nota la confianza.';}
   else if(es==='quemado'){modDc.energyMod=(modDc.energyMod||0)-6;modDc.legsMod=(modDc.legsMod||0)-5;modDc.text='Se le ve apagado en el calentamiento. Llevas demasiadas semanas apretando.';}
-  else if(es==='recuperado'){modDc.energyMod=(modDc.energyMod||0)+3;modDc.text=modDc.text+' (Recuperado: vuelve con ganas)';}
+  else if(es==='recuperado'){modDc.energyMod=(modDc.energyMod||0)+3;modDc.text=modDc.text+' Y vuelve con ganas.';}
   else if(es==='dudoso'){modDc.energyMod=(modDc.energyMod||0)-2;modDc.text='Cara seria en el warming up. Algo le ronda la cabeza.';}
   return modDc;
 }
@@ -851,7 +851,7 @@ function coachGelsCaben(n){if(coachGelsGratis())return true;return n*COACH_GEL_C
 const COACH_DIA_NEUTRO={text:'Un día como otro cualquiera.',energyMod:0,legsMod:0};
 function coachEventText(t){
   const a=G.coachAthlete;
-  return (t||'').replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival')).replace(/\{\{carrera\}\}/g,()=>esc(coachCambioDura()?.entra.name||'Una de las grandes'));
+  return gen((t||'').replace(/\{\{(lo)\}\}/gi,(_,x)=>gen(x==='Lo'?'{Lo|La}':'{lo|la}',a?.rivalName)),a).replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival')).replace(/\{\{carrera\}\}/g,()=>esc(coachCambioDura()?.entra.name||'Una de las grandes'));
 }
 function coachPuedePagar(c){return !(c.money<0)||(G.coachEarnings||0)>=-c.money;}
 
@@ -908,17 +908,17 @@ function renderCoachPreRace(){
       <div class="pz-diag ${gels<puestos?'ojo':gels>puestos?'':'mas'}" style="margin-top:6px">Hay ${puestos} avituallamiento${puestos!==1?'s':''}${gels>puestos?': los que sobren se quedan en el bolsillo':''}.</div>
     </div>
     <div class="pz-label" style="margin:14px 0 6px">Ajuste de último momento</div>
-    ${[{id:'taper_race',label:'Descarga final',desc:'Sesión ligera hoy — el atleta llega más fresco',ef:'+5 % energía'},
+    ${[{id:'taper_race',label:'Descarga final',desc:'Sesión ligera hoy: llega con más piernas',ef:'+5 % energía'},
        {id:'mental_talk',label:'Charla motivacional',desc:'Diez minutos a solas antes de salir',ef:`+${coachGana(coachCharla(6))} confianza`},
-       {id:'nothing',label:'Nada — está listo',desc:'Confías en el trabajo hecho'}
+       {id:'nothing',label:'Nada: ya está todo hecho',desc:'Confías en el trabajo hecho'}
     ].map(opt=>{
       const isSel=(G.coachPreRaceBlock||'nothing')===opt.id;
       return`<button class="pz-opcion${isSel?' sel':''}" onclick="G.coachPreRaceBlock='${opt.id}';render()"><b>${opt.label}</b><div class="pz-efectos">${opt.desc}${opt.ef?` · <span class="pz-mas">${opt.ef}</span>`:''}</div></button>`;
     }).join('')}
     <button class="pz-btn" style="margin-top:12px" onclick="doCoachLaunchRace()">🏁 Salida — ${esc(race.name)} →</button>
-    <button class="pz-btn sec" onclick="doCoachDelegateRace()">📡 Delegar — ${esc(a.name)} corre solo</button>
+    <button class="pz-btn sec" onclick="doCoachDelegateRace()">📡 Delegar — ${esc(a.name)} ${gen('corre sol{o|a}',a)}</button>
     <p class="pz-efectos" style="text-align:center;margin:4px 0 8px">Sin ti corre a no fallar: no ganará, y te ganas la mitad de confianza y de nombre.</p>
-    ${mio.delega?`<div class="pz-diag ojo">💬 Contigo se ha acostumbrado a tenerte cerca: delegar cuesta ${-mio.delega} de confianza, y sin ti corre más lento.</div>`:''}
+    ${mio.delega?`<div class="pz-diag ojo">💬 Se ha acostumbrado a tenerte cerca: delegar cuesta ${-mio.delega} de confianza, y sin ti corre más lento.</div>`:''}
     ${G.coachPromesa?`<div class="pz-diag menos">Le dijiste que estarías. Si delegas, −${-COACH_RASGO.promesa} de confianza.</div>`:''}
     <button class="pz-btn sec" onclick="G.screen='coachHome';render()">← Volver al hub</button>
   </div>`;
@@ -1403,6 +1403,7 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
     const conf=G.coachTrust??60,suyo=dlg[conf>=75?'highTrust':conf<=30?'lowTrust':'']?.[cat],base=dlg[cat]||['"..."'];
     const pool=suyo&&suyo.length&&Math.random()<0.6?suyo:base;
     G.coachLastDialogue=pool[Math.floor(Math.random()*pool.length)].replace(/\{\{km\}\}/g,Math.max(1,Math.round(race.km*0.6)));
+    G.coachLastDialogue=gen(G.coachLastDialogue,a);
   }
   const res={pos,dnf,dnfReason:motivo||null,prize,coachCut,raceName:race.name||'',tier:race.tier||'local',time:Math.round(time)};
   if(baja)res.baja=true;if(marca)res.marca=true;if(delegada)res.delegated=true;
@@ -1450,13 +1451,13 @@ function renderCoachPostRace(){
   const a=G.coachAthlete;if(!a){G.screen='coachHome';render();return;}
   const r=G._lastRaceResult||{pos:0,raceName:'Carrera',prize:0,coachCut:0};
   if(!r.dnf&&!(r.pos>0)){G.screen='coachHome';render();return;}   // sin resultado que enseñar
-  const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
+  const es=etiqueta(EMOTIONAL_STATES[G.coachEmotionalState||'fresco'],G.coachAthlete);
   const isAllDone=(G.coachRaceIdx>=(G.coachSelectedRaces||[]).length);
   const nextRace=!isAllDone?(G.coachSelectedRaces||[])[G.coachRaceIdx]:null;
 
   // Reacción del atleta según estilo del entrenador
   const style=G.coachTrainerStyle?TRAINER_STYLES[G.coachTrainerStyle]:null;
-  const styleReaction=style&&!r.dnf?(r.pos<=5?style.reactionGood:style.reactionBad):null;
+  const styleReaction=style&&!r.dnf?gen(r.pos<=5?style.reactionGood:style.reactionBad,G.coachAthlete):null;
 
   // Lo que toca después, con el mismo criterio que la pantalla de entreno
   const rec=TRAINING_BLOCKS.find(b=>b.id===coachBloqueRecomendado(nextRace));
@@ -1551,7 +1552,7 @@ function renderCoachSeasonEnd(){
   const log=(G.coachDecisionLog||[]).filter(d=>d.season>=G.coachSeason-1);   // C-36 (v116): un tropiezo pesaba seis años
   const posDecisions=log.filter(d=>d.positive).length;
   const negDecisions=log.filter(d=>!d.positive).length;
-  const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
+  const es=etiqueta(EMOTIONAL_STATES[G.coachEmotionalState||'fresco'],G.coachAthlete);
   const thisSeasonLog=log.filter(d=>d.season===G.coachSeason);
 
   const retira=coachSeRetira(),umbral=coachUmbralRuptura();
@@ -1611,7 +1612,7 @@ function renderCoachSeasonEnd(){
         ${thisSeasonLog.map(d=>`<div class="pz-diag ${d.positive?'mas':'ojo'}">${esc(d.label)}</div>`).join('')}`:''}
     </div>
     ${obj?`<div class="pz-diag ${objMet?'mas':'menos'}"><b>Objetivo de ${esc(a.name)}${objMet?' cumplido':' no cumplido'}:</b> ${obj.label} · <span class="${objTrustDelta>=0?'pz-mas':'pz-menos'}">${objTrustDelta>=0?'+':''}${objTrustDelta} confianza</span>${obj.fromHistory?' <span class="pz-efectos">(basado en vuestro historial)</span>':''}</div>`:''}
-    ${fama?`<div class="pz-diag">${fama===era?'Como entrenador, sigues igual:':era?`Como entrenador, has cambiado. Antes, ${era.label}; ahora,`:'Ya se sabe qué entrenador eres:'} <b>${fama.emoji} ${fama.label}</b>. ${fama.desc}</div>`:''}
+    ${fama?`<div class="pz-diag">${fama===era?'En el banquillo, sigues igual:':era?`En el banquillo, has cambiado. Antes, ${era.label}; ahora,`:yo('Ya se sabe qué entrenador{|a} eres:')} <b>${fama.emoji} ${fama.label}</b>. ${fama.desc}</div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Resultados</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
       ${[['Carreras',results.filter(r=>!r.dnf).length],['Podios',podiums],['Abandonos',dnfs],['Mejor',bestPos<999?bestPos+'.º':'—']].map(([l,v])=>`<div class="pz-tarjeta" style="margin:0;padding:8px 4px"><div class="pz-efectos">${l}</div><div class="pz-num" style="font-size:20px">${v}</div></div>`).join('')}
@@ -1637,7 +1638,7 @@ function renderCoachSeasonEnd(){
       <button class="pz-btn sec" onclick="doCoachNewAthlete()">Buscar nuevo atleta en su lugar</button>`
     :isBreakup?`<div class="pz-diag menos"><b>🚪 ${esc(a.name)} no renueva.</b> ${negDecisions>=2?'Demasiadas decisiones que le perjudicaron.':G.coachEmotionalState==='quemado'?'Necesita un cambio de aire tras el desgaste.':'La confianza no llegó a construirse.'} <span class="pz-menos">−${COACH_REP_RUPTURA} de reputación</span>: en el circuito se sabe.</div>
       <button class="pz-btn" style="margin-top:8px" onclick="doCoachNewAthlete()">Buscar nuevo atleta →</button>`
-    :`<div class="pz-diag"><b>📋 ${esc(a.name)} ${trust>=60?'quiere renovar':'está dispuesto a renovar'}.</b> Confianza: ${trust}/100 · ${trust>=60?'La relación funciona.':'No ha sido fácil, pero sigue.'}</div>
+    :`<div class="pz-diag"><b>📋 ${esc(a.name)} ${trust>=60?'quiere renovar':gen('está dispuest{o|a} a renovar',a)}.</b> Confianza: ${trust}/100 · ${trust>=60?'La relación funciona.':'No ha sido fácil, pero sigue.'}</div>
       <button class="pz-btn" style="margin-top:8px" onclick="doCoachNextSeason()">Renovar — Temporada ${G.coachSeason+1} →</button>
       <button class="pz-btn sec" onclick="doCoachNewAthlete()">Buscar nuevo atleta en su lugar</button>`}
     <button class="pz-btn sec" style="margin-top:14px" onclick="saveCoachSlot();G.screen='coachHub';render()">← Volver al hub</button>
@@ -1785,7 +1786,7 @@ function renderCoachHub(){
   G._prevCoachRep=rep;
   // Paso 6 de la dirección visual (2026-10-30): tipo Hub de modo (como el del Club): cabecera con
   // el acento, cifras, barra de reputación y los slots como opciones; bloqueados con motivo.
-  const repTier=rep<20?{label:'Entrenador novato'}:rep<40?{label:'Entrenador regional'}:rep<60?{label:'Entrenador conocido'}:rep<80?{label:'Entrenador nacional'}:{label:'Entrenador élite 🌟'};
+  const repTier=rep<20?{label:yo('Entrenador{|a} novat{o|a}')}:rep<40?{label:yo('Entrenador{|a} regional')}:rep<60?{label:yo('Entrenador{|a} conocid{o|a}')}:rep<80?{label:yo('Entrenador{|a} nacional')}:{label:yo('Entrenador{|a} de élite')};
   const filledSlots=roster.filter(s=>s&&s.coachAthlete).length;
 
   // Build slot cards
@@ -1827,7 +1828,7 @@ function renderCoachHub(){
         <span style="font-size:24px">${a.flag}</span>
         <span class="pz-fila-txt" style="min-width:0">
           <span style="display:flex;align-items:center;gap:6px"><b>${esc(a.name)}</b>${notifs>0?`<span class="notif-dot ${pendingEvent||unreadNotifs.some(n=>n.type==='urgent')?'urgent':''}"></span>`:''}${isActive?'<span class="pz-chip" style="margin:0;background:var(--acc-t)">Activo</span>':''}</span>
-          <div class="pz-efectos">T${season} · ${SPEC_LABEL[a.spec]||a.spec} · confianza <span class="${trust<30?'pz-menos':''}">${trust}/100</span></div>
+          <div class="pz-efectos">T${season} · ${specDe(a.spec,a)} · confianza <span class="${trust<30?'pz-menos':''}">${trust}/100</span></div>
           <div style="margin-top:2px">${statusText}</div>
           ${unreadNotifs.length>0?`<div style="margin-top:6px">${unreadNotifs.slice(0,2).map(n=>`<div class="pz-diag">${n.text}</div>`).join('')}${unreadNotifs.length>2?`<div class="pz-efectos">+${unreadNotifs.length-2} más</div>`:''}</div>`:''}
         </span>
@@ -1931,7 +1932,7 @@ function renderCoachFinancesTab(){
         ${F('<b>Cobrado hasta hoy</b>',`<b>${fmtEur(s.coachEarnings||0)}</b>`,'pz-mas')}
       </div>`;}).join('')}
     <p class="pz-efectos">Cobras al acabar cada carrera: los honorarios de un mes y el 20 % del premio, menos los geles (€${COACH_GEL_COST} cada uno). Al cerrar el año, los meses que falten y los patrocinadores.</p>
-    ${G.carreraVida?`<div class="pz-diag">Tus ahorros de corredor, <span class="pz-num">${fmtEur(G.money||0)}</span>, van aparte${G.lifecyclePhase==='coach'?'. De ahí saldría la inversión si un día fundas un club':''}.</div>`:''}
+    ${G.carreraVida?`<div class="pz-diag">Tus ahorros de cuando corrías, <span class="pz-num">${fmtEur(G.money||0)}</span>, van aparte${G.lifecyclePhase==='coach'?'. De ahí saldría la inversión si un día fundas un club':''}.</div>`:''}
   </div>`;
 }
 
@@ -1941,13 +1942,13 @@ function renderCoachAthleteTab(){
   const el=$main();
   const a=G.coachAthlete;
   if(!a){el.innerHTML='<div class="hint" style="margin-top:20px">Sin atleta activo.</div>';return;}
-  const pl=PERSONALITY_LABEL[a.personality];
+  const pl=etiqueta(PERSONALITY_LABEL[a.personality],a);
   const load=G.coachBodyLoad||0;
-  const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
+  const es=etiqueta(EMOTIONAL_STATES[G.coachEmotionalState||'fresco'],G.coachAthlete);
   const decisionLog=(G.coachDecisionLog||[]).slice(-6); // últimas 6 decisiones
   // Paso 6 de la dirección visual (2026-10-30): tipo Ficha (como la de Corredor): cabecera,
   // barras con tokens, fuerte/débil/tendencia en cifras y alertas como diagnósticos.
-  const statRow=(k,v,der)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pz-efectos" style="width:84px">${coachStatTxt(k)}</span><div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div><span class="pz-num" style="width:30px;text-align:right">${der}</span></div>`;
+  const statRow=(k,v,der)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pz-efectos" style="width:84px">${statTxt(k)}</span><div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div><span class="pz-num" style="width:30px;text-align:right">${der}</span></div>`;
   const stats=Object.entries(a.currentStats);
   const sorted=[...stats].sort((x,y)=>y[1]-x[1]);
   const top=sorted[0];const weak=sorted[sorted.length-1];
@@ -1961,18 +1962,18 @@ function renderCoachAthleteTab(){
   if(G.coachTrust<coachUmbralRuptura())alerts.push({cls:'ojo',text:`Confianza crítica: por debajo de ${coachUmbralRuptura()} no renueva`});
   if(coachSecuelaTxt())alerts.push({cls:'',text:'Secuela de lesión, se va recuperando: '+coachSecuelaTxt()});
   if(weak[1]<40)alerts.push({cls:'ojo',text:`Punto débil: ${weak[0]} (${weak[1]}) — considera trabajarlo`});
-  if(G.coachEmotionalState==='quemado')alerts.push({cls:'',text:'Atleta quemado — prioriza recuperación emocional'});
-  const cap=coachStatTxt;
+  if(G.coachEmotionalState==='quemado')alerts.push({cls:'',text:gen('Está quemad{o|a}: antes que los stats, la cabeza',G.coachAthlete)});
+  const cap=statTxt;
   el.innerHTML=`<div class="pz">
     <div class="pz-tarjeta">
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:30px">${a.flag}</span>
-        <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">${a.age} años · ${SPEC_LABEL[a.spec]||a.spec}</div></span>
+        <span class="pz-fila-txt"><span class="pz-titulo" style="font-size:22px;margin:0">${esc(a.name)}</span><div class="pz-efectos">${a.age} años · ${specDe(a.spec,a)}</div></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${coachChip(pl.emoji+' '+pl.label)}${coachChip(es.emoji+' '+es.label,es.desc)}</div>
       <div class="pz-efectos" style="margin-top:4px;font-style:italic">${es.desc}</div>
     </div>
-    ${G.carreraVida&&G.lifecyclePhase==='overlap'?`<div class="pz-diag">🕒 Como corredor le dedicas <b>${G.lifeAthleteHours||0} h a la semana</b>${(G.lifeAthleteHours||0)>0?`: al cerrar tu temporada ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}`:'. Se asignan en tu bloque de entrenamiento'}.</div>`:''}
+    ${G.carreraVida&&G.lifecyclePhase==='overlap'?`<div class="pz-diag">🕒 Le dedicas <b>${G.lifeAthleteHours||0} h a la semana</b>${(G.lifeAthleteHours||0)>0?`: al cerrar tu temporada ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}`:'. Se asignan en tu bloque de entrenamiento'}.</div>`:''}
     <div class="pz-tarjeta">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="pz-label">Confianza</span><span class="pz-num">${G.coachTrust}/100</span></div>
       <div class="pz-barra"><div class="pz-relleno" style="width:${G.coachTrust}%;background:${G.coachTrust>=60?'var(--pos)':G.coachTrust>=coachUmbralRuptura()?'var(--avi-bar)':'var(--neg)'}"></div></div>
@@ -2021,7 +2022,7 @@ function renderCoachRepTab(){
 
   // Paso 6 de la dirección visual (2026-10-30): tipo Lista (Reputación): cifra grande, palmarés,
   // temporada actual con la diferencia sobre la base y el historial en filas.
-  const statRow=(k,v,der)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pz-efectos" style="width:84px">${coachStatTxt(k)}</span><div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div><span class="pz-num" style="width:30px;text-align:right">${der}</span></div>`;
+  const statRow=(k,v,der)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pz-efectos" style="width:84px">${statTxt(k)}</span><div class="pz-barra" style="flex:1"><div class="pz-relleno" style="width:${v}%;background:var(--acc)"></div></div><span class="pz-num" style="width:30px;text-align:right">${der}</span></div>`;
   el.innerHTML=`<div class="pz">
     <div class="pz-tarjeta">
       <div style="display:flex;align-items:baseline;gap:8px"><span class="pz-num" style="font-size:34px">${rep}</span><span class="pz-efectos">/100 · reputación · <b>${repTier.label}</b></span></div>
@@ -2035,7 +2036,7 @@ function renderCoachRepTab(){
     </div>
     ${a?`<div class="pz-label" style="margin:14px 0 6px">Temporada actual — ${esc(a.name)}</div>
     <div class="pz-tarjeta">
-      <div class="pz-efectos" style="margin-bottom:8px">T${G.coachSeason} · ${SPEC_LABEL[a.spec]||a.spec} · confianza <b>${G.coachTrust}/100</b></div>
+      <div class="pz-efectos" style="margin-bottom:8px">T${G.coachSeason} · ${specDe(a.spec,a)} · confianza <b>${G.coachTrust}/100</b></div>
       ${Object.entries(a.currentStats).map(([k,v])=>{const diff=v-(a.baseStats?.[k]??50);
         return statRow(k,v,`<span class="${diff>0?'pz-mas':diff<0?'pz-menos':''}">${diff>0?'+':''}${diff||0}</span>`);}).join('')}
     </div>`:''}
@@ -2117,7 +2118,7 @@ function renderCoachEvent(){
       if(c.bodyLoad)meta.push(`<span class="${c.bodyLoad<0?'pz-mas':'pz-menos'}">${c.bodyLoad>0?'+':''}${c.bodyLoad} carga</span>`);
       if(c.money)meta.push(`<span class="${c.money>0?'pz-mas':'pz-menos'}">${c.money>0?'+':'−'}€${Math.abs(c.money)}</span>`);
       if(c.reputation)meta.push(`<span class="pz-mas">+${c.reputation} reputación</span>`);
-      if(c.stat)Object.entries(c.stat).forEach(([k,v])=>meta.push(`<span class="pz-mas">+${v} ${coachStatTxt(k)}</span>`));
+      if(c.stat)Object.entries(c.stat).forEach(([k,v])=>meta.push(`<span class="pz-mas">+${v} ${statTxt(k)}</span>`));
       if(c.promesa)meta.push(`si luego delegas, <span class="pz-menos">−${-COACH_RASGO.promesa} confianza</span>`);
       const cambio=c.carreraDura&&coachCambioDura();
       if(cambio)meta.push(`entra ${esc(cambio.entra.name)}${cambio.sale?` en lugar de ${esc(cambio.sale.name)}`:''}`);
@@ -2224,7 +2225,7 @@ function generateCoachSeasonObjective(){
     }
     if(season>=3&&a.personality==='perfeccionista'){
       historyPool.push({id:'zegama_time',label:'Top 10 en una carrera nacional o élite',
-        desc:`"${a.name.split(' ')[0]} ya está listo para dar el salto. Es el momento."`,
+        desc:`"${a.name.split(' ')[0]} ${gen('ya está list{o|a}',a)} para dar el salto. Es el momento."`,
         reward:+18,penalty:-10});
     }
   }

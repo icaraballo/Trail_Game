@@ -26,7 +26,7 @@ const LS={
     localStorage.setItem(LS_PREFIX+'migrated_v41','1');
   }catch(e){}
 })();
-const GAME_BUILD=125; // incrementar con cada versión del juego
+const GAME_BUILD=126; // incrementar con cada versión del juego
 const SAVE_KEY='save_slot_';
 const SAVE_VERSION='TRAIL_SAVE_V2';
 const NUM_SLOTS=5;
@@ -36,14 +36,14 @@ const NUM_SLOTS=5;
 // handles o flags de un solo render y no deben persistirse.
 const PERSISTENT_UNDERSCORE_KEYS=[
   '_raceResult',   // paso 6 (dirección visual): el resultado de la última carrera, como datos (T88/T122)
-  '_nemesisDefeatCount','_firstSponsorObjMet','_wonWithTaper','_sponsorRenewals',
+  '_nemesisDefeatCount','_firstSponsorObjMet','_wonWithTaper','_sponsorRenewals','_sponsorsFirmados','_cuatroCumplidos',
   '_cleanSponsorSeason','_clubFisioUsed','_clubEntrenadorUsed','_clubLoyaltyStreak',
   '_clubLoyaltyId','_clubAscent','_sponsorNegotiations','_sponsorBreaks',
   '_distinctPenaltySponsorIds','_abandonsByYear','_lastPlaceCount','_sabotageCount',
   '_helpingCount','_stormLowEnergyFinishes','_noTrainSeasonDone','_retireYear',
-  '_rivalLossStreak','_xpTimerAnsweredCareer','_xpTimerExpiredCareer','_xpAllTimedInARace',
+  '_rivalLossStreak','_xpTimerAnsweredCareer','_xpAllTimedInARace',
   '_xpNoAnswerRace','_xpPerfectTimedRace','_cnInjuryComeback','_cnBondRecovered',
-  '_cnBondMinReached','_cnLowBondRaced','_cnDogDnfCount','_cnDogHealthyStreak',
+  '_cnLowBondRaced','_cnDogDnfCount','_cnDogHealthyStreak',
   '_cnDogHealthyPrev','_cnDogInjury2Consecutive','_cnPerfectSeasons','_cnRacedWithoutCommands',
   '_cnLastPlaceCount','_cnPreseasonNothing','_cnIgnoredVetSeason','_cnVetThisSeason',
   '_yearObjectiveRewardPaid',
@@ -652,8 +652,7 @@ function slotLabel(data){
   const year=s.year||1;
   const ranking=s.ranking<900?'#'+s.ranking:'—';
   const specRanking=s.specRanking&&s.specRanking<900?'#'+s.specRanking:'—';
-  const specLabel=SPEC_LABEL;
-  const spec=specLabel[s.runner?.specialty]||'—';
+  const spec=s.runner?.specialty?specDe(s.runner.specialty,s.runner.genero==='f'):'—';
   const mode=modeLabelFull(s.gameMode);   // T54 (v93)
   const totalKm=s.totalCareerKm||0;
   const date=new Date(data.ts).toLocaleDateString('es-ES',{day:'2-digit',month:'short'});
