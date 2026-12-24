@@ -90,6 +90,15 @@ function clubPotentialOf(a){
   const edad=Number(a.age)||26;
   return edad<=24?'alto':edad<=31?'medio':'bajo';
 }
+// Previsión del año con lo que hay hoy: la usan el hub y la barra de arriba (RC-39, v115)
+function clubPrevision(d){
+  const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
+  const sueldos=clubMonthlyWage()*12;
+  const staff=Object.keys(d.staff||{}).reduce((s,k)=>s+(CLUB_STAFF_TYPES[k]?CLUB_STAFF_TYPES[k].costMonth:0),0)*12;
+  const patrocinio=Math.round((d.clubSponsors||[]).reduce((s,sp)=>s+(sp.monthlyIncome||0),0)*12*CLUB_SPONSOR_SPLIT.base);   // v96: previsión con el 60 % fijo
+  const cuotas=Math.round(d.socios*CLUB_SOCIO_FEE*12*(fil&&fil.socioBonus?fil.socioBonus:1));
+  return {sueldos,staff,patrocinio,cuotas,neto:cuotas+patrocinio-sueldos-staff};
+}
 function initClubModeData(name,specialty,filosofia,archetype){
   const fil=filosofia||'montanero';
   // T115 (v84): el arquetipo filtra el pool por edad y potencial, y el sorteo
@@ -217,6 +226,9 @@ function renderClubCreate(){
   const spec=G._clubSpecDraft||'mixto';
   const fil=G._clubFilDraft||'montanero';
   const arq=G._clubArqDraft||'equilibrado';
+  // RC-36 y RC-108 (v115): en la Carrera de Vida, tu dinero y tus atletas entran en la cuenta
+  const vida=!!G._clubFromLife,pones=vida?clubInversionVida():0;
+  const tuyos=vida?coachAtletasVivos().slice().sort((a,b)=>(b.coachTrust||0)-(a.coachTrust||0)).map(s=>s.coachAthlete):[];
   const specs=[
     {id:'montanero', label:'🏔️ Montaña',   desc:'Mejor en subidas y ultras de montaña'},
     {id:'fondista',  label:'🏃 Fondo',      desc:'Resistencia larga. Ultras y maratones'},
@@ -229,8 +241,8 @@ function renderClubCreate(){
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta acento">🏕️ Club · fundación</div>
     <div class="pz-titulo">Crear tu club</div>
-    <p class="pz-sub">${G._clubFromLife?'Tu atleta entra como capitán y tu reputación de entrenador te acompaña. Elige cómo quieres que sea el club.':G._clubUnlockedHint?'Con tu experiencia como corredor y entrenador, el club ya nace con algo de credibilidad.':'Define el nombre, especialidad y filosofía del club.'}</p>
-    ${G._clubFromLife?`<div class="pz-diag" style="margin-bottom:12px">Inversión inicial: <span class="pz-num">€${Math.round((G.money||0)*0.6)}</span> (60 % de tus ahorros).${G.coachAthlete?` ${esc(G.coachAthlete.name)} entra como capitán.`:''}</div>`:''}
+    <p class="pz-sub">${vida?'Lo que has construido entrenando entra contigo, y tu reputación de entrenador te acompaña. Elige cómo quieres que sea el club.':G._clubUnlockedHint?'Con tu experiencia como corredor y entrenador, el club ya nace con algo de credibilidad.':'Define el nombre, especialidad y filosofía del club.'}</p>
+    ${vida?`<div class="pz-diag" style="margin-bottom:12px">Pones <span class="pz-num">${fmtEur(pones)}</span> de tus ahorros, que van enteros al presupuesto.${tuyos.length?` Capitanía: ${esc(tuyos[0].name)}, tu atleta con más confianza.`:''}${tuyos.length>1?` También ${tuyos.length===2?'entra':'entran'} ${tuyos.slice(1).map(a=>esc(a.name)).join(' y ')}.`:''}</div>`:''}
     ${G._clubUnlockedHint&&!G._clubFromLife?`<div class="pz-diag mas" style="margin-bottom:12px">Tu historial habla por ti. Empiezas con presupuesto un 15 % mayor y reputación inicial de 13 en lugar de 10.</div>`:''}
     <label class="pz-label" for="club-name-inp" style="display:block;margin-bottom:6px">Nombre del club</label>
     <input id="club-name-inp" type="text" placeholder="Ej: Gorbea Trail Club, Txindoki Runners..." maxlength="32" value="${esc(name)}" oninput="G._clubNameDraft=cleanSavedText(this.value);"/>
@@ -240,7 +252,7 @@ function renderClubCreate(){
     ${Object.entries(CLUB_FILOSOFIAS).map(([id,f])=>op(fil===id,`G._clubFilDraft='${id}';render()`,f.emoji,f.label,f.desc)).join('')}
     <div class="pz-label" style="margin:14px 0 6px">Arquetipo de plantilla</div>
     ${Object.entries(CLUB_ARCHETYPES).map(([id,a])=>op(arq===id,`G._clubArqDraft='${id}';render()`,a.emoji,a.label,a.desc)).join('')}
-    <div class="pz-tarjeta pz-estado" style="margin-top:8px"><div class="pz-linea"><span class="pz-efectos">Empiezas con <b>3</b> corredores, <span class="pz-num">${CLUB_ARCHETYPES[arq].socios}</span> socios, <span class="pz-num">€${CLUB_ARCHETYPES[arq].presupuesto}</span> de presupuesto y cohesión <span class="pz-num">${CLUB_ARCHETYPES[arq].cohesion}/100</span>.</span></div></div>
+    <div class="pz-tarjeta pz-estado" style="margin-top:8px"><div class="pz-linea"><span class="pz-efectos">Empiezas con <b>${3+tuyos.length}</b> corredores, <span class="pz-num">${CLUB_ARCHETYPES[arq].socios}</span> socios, <span class="pz-num">${fmtEur(CLUB_ARCHETYPES[arq].presupuesto+pones)}</span> de presupuesto y cohesión <span class="pz-num">${CLUB_ARCHETYPES[arq].cohesion}/100</span>.</span></div></div>
     <button class="pz-btn" onclick="doClubCreate()">Fundar el club →</button>
     <button class="pz-btn sec" onclick="G.screen=G._clubFromLife?'clubOffer':'modeSelect';render()">← Volver</button>
   </div>`;
@@ -294,13 +306,8 @@ function renderClubHub(){
   if(!d){G.screen='clubCreate';render();return;}
   if(d.dissolved){G.screen='clubDissolved';render();return;}
   const lvl=clubLevelByRep();
-  const wages=clubMonthlyWage();
-  const annualWages=wages*12;
   const fil=d.filosofia?CLUB_FILOSOFIAS[d.filosofia]:null;
-  const staffCost=Object.keys(d.staff||{}).reduce((s,k)=>s+(CLUB_STAFF_TYPES[k]?CLUB_STAFF_TYPES[k].costMonth:0),0)*12;
-  const sponsorIncome=Math.round((d.clubSponsors||[]).reduce((s,sp)=>s+(sp.monthlyIncome||0),0)*12*CLUB_SPONSOR_SPLIT.base);   // v96: previsión con el 60 % fijo
-  const annualIncome=Math.round(d.socios*CLUB_SOCIO_FEE*12*(fil&&fil.socioBonus?fil.socioBonus:1));
-  const annualNet=annualIncome+sponsorIncome-annualWages-staffCost;
+  const {sueldos:annualWages,staff:staffCost,patrocinio:sponsorIncome,cuotas:annualIncome,neto:annualNet}=clubPrevision(d);
   const assigned=Object.values(d.calAssignments||{}).filter(v=>v&&v.length>0).length;
   const allAssigned=d.plantilla.length>0&&assigned>0;
   const obj=d.seasonObjective;
@@ -1000,6 +1007,7 @@ window.doClubNextSeason=(socioGain,socioLoss,netBalance)=>{
     wins:(d.seasonResults||[]).filter(r=>r.pos===1).length,
     podiums:(d.seasonResults||[]).filter(r=>r.pos<=3&&!r.dnf).length,
   });
+  if(G.carreraVida&&G.lifecyclePhase==='club'){G.year++;G.runner.age=(G.runner.age||25)+1;}   // RC-56 (v115)
   const seasonRes=d.seasonResults||[];
   d.socios=Math.max(3,d.socios+socioGain-socioLoss+_obj.socios);   // v96: los socios del objetivo por fin se suman
   // Bonus socios por instalación marketingHQ

@@ -123,6 +123,7 @@ function freshState(){
     coachTrait:null,          // rasgo emergente calculado automáticamente
     _lastRaceResult:null,     // datos de la última carrera para pantalla post-carrera
     coachSeason:1,            // temporada con el atleta actual
+    coachYear:null,           // Carrera de Vida (v115): año en que corre esa temporada; null = el año en curso
     coachTrust:60,            // 0-100 confianza del atleta
     coachEarnings:0,          // ingresos acumulados esta temporada
     coachSelectedRaces:[],    // carreras elegidas para la temporada
@@ -174,10 +175,10 @@ function freshState(){
     lifePendingAthletes:[],      // pool de atletas rechazados (vuelven más adelante)
     lifeAthleteHours:0,          // horas semanales dedicadas al atleta en fase overlap
     overlapRunnerScreen:null,    // v96: pantalla del corredor a la que se vuelve desde Entrenador
-    rivalRetirements:{},         // {rivalId: {season, childName, childStats}} — rivales retirados
+    rivalRetirements:{},         // {nombre: {year, child}} — rivales retirados, uno por año como mucho (v115)
     pendingLifeAthleteOffer:null,// atleta pendiente de aceptar/rechazar en la pantalla de oferta
     lifeAthleteOfferCount:0,     // cuántas veces se ha ofrecido un atleta (para texto urgente año 7)
-    rivalChildren:[],            // [{name, flag, spec, parentName, parentWins, baseStats}]
+    rivalChildren:[],            // [{name, flag, chica, parentName, parentWins, debut}] — debut: año desde el que corre (v115)
     _clubOfferSeen:false,        // ya se mostró la oferta del club (no repetir)
     _clubOfferDelay:0,           // temporada a partir de la cual vuelve a intentarlo tras rechazo
     // ── Sistema de trabajo ───────────────

@@ -980,6 +980,22 @@ const RIVALS_POOL=[
 // ══════════════════════════════════════
 //  MODO ENTRENADOR — CONSTANTES
 // ══════════════════════════════════════
+// RC-74 (v115): a esta edad se corre la última temporada de Clásico.
+const EDAD_ULTIMA_TEMPORADA=60;
+// RC-36 (v115): lo que pones tú al fundar el club en la Carrera de Vida (Iñigo, 24-12-2026).
+const CLUB_INVERSION={parte:0.6,tope:5000};
+// RC-59 (v115): nombres de los hijos de tus rivales, por la bandera del padre o de la madre: [chicos, chicas].
+const HIJOS_NOMBRES={
+  '🇪🇸':[['Biel','Arnau','Unax'],['Aina','Berta','June']],
+  '🇫🇷':[['Théo','Nino','Maël'],['Manon','Lucie','Inès']],
+  '🇮🇹':[['Matteo','Pietro','Elia'],['Giulia','Elisa','Marta']],
+  '🇺🇸':[['Caleb','Wyatt','Eli'],['Hazel','Riley','June']],
+  '🇨🇭':[['Jonas','Nils','Reto'],['Lena','Mia','Selina']],
+  '🇯🇵':[['Haruto','Ren','Sota'],['Aiko','Yuna','Hana']],
+  '🇧🇪':[['Jasper','Wannes','Lars'],['Noor','Lotte','Fien']],
+  '🇳🇿':[['Tane','Finn','Nikau'],['Aroha','Isla','Maia']],
+  '🇬🇧':[['Callum','Rory','Alfie'],['Freya','Isla','Poppy']],
+};
 const COACH_ATHLETE_POOL=[
   {id:'marc',  name:'Marc Puig',      flag:'🇪🇸',spec:'montanero',  personality:'rebelde',  age:24,rivalName:'Oriol Puig',
    bio:'Joven promesa del Pirineo. Talento bruto, pero le cuesta acatar consignas.',

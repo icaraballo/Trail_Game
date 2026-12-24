@@ -7,6 +7,17 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '115':[
+    '~ Carrera de Vida: al retirarte pasas a entrenador de verdad, con todos tus atletas y la confianza que os habíais ganado.',
+    '~ Tu última temporada también cuenta: se cobra y sale en el diario.',
+    '+ A los 60 años corres tu última temporada, y puedes cerrar ahí tu historia o seguir entrenando.',
+    '~ De entrenador y con el club, los años pasan para ti y para todos tus atletas.',
+    '~ Lo que inviertes en el club llega al club, y entran contigo todos los atletas que llevabas.',
+    '+ Eliges cómo entrenas también en la Carrera de Vida, y el primer año ya tienes objetivo y patrocinadores.',
+    '~ La barra de arriba enseña lo ganado como entrenador o el presupuesto del club, y Finanzas es la tuya.',
+    '~ Los hijos y las hijas de tus rivales tardan en llegar, y cuando corren están en la carrera.',
+    '~ En el móvil ya se ve el botón para cambiar entre Corredor y Entrenador.',
+  ],
   '114':[
     '~ Tu partida ya no se pierde: mirar los logros, volver atrás al elegir atleta o entrar en La Protectora no empiezan otra encima.',
     '+ Toda partida nueva coge una ranura libre y se guarda sola. Si no queda ninguna, te avisa.',

@@ -1126,7 +1126,7 @@ window.toggleTrainingQ=q=>{trainingOpenQ=trainingOpenQ===q?0:q;render();};
 
 // ── Bloque de horas al atleta (fase overlap) ──────────────────────────────────
 function renderAthleteHoursBlock(){
-  const a=G.lifeAthlete;
+  const a=atletaVida();   // RC-108 (v115)
   if(!a)return '';
   const first=esc(a.name.split(' ')[0]);
   const h=G.lifeAthleteHours||0;
@@ -1156,7 +1156,7 @@ function lifeAthleteEffMult(h){
 }
 window.setAthleteHours=h=>{
   G.lifeAthleteHours=h;
-  const first=G.lifeAthlete?esc(G.lifeAthlete.name.split(' ')[0]):'el atleta';
+  const at=atletaVida(),first=at?esc(at.name.split(' ')[0]):'el atleta';
   if(h>0)showToast(`–${h}h para ti · +${h}h para ${first}`);
   else showToast('Entrenas al 100% — sin horas para el atleta');
   // DS06 (v95): buscaba [data-athlete-hours] para repintar solo este bloque, pero

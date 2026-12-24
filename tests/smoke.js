@@ -441,9 +441,9 @@ console.log('\n── T74 (v95) · la carrera siguiente no hereda el día de la 
 
 console.log('\n── H15-bis (v95) · el contador de la barra avanza en cada modo ──');
 setG({gameMode:'coach',year:1,coachSeason:4,coachSelectedRaces:[{month:6}],coachRaceIdx:0});
-t('Entrenador suelto: su temporada y el mes de su carrera', T.seasonMonthLabel()==='A4 · Jun', T.seasonMonthLabel());
+t('Entrenador suelto: su temporada y el mes de su carrera', T.seasonMonthLabel()==='T4 · Jun', T.seasonMonthLabel());
 setG({gameMode:'medio',carreraVida:true,lifecyclePhase:'coach',year:9,coachSeason:2,coachSelectedRaces:[],coachRaceIdx:0});
-t('Carrera de Vida en fase Entrenador: también', T.seasonMonthLabel()==='A2 · —', T.seasonMonthLabel());
+t('Carrera de Vida en fase Entrenador: el año de la partida (v115)', T.seasonMonthLabel()==='A9 · —', T.seasonMonthLabel());
 t('y enruta las pestañas como Entrenador', T.isCoachPhase()===true);
 setG({gameMode:'medio',year:3,selectedRaces:[{month:4}],currentRaceIdx:0});
 t('Clásico sigue igual', T.seasonMonthLabel()==='A3 · Abr'&&T.isCoachPhase()===false, T.seasonMonthLabel());
@@ -776,7 +776,7 @@ console.log('\n── Carrera de Vida: de Entrenador a Club · economía del Clu
   g=T.getG();const dc=g.clubModeData;
   t('fundar: arquetipo y filosofía elegidos, tu atleta de capitán (único) y fase Club',
     !err&&dc&&dc.archetype==='cantera'&&dc.filosofia==='estrategico'&&dc.plantilla[0].name==='Ane Prueba'
-    &&dc.plantilla.filter(r=>r.role==='capitan').length===1&&g.lifecyclePhase==='club'&&g.screen==='clubIntro'&&g.money===4000&&!g._clubFromLife,
+    &&dc.plantilla.filter(r=>r.role==='capitan').length===1&&g.lifecyclePhase==='club'&&g.screen==='clubIntro'&&g.money===5000&&!g._clubFromLife,
     err||JSON.stringify({arq:dc&&dc.archetype,screen:g.screen,money:g.money}));
 
   const extra={...T.LIFE_EXTRA_ATHLETES[0],currentStats:{...T.LIFE_EXTRA_ATHLETES[0].baseStats}};

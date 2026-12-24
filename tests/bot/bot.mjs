@@ -13,7 +13,7 @@ const raiz=path.resolve(aqui,'..','..');
 const [segs='40',modosTxt='-',semTxt='1,2']=process.argv.slice(2);
 const CHROME=process.env.CHROME||['C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/opt/pw-browsers/chromium'].find(f=>fs.existsSync(f));
 if(!CHROME){console.error('No encuentro Chrome: pon su ruta en CHROME');process.exit(1);}
-const modos=modosTxt&&modosTxt!=='-'?modosTxt.split(','):['facil','medio','dificil','hardcore','expres','coach','club','canicross','backyard','ultratrail','ultra','protectora'];
+const modos=modosTxt&&modosTxt!=='-'?modosTxt.split(','):['facil','medio','dificil','hardcore','expres','coach','club','canicross','backyard','ultratrail','ultra','protectora','vida'];
 const TIPO={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'};
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(raiz,p);
   if(!f.startsWith(path.resolve(raiz))||!fs.existsSync(f)){r.writeHead(404);r.end();return;}

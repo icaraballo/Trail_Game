@@ -69,7 +69,7 @@ addEventListener('keydown',e=>{
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v114</title>
+<title>Trail Game · v115</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -522,13 +522,18 @@ button.secondary:hover{background:var(--soft)}
 .tip-modal-close:hover{color:var(--ink)}
 /* ── MODE SWITCH BUTTON (solapamiento Corredor/Entrenador) — círculo flotante junto a "Guardar" del fin-bar, misma técnica de centrado que #tab-nav para seguir la columna del juego a cualquier ancho ── */
 #mode-switch-tab{display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);width:100%;max-width:560px;height:0;z-index:9200;pointer-events:none}
-#mode-switch-tab .msw-btn{position:absolute;left:100%;margin-left:10px;top:0;height:46px;padding:0 16px 0 12px;border-radius:23px;background:var(--msw-acc,var(--fill-oscuro));color:var(--on-fill);display:flex;align-items:center;gap:6px;font-family:var(--f-text);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.28);pointer-events:auto}
+#mode-switch-tab .msw-btn{border:none;position:absolute;left:100%;margin-left:10px;top:0;height:46px;padding:0 16px 0 12px;border-radius:23px;background:var(--msw-acc,var(--fill-oscuro));color:var(--on-fill);display:flex;align-items:center;gap:6px;font-family:var(--f-text);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.28);pointer-events:auto}
 /* v102: con el acento del modo al que vas */
 #mode-switch-tab .msw-btn.to-entrenador{--msw-acc:var(--acc-entrenador)}
 #mode-switch-tab .msw-btn.to-clasico{--msw-acc:var(--acc-clasico)}
 #mode-switch-tab .msw-btn:hover{filter:brightness(1.1)}
 #mode-switch-tab .msw-icon .ico{width:19px;height:19px}
 #mode-switch-tab .msw-icon{font-size:19px;line-height:1}
+/* RC-188 (v115): a la derecha de la columna solo cabe con más de 860 px; en el móvil caía fuera de la pantalla */
+@media (max-width:860px){
+  #mode-switch-tab{position:static;transform:none;height:auto;text-align:right;margin:-6px 0 10px}
+  #mode-switch-tab .msw-btn{position:static;display:inline-flex;margin:0;height:40px;box-shadow:none}
+}
 /* ── UTILITY CLASSES (D1) — patterns repeated 5+ times ── */
 .sec-title{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px}
 .sec-title-sm{font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:10px}
@@ -799,7 +804,6 @@ button.secondary{min-height:38px}
 </style>
 </head>
 <body>
-<div id="mode-switch-tab" onclick="switchOverlapMode()"></div>
 <div id="app">
   <div id="toast-notif"></div>
 
@@ -843,12 +847,12 @@ button.secondary{min-height:38px}
   <div id="fin-bar">
     <div class="fin-inner">
       <!-- v102: el neto va debajo del dinero (antes, celda propia «Neto/mes») -->
-      <div class="fin-cell"><div class="fin-top">Dinero</div><div class="fin-val neutral" id="fb-money">€0</div><div class="fin-sub" id="fb-net">€0</div></div>
+      <div class="fin-cell"><div class="fin-top" id="fb-money-top">Dinero</div><div class="fin-val neutral" id="fb-money">€0</div><div class="fin-sub" id="fb-net">€0</div></div>
       <!-- T29 (v86): solo visible con deuda pendiente -->
       <div class="fin-cell" id="fb-debt-cell" style="display:none"><div class="fin-top">Deuda</div><div class="fin-val red" id="fb-debt">€0</div></div>
-      <div class="fin-cell"><div class="fin-top">Año · Mes</div><div class="fin-val neutral" id="fb-year">1</div></div>
-      <div class="fin-cell"><div class="fin-top">Global</div><div class="fin-val neutral" id="fb-rank">—</div></div>
-      <div class="fin-cell"><div class="fin-top">Espec.</div><div class="fin-val neutral" id="fb-specrank">—</div></div>
+      <div class="fin-cell"><div class="fin-top" id="fb-year-top">Año · Mes</div><div class="fin-val neutral" id="fb-year">1</div></div>
+      <div class="fin-cell"><div class="fin-top" id="fb-rank-top">Global</div><div class="fin-val neutral" id="fb-rank">—</div></div>
+      <div class="fin-cell"><div class="fin-top" id="fb-specrank-top">Espec.</div><div class="fin-val neutral" id="fb-specrank">—</div></div>
       <div class="fin-side">
         <span class="dif-tag" id="fb-diff" hidden></span>
         <!-- T10 (v82): openSaveScreen() recuerda la pantalla actual para poder
@@ -858,6 +862,8 @@ button.secondary{min-height:38px}
       </div>
     </div>
   </div>
+  <!-- RC-188 (v115): en pantallas estrechas va aquí, debajo de la barra; en anchas, flotando a la derecha -->
+  <div id="mode-switch-tab" onclick="switchOverlapMode()"></div>
   <div id="main"></div>
 </div>
 <nav id="tab-nav">
@@ -888,30 +894,30 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=114"></script>
-<script src="js/constants.js?v=114"></script>
-<script src="js/state.js?v=114"></script>
-<script src="js/save.js?v=114"></script>
-<script src="js/novedades.js?v=114"></script>
-<script src="js/race.js?v=114"></script>
-<script src="js/coach.js?v=114"></script>
-<script src="js/club.js?v=114"></script>
-<script src="js/canicross.js?v=114"></script>
-<script src="js/canicross-render.js?v=114"></script>
-<script src="js/protectora.js?v=114"></script>
-<script src="js/protectora-render.js?v=114"></script>
-<script src="js/backyard.js?v=114"></script>
-<script src="js/backyard-render.js?v=114"></script>
-<script src="js/ultra.js?v=114"></script>
-<script src="js/ultra-render.js?v=114"></script>
-<script src="js/ultratrail.js?v=114"></script>
-<script src="js/ultratrail-render.js?v=114"></script>
+<script src="lib/avisos-version.js?v=115"></script>
+<script src="js/constants.js?v=115"></script>
+<script src="js/state.js?v=115"></script>
+<script src="js/save.js?v=115"></script>
+<script src="js/novedades.js?v=115"></script>
+<script src="js/race.js?v=115"></script>
+<script src="js/coach.js?v=115"></script>
+<script src="js/club.js?v=115"></script>
+<script src="js/canicross.js?v=115"></script>
+<script src="js/canicross-render.js?v=115"></script>
+<script src="js/protectora.js?v=115"></script>
+<script src="js/protectora-render.js?v=115"></script>
+<script src="js/backyard.js?v=115"></script>
+<script src="js/backyard-render.js?v=115"></script>
+<script src="js/ultra.js?v=115"></script>
+<script src="js/ultra-render.js?v=115"></script>
+<script src="js/ultratrail.js?v=115"></script>
+<script src="js/ultratrail-render.js?v=115"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=114"></script>
-<script src="js/render-clasico.js?v=114"></script>
-<script src="js/render-temporada.js?v=114"></script>
+<script src="js/render-core.js?v=115"></script>
+<script src="js/render-clasico.js?v=115"></script>
+<script src="js/render-temporada.js?v=115"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -924,7 +930,7 @@ G=freshState();
 iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   const s=document.createElement('script');
-  s.src='js/devmode.js?v=114';
+  s.src='js/devmode.js?v=115';
   s.onload=()=>render();
   s.onerror=()=>{console.warn('devmode.js no se pudo cargar; se arranca sin panel');window.DEV_ON=false;render();};
   document.body.appendChild(s);

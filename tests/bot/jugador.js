@@ -21,7 +21,10 @@
     LS.del('save_slot_0');LS.del('by_run');LS.del('ultra_run');
     LS.set('unlocked',JSON.stringify({coach:true,club:true}));
     window.startNewInSlot(0);
-    if(cfg.modo==='protectora'){G.gameMode='canicross';G.canicrossMode=true;G.cnRev=CN_REV;G.runner.name='Botín';G.runner.age=47;G.followers=[800,5000,20000][cfg.semilla%3];G.cnMoney=700;G.cnSeason=9;const a=cnAddDog(cnInitDog('Txuri','husky'));Object.assign(a,{retired:true,status:'casa',destiny:'casa',retiredSeason:8,birthSeason:1});['orejas_atras','pre_lame_pata','tira_sin_mirar'].forEach(id=>{for(let i=0;i<4;i++)cnNoteSeen({id,temp:6,terrain:'climb'});});G.screen='canicrossEpilogo';render();return;}G.gameMode=cfg.modo;window.confirmMode();
+    if(cfg.modo==='protectora'){G.gameMode='canicross';G.canicrossMode=true;G.cnRev=CN_REV;G.runner.name='Botín';G.runner.age=47;G.followers=[800,5000,20000][cfg.semilla%3];G.cnMoney=700;G.cnSeason=9;const a=cnAddDog(cnInitDog('Txuri','husky'));Object.assign(a,{retired:true,status:'casa',destiny:'casa',retiredSeason:8,birthSeason:1});['orejas_atras','pre_lame_pata','tira_sin_mirar'].forEach(id=>{for(let i=0;i<4;i++)cnNoteSeen({id,temp:6,terrain:'climb'});});G.screen='canicrossEpilogo';render();return;}
+    // Carrera de Vida (v115): empieza en el solapamiento, con uno o dos atletas y cerca de retirarse y del club
+    if(cfg.modo==='vida'){const n=x=>({...x,currentStats:{...x.baseStats}});Object.assign(G,{gameMode:'medio',carreraVida:true,lifecyclePhase:'overlap',year:12,money:[300,9000,60000][cfg.semilla%3],coachReputation:[0,45,72][cfg.semilla%3],screen:'overlapHub',lifeAthlete:n(LIFE_ATHLETE_POOL[cfg.semilla%6])});G.runner.name='Botín';G.runner.age=[41,42,58][cfg.semilla%3];render();return;}
+    G.gameMode=cfg.modo;window.confirmMode();
     if(G.runner&&!G.runner.name)G.runner.name='Botín';
     const nm=document.getElementById('rname');if(nm)nm.value='Botín';
   }

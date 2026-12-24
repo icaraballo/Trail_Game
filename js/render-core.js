@@ -112,9 +112,11 @@ function renderAchievements(){
 // así que el contador se quedaba congelado toda la partida.
 function seasonMonthLabel(){
   const M=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  // v115: en la Carrera de Vida, el año de la partida; en los modos sueltos, la temporada (RC-39 y RC-56)
+  if(finVista()==='club')return G.carreraVida?'A'+G.year:'T'+(G.clubModeData.temporada||1);
   if(coachViewActive()){
     const cr=(G.coachSelectedRaces||[])[G.coachRaceIdx||0];
-    return 'A'+(G.coachSeason||1)+' · '+(cr?M[cr.month||1]:'—');
+    return (G.carreraVida?'A'+coachYearDe(G):'T'+(G.coachSeason||1))+' · '+(cr?M[cr.month||1]:'—');
   }
   if(prEnFase())return 'A'+G.prote.anio+' · '+M[G.prote.mes];
   if(G.canicrossMode)return 'A'+(G.cnSeason||1)+' · '+M[cnMonth()];
@@ -211,11 +213,16 @@ function aplicarModoChasis(){
   const noche=(typeof byNocheAhora==='function'&&byNocheAhora())||(typeof ultraNocheAhora==='function'&&ultraNocheAhora())?'1':'';
   if((root.dataset.noche||'')!==noche){if(noche)root.dataset.noche=noche;else delete root.dataset.noche;}
 }
+// RC-39 (v115): de quién es el dinero de la barra. En Entrenador y Club salía siempre el del corredor de Clásico.
+function finVista(){
+  if(G.clubModeData&&chasisModo()==='club')return 'club';
+  return coachViewActive()?'coach':'corredor';
+}
 function updateFinBar(){
   const bar=document.getElementById('fin-bar');
   if(!bar)return;
   // paso 6: en carrera la sustituye la cabecera de carrera (TG-Direccion-Visual § 4)
-  const screens=['intro','workSetup','canicrossAntigua','modeSelect','saveScreen','segment','aid','midRaceEvent',
+  const screens=['clubCreate','intro','workSetup','canicrossAntigua','modeSelect','saveScreen','segment','aid','midRaceEvent',
     'byMenu','byPre','byBell','byLoop','byCorral','byEnd','glosario','achievements'];   // Backyard no tiene dinero   // la mañana de carrera sí lleva la barra (el dinero importa)
   // Ultra y Ultratrail (ut*): la carrera no lleva barra y la carcasa pinta su dinero en el hub
   bar.style.display=screens.includes(G.screen)||(typeof G.screen==='string'&&/^ut[A-Z]/.test(G.screen))?'none':'block';
@@ -223,10 +230,19 @@ function updateFinBar(){
   // T103 (v88): el saldo se pintaba de Canicross y el neto/mes seguía saliendo de
   // monthlyNet(), que calcula sobre la economía de Clásico. En Canicross el único
   // gasto recurrente es la manutención del perro, cobrada cada 4 semanas.
-  const net=prEnFase()?prNeto():G.canicrossMode?-(typeof cnMonthlyDogCost==='function'?cnMonthlyDogCost():0):monthlyNet();
+  const vista=finVista(),club=vista==='club'?G.clubModeData:null;
+  const net=club?Math.round(clubPrevision(club).neto/12):vista==='coach'?coachHonorariosMes():prEnFase()?prNeto():G.canicrossMode?-(typeof cnMonthlyDogCost==='function'?cnMonthlyDogCost():0):monthlyNet();
   // T145 (v91): fb-debt sí se comprobaba y estos dos no, en la misma función.
   const mb=document.getElementById('fb-money');
-  if(mb)mb.textContent=fmtEur(G.canicrossMode?(G.cnMoney||0):G.money);
+  if(mb){
+    const v=club?club.presupuesto||0:vista==='coach'?coachGanancias():G.canicrossMode?(G.cnMoney||0):G.money;
+    mb.textContent=fmtEur(v);mb.className='fin-val '+(v<0?'red':'neutral');
+  }
+  const rotulo=(id,txt)=>{const x=document.getElementById(id+'-top');if(x&&x.textContent!==txt)x.textContent=txt;};
+  rotulo('fb-money',club?'Presupuesto':vista==='coach'?'Ganancias':'Dinero');
+  rotulo('fb-year',club?(G.carreraVida?'Año':'Temp.'):vista==='coach'&&!G.carreraVida?'Temp. · Mes':'Año · Mes');
+  rotulo('fb-rank',vista==='corredor'?'Global':'Reput.');
+  rotulo('fb-specrank',club?'Socios':vista==='coach'?'Atletas':'Espec.');
   const nb=document.getElementById('fb-net');
   if(nb){
     nb.textContent=fmtEur(net,true)+'/mes';
@@ -249,7 +265,7 @@ function updateFinBar(){
   const dc=document.getElementById('fb-debt-cell');
   const dv=document.getElementById('fb-debt');
   if(dc&&dv){
-    const debt=G.debt||0;
+    const debt=vista==='corredor'?G.debt||0:0;   // la deuda es del corredor
     dc.style.display=debt>0?'':'none';
     if(debt>0){
       dv.textContent=fmtEur(-debt);
@@ -262,9 +278,9 @@ function updateFinBar(){
   }
   document.getElementById('fb-year').textContent=seasonMonthLabel();   // H15-bis (v95)
   ['fb-rank','fb-specrank'].forEach(id=>{const x=document.getElementById(id)?.parentElement;if(x)x.style.display=G.canicrossMode?'none':'';});
-  document.getElementById('fb-rank').textContent=G.ranking<900?'#'+G.ranking:'—';
+  document.getElementById('fb-rank').textContent=club?club.reputacion||0:vista==='coach'?G.coachReputation||0:G.ranking<900?'#'+G.ranking:'—';
   const sr=document.getElementById('fb-specrank');
-  if(sr)sr.textContent=G.specRanking<900?'#'+G.specRanking:'—';
+  if(sr)sr.textContent=club?fmtMiles(club.socios||0):vista==='coach'?coachAtletasVivos().length:G.specRanking<900?'#'+G.specRanking:'—';
   // T06 (v82): aviso permanente si el guardado está fallando. Un toast se pisa
   // con los otros cinco que se encolan al terminar una carrera; esto se queda.
   const sv=document.getElementById('fb-save');
@@ -537,7 +553,10 @@ function render(){
     if(coachViewActive()){renderCoachCalendar();triggerFade(el);return;}
     renderCalendarTab();triggerFade(el);return;
   }
-  if(G.activeTab==='finances'&&SCREENS_WITH_TABS.includes(G.screen)){renderFinancesTab();triggerFade(el);return;}
+  if(G.activeTab==='finances'&&SCREENS_WITH_TABS.includes(G.screen)){
+    if(coachViewActive()){renderCoachFinancesTab();triggerFade(el);return;}
+    renderFinancesTab();triggerFade(el);return;
+  }
   if(G.activeTab==='runner'&&SCREENS_WITH_TABS.includes(G.screen)){
     if(coachViewActive()){renderCoachAthleteTab();triggerFade(el);return;}
     renderRunnerTab();triggerFade(el);return;
@@ -643,7 +662,8 @@ window.loadSlot=slot=>{
     G._saveSlot=slot;
     SLOT_TS[slot]=Number(data.ts)||0;   // RC-148
     sincronizaLogros();
-    if(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete){
+    // v115: la retirada no pasa por el hub, que devolvía a correr (RC-38)
+    if(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete&&!SIN_CAMBIO_DE_LADO.includes(G.screen)){
       // v96: si se guardó en el lado corredor, «Seguir corriendo» vuelve a esa pantalla
       // y no al arranque de temporada (ver overlapRunnerScreen en render-temporada.js)
       const s=G.screen||'';
@@ -961,10 +981,12 @@ function renderIntro(){
 // jugando no avanza nada por sí solo (el juego nunca simula en segundo plano,
 // solo con acciones explícitas del jugador), así que "pausarlo" no requiere
 // ninguna lógica extra — basta con no tocar sus pantallas.
+// Pantallas del solapamiento sin el botón Corredor/Entrenador: ni se corre ni se entrena en ellas
+const SIN_CAMBIO_DE_LADO=['lifeRetirement','retirement','lifeAthleteOffer','careerEnd'];
 function renderModeSwitcher(){
   const el=document.getElementById('mode-switch-tab');
   if(!el)return;
-  const show=!!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete&&G.screen!=='achievements');   // v114: desde logros se saltaba el abandono
+  const show=!!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete&&!['achievements','overlapHub','saveScreen','glosario',...SIN_CAMBIO_DE_LADO].includes(G.screen));   // v114: desde logros se saltaba el abandono
   el.style.display=show?'block':'none';
   if(!show)return;
   // Alineado en vivo con el centro vertical del fin-bar (cuando está visible)
@@ -974,7 +996,7 @@ function renderModeSwitcher(){
   el.style.top=barVisible?(bar.getBoundingClientRect().top+bar.offsetHeight/2-23)+'px':'16px';
   const onCoachSide=G.screen.startsWith('coach');
   // v102: icono de línea y el acento del modo al que vas
-  el.innerHTML=`<div class="msw-btn ${onCoachSide?'to-clasico':'to-entrenador'}" title="${onCoachSide?'Volver a Corredor':'Ir a Entrenador'}"><span class="msw-icon">${icono(onCoachSide?'corredor':'entrenador')}</span><span>${onCoachSide?'Corredor':'Entrenador'}</span></div>`;
+  el.innerHTML=`<button type="button" class="msw-btn ${onCoachSide?'to-clasico':'to-entrenador'}" title="${onCoachSide?'Volver a Corredor':'Ir a Entrenador'}"><span class="msw-icon">${icono(onCoachSide?'corredor':'entrenador')}</span><span>${onCoachSide?'Corredor':'Entrenador'}</span></button>`;
 }
 
 // ══════════════════════════════════════

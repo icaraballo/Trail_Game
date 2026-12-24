@@ -64,7 +64,7 @@ function logCoachDecision(type, label, positive){
 //  MULTI-ATLETA — GESTIÓN DE SLOTS
 // ══════════════════════════════════════
 function coachSlotKeys(){
-  return['coachAthlete','coachSeason','coachTrust','coachEarnings','coachSelectedRaces',
+  return['coachAthlete','coachSeason','coachYear','coachTrust','coachEarnings','coachSelectedRaces',
     'coachRaceIdx','coachRaceResults','coachBodyLoad','coachRaceData','coachRaceAnimIdx',
     'coachRaceAidPaused','coachLastTraining','coachNemesis','coachPendingEvent',
     'coachLastDialogue','coachDayCondition','coachRaceEventPending','coachEventLog',
@@ -110,6 +110,57 @@ window.switchCoachSlot=idx=>{
   loadCoachSlot(idx);
   G.screen='coachHome';G.activeTab='game';render();
 };
+
+// ── El año, en la Carrera de Vida (RC-56, v115) ─────────────────────────────
+// Una temporada de cada atleta por año. En el solapamiento el año lo pasa el corredor; de entrenador, el
+// primer atleta que cierra. Otro atleta puede ir un año por detrás y ponerse al día; si se queda a dos,
+// ese año le pasa igual (cumple, y lo que tuviera a medias se cierra), y antes se pregunta.
+function coachYearDe(s){return s&&Number.isFinite(s.coachYear)?s.coachYear:G.year;}
+// Solapamiento: ya ha cerrado su temporada de este año y espera a que cierres la tuya
+function coachAdelantado(){return !!(G.carreraVida&&G.lifecyclePhase==='overlap'&&G.coachAthlete&&coachYearDe(G)>G.year);}
+// Huecos que se quedarían a dos años si se pasa a `anio`. El activo no cuenta si es el que cierra.
+function coachRezagados(anio,menosActivo){
+  saveCoachSlot();
+  return G.coachRoster.map((s,i)=>i).filter(i=>G.coachRoster[i]&&G.coachRoster[i].coachAthlete
+    &&!(menosActivo&&i===(G.coachActiveIdx||0))&&coachYearDe(G.coachRoster[i])<anio-1);
+}
+function confirmaRezagados(anio,menosActivo){
+  if(!G.carreraVida||G.lifecyclePhase==='runner')return true;
+  const medias=coachRezagados(anio,menosActivo).filter(i=>(G.coachRoster[i].coachSelectedRaces||[]).length);
+  if(!medias.length)return true;
+  return confirm(`Temporada a medias del año pasado: ${medias.map(i=>G.coachRoster[i].coachAthlete.name).join(', ')}. Si pasas de año, se cierra como está. ¿Seguir?`);
+}
+function pasaAnioRezagados(anio,menosActivo){
+  if(!G.carreraVida)return;
+  const rez=coachRezagados(anio,menosActivo);
+  if(!rez.length)return;
+  const act=G.coachActiveIdx||0;
+  rez.forEach(i=>{loadCoachSlot(i);while(coachYearDe(G)<anio-1)cierraTemporadaAtleta();saveCoachSlot();});
+  loadCoachSlot(act);
+}
+// De entrenador: el año pasa para todos, tú incluido
+function avanzaAnioEntrenador(anio){
+  G.year=anio;G.runner.age=(G.runner.age||25)+1;
+  pasaAnioRezagados(anio,true);
+  checkRivalRetirements();
+}
+// El año que empezaría al cerrar esta temporada, o 0 si no cambia el año de la partida
+function coachAnioQueCierra(){
+  const anio=coachYearDe(G)+1;
+  return G.carreraVida&&G.lifecyclePhase==='coach'&&anio>G.year?anio:0;
+}
+// RC-59 (v115): el hijo o la hija de un rival que corre hoy. Sale en la precarrera y está en el pelotón.
+function hijoEnCarrera(){
+  const hijos=(G.rivalChildren||[]).filter(h=>G.year>=(h.debut||0));
+  return hijos.length?hijos[((G.coachSeason||1)*7+(G.coachRaceIdx||0))%hijos.length]:null;   // v111: al azar, cambiaba en cada redibujo
+}
+// RC-39 (v115): lo ganado con los atletas que llevas y los honorarios de todos ellos
+function coachAtletasVivos(){
+  const act=G.coachActiveIdx||0,otros=(G.coachRoster||[]).filter((s,i)=>i!==act&&s&&s.coachAthlete);
+  return G.coachAthlete?[G,...otros]:otros;
+}
+function coachGanancias(){return coachAtletasVivos().reduce((a,s)=>a+(s.coachEarnings||0),0);}
+function coachHonorariosMes(){return coachAtletasVivos().reduce((a,s)=>a+(s.coachAthlete.monthlyFee||250),0);}
 
 function coachSlotUnlocked(idx){
   if(idx===0)return true;
@@ -181,10 +232,11 @@ window.coachVolverDeElegir=()=>{
   if(i>=0)loadCoachSlot(i);
   G.screen='coachHub';G.activeTab='game';render();
 };
-window.doCoachSelect=id=>{
-  const a=(G.coachPool||[]).find(x=>x.id===id);
-  if(!a)return;
-  G.coachAthlete={...a,currentStats:{...a.baseStats}};
+// Primer día con un atleta: su hueco, a cero. Lo usan el fichaje y la Carrera de Vida (RC-109, v115), que se
+// lo saltaba y dejaba el primer año sin objetivo ni patrocinadores.
+function estrenaAtleta(a){
+  G.coachAthlete=cloneSlotValue({...a,currentStats:{...(a.currentStats||a.baseStats)}});
+  G.coachYear=Math.max(G.year,G.coachYear||0);
   G.coachTrust=60;G.coachSeason=1;G.coachEarnings=0;
   G.coachSelectedRaces=[];G.coachRaceIdx=0;G.coachRaceResults=[];
   G.coachBodyLoad=0;G.coachLastTraining=null;G.coachRaceData=null;
@@ -201,7 +253,15 @@ window.doCoachSelect=id=>{
   generateCoachSeasonObjective();
   generateCoachSponsorPool();
   saveCoachSlot();
-  if(!G.coachTrainerStyle){G.screen='coachStyleSelect';render();return;}
+}
+window.doCoachSelect=id=>{
+  const a=(G.coachPool||[]).find(x=>x.id===id);
+  if(!a)return;
+  estrenaAtleta(a);
+  // RC-108 (v115): si el de toda la vida ya no está contigo, la historia sigue con el nuevo
+  if(G.carreraVida&&G.lifecyclePhase==='overlap'&&!G.coachRoster.some(s=>s&&s.coachAthlete&&s.coachAthlete.id===G.lifeAthlete?.id))
+    G.lifeAthlete=cloneSlotValue(G.coachAthlete);
+  if(!G.coachTrainerStyle){G.screen='coachStyleSelect';autoSave();render();return;}
   G.screen='coachHub';G.activeTab='game';
   autoSave();render();
 };
@@ -221,20 +281,37 @@ function renderCoachStyleSelect(){
       <div class="pz-efectos">${[ef(s.trustMod,' confianza/carrera'),ef(s.bodyLoadMod,' carga',true),ef(s.perfMod,' % rendimiento'),s.trainingBonus?`<span class="pz-mas">↑ ${s.trainingBonus}</span>`:'',s.trainingPenalty?`<span class="pz-menos">↓ ${s.trainingPenalty}</span>`:''].filter(Boolean).join(' · ')}</div>
     </button>`).join('')}
     <button class="pz-btn" style="margin-top:10px;${!sel?'opacity:0.4;pointer-events:none':''}" onclick="doConfirmTrainerStyle()">Confirmar estilo →</button>
-    <button class="pz-btn sec" onclick="G._pendingTrainerStyle=null;G.screen='coachSelect';render()">← Volver</button>
+    <button class="pz-btn sec" onclick="coachVolverDeEstilo()">← Volver</button>
   </div>`;
 }
 
+// En la Carrera de Vida no se viene de elegir candidato (RC-109)
+window.coachVolverDeEstilo=()=>{
+  G._pendingTrainerStyle=null;
+  if((G.coachPool||[]).length){G.screen='coachSelect';render();return;}
+  if(G.carreraVida&&G.lifecyclePhase==='overlap'){goToRunnerFromOverlap();return;}
+  G.screen=G.carreraVida?'coachIntro':'modeSelect';render();
+};
 window.doConfirmTrainerStyle=()=>{
   if(!G._pendingTrainerStyle)return;
   G.coachTrainerStyle=G._pendingTrainerStyle;
   G._pendingTrainerStyle=null;
   showToast(`Estilo: ${TRAINER_STYLES[G.coachTrainerStyle].emoji} ${TRAINER_STYLES[G.coachTrainerStyle].label}`);
-  G.screen='coachHub';G.activeTab='game';
+  (G.coachRoster||[]).forEach(s=>{if(s)s.coachTrainerStyle=G.coachTrainerStyle;});   // RC-109: uno para todos tus atletas
+  G.screen=G.carreraVida&&!(G.coachPool||[]).length?'coachHome':'coachHub';G.activeTab='game';
   autoSave();render();
 };
 
 
+// RC-59 (v115): el relevo del año se cuenta al empezar temporada; solo salía en el Diario, que de entrenador no se ve
+function relevoHTML(){
+  if(!G.carreraVida||G.lifecyclePhase!=='coach'||(G.coachSelectedRaces||[]).length)return '';
+  const r=Object.entries(G.rivalRetirements||{}).find(([,x])=>x&&x.year===G.year&&x.child);
+  if(!r)return '';
+  const [padre,{child:h}]=r;
+  return `<div class="pz-tarjeta"><span class="pz-etiqueta fam-gente">Relevo generacional</span>
+    <div style="margin-top:4px"><b>${esc(padre)}</b> cuelga las zapatillas${h.parentWins>0?`. Te ganó ${h.parentWins} ${h.parentWins===1?'vez':'veces'}`:''}. Su ${h.chica?'hija':'hijo'} ${esc(h.name.split(' ')[0])} empieza a entrenar.</div></div>`;
+}
 function renderCoachHome(){
   const el=$main();
   const a=G.coachAthlete;
@@ -278,6 +355,7 @@ function renderCoachHome(){
   const trait=G.coachTrait?TRAINER_TRAITS.find(t=>t.id===G.coachTrait):null;
   const es=EMOTIONAL_STATES[G.coachEmotionalState||'fresco'];
   const lesion=G.coachInjury&&G.coachInjury.racesLeft>0;
+  const adelantado=coachAdelantado();   // RC-56 (v115)
   el.innerHTML=`<div class="pz">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <button class="pz-btn sec" style="width:auto;padding:6px 12px;margin:0" onclick="G.screen='coachHub';render()">← Hub</button>
@@ -294,6 +372,7 @@ function renderCoachHome(){
       <div class="pz-barra"><div class="pz-relleno" style="width:${G.coachTrust}%;background:${trustColor}"></div></div>
       ${G.coachTrust<30?`<div class="pz-diag menos" style="margin-top:6px"><b>Confianza crítica.</b> Si no mejoras los resultados, el atleta puede marcharse.</div>`:''}
     </div>
+    ${relevoHTML()}
     ${G.coachPendingEvent?`<button class="pz-opcion sin-check fam-gente" style="border-color:var(--gente);border-width:1.5px" onclick="G.screen='coachEvent';render()">
       <span class="pz-etiqueta fam-gente">${G.coachPendingEvent.icon||'📋'} Quiere hablar contigo</span>
       <b style="display:block;margin-top:4px">${G.coachPendingEvent.title} →</b>
@@ -302,12 +381,14 @@ function renderCoachHome(){
     ${G.coachSeasonObjective?`<div class="pz-diag ${G.coachSeasonObjective.met?'mas':''}"><b>Objetivo de ${esc(a.name)}${G.coachSeasonObjective.met?' (cumplido)':''}:</b> ${G.coachSeasonObjective.label}. <i>${G.coachSeasonObjective.desc}</i></div>`:''}
     <div class="pz-label" style="margin:14px 0 6px">Temporada</div>
     <div class="pz-tarjeta">
-      <div>${!racesSelected?'📅 Aún no has planificado el calendario de esta temporada.'
+      <div>${adelantado?`✅ Temporada cerrada. La del año ${coachYearDe(G)} empieza cuando cierres la tuya como corredor.`
+        :!racesSelected?'📅 Aún no has planificado el calendario de esta temporada.'
         :allDone?`✅ Temporada completa — ${results.filter(r=>!r.dnf).length} carreras finalizadas.`
         :`🏃 ${G.coachRaceIdx}/${(G.coachSelectedRaces||[]).length} carreras. Próxima: <b>${esc(nextRace?.name||'—')}</b>`}</div>
       ${G.coachBodyLoad>70?`<div class="pz-diag ojo" style="margin-top:6px">Carga corporal del atleta: ${Math.round(G.coachBodyLoad)} % — considera un bloque de recuperación.</div>`:''}
     </div>
-    ${allDone?`<button class="pz-btn" onclick="G.screen='coachSeasonEnd';render()">Ver balance de temporada →</button>`
+    ${adelantado?`<button class="pz-btn" onclick="goToRunnerFromOverlap()">🏃 Volver a tu temporada →</button>`
+    :allDone?`<button class="pz-btn" onclick="G.screen='coachSeasonEnd';render()">Ver balance de temporada →</button>`
     :!racesSelected?`<button class="pz-btn" onclick="G.screen='coachCalendar';G.activeTab='calendar';render()">📅 Planificar carreras de la temporada</button>
       ${(G.coachSponsorPool||[]).length>0&&(G.coachSponsors||[]).length<2?`<button class="pz-btn sec" onclick="G.screen='coachSponsors';render()">🤝 Negociar sponsors del atleta (${(G.coachSponsorPool||[]).length} oferta${(G.coachSponsorPool||[]).length!==1?'s':''})</button>`:''}`
     :`<button class="pz-btn sec" onclick="G.screen='coachTraining';render()">💪 Proponer bloque de entrenamiento</button>
@@ -579,7 +660,7 @@ function coachPuedePagar(c){return !(c.money<0)||(G.coachEarnings||0)>=-c.money;
 
 window.doCoachStartRace=()=>{
   const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
-  if(!race)return;
+  if(!race||coachAdelantado())return;
   G.coachGels=3;G.coachGelsUsed=0;
   G.coachRadioUsed={};G.coachAidExtras={};G.coachPreRaceBlock=null;
   if(!G.coachDayCondition)G.coachDayCondition=coachRollDayCondition();
@@ -609,11 +690,10 @@ function renderCoachPreRace(){
     </div>
     ${(()=>{
       // Rival hijo en esta carrera
-      const children=G.rivalChildren||[];
-      if(!children.length)return '';
-      const child=children[((G.coachSeason||1)*7+(G.coachRaceIdx||0))%children.length];   // v111: al azar, cambiaba en cada redibujo
+      const child=hijoEnCarrera();
+      if(!child)return '';
       return `<div class="pz-tarjeta"><span class="pz-etiqueta fam-gente">🎯 ${esc(child.name)} corre hoy</span>
-        <div class="pz-efectos" style="margin-top:4px">Hijo de ${esc(child.parentName)} — te ganó ${child.parentWins} vece${child.parentWins!==1?'s':''} en tu época. Ahora corre él.</div></div>`;
+        <div class="pz-efectos" style="margin-top:4px">${child.chica?'Hija':'Hijo'} de ${esc(child.parentName)}, ${child.parentWins>0?`que te ganó ${child.parentWins} ${child.parentWins===1?'vez':'veces'} en tu época`:'de tus años de corredor'}. Ahora corre ${child.chica?'ella':'él'}.</div></div>`;
     })()}
     <div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:4px">Condición del día</div>
@@ -743,6 +823,7 @@ function coachBuildRaceData(race, extraEnergyBonus=0){
     const rt=totalTime*(0.84+Math.random()*0.32);
     rivals.push({name:rivalNames[i%rivalNames.length],time:rt});
   }
+  const hijo=hijoEnCarrera();if(hijo)rivals[0].name=hijo.name;   // RC-59 (v115): «corre hoy» y no estaba
   rivals.sort((a,b)=>a.time-b.time);
   // Find athlete position among rivals
   let pos=1;
@@ -1384,6 +1465,8 @@ function renderCoachSeasonEnd(){
 // Renovación entusiasta: el atleta propone mejoras de condiciones
 window.doCoachRenewEnthusiastic=()=>{
   const a=G.coachAthlete;
+  const anio=coachAnioQueCierra();
+  if(anio&&!confirmaRezagados(anio,true))return;
   // T114: +1..3 en vez de +2..5, y se marca para que doCoachNextSeason NO sume
   // además el bono de madurez. Antes se apilaban los dos: hasta +42 puntos.
   Object.keys(a.currentStats).forEach(k=>{
@@ -1392,7 +1475,7 @@ window.doCoachRenewEnthusiastic=()=>{
   G._skipMaturityThisSeason=true;
   a.monthlyFee=Math.round((a.monthlyFee||250)*1.10);
   showToast(`🤝 Renovación entusiasta — honorarios +10%`);
-  doCoachNextSeason();
+  doCoachNextSeason(true);
 };
 
 // T114 (v83): madurez y declive. Antes, cerrar temporada daba +0..2 en los seis
@@ -1419,7 +1502,9 @@ function applyAthleteMaturity(a){
   }
 }
 
-window.doCoachNextSeason=()=>{
+// Cierra la temporada del atleta activo y lo deja listo para la siguiente. Sin pantallas: también la usa
+// el paso de año de los atletas que se quedaron atrás.
+function cierraTemporadaAtleta(){
   // CR-38 (v76): capturar temporada perfecta antes de vaciar coachRaceResults — logro coach_perfect_season
   const _crr=G.coachRaceResults||[];
   if(_crr.length>=3&&_crr.every(r=>r.pos===1&&!r.dnf))G._coachPerfectSeason=true;
@@ -1429,6 +1514,7 @@ window.doCoachNextSeason=()=>{
     podiums:(G.coachRaceResults||[]).filter(r=>r.pos<=3&&!r.dnf).length,
     bestPos:(G.coachRaceResults||[]).filter(r=>!r.dnf).reduce((b,r)=>Math.min(b,r.pos),999),
     trust:G.coachTrust,completed:true,emotionalState:G.coachEmotionalState});
+  if(G.carreraVida)G.coachYear=coachYearDe(G)+1;
   G.coachSeason++;G.coachSelectedRaces=[];G.coachRaceIdx=0;
   G.coachRaceResults=[];G.coachLastTraining=null;
   G.coachBodyLoad=Math.max(0,(G.coachBodyLoad||0)-20);
@@ -1444,12 +1530,18 @@ window.doCoachNextSeason=()=>{
   a.age=(a.age||24)+1;                   // T114: antes la edad nunca subía
   if(!G._skipMaturityThisSeason)applyAthleteMaturity(a);
   G._skipMaturityThisSeason=false;
+}
+window.doCoachNextSeason=yaPreguntado=>{
+  const anio=coachAnioQueCierra();   // RC-56 (v115)
+  if(anio&&!yaPreguntado&&!confirmaRezagados(anio,true))return;
+  cierraTemporadaAtleta();
   checkAndUnlockAchievements(); // CR-38 (v76)
   G.screen='coachHome';G.activeTab='game';
   // v96 · Carrera de Vida: retiros de rivales, atleta extra y oferta de club se comprobaban solo
   // en doNextYear(), el cierre de Clásico, al que en fase Entrenador no se llega nunca.
+  // v115: los rivales, una vez por año y no por atleta (avanzaAnioEntrenador).
+  if(anio)avanzaAnioEntrenador(anio);
   if(G.carreraVida&&G.lifecyclePhase==='coach'){
-    checkRivalRetirements();
     checkLifeExtraAthlete();
     if(G.screen!=='lifeAthleteOffer')checkClubOffer();
   }
@@ -1457,6 +1549,9 @@ window.doCoachNextSeason=()=>{
 };
 
 window.doCoachNewAthlete=()=>{
+  const anio=coachAnioQueCierra();   // RC-56 (v115): cambiar de atleta también cierra el año
+  if(anio&&!confirmaRezagados(anio,true))return;
+  if(G.carreraVida)G.coachYear=coachYearDe(G)+1;
   if(!G.coachAthleteHistory)G.coachAthleteHistory=[];
   G.coachAthleteHistory.push({name:G.coachAthlete.name,season:G.coachSeason,
     wins:(G.coachRaceResults||[]).filter(r=>r.pos===1&&!r.dnf).length,
@@ -1469,6 +1564,7 @@ window.doCoachNewAthlete=()=>{
   const src=shuffle((avail.length>=3?avail:COACH_ATHLETE_POOL));
   G.coachPool=src.slice(0,3).map(a=>({...a,currentStats:{...a.baseStats}}));
   saveCoachSlot(); // save empty slot back
+  if(anio)avanzaAnioEntrenador(anio);
   G.screen='coachSelect';render();
 };
 function renderCoachHub(){
@@ -1588,9 +1684,10 @@ window.addCoachSlot=idx=>{
   // Save current slot, switch to target, show select
   saveCoachSlot();
   G.coachActiveIdx=targetIdx;
+  const anioHueco=G.coachRoster[targetIdx]?.coachYear??null;   // RC-56: vaciar un hueco no regala otra temporada este año
   // Init empty state for this slot
   coachSlotKeys().forEach(k=>{
-    const defaults={coachAthlete:null,coachSeason:1,coachTrust:60,coachEarnings:0,
+    const defaults={coachAthlete:null,coachSeason:1,coachYear:anioHueco,coachTrust:60,coachEarnings:0,
       coachSelectedRaces:[],coachRaceIdx:0,coachRaceResults:[],coachBodyLoad:0,
       coachRaceData:null,coachRaceAnimIdx:0,coachRaceAidPaused:false,coachLastTraining:null,
       coachNemesis:null,coachPendingEvent:null,coachLastDialogue:null,coachDayCondition:null,
@@ -1662,6 +1759,31 @@ window.doCoachDelegateRace=()=>{
   G.screen='coachHub';render();
 };
 
+// RC-39 (v115): Finanzas del entrenador. Antes salía la del corredor, con sueldo y patrocinadores que ya no se cobran.
+function renderCoachFinancesTab(){
+  const el=$main();
+  const F=(t,v,cl)=>`<div class="pz-fila"><span class="pz-fila-txt">${t}</span><span class="pz-fila-dato ${cl||''}">${v}</span></div>`;
+  const at=coachAtletasVivos();
+  el.innerHTML=`<div class="pz">
+    <div class="pz-tarjeta">
+      <div class="pz-label">Tus ganancias como entrenador</div>
+      <div class="pz-num pz-mas" style="font-size:40px;line-height:1.1">${fmtEur(coachGanancias())}</div>
+      <div class="pz-efectos">Lo cobrado con ${at.length===1?'tu atleta':'los atletas que llevas'}. Honorarios: <span class="pz-num">${fmtEur(coachHonorariosMes())}/mes</span>.</div>
+    </div>
+    ${at.map(s=>{const a=s.coachAthlete,rs=s.coachRaceResults||[];
+      const com=rs.reduce((x,r)=>x+(r.coachCut||0),0),pat=(s.coachSponsors||[]).reduce((x,sp)=>x+Math.round((sp.salary||0)*(sp.coachCut||0.15)/12),0);
+      return `<div class="pz-label" style="margin:14px 0 6px">${a.flag} ${esc(a.name)}</div>
+      <div class="pz-tarjeta" style="padding:2px 14px">
+        ${F('Honorarios',fmtEur(a.monthlyFee||250)+'/mes')}
+        ${F('Tu parte de los premios, esta temporada',fmtEur(com,true),com>0?'pz-mas':'')}
+        ${pat>0?F('Sus patrocinadores, por carrera',fmtEur(pat,true),'pz-mas'):''}
+        ${F('<b>Cobrado hasta hoy</b>',`<b>${fmtEur(s.coachEarnings||0)}</b>`,'pz-mas')}
+      </div>`;}).join('')}
+    <p class="pz-efectos">Cobras al acabar cada carrera: los honorarios de un mes y el 20 % del premio, menos los geles (€${COACH_GEL_COST} cada uno).</p>
+    ${G.carreraVida?`<div class="pz-diag">Tus ahorros de corredor, <span class="pz-num">${fmtEur(G.money||0)}</span>, van aparte${G.lifecyclePhase==='coach'?'. De ahí saldría la inversión si un día fundas un club':''}.</div>`:''}
+  </div>`;
+}
+
 // ══════════════════════════════════════
 //  MODO CLUB — PANTALLAS
 function renderCoachAthleteTab(){
@@ -1698,7 +1820,7 @@ function renderCoachAthleteTab(){
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${coachChip(pl.emoji+' '+pl.label)}${coachChip(es.emoji+' '+es.label,es.desc)}</div>
       <div class="pz-efectos" style="margin-top:4px;font-style:italic">${es.desc}</div>
     </div>
-    ${G.carreraVida&&G.lifecyclePhase==='overlap'&&G.lifeAthlete&&G.lifeAthlete.id===a.id?`<div class="pz-diag">🕒 Como corredor le dedicas <b>${G.lifeAthleteHours||0} h a la semana</b>${(G.lifeAthleteHours||0)>0?`: al cerrar tu temporada ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}`:'. Se asignan en tu bloque de entrenamiento'}.</div>`:''}
+    ${G.carreraVida&&G.lifecyclePhase==='overlap'?`<div class="pz-diag">🕒 Como corredor le dedicas <b>${G.lifeAthleteHours||0} h a la semana</b>${(G.lifeAthleteHours||0)>0?`: al cerrar tu temporada ganará +1 en ${lifeAthleteSeasonGain(G.lifeAthleteHours)} stat${lifeAthleteSeasonGain(G.lifeAthleteHours)>1?'s':''}`:'. Se asignan en tu bloque de entrenamiento'}.</div>`:''}
     <div class="pz-tarjeta">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="pz-label">Confianza</span><span class="pz-num">${G.coachTrust}/100</span></div>
       <div class="pz-barra"><div class="pz-relleno" style="width:${G.coachTrust}%;background:${G.coachTrust>=60?'var(--pos)':G.coachTrust>=30?'var(--avi-bar)':'var(--neg)'}"></div></div>
