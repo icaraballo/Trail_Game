@@ -347,6 +347,7 @@ window.doNextYear=yearNet=>{
   G.activeTab='game';G.lastRaceGains=[];
   {const p=currentWorkPct(4);G.workByQuarter={1:p,2:p,3:p,4:p};G.workPct=p;}   // se sigue con la jornada con la que acabaste (v119)
   G.seasonPhase=0;G.porTrimestre={club:{},marca:{}};G.extremeForecast=false;G.specialPrep=false;
+  animoVuelve(0.5);G.proxima={};   // el invierno: a medio camino de lo de siempre
   G.yearObjective=null;G._yearObjectiveRewardPaid=false;   // RC-133 (v119): se elige cada temporada
   G.yearStartMoney=G.money-(G.debt||0);
   G.currentQuarter=1;G.fameActionsThisSeason={};G.fameHoursUsed=0;
@@ -1276,15 +1277,15 @@ window.afterRace=()=>{
   // siguiente heredaba la condición del día —no se volvía a generar—, los geles,
   // el calentamiento y la estrategia de salida de la anterior.
   resetRaceFlags();resetRaceDayState();
-  if(isExpres){G.pendingEvent=null;G.screen='expresPrep';render();return;}
   const hasFisioVal=G.spending.fisio||G.club?.hasFisio;
   // DEV: evento armado desde el panel. Con él no se tira el dado, así que la secuencia
   // aleatoria solo cambia cuando hay algo armado.
   const fb=window.devTake?.('betweenEvent');
   const forcedBetween=fb?BETWEEN_EVENTS.find(e=>e.id===fb):null;
   pasaVez('entre');
-  if(forcedBetween||Math.random()<0.65){
-    const ev={...(forcedBetween||sorteaEvento('entre',BETWEEN_EVENTS))};
+  const toca=forcedBetween||(Math.random()<ENTRE_PROB[isExpres?'expres':'clasico']?sorteaEvento('entre',candidatosEntre()):null);
+  if(toca){
+    const ev=montaEntre(toca.id);
     // T18: el fisio solo neutraliza el susto si el cuerpo está por debajo del
     // umbral en el que deja de cubrir. Cargado, el evento se resuelve normal.
     if(ev.id==='injury'&&hasFisioVal&&getBodyLoad()<(modeCfg().fisio?.onset??65)){
@@ -1292,6 +1293,6 @@ window.afterRace=()=>{
       ev.choices=[{text:'Perfecto, a por la siguiente',effect:'nothing'}];
     }
     G.pendingEvent=ev;G.screen='betweenRace';
-  }else{G.pendingEvent=null;G.screen='preRacePrep';}
+  }else{G.pendingEvent=null;G.screen=isExpres?'expresPrep':'preRacePrep';}
   render();
 };

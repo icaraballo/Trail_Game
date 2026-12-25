@@ -77,7 +77,7 @@ console.log('\n── RC-98 · Con €0 no se compra nada, y lo que se debe se d
 console.log('\n── RC-20, 21, 85 · Lo que se promete llega ──');
 {
   const evento=id=>copia(T.BETWEEN_EVENTS.find(e=>e.id===id));
-  caso('RC-20 · los €150 del entrenamiento especial se notan en la salida', ()=>{const g=aMitad(['pinar','abril'],1,{currentRaceIdx:1,pendingEvent:evento('extreme_weather'),screen:'betweenRace'});const v=ctx.getEffStat('subida');pulsa(/€150/);const pago=3000-g.money;ctx.initRace();const d=ctx.getEffStat('subida')-v-(g.mentalMomentum*0);
+  caso('RC-20 · los €150 del entrenamiento especial se notan en la salida', ()=>{const g=aMitad(['pinar','abril'],1,{currentRaceIdx:1,pendingEvent:evento('extreme_weather'),screen:'betweenRace'});const v=ctx.getEffStat('subida');pulsa(/€150/);const pago=3000-g.money;ctx.initRace();const d=ctx.getEffStat('subida')-v;
     ctx.endRaceCleanup();return [pago===150&&d===5&&ctx.getEffStat('subida')===v,pago+' '+d];});
   caso('RC-20 · y el mal tiempo anunciado llega', ()=>{let n=0;for(let i=0;i<20;i++){const g=aMitad(['pinar','abril'],1,{currentRaceIdx:1,pendingEvent:evento('extreme_weather'),screen:'betweenRace'});ctx.handleEv('extreme_weather',0);ctx.initRace();if(g.weather==='extremo')n++;}return [n===20,n];});
   caso('RC-20 · sin €150 no se ofrece', ()=>{aMitad(['pinar','abril'],1,{money:100,currentRaceIdx:1,pendingEvent:evento('extreme_weather'),screen:'betweenRace'});return !pulsa(/€150/);});

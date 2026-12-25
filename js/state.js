@@ -82,7 +82,9 @@ function freshState(){
     trainingEvent:null,
     startStrategy:null,       // 'conservador'|'equilibrado'|'atope'
     nemesis:null,             // {name,flag,wins,perdidas,ultima} · ultima: segundos que te sacó (negativo, se los sacaste tú)
-    mentalMomentum:0,         // -5 a +5 según racha de resultados
+    animo:ANIMO.normal,       // v137: de 0 a 100, 60 de normal. Se cuenta con frases (animoFrase), nunca con la cifra
+    proxima:{},               // v137: lo que te llevas a la próxima salida {energia,piernas,agua, y habilidades de esa carrera}
+    proximaHoy:'',            // v137: lo que te has traído a la de hoy, ya dicho, para la previa
     gelsCarried:0,            // geles en bolsillo al inicio de carrera
     gelsUsed:0,               // geles usados
     warmedUp:false,           // calentamiento hecho esta carrera
@@ -1077,6 +1079,7 @@ function recordDNF(race,reason,extra){
   G.raceResults.push({id:race.id,name:race.name||'',time:0,pos:null,dnf:true,dnfReason:reason,prize:0,all:[],statGains:[],...(extra||{})});
   if(!Array.isArray(G.careerHistory))G.careerHistory=[];
   G.careerHistory.push({name:race.name||'',year:G.year,time:0,pos:null,dnf:true,dnfReason:reason,prize:0,ranking:G.ranking});
+  animoTrasCarrera(G.raceResults[G.raceResults.length-1]);
 }
 // T18 (v83): el fisio ya no da inmunidad. Protege bien con el cuerpo fresco y
 // pierde efecto conforme sube la carga corporal, hasta dejar de cubrirte en los
@@ -1289,6 +1292,74 @@ function getSeasonEffects(month){
     otoño:{label:'Otoño',trainingMod:-0.03,note:'Se hace de noche antes: el entreno rinde un 3 % menos.'},
   }[s];
 }
+// ── EL ÁNIMO (v137, RC-216) ─────────────────────────────────────
+// Sustituye a la racha escondida (de −5 a +5 de Mental por las cuatro últimas carreras), que no movía nada de lo que te pasa.
+const acota=(v,a,b)=>Math.max(a,Math.min(b,v));
+function animoHoy(){const n=Number(G.animo);return Number.isFinite(n)?n:ANIMO.normal;}
+function cambiaAnimo(n){G.animo=acota(animoHoy()+(n||0),0,100);}
+function animoFrase(){const [,txt,clase]=ANIMO.frases.find(x=>animoHoy()>=x[0]);return {txt,clase};}
+// En carrera, de −6 a +6 de Mental; en el entreno en marcha, hasta un 5 % arriba o abajo
+function animoMental(){return Math.round(acota((animoHoy()-ANIMO.normal)*0.2,-6,6));}
+function animoEntreno(){return 1+acota((animoHoy()-ANIMO.normal)/30,-1,1)*0.05;}
+// Vuelve solo a lo normal, un poco en cada carrera; y el resultado lo mueve
+function animoVuelve(parte){G.animo=animoHoy()+(ANIMO.normal-animoHoy())*parte;}
+function comoFue(r){
+  if(!r)return null;
+  if(isDNF(r))return r.dnfReason==='abandono'?'abandono':'lesion';
+  const n=r.all?.length||15;
+  return r.pos===1?'gana':r.pos<=3&&n>=8?'podio':r.pos<=Math.ceil(n/2)?'bien':r.pos>Math.ceil(n*0.7)?'mal':'igual';
+}
+// Un bajón nunca es una caída sin salida: desde abajo se vuelve antes, lo malo pesa menos cuanto peor estás, y a la
+// tercera carrera mala seguida, un tercio: ya no es noticia
+function animoTrasCarrera(r){
+  const antes=animoHoy(),n=(ANIMO.resultado[comoFue(r)]||0)+(r.zeroedOut?ANIMO.resultado.vacio:0)+(!isDNF(r)&&nivelCarga()>=2?ANIMO.resultado.cargado:0);
+  animoVuelve(antes<ANIMO.normal?ANIMO.sube:ANIMO.vuelve);
+  const seguidas=(G.raceResults||[]).slice(-3),harto=seguidas.length===3&&seguidas.every(x=>comoFue(x)==='mal');
+  cambiaAnimo(n<0?n*acota((antes-20)/40,0.15,1)*(harto?1/3:1):n);
+}
+function ultimaCarrera(){const c=comoFue((G.raceResults||[]).slice(-1)[0]);return ['mal','abandono'].includes(c)?'mal':['gana','podio'].includes(c)?'podio':c;}
+function animoHTML(){const f=animoFrase();
+  return `<div class="pz-linea" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span class="pz-label">Ánimo <button class="tip-btn" onclick="showTip('Ánimo','Cómo estás estas semanas. Lo mueven los resultados y lo que te pasa entre carreras; correr con mucha carga lo baja. Vuelve solo a lo de siempre.<br><br>En carrera te da o te quita algo de <strong>Mental</strong>, y con ganas el entreno rinde algo más.')">ⓘ</button></span><span class="pz-diag ${f.clase}" style="text-align:right"><b>${f.txt}</b></span></div>`;}
+
+// ── LO QUE PASA ENTRE CARRERAS (v137) ───────────────────────────
+const RESERVA_TXT={energia:'energía',piernas:'piernas',agua:'hidratación'};
+function animoTxt(n){const a=Math.abs(n);return (n>0?'te anima':'te desanima')+(a>=12?' mucho':a<=4?' un poco':'');}
+function proximaTxt(p){
+  const L=Object.entries(p||{}).filter(([,v])=>v),res=L.filter(([k])=>RESERVA_TXT[k]).map(([k,v])=>masMenos(v)+' '+RESERVA_TXT[k]),hab=L.filter(([k])=>!RESERVA_TXT[k]).map(([k,v])=>masMenos(v)+' '+statTxt(k));
+  return [res.length?'sales con '+res.join(' y '):'',hab.length?hab.join(' y ')+' en la próxima':''].filter(Boolean).join(', ');
+}
+const VECES={2:'la mitad de las veces',3:'1 de cada 3 veces',5:'1 de cada 5 veces'};
+// Todo lo que hace una opción, en palabras: lo escribe el botón
+function efectosEntre(o){
+  const L=[o.animo?animoTxt(o.animo):'',o.cost?'−'+fmtEur(o.cost):'',o.gana?'+'+fmtEur(o.gana):'',o.seg?masMenos(o.seg)+' seguidores':'',o.carga?'carga '+masMenos(o.carga):'',
+    o.bloque?'este bloque rinde al '+Math.round(o.bloque*100)+' %':'',proximaTxt(o.prox)].filter(Boolean);
+  if(o.azar){const a=o.azar,si=efectosEntre(a.si),no=efectosEntre(a.no);L.push(VECES[Math.round(1/a.p)]+' '+a.cuando+(si?': '+si:'')+(no?'; si no, '+no:''));}
+  return L.join(', ');
+}
+// El evento, listo para guardar y pintar
+function montaEntre(id){
+  const e=BETWEEN_EVENTS.find(x=>x.id===id);if(!e)return null;
+  return {id:e.id,title:e.title,desc:e.desc,choices:e.choices.map(c=>c.effect?{...c}:{...c,text:`${c.text} (${efectosEntre(c)||'sin coste'})`})};
+}
+function candidatosEntre(){
+  const xp=G.gameMode==='expres',mes=G.selectedRaces[G.currentRaceIdx]?.month,bajo=animoHoy()<ANIMO.bajo;
+  return BETWEEN_EVENTS.filter(e=>!(xp&&e.clasico)&&(!e.meses||e.meses.includes(mes))&&(!e.bajon||bajo)&&(!e.si||e.si()))
+    .map(e=>({id:e.id,peso:e.cargado&&nivelCarga()>=1?8:e.bajon?4:e.meses||e.si||e.choices[0].effect?2:1}));
+}
+// Lo que hace una opción. Devuelve lo que se cuenta si iba a suertes
+function aplicaEntre(o){
+  if(o.animo)cambiaAnimo(o.animo);
+  if(o.gana)G.money=(G.money||0)+o.gana;
+  if(o.seg)addFollowers(o.seg);
+  if(o.carga)G.bodyLoad=acota((G.bodyLoad||0)+o.carga,0,100);
+  if(o.bloque)G.trainingEff=o.bloque<1?Math.min(G.trainingEff,o.bloque):G.trainingEff*o.bloque;
+  if(o.prox){if(!G.proxima)G.proxima={};for(const [k,v] of Object.entries(o.prox))G.proxima[k]=(G.proxima[k]||0)+v;}
+  if(!o.azar)return null;
+  const sale=Math.random()<o.azar.p?o.azar.si:o.azar.no,ef=efectosEntre(sale);
+  aplicaEntre(sale);
+  return sale.txt+(ef?' '+ef.charAt(0).toUpperCase()+ef.slice(1)+'.':'');
+}
+
 // ── LA MEMORIA DE LOS EVENTOS (v136, RC-216) ─────────────────────
 // Cada lista de eventos («carrera», «entre», «canicross»…) lleva su cuenta de veces: carreras, huecos o años. Lo que ha
 // salido no vuelve en las MEMORIA_EVENTOS siguientes; si no queda nada nuevo que encaje, vuelve algo de lo más antiguo.

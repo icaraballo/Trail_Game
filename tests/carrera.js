@@ -176,8 +176,8 @@ console.log('\n── RC-137 · Cada botón dice todo lo que hace ──');
 
 console.log('\n── B-24, B-26 · Los menores de la carrera ──');
 {
-  const racha=(...p)=>{const g=corredor({selectedRaces:[carrera('pinar')],raceResults:p.map(([pos,n])=>({pos,dnf:false,all:Array(n).fill({})}))});ctx.initRace();return g.mentalMomentum;};
-  caso('racha: dos últimos puestos no son buena racha; dos de la mitad de arriba, sí', ()=>{const v=[racha([3,5],[5,5]),racha([14,15],[15,15]),racha([3,15],[7,15])];return [v[0]===0&&v[1]<0&&v[2]>0,v.join()];});
+  const tras=(...p)=>{const g=corredor({bodyLoad:20});for(const [pos,n] of p){const f={pos,dnf:false,all:Array(n).fill({})};g.raceResults.push(f);ctx.animoTrasCarrera(f);}return ctx.animoMental();};
+  caso('ánimo: dos últimos puestos lo bajan, dos victorias lo suben, y quedar 3.º de 5 no es un podio', ()=>{const v=[tras([14,15],[15,15]),tras([1,15],[1,15]),tras([3,5]),tras([3,15])];return [v[0]<=-3&&v[1]>=2&&v[2]===0&&v[3]===1,v.join()];});
   caso('el ayuno no suma: «−5», sin «+-»', ()=>{enSalida('pinar',{preRaceNutrition:'ayuno',tras:{screen:'preRace'}});const x=texto();return [/ayunas: energía −5/.test(x)&&!/\+-|\+0/.test(x),x.slice(0,600)];});
   caso('con entrenamiento de altura no dice que te falta', ()=>{enSalida('agosto',{club:T.CLUBS.find(c=>c.id==='montana'),tras:{screen:'preRace'}});const x=texto();return [/subes un 3 % más lento, y eso que entrenas arriba/.test(x)&&!/sin entrenamiento específico/.test(x),x.slice(0,600)];});
   caso('lesionado, ni se cobra la cena ni se promete el calentamiento', ()=>{const g=corredor({selectedRaces:[carrera('pinar')],injuryType:'tendinitis',preRaceNutrition:'pasta',warmedUp:true,taperBonus:true,screen:'preRacePrep'});const p=texto();ctx.goPreRace();const x=texto();return [g.money===3000&&!/Calentamiento hecho|tapering|Nutrición previa/.test(x)&&/Sales con tendinitis/.test(x)&&/no puedes calentar/.test(p),g.money+' '+x.slice(0,700)];});

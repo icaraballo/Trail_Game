@@ -596,6 +596,8 @@ function renderExpresPrep(){
         <div class="pz-barra"><div class="pz-relleno${load>=lt.warningLevel2?' menos':load>=lt.warningLevel1?' ojo':''}" style="width:${Math.min(100,load)}%"></div><div class="pz-umbral" style="left:${lt.warningLevel2}%"></div></div>
       </div>
       ${hint?`<div class="pz-linea"><span class="pz-diag ${dc[hint.type]||''}">${hint.msg}</span></div>`:''}
+      ${animoHTML()}
+      ${proximaTxt(G.proxima)?`<div class="pz-linea"><span class="pz-diag"><b>De estas semanas:</b> ${proximaTxt(G.proxima)}</span></div>`:''}
     </div>
     <div class="pz-label" style="margin:14px 0 6px">¿Cómo preparas la carrera?</div>
     ${op('train','Entrenar fuerte','Dos semanas de lo tuyo, sin mirar el reloj de casa.',`${statTxt(statPrincipal())} <span class="pz-mas">+${entrenoExpres()}</span>${entrenoExpres()<6?' (la mitad: vienes con molestias)':''} · carga <span class="pz-menos">+12</span>`)}
@@ -1128,6 +1130,7 @@ function renderTraining(){
       </div>
       ${G.zeroedOutThisRace&&G.postRaceConsequence?`<div class="pz-linea"><span class="pz-diag menos">Aún arrastras la última carrera: <b>${G.postRaceConsequence.label.toLowerCase()}</b>. ${G.postRaceConsequence.id==='descanso_forzado'?`Los bloques de esta temporada rinden un ${Math.round((1-restWeeksEffMult())*100)} % menos, y el próximo, la mitad.`:G.postRaceConsequence.id==='sobrecarga'?'Subida, bajada y velocidad entrenan al 80 % esta temporada, y el próximo bloque rinde la mitad.':'Se va pasando.'}</span></div>`:''}
       ${hint?`<div class="pz-linea"><span class="pz-diag ${diagCls[hint.type]||''}">${hint.msg}</span></div>`:''}
+      ${animoHTML()}
       <div class="pz-linea" style="display:block">
         <button class="pz-btn sec" data-pliega="nr-panel" data-textos="Ver próxima carrera ↓|Ocultar ↑" onclick="toggleNR()">Ver próxima carrera ↓</button>
         <div id="nr-panel" class="plegable" style="margin-top:10px">
@@ -1215,11 +1218,13 @@ function renderPreRacePrep(){
     <div class="pz-etiqueta fam-carrera">${icono('temporada')}Carrera · la noche antes</div>
     <div class="pz-titulo">La víspera</div>
     <p class="pz-sub">${esc(race.name)} · ${race.type}</p>
-    ${rep||abandon||altPenalty>0?`<div class="pz-tarjeta pz-estado">
+    <div class="pz-tarjeta pz-estado">
+      ${animoHTML()}
+      ${proximaTxt(G.proxima)?`<div class="pz-linea"><span class="pz-diag"><b>De estas semanas:</b> ${proximaTxt(G.proxima)}</span></div>`:''}
       ${rep?`<div class="pz-linea"><span class="pz-diag mas"><b>${rep.label}.</b> +${rep.statBonus.mental} Mental en esta carrera</span></div>`:''}
       ${abandon?`<div class="pz-linea"><span class="pz-diag ojo">${abandon}</span></div>`:''}
       ${altPenalty>0?`<div class="pz-linea"><span class="pz-diag ojo">${altitudTexto(altPenalty)}</span></div>`:''}
-    </div>`:''}
+    </div>
     ${G.injuryType?`<div class="pz-tarjeta">
       <div class="injury-type" style="font-size:15px">${INJURY_TYPES[G.injuryType]?.label||'Lesión'}: llegas con molestias <button class="tip-btn" onclick="showTip('Tipos de lesión','${['tendinitis','rotura','fractura'].map(k=>`<strong>${INJURY_TYPES[k].label}</strong>: ${injuryBlockText(k)}.`).join('<br>')}<br><br>Lo que quita vuelve poco a poco. El <strong>fisio</strong> acorta las bajas y lo acelera. Casi siempre vienen de llevar mucha carga.')">ⓘ</button></div>
       <div class="pz-efectos" style="margin-top:4px">Sales con energía <span class="pz-num">${saleTocado()?.energy} %</span> · Piernas <span class="pz-num">${saleTocado()?.legs} %</span> · Hidratación <span class="pz-num">${saleTocado()?.hydration} %</span></div>
@@ -1492,9 +1497,11 @@ function renderBetweenManage(){
       </div>
       ${load>=lt.warningLevel2?`<div class="pz-linea"><span class="pz-diag menos">Llevas mucha carga. Conviene quitarte algo antes de la próxima.</span></div>`:
         load>=lt.warningLevel1?`<div class="pz-linea"><span class="pz-diag ojo">Empiezas a llevar carga. Una sesión vendría bien.</span></div>`:''}
+      ${animoHTML()}
       ${hasFisioContract?(()=>{const cov=Math.round((1-fisioInjuryMult(load))*100);const sat=load>=lt.warningLevel1;
         return `<div class="pz-linea"><span class="pz-diag ${sat?'ojo':'mas'}">Tu fisio te quita hoy un <b>${cov} %</b> del riesgo de lesión. ${sat?'Con tanta carga no da abasto: una sesión más la baja.':'Estas sesiones van aparte.'}</span></div>`;})():''}
     </div>
+    ${fichaHTML('cl_animo')}
     ${debtPanel()}
     <div class="pz-label" style="margin:14px 0 6px">Recuperación</div>
     ${FISIO_OPTIONS.map(o=>{
@@ -1535,8 +1542,8 @@ function renderBetweenRace(){
   const el=$main();const ev=G.pendingEvent;
   if(!ev){goNextRace();return;}
   el.innerHTML=`<div class="pz"><div class="pz-tarjeta">
-    <div class="pz-etiqueta acento">Entre carreras</div>
-    <div class="pz-titulo" style="font-size:22px">${ev.title}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="pz-etiqueta acento" style="margin:0">Entre carreras</span><span class="pz-efectos">${animoFrase().txt}</span></div>
+    <div class="pz-titulo" style="font-size:22px;margin-top:8px">${ev.title}</div>
     <p class="pz-sub" style="color:var(--ink);line-height:1.6">${ev.desc}</p>
     ${ev.choices.map((c,i)=>{const caro=!puedePagar(c.cost||0);return `<button class="pz-opcion${caro?' pz-bloqueado':''}" ${caro?'disabled':''} onclick="handleEv('${ev.id}',${i})">${opcionHTML(c.text)}${caro?motivoHTML('No te llega'):''}</button>`;}).join('')}
   </div></div>`;
@@ -1737,6 +1744,13 @@ window.handleEv=(evId,choiceIdx)=>{
   if(!choice){G.pendingEvent=null;return goNextRace();}
   if(!puedePagar(choice.cost||0)){showToast('No te llega');return;}   // RC-98 (v119)
   G.money-=choice.cost||0;
+  if(!choice.effect){   // v137: lo que hace va en sus campos
+    const cuenta=aplicaEntre(choice);
+    G.pendingEvent=null;
+    if(cuenta)avisa(ev.title,cuenta);
+    if(G.gameMode==='expres'){G.screen='expresPrep';autoSave();render();}else goNextRace();
+    return;
+  }
   if(ev.id==='extreme_weather')G.extremeForecast=true;   // lo anunciado se cumple, elijas lo que elijas (v119)
   switch(choice.effect){
     case'skip':G.skipNext=true;break;case'legs_penalty':G.legsPenalty=true;break;

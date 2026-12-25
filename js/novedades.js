@@ -7,6 +7,11 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '137':[
+    '+ Clásico y Exprés: el ánimo. Cómo estás estas semanas, contado con una frase. Lo mueven los resultados y lo que te pasa, y se nota en carrera y al entrenar.',
+    '+ 43 cosas nuevas entre carreras: comidas familiares, bodas, clubes que no convencen, hoteles que se equivocan. En Exprés también, que no tenía ninguna.',
+    '~ Cada decisión te dice con qué sales a la carrera siguiente.',
+  ],
   '136':[
     '~ Lo que pasa en carrera ya no se repite tanto. El juego recuerda lo que te ha salido, y tarda en volver. En todos los modos, también entre carreras y al cerrar el año.',
     '+ Los ocho que más salían se cuentan de varias maneras. A verte viene más gente que los de siempre.',

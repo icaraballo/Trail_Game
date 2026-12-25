@@ -90,7 +90,7 @@ function filas(nombre,quien,modo,N,A=15){const L=[];for(let i=1;i<=N;i++)L.push(
 function partidaExpres(sem,S={},anios=3){semilla(ctx,sem);T.setG(T.freshState());const g=G();g.gameMode='expres';g.runner.name='Bot';g.runner.specialty=['fondista','montanero','tecnico','todoterreno'][sem%4];g.runner.age=25;ctx.doStart();const c=[];
   for(let y=1;y<=anios;y++){[...T.RACES_DB,...ctx.getSpecRaces()].filter(r=>ctx.canAccessRace(r)).sort((a,b)=>b.prize-a.prize).slice(0,5).forEach(r=>ctx.toggleExpresRace(r.id));
     const s=ctx.getExpressSponsors().sort((a,b)=>b.salary-a.salary)[0];g._expressSponsorPool=[s];ctx.selectExpressSponsor(s.id,s.cat);let p=0;g.screen='expresPrep';const les=g.injuryHistory.length;
-    while(g.screen!=='expresSeasonBalance'&&p++<60){if(g.screen==='expresPrep')ctx.doExpresPrep(S.prep||(g.bodyLoad>55?'rest':'train'));
+    while(g.screen!=='expresSeasonBalance'&&p++<90){if(g.screen==='betweenRace'){const e=g.pendingEvent;ctx.handleEv(e.id,Math.floor(R()*e.choices.length));continue;}if(g.screen==='expresPrep')ctx.doExpresPrep(S.prep||(g.bodyLoad>55?'rest':'train'));
       if(g.screen==='raceResult'){ctx.afterRace();continue;}corre({ritmo:S.ritmo,geles:0,cena:'pasta'});g.screen='raceResult';}
     const f=g.raceResults.filter(r=>!r.dnf);c.push({g:f.filter(r=>r.pos===1).length,p:f.filter(r=>r.pos<=3).length,rk:g.ranking,les:g.injuryHistory.length-les});ctx.doNextYear(ctx.seasonYearNet());}
   return c;}

@@ -152,6 +152,8 @@ function devAcabaEn(pos){
   // Los rivales, hasta la meta: si no, a mitad de carrera se compararía un tiempo entero con uno a medias
   const segs=curSegs(),race=G.selectedRaces[G.currentRaceIdx];
   for(let i=G.seg;i<segs.length;i++)G.rivals.forEach(rv=>{rv.time+=Math.round(segs[i].base*rv.mult*multEspecialidad(race,rv.spec,true));});
+  // Hueco para ti: con dos rivales en el mismo segundo, el redondeo de la meta te dejaba un puesto antes
+  [...G.rivals].sort((a,b)=>a.time-b.time).slice(Math.max(0,pos-1)).forEach(r=>{r.time+=4;});
   G.time=devTiempoPara(pos,G.rivals.map(r=>r.time));G.seg=segs.length-1;
   finishRace();
 }
@@ -467,7 +469,7 @@ const DEV_ESCENAS=[
   {id:'cl_ultimo',m:'clasico',va:'raceResult',txt:'Resultado: último',monta:()=>{devClasicoEn('preRacePrep');devEnRitmo(1);devAcabaEn(99);}},
   {id:'cl_dnf',m:'clasico',va:'raceResult',txt:'Resultado: abandonas',monta:()=>{devClasicoEn('preRacePrep');devEnRitmo(1);devCallado(()=>doAbandonConfirmed());}},
   {id:'cl_entre',m:'clasico',va:'betweenManage',txt:'Entre carreras',sub:'Recuperar y seguir',monta:()=>devClasicoEn('betweenManage')},
-  {id:'cl_entre_evento',m:'clasico',va:'betweenRace',txt:'Un evento entre carreras',monta:()=>{devClasicoEn('betweenManage');G.pendingEvent={...BETWEEN_EVENTS[0]};G.screen='betweenRace';}},
+  {id:'cl_entre_evento',m:'clasico',va:'betweenRace',txt:'Un evento entre carreras',monta:()=>{devClasicoEn('betweenManage');G.pendingEvent=montaEntre('e_comida');G.screen='betweenRace';}},
   {id:'cl_baja',m:'clasico',va:'raceResult',txt:'De baja: te pierdes la carrera',sub:'Rotura de fibras a mitad de temporada',monta:()=>{devClasicoEn('betweenManage');devSetInjury('rotura');}},
   {id:'cl_cal_medio',m:'clasico',va:'midSeasonCalendar',txt:'Cambiar el calendario a mitad de año',monta:()=>{devClasicoEn('betweenManage');G.screen='midSeasonCalendar';}},
   {id:'cl_balance',m:'clasico',va:'seasonBalance',txt:'El balance del año',monta:()=>devClasicoEn('seasonBalance')},

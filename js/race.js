@@ -212,7 +212,7 @@ function horasAtleta(quarter,pct){return Math.min(G.lifeAthleteHours||0,Math.flo
 function effForWork(quarter,pct){
   const q=quarter||G.currentQuarter||1,h=horasEntreno(q,pct);
   const overlapMult=(G.carreraVida&&G.lifecyclePhase==='overlap')?lifeAthleteEffMult(horasAtleta(q,pct)):1.0;
-  return trainingEffFromH(h)*(hasClubEntrenador()?1.2:1.0)*(q===trainingNextQuarter()?G.trainingEff:1)*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
+  return trainingEffFromH(h)*(hasClubEntrenador()?1.2:1.0)*(q===trainingNextQuarter()?G.trainingEff*animoEntreno():1)*overlapMult*restWeeksEffMult()*(cambioJornada(q,pct)?.trainingEff??1);   // secuelas de zona roja (v95)
 }
 // RC-71 (v126): el tiempo, el suelo y la condición del día eran tres sorteos por separado: sol con nieve, calor en enero y ni un
 // copo en noviembre a gran altura. Ahora salen en cadena: mes y altura → tiempo → suelo → cómo te levantas.
@@ -400,19 +400,7 @@ function initRace(){
   // RC-82 (v125): un dado por carrera, con el riesgo que se anuncia. Se tiraba en cada tramo, y salía en tres de cada cuatro largas
   G.climaPrevio=null;G.tormentaKm=race.km>=35&&Math.random()<(race.weather_risk||0)?20+Math.random()*(race.km*0.75-20):null;
 
-  // ── Mental momentum (p6) — racha de resultados recientes ─────────
-  // v120: «bueno» es quedar en la mitad de arriba. Valía quedar 15.º de 15, y último de 5.
-  const recentResults=finishedResults(G.raceResults).slice(-4); // T45 (v89)
-  let mentalMom=0;
-  if(recentResults.length>=2){
-    const goodCount=recentResults.filter(r=>r.pos<=Math.ceil((r.all?.length||15)/2)).length;
-    const badCount=recentResults.filter(r=>r.zeroedOut||r.pos>Math.ceil((r.all?.length||15)*0.7)).length;
-    const abandonRecent=(G.raceResults||[]).slice(-3).filter(r=>r.dnfReason==='abandono').length; // T45 (v89): antes `pos===0 && !injured`
-    if(goodCount>=2)mentalMom=Math.min(5,goodCount);
-    if(badCount>=2||abandonRecent>=1)mentalMom=Math.max(-5,-(badCount+abandonRecent*2));
-  }
   const injStart=saleTocado();
-  G.mentalMomentum=injStart?0:mentalMom;
   if(injStart)G.warmedUp=false;
   // Apply pre-race nutrition
   G.gelsCarried=gelesPosibles();G.preRaceNutrition=cenaPosible();   // RC-98 (v119): sin dinero no se regalan
@@ -433,9 +421,12 @@ function initRace(){
   const taperE=G.taperBonus?TAPER_BONUS.energy:0;
   const taperL=G.taperBonus?TAPER_BONUS.legs:0;
 
-  G.runner.energy=injStart?injStart.energy:Math.min(TOPE_SALIDA,Math.round((100+nutr.energyBonus+dayEnergyMod+taperE)*(G.nextRaceEnergyStart!=null?G.nextRaceEnergyStart/100:1)));
-  G.runner.hydration=injStart?injStart.hydration:Math.min(100,(G.nextRaceHydrationStart??100)+dayHydMod);
-  G.runner.legs=injStart?injStart.legs:Math.min(TOPE_SALIDA,Math.round((G.legsPenalty?82:100)*(G.nextRaceLegsStart!=null?G.nextRaceLegsStart/100:1)+dayLegsMod+taperL+(nutr.legsBonus||0)));
+  // Lo que te ha pasado estas semanas (v137). Con una lesión, las reservas las marca ella
+  const llevo=G.proxima||{};
+  G.proximaHoy=proximaTxt(injStart?{...llevo,energia:0,piernas:0,agua:0}:llevo).replace('sales con ','').replace(' en la próxima','');G.proxima={};
+  G.runner.energy=injStart?injStart.energy:Math.min(TOPE_SALIDA,(llevo.energia||0)+Math.round((100+nutr.energyBonus+dayEnergyMod+taperE)*(G.nextRaceEnergyStart!=null?G.nextRaceEnergyStart/100:1)));
+  G.runner.hydration=injStart?injStart.hydration:Math.min(100,(G.nextRaceHydrationStart??100)+dayHydMod+(llevo.agua||0));
+  G.runner.legs=injStart?injStart.legs:Math.min(TOPE_SALIDA,(llevo.piernas||0)+Math.round((G.legsPenalty?82:100)*(G.nextRaceLegsStart!=null?G.nextRaceLegsStart/100:1)+dayLegsMod+taperL+(nutr.legsBonus||0)));
   G.legsPenalty=false;
   // T15 (v89): ni el momentum ni el calentamiento tocan ya runner.stats. Van a
   // G.raceModifiers, que getEffStat() suma al vuelo y endRaceCleanup() limpia.
@@ -448,9 +439,8 @@ function initRace(){
   // H14 (v95): desde entonces el mental de los eventos tampoco toca el stat base:
   // también vive aquí, solo para esa carrera (raceMental).
   G.raceModifiers=sinModificadores();
-  if(!injStart&&G.mentalMomentum!==0){
-    G.raceModifiers.mental=G.mentalMomentum;
-  }
+  if(!injStart)G.raceModifiers.mental=animoMental();   // el ánimo (v137)
+  Object.keys(G.raceModifiers).forEach(k=>{G.raceModifiers[k]+=llevo[k]||0;});
   // H14 (v95): «Finisher veterano/repetido» anunciaba «+N Mental esta carrera» en la
   // preparación y no se sumaba en ningún sitio.
   const repB=getReputationBonus(race.id);
@@ -513,7 +503,7 @@ function renderPreRace(){
   // perfil por terreno (racePreviewCard) y «Cómo llegas» con + / − / ±. Sin hex.
   const L=(sig,txt)=>`<div class="pz-linea" style="align-items:flex-start"><span class="pz-num ${sig==='+'?'pz-mas':sig==='−'?'pz-menos':''}" style="width:14px;flex-shrink:0;font-size:17px;line-height:1.2">${sig}</span><span class="pz-efectos" style="color:var(--ink)">${txt}</span></div>`;
   const hintSig={warn:'−',danger:'−',hint:'±',note:'+'};
-  const ad=agingDeg(),mm=G.mentalMomentum||0;
+  const ad=agingDeg(),mm=saleTocado()?0:animoMental();
   const tocado=saleTocado();
   const llegas=[
     multEspecialidad(race,G.runner.specialty)<1?L('+',`<b>Es tu terreno.</b> Vas un ${Math.round((1-SPEC_TIME_MULT)*100)} % más rápido toda la carrera. Los rivales de tu especialidad, un ${Math.round((1-SPEC_TIME_MULT_RIVAL)*100)} %.`):'',
@@ -528,7 +518,8 @@ function renderPreRace(){
     hint?L(hintSig[hint.type]||'±',hint.msg):'',
     ad>0?(Math.round(ad*100)>=16?L('−',`Con ${G.runner.age} años gastas más energía y los avituallamientos te devuelven menos. Los rivales se alejan un poco más.`):L('±',`A los ${G.runner.age} años cada tramo cansa algo más.`)):'',
     G.runner.legs<100&&!tocado?L('−',`Llegas con las piernas tocadas (${Math.round(G.runner.legs)} %).`):'',
-    mm!==0?L(mm>0?'+':'−',`<b>Mental ${mm>0?'+'+mm:'−'+Math.abs(mm)}.</b> ${mm>0?'Vienes de una buena racha.':'Vienes de una mala racha.'}`):'',
+    mm?L(mm>0?'+':'−',`<b>${animoFrase().txt}.</b> ${masMenos(mm)} Mental en esta carrera.`):'',
+    G.proximaHoy?L('±',`<b>De estas semanas</b> · ${G.proximaHoy}`):'',
     nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`${nutr.label}: energía ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}${nutr.legsBonus?`, piernas +${nutr.legsBonus}`:''}`):'',
     (G.dropbagItems||[]).length>0?L('+',`En la bolsa de vida: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' y ').toLowerCase()}`):'',
     (G.gelsCarried||0)>0?L('+',`Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · ${fmtEur(G.gelsCarried*2)}`):'',
@@ -2350,7 +2341,6 @@ function endRaceCleanup(){
   // hacían a una recarga, y ahí es donde el bonus se volvía permanente. Ahora
   // basta con vaciar los modificadores: el stat base nunca se tocó.
   G.raceModifiers=sinModificadores();
-  G.mentalMomentum=0;
   G.rivalIncidents=[];G.rivalRadio=null;   // T32
 }
 
@@ -2384,7 +2374,7 @@ function applyPostRaceTracking(race,res){
     injuryType:null,injuryLabel:null,kmAtInjury:null,   // se rellenan abajo, ya con la lesión de después
     zeroedOut,
   };
-  G.raceResults.push(fila);
+  G.raceResults.push(fila);animoTrasCarrera(fila);
   // Clasificación Harrigorri por tiempo. RC-16 (v120): comparaba los segundos con 260 minutos
   if(race.id==='mayo'&&G.time<=HARRIGORRI_CORTE){
     G.zegamaQualNext=true;

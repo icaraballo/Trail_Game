@@ -608,16 +608,122 @@ const CLUBS=[
 ];
 
 // Nombres de compañero aleatorio al unirse a un club
+// Entre carreras de Clásico y Exprés. v137 (RC-216): lo que hace cada opción va en sus campos y el botón se escribe solo
+// con ellos (efectosEntre, state.js), así que no puede callarse nada:
+//   animo · cost y gana (euros) · seg (seguidores) · carga · bloque (cuánto rinde el entreno en marcha)
+//   prox: lo que te llevas a la próxima salida (energia, piernas, agua, y habilidades que duran esa carrera)
+//   azar:{p, cuando, si, no}: lo mismo, a suertes; cada lado con su txt, que se cuenta después
+// Cuándo encaja: clasico (en Exprés no hay bloques, club ni jornada) · meses (de la próxima carrera) · bajon (solo con el
+// ánimo por los suelos) · cargado (con mucha carga sale más: el cuerpo avisa) · si(). Los cuatro primeros son los de siempre, con su effect (handleEv).
 const BETWEEN_EVENTS=[
-  {id:'injury',title:'Lesión leve',desc:'Tendinitis en la rodilla. Llevas días sin poder entrenar bien.',
+  {id:'injury',clasico:1,cargado:1,title:'Lesión leve',desc:'Tendinitis en la rodilla. Llevas días sin poder entrenar bien.',
    choices:[{text:'Descansar: te pierdes la próxima carrera y su inscripción, y la carga baja 15',effect:'skip'},{text:'Correr igualmente (sales con las piernas al 82 %)',effect:'legs_penalty'}]},
-  {id:'interrupted',title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te dejan completar el bloque que tienes a medias.',
+  {id:'interrupted',clasico:1,cargado:1,title:'Entrenamiento interrumpido',desc:'El trabajo y los imprevistos no te dejan completar el bloque que tienes a medias.',
    choices:[{text:'Recuperar lo que puedas: este bloque rinde al 80 %',effect:'train_emergency'},{text:'Dejarlo y descansar: este bloque rinde al 65 % y la carga baja 8',effect:'train_penalty'}]},
-  {id:'extreme_weather',title:'Dan mal tiempo',desc:'Para la próxima carrera anuncian el peor día del mes. Esta vez la previsión no falla.',
+  {id:'extreme_weather',clasico:1,title:'Dan mal tiempo',desc:'Para la próxima carrera anuncian el peor día del mes. Esta vez la previsión no falla.',
    choices:[{text:'Mantener el plan: será un día duro, y lo pagarás en energía o en agua',effect:'nothing'},{text:'Cambiar el plan de los trimestres que quedan',effect:'change_block'},{text:'Entrenar una semana en el terreno (€150 · +5 Velocidad, Subida y Bajada en esa carrera)',effect:'special_train',cost:150}]},
-  {id:'invite',title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera que no tenías en el calendario.',
+  {id:'invite',clasico:1,title:'Invitación especial',desc:'Un organizador te ofrece una plaza gratis en una carrera que no tenías en el calendario.',
    choices:[{text:'Aceptar la plaza y correr una más',effect:'add_race'},{text:'Seguir con el plan',effect:'nothing'}]},
+
+  // ── Imprevistos ──
+  {id:'e_zapatillas',title:'Las zapatillas de siempre',desc:'Han dejado de hacer tu modelo. Quedan dos pares en una tienda de otra provincia.',
+   choices:[{text:'Comprarlos',cost:120,prox:{bajada:2}},{text:'Probar el modelo nuevo',azar:{p:1/2,cuando:'te va bien',si:{prox:{velocidad:2},txt:'Son ligeras. A la semana ya no te acuerdas de las otras.'},no:{prox:{piernas:-5},txt:'Aprietan justo donde no deben.'}}}]},
+  {id:'e_boda',title:'Una boda',desc:'Es el sábado, la víspera de la carrera.',
+   choices:[{text:'Quedarte hasta el baile',animo:10,prox:{piernas:-6}},{text:'Irte después de la tarta, y dormir',carga:-4}]},
+  {id:'e_catarro',title:'Un catarro en casa',desc:'Ha caído todo el mundo menos tú.',
+   choices:[{text:'Dormir en el sofá',prox:{piernas:-4}},{text:'Dormir en tu cama',azar:{p:1/3,cuando:'lo coges',si:{prox:{energia:-12},txt:'Tos, a dos días de la carrera.'},no:{txt:'Ni un estornudo.'}}}]},
+  {id:'e_coche',title:'El coche no arranca',desc:'La carrera está a dos horas.',
+   choices:[{text:'Llevarlo al taller',cost:90},{text:'Ir con alguien del pueblo que sale a las cuatro',animo:6,prox:{energia:-6}}]},
+  {id:'e_papel',clasico:1,title:'Falta un papel',desc:'Te piden el certificado médico, y el tuyo caducó el martes.',
+   choices:[{text:'Médico privado: te dice que aflojes',cost:45,carga:-8},{text:'Pedir cita y hacer cola: pierdes entrenos',carga:-10,bloque:0.95}]},
+  {id:'e_chavales',title:'Un grupo de chavales',desc:'Quieren que les enseñes a bajar.',
+   choices:[{text:'Pasar una tarde con ellos',animo:8,seg:120,carga:3},{text:'Este mes no: te quedas en casa',carga:-5}]},
+  {id:'e_tabla',title:'Alguien pregunta por tus tiempos',desc:'Un desconocido ha colgado una tabla con todas tus carreras, y la ha hecho bien.',si:()=>G.year>=2,
+   choices:[{text:'Escribirle',seg:150},{text:'Mirarla a solas',animo:6}]},
+  {id:'e_bascula',title:'La báscula',desc:'Dos kilos menos, y no lo buscabas.',
+   choices:[{text:'Comer',cost:25,prox:{energia:5}},{text:'Dejarlo estar: con menos peso se sube mejor',prox:{subida:3,energia:-8}}]},
+  {id:'e_dorsal',title:'Un dorsal de sobra',desc:'Un amigo se ha lesionado y te ofrece el suyo. No está permitido.',
+   choices:[{text:'Decirle que lo devuelva',animo:3},{text:'Correr con su nombre, de entreno',carga:6,prox:{velocidad:2},azar:{p:1/5,cuando:'se sabe',si:{seg:-300,txt:'Hay una foto en la que sales tú, con el nombre de otro.'},no:{txt:'Nadie ha mirado la lista.'}}}]},
+  {id:'e_recorrido',title:'Cambian el recorrido',desc:'A tu próxima carrera le han metido trescientos metros más de subida.',
+   choices:[{text:'Ir a verlos',cost:40,prox:{subida:4}},{text:'Enterarte en carrera'}]},
+  {id:'e_escoba',title:'Te piden cerrar una carrera',desc:'Ir detrás del último en una popular, con la escoba a la espalda.',
+   choices:[{text:'Hacerlo',animo:10,seg:100,carga:3},{text:'Mejor descansar',carga:-8}]},
+  {id:'e_cartel',title:'La foto del cartel',desc:'Una carrera ha puesto tu cara en el cartel del año que viene. Sales con la boca abierta.',si:()=>(G.followers||0)>=300,
+   choices:[{text:'Compartirlo',seg:180},{text:'Pedir que pongan otra',animo:6,carga:-3}]},
+  {id:'e_ronca',title:'Compañero de habitación',desc:'Ronca. Mucho.',
+   choices:[{text:'Pagar otra habitación',cost:55},{text:'Tapones y paciencia',prox:{energia:-6}}]},
+  {id:'e_hotel',title:'El hotel se ha equivocado',desc:'No hay reserva. Quedan el polideportivo o el coche.',
+   choices:[{text:'El polideportivo',animo:5,prox:{piernas:-4}},{text:'El coche',prox:{energia:-3}},{text:'Buscar algo a esas horas',cost:80}]},
+  {id:'e_cena',title:'Una cena rara',desc:'Es típica de allí, y te la han puesto con mucha ilusión.',
+   choices:[{text:'Comértela',azar:{p:1/2,cuando:'te sienta bien',si:{prox:{energia:6},txt:'Repites. Nadie te dice qué era.'},no:{prox:{agua:-8},txt:'A las tres de la mañana sabes el nombre de cada ingrediente.'}}},{text:'Sacar tu arroz',animo:-3}]},
+  {id:'e_maestro',title:'Tu primer entrenador',desc:'Te lo encuentras en la panadería. Se acuerda de tu primera carrera mejor que tú.',
+   choices:[{text:'Quedarte a hablar',animo:10,carga:-3},{text:'Enseñarle el plan: tacha una cosa y apunta otra',prox:{resistencia:2}}]},
+  {id:'e_perro_vecina',title:'El perro de la vecina',desc:'Ella está de viaje. Él te mira por la valla cada vez que sales.',
+   choices:[{text:'Sacarlo a correr cada mañana',animo:8,carga:3},{text:'Solo paseos',animo:2,carga:-3}]},
+  {id:'e_robo',title:'Han abierto el coche',desc:'En el aparcamiento del monte. Se han llevado las zapatillas viejas y han dejado el reloj.',
+   choices:[{text:'Denunciar y reponer',cost:70},{text:'Correr con las de entrenar',prox:{piernas:-5}}]},
+  {id:'e_por_ti',title:'Empezó a correr por ti',desc:'Te escribe para decírtelo. Hoy hace un año.',si:()=>(G.followers||0)>=300,
+   choices:[{text:'Contestarle como se merece',animo:8,carga:-2},{text:'Compartirlo',seg:150}]},
+  {id:'e_nieve',title:'Nieve en la puerta',desc:'No se puede salir a la carretera.',meses:[12,1,2,3],
+   choices:[{text:'Pala y escaleras',carga:5,prox:{subida:2}},{text:'Un día de sofá',carga:-10}]},
+  {id:'e_hora',title:'Han cambiado la hora',desc:'Te presentas al entreno una hora antes. No hay nadie.',meses:[3,4,10,11],
+   choices:[{text:'Rodar a solas',carga:4,prox:{resistencia:2}},{text:'Desayunar dos veces',carga:-5,prox:{energia:4}}]},
+  {id:'e_fiestas',title:'Las fiestas del pueblo',desc:'Hay carrera de sacos, y te han apuntado.',meses:[6,7,8,9],
+   choices:[{text:'Ganarla',seg:120,prox:{piernas:-3}},{text:'Dejar ganar a tu sobrina',animo:8,carga:-3}]},
+  {id:'e_reunion',clasico:1,title:'Reunión el lunes',desc:'Con el jefe, a las ocho. La carrera acaba el domingo, a trescientos kilómetros.',si:()=>sueldoDe(currentWorkPct(G.selectedRaces[G.currentRaceIdx]?.quarter||1))>0,
+   choices:[{text:'Volver de noche',carga:6},{text:'Pedir el día',cost:50}]},
+  {id:'e_tejado',title:'Una colecta',desc:'Para el tejado del refugio.',
+   choices:[{text:'Poner dinero',cost:50,seg:200},{text:'Subir las tejas a la espalda',carga:8,prox:{subida:3}}]},
+
+  // ── La gente y la vida ──
+  {id:'e_comida',title:'Comida familiar',desc:'Tres platos y dos postres. Tu tía pregunta cuándo vas a dejar esto.',
+   choices:[{text:'Repetir y reírte',animo:10,carga:-3},{text:'Explicarle lo de los hidratos',animo:-4,prox:{energia:4}},{text:'Irte a entrenar antes del café: te han visto mirar la hora',animo:-8,prox:{resistencia:2}}]},
+  {id:'e_sin_club',clasico:1,title:'Ningún club te convence',desc:'En uno te cronometran hasta el saludo. En otro no habla nadie. En el tercero solo hablan.',si:()=>!G.club||G.club.id==='none',
+   choices:[{text:'Seguir a tu aire',animo:-8,prox:{resistencia:2}},{text:'Volver el jueves al que menos te disgustó',animo:-3,carga:3,azar:{p:1/2,cuando:'acaba en una buena tarde',si:{animo:12,txt:'Hoy no han sacado el cronómetro. Os han dado las diez.'},no:{txt:'Han vuelto a hablar. Solo a hablar.'}}}]},
+  {id:'e_jueves',clasico:1,title:'El jueves que sí',desc:'Has ido por no quedarte en casa. Al bajar, alguien te guarda sitio en la mesa.',si:()=>(!G.club||G.club.id==='none')&&haceQueSalio('entre','e_sin_club')<=MEMORIA_EVENTOS,
+   choices:[{text:'Quedarte',animo:12,cost:12},{text:'Otro día',animo:4,carga:-3}]},
+  {id:'e_marca',title:'Te escribe una marca',desc:'Te mandan unas mallas si las sacas en tres fotos.',
+   choices:[{text:'Hacerte las fotos',animo:-4,seg:150,gana:40},{text:'Decir que no',animo:3}]},
+  {id:'e_silencio',clasico:1,title:'La marca no contesta',desc:'Dijeron «esta semana te decimos algo». Fue hace tres.',si:()=>['zapatillas','ropa','nutricion','tecnologia'].some(k=>!G.sponsors[k]),
+   choices:[{text:'Insistir',animo:-3,azar:{p:1/3,cuando:'era que sí',si:{gana:120,txt:'Se habían equivocado de dirección. Te pagan lo prometido.'},no:{txt:'«Esta semana te decimos algo.»'}}},{text:'Darlo por perdido',animo:-6,prox:{mental:2}}]},
+  {id:'e_mantel',title:'Comida con el patrocinador',desc:'Mantel, tres tenedores y una presentación de cuarenta páginas.',si:()=>Object.values(G.sponsors||{}).some(Boolean),
+   choices:[{text:'Ir',animo:-3,gana:60},{text:'Proponerles una salida al monte: vienen dos, y uno en mocasines',animo:6,carga:3}]},
+  {id:'e_sabados',title:'Han dejado de preguntarte',desc:'Tus amigos quedan los sábados, y ya no te avisan.',
+   choices:[{text:'Llamar tú: volvéis tarde',animo:10},{text:'Entrenar',animo:-8,prox:{subida:2}}]},
+  {id:'e_susto',clasico:1,title:'Un susto en casa',desc:'Dos noches de hospital. Todo bien.',
+   choices:[{text:'Quedarte',animo:4,carga:-12,bloque:0.85},{text:'Ir y venir',animo:-6,prox:{energia:-5}}]},
+  {id:'e_nevera',title:'Tu sitio en la nevera',desc:'Alguien ha pegado tu dorsal con un imán. No sabías que lo guardaban.',
+   choices:[{text:'No decir nada',animo:8},{text:'Darle el siguiente en mano',animo:5,prox:{mental:2}}]},
+  {id:'e_nochebuena',title:'Nochebuena',desc:'Sales a correr con las calles vacías, y en todas las ventanas hay luz.',meses:[12],
+   choices:[{text:'Alargarlo',animo:6,carga:4,prox:{resistencia:2}},{text:'Volver a pelar gambas',animo:9,prox:{piernas:-2}}]},
+  {id:'e_bar_mal',title:'En el bar lo saben todo',desc:'Hoy han decidido que tu última carrera fue un desastre.',si:()=>ultimaCarrera()==='mal',
+   choices:[{text:'Entrar y aguantarlo',animo:-3,prox:{mental:2}},{text:'Tomar el café en casa',animo:-5,carga:-4}]},
+  {id:'e_bar_bien',title:'Hoy no te dejan pagar',desc:'Los mismos del bar. Dicen que siempre lo supieron.',si:()=>ultimaCarrera()==='podio',
+   choices:[{text:'Quedarte un rato',animo:9},{text:'Dar las gracias e irte a dormir',animo:5,carga:-4}]},
+  {id:'e_lo_deja',title:'Alguien lo deja',desc:'Empezó contigo. Ha vendido las zapatillas.',si:()=>G.year>=2,
+   choices:[{text:'Pedirle que venga a verte correr',animo:6},{text:'Comprarle otro par que guardaba: son de tu número',cost:30,animo:-3,prox:{bajada:2}}]},
+
+  // ── Con el ánimo bajo: todas dejan una puerta abierta ──
+  {id:'e_techo',bajon:1,title:'Ha sonado',desc:'El despertador. Llevas diez minutos mirando el techo.',
+   choices:[{text:'Cinco minutos y a la calle',animo:7,carga:3},{text:'Hoy no',animo:-2,carga:-6}]},
+  {id:'e_los_demas',bajon:1,title:'Lo de los demás',desc:'Todos entrenan más, en sitios más bonitos y con mejor luz.',
+   choices:[{text:'Borrar la aplicación un mes',animo:8,seg:-60},{text:'Copiarles el entreno',animo:-4,carga:8,prox:{velocidad:3}}]},
+  {id:'e_bocadillo',clasico:1,bajon:1,title:'Sin reloj',desc:'Un amigo te propone subir a comer un bocadillo. Arriba, sin prisa.',
+   choices:[{text:'Ir',animo:14,bloque:0.95},{text:'Mejor las series',animo:-3,bloque:1.05}]},
+  {id:'e_libreta',bajon:1,title:'Aquella libreta',desc:'Aparece en un cajón. Tu primer entreno: «He corrido 4 km. Casi me muero. Mañana más».',
+   choices:[{text:'Leerla entera',animo:10,carga:-3},{text:'Apuntar lo de hoy debajo',animo:6,prox:{mental:2}}]},
+  {id:'e_estas_bien',bajon:1,title:'«¿Estás bien?»',desc:'Te lo pregunta quien menos te esperabas.',
+   choices:[{text:'Decir la verdad',animo:12,carga:-5},{text:'«Sí, sí», y seguir con el plan',animo:-3,prox:{resistencia:1}}]},
+  {id:'e_semana',clasico:1,bajon:1,title:'Una semana de nada',desc:'Tu cabeza la pide. Tu plan, no.',
+   choices:[{text:'Cogerla entera',animo:16,carga:-15,bloque:0.85},{text:'Media',animo:7,carga:-6,bloque:0.95}]},
 ];
+// v137 · El ánimo: cómo estás estas semanas (Mental es cómo eres). De 0 a 100, con 60 de normal, y nunca se enseña la cifra:
+// cada frase empieza donde cambia algo de verdad (animoMental, animoEntreno). Lo mueven los resultados y lo que te pasa.
+const ANIMO={normal:60,bajo:52,vuelve:0.3,sube:0.4,
+  resultado:{gana:8,podio:5,bien:1,igual:-5,mal:-15,vacio:-5,abandono:-14,cargado:-6},
+  frases:[[85,'Te levantas antes que el despertador','mas'],[70,'Con ganas','mas'],[48,'Como siempre',''],[32,'Te cuesta salir de casa','ojo'],[0,'Hoy no te apetece nada','menos']]};
+// Si pasa algo entre dos carreras: en Exprés, la mitad de las veces que en Clásico
+const ENTRE_PROB={clasico:0.65,expres:0.33};
 
 // ── EXPRESS: Eventos con contador (7 s) ──────────────────────────
 const EXPRESS_TIMED_EVENTS=[
@@ -890,6 +996,7 @@ const FICHAS_SISTEMA={
   cl_carga:{modo:'Clásico',titulo:'La carga',frases:['Cada entreno y cada carrera cargan el cuerpo, y la barra dice cuánto llevas.','Pasada la primera raya puedes lesionarte; pasada la segunda, el doble.','Baja con los bloques suaves, con lo que hagas entre carreras y en invierno.']},
   cl_ritmo:{modo:'Clásico',titulo:'El ritmo',frases:['En cada tramo eliges uno: cuanto más rápido, más energía, agua y piernas gastas.','En reserva vas más lento, y la cifra sale en rojo antes de que elijas.','Dos o tres tramos fuertes seguidos se pagan: el siguiente cuesta más.']},
   cl_marcas:{modo:'Clásico',titulo:'Los patrocinadores',frases:['Pagan una vez al año, al cerrarlo.','Cada uno pide un objetivo; si no lo cumples, te descuenta una parte de lo que paga.','Con más seguidores pagan más, y llaman marcas mejores.']},
+  cl_animo:{modo:'Clásico',titulo:'El ánimo',frases:['Es cómo estás estas semanas. Lo mueven los resultados, la carga y lo que te pasa entre carreras.','Con ganas, la cabeza aguanta más en carrera y el entreno rinde algo más; sin ellas, al revés.','Vuelve solo a lo de siempre, poco a poco. Y cuando está bajo, siempre hay quien te echa un cable.']},
   xp_preparar:{modo:'Exprés',titulo:'Tres temporadas',frases:['Tres años, cinco carreras en cada uno, sin trabajo y sin pagar inscripciones.','Antes de cada carrera eliges una sola cosa: entrenar, descansar o aprenderte el recorrido.','En carrera, algunas decisiones llevan reloj. Si se acaba, sale la opción marcada.']},
   cn_gestos:{modo:'Canicross',titulo:'Leer al perro',frases:['No hay una barra que diga cómo está: se ve en lo que hace.','Si tu ritmo es el que te está pidiendo, vais a una y la línea va suave; si no, da tirones.','El cuaderno apunta cada gesto y cómo salió. Las conclusiones las sacas tú.']},
   cn_horas:{modo:'Canicross',titulo:'Las horas del mes',frases:['Cada mes repartes las horas: para ti, para el perro, para los dos o para descansar juntos.','Las horas juntos hacen el vínculo; sin él, no podéis competir.','Las órdenes también se aprenden aquí, de una en una.']},
