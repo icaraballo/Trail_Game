@@ -10,6 +10,7 @@ const t=scorer();semilla(ctx,116);ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const pinta=domStub(ctx),G=()=>T.getG(),copia=x=>JSON.parse(JSON.stringify(x));
 const html=()=>pinta(()=>ctx.render()),texto=()=>html().replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+ctx.coachPasaSalida=()=>null;   // v141: lo que pasa antes de la salida se mira en tests/eventos-equipo.js
 const avisos=[];ctx.showToast=x=>avisos.push(String(x));ctx.alert=x=>avisos.push(String(x));
 let preguntas=0;ctx.confirm=()=>{preguntas++;return true;};
 const botones=()=>[...html().matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(m=>({on:(m[1].match(/onclick="([^"]*)"/)||[])[1],t:m[2].replace(/<[^>]*>/g,'')}));
@@ -191,7 +192,7 @@ console.log('\n── RC-114 · Lo que no cuadraba ──');
   t('bajar el ritmo cambia la carrera', Math.abs(aid(90,'bajar').dt)>10, Math.round(aid(90,'bajar').dt)+' s');
   // eventos
   caso('el evento de carrera sale en las doce', ()=>{const sin=T.RACES_DB.filter(r=>{partida();return !T.coachBuildRaceData(copia(r)).segments.some(s=>s.isMidEvent&&!s.isAid);});return [sin.length===0,sin.map(r=>r.id).join()];});
-  caso('«me quedé sin geles», solo sin geles', ()=>{for(let i=1;i<=200;i++){semilla(ctx,i);partida({coachGels:3});if(T.coachBuildRaceData(carr('copa')).segments.some(s=>s.midEvent?.id==='gel_crisis'))return false;}return true;});
+  caso('«me quedé sin geles», solo sin geles', ()=>{for(let i=1;i<=200;i++){semilla(ctx,i);partida({coachGels:3});const d=T.coachBuildRaceData(carr('copa'));d.segments.forEach((s,k)=>ctx.coachEventoEn?.(d,k));if(d.segments.some(s=>s.midEvent?.id==='gel_crisis'))return false;}return true;});
   caso('el atajo puede acabar en descalificación, y a veces cuela', ()=>{let cae=0;for(let i=1;i<=100;i++){semilla(ctx,i);const x=partida();ctx.doCoachStartRace();ctx.doCoachLaunchRace();x.coachRaceAnimIdx=3;x.coachRaceEventPending=T.COACH_MID_RACE_EVENTS.find(e=>e.id==='shortcut_temptation');ctx.doCoachMidRaceEvent(1);if(x.coachRaceData.dnfEn!=null)cae++;}return [cae>8&&cae<50,cae];});
   caso('el rebelde que ignora, ignora', ()=>{let ig=0,mal=0;for(let i=1;i<=200;i++){semilla(ctx,i);const x=partida({coachAthlete:atleta(0)});ctx.doCoachStartRace();ctx.doCoachLaunchRace();x.coachRaceAnimIdx=1;const a=x.coachRaceData.totalTime;ctx.doCoachRadio(2);if(x.coachRadioUsed[0]==='No te ha hecho caso'){ig++;if(x.coachRaceData.totalTime!==a)mal++;}}return [ig>20&&mal===0,`${ig} veces, ${mal} mal`];});
   caso('sin patrocinador no hay presión del patrocinador (C-40)', ()=>{for(let i=1;i<=400;i++){semilla(ctx,i);const x=partida({coachBodyLoad:0});ctx.generateCoachBetweenEvent();if(['sponsor_pressure','overtraining_signal'].includes(x.coachPendingEvent?.id))return false;}return true;});

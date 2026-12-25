@@ -7,6 +7,13 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '141':[
+    '+ Entrenador: 26 cosas nuevas en carrera, según el sitio, cómo va y cómo es. Sus padres en una curva, el cartón con sitio para una palabra. Una o dos por carrera, y nunca una de las tres últimas.',
+    '+ Entrenador: antes de la salida también pasa algo, en una de cada tres. Y hay doce cosas nuevas entre carreras.',
+    '+ Club: cada carrera cuenta algo de los vuestros. Y en una de cada tres hay que decidir, antes de salir o después: la furgoneta, la fiebre, el que atajó.',
+    '~ Entrenador: los botones de en carrera dicen todo lo que hacen, y después lees cómo acabó.',
+    '~ Club: el balance del año dice lo que costaron los imprevistos.',
+  ],
   '140':[
     '+ Ultratrail: en carrera pasan cosas, y decides tú. Un bar abierto, un búho que se lleva la gorra, las cuatro de la mañana. Tres o cuatro por carrera, según la hora, el tiempo y cómo vas.',
     '+ Backyard: la vaca que se ha puesto de pie, tu equipo dormido con la olla en la mano, y lo que se dice cuando quedáis dos. Uno cada cuatro o cinco vueltas, y la rutina se para.',

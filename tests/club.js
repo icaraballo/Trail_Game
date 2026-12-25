@@ -11,6 +11,7 @@ const t=scorer();semilla(ctx,118);ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const pinta=domStub(ctx),G=()=>T.getG(),D=()=>G().clubModeData,copia=x=>JSON.parse(JSON.stringify(x));
 const html=()=>pinta(()=>ctx.render()),texto=()=>html().replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+ctx.clubPasaAlgo=()=>false;   // v141: lo que pasa en las carreras se mira en tests/eventos-equipo.js
 const avisos=[];ctx.showToast=x=>avisos.push(String(x));ctx.confirm=()=>true;
 const botones=()=>[...html().matchAll(/<(button|div)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map(m=>({on:(m[2].match(/onclick="([^"]*)"/)||[])[1],t:m[3].replace(/<[^>]*>/g,' ')}));
 const pulsa=re=>{const b=botones().find(b=>b.on&&re.test(b.t));if(!b)return false;require('vm').runInContext(b.on,ctx);return true;};

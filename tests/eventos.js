@@ -55,7 +55,7 @@ console.log('\n── El sorteo de cada modo ──');
   mira('Exprés: menos de 1 de cada 20 repite de la anterior, y 3 por carrera',JUEGA.expres(60),1,{repite:0.03,de:2.7,a:3.5,tope:0.13});
   mira('Canicross: nada de las tres anteriores, y ninguno en más de 1 de cada 9',JUEGA.canicross(12),3,{repite:0.03,de:2.4,a:3.1,tope:0.11});
   const e=JUEGA.entrenador(12);
-  mira('Entrenador: uno por carrera, y ninguno de las tres anteriores',e.carrera,3,{repite:0.05,de:0.95,a:1.05,tope:0.2});
+  mira('Entrenador: uno o dos por carrera, y ninguno de las tres anteriores',e.carrera,3,{repite:0,de:1.3,a:1.65,tope:0.1});
   mira('Entrenador, entre carreras: siete de cada diez veces',e.entre,3,{repite:0.05,de:0.6,a:0.8,tope:0.12});
   mira('Club: tampoco',JUEGA.club(12),3,{repite:0.05,de:0.5,a:0.8,tope:0.2});
   caso('en el cierre del año, tampoco el de otro año', ()=>{const g=nueva(),ant={};g.gameMode='medio';let mal=0,n=0;for(let y=1;y<=15;y++){g.monthlyEvents=[];ctx.generateMonthlyEvents();for(const x of g.monthlyEvents){if(x._isPromotion)continue;n++;if(ant[x.id]&&y-ant[x.id]<=T.MEMORIA_EVENTOS)mal++;ant[x.id]=y;}}return [n>3&&!mal,mal+' de '+n];});

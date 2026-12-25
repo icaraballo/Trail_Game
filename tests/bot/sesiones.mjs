@@ -3,7 +3,7 @@
 // cada casilla: [parte del texto, id de DEV_ESCENAS]; la primera que case, y si ninguna casa, la casilla va sin botón.
 import fs from 'node:fs';import path from 'node:path';import {aqui} from './chrome.mjs';
 const VAULT=process.env.VAULT||path.resolve(aqui,'..','..','..','Vault_Proyectos'),nota=path.join(VAULT,'Trail_Game','QA','TG-Bugs-Corregidos-Sin-Verificar.md');
-const ORDEN=['D','DF','JO','MA','SU','EC','CA','AN','EV','HN','TX','CV','CN','AG','E2','E3','C5','C6','UB','UE','NV','CP','CR','CD','V','G2','PR'];
+const ORDEN=['D','DF','JO','MA','SU','EC','CA','AN','EV','HN','TX','CV','CN','AG','E2','E3','C5','C6','EQ','UB','UE','NV','CP','CR','CD','V','G2','PR'];
 const ESCENA={
   D:[['perfil tuyo','cl_previa'],['Eventos','cl_evento'],['Lesiónate','cl_prep']],
   DF:[['Primer año','cl_jornada'],['Hardcore','cl_hardcore'],['12.º o peor','cl_ultimo'],['42 km','cl_prep_larga'],['pasta','cl_prep'],['lesionas','cl_previa_tocado'],['Cierra el año','cl_balance'],['marca de ropa','cl_marcas'],['Exprés','xp_prep'],['jornada','cl_jornada']],
@@ -22,6 +22,7 @@ const ESCENA={
   E3:[['a tu manera','co_balance'],['Reputación','co_tab'],['choca','co_elegir'],['Quiere más','co_casa'],['Sin ti','co_previa'],['Buscar atleta','co_elegir']],
   C5:[['tres primeros','cb_casa'],['Calendario','cb_cal'],['Correr la temporada','cb_corre'],['Balance','cb_balance'],['Roles','cb_plantilla'],['retira','cb_despedida'],['oferta','cb_evento'],['Plan','cb_plan'],['El final','cb_elite'],['Vida','vi_club']],
   C6:[['grande','cb_parada'],['mitad de año','cb_parada'],['ritmo','cb_parada'],['capitán','cb_plantilla'],['Gregario','cb_plantilla'],['doler','cb_cal'],['psicólogo','cb_equipo'],['Vida','vi_club']],
+  EQ:[['temporada entera de Entrenador','co_suceso'],['botones','co_suceso'],['Antes de la salida','co_antes'],['Entre carreras','co_evento'],['frase','cb_corre'],['decidir','cb_despues'],['atajó','cb_despues'],['balance','cb_balance']],
   UB:[['El ritmo','ut_carrera'],['por debajo de 25','ut_vacio'],['calor','ut_carrera'],['La chaqueta','ut_salida'],['Compra la chaqueta','ut_salida'],['Un final','ut_epilogo'],['plan de la fase','ut_fase'],['voluntario','ut_objetivos'],['recuperado','ut_salida'],['Backyard','by_campana'],['Siéntate','by_corral'],['otoño','ut_backyard'],['grande','ut_piedras']],
   UE:[['ultra de noche','ut_suceso'],['De tres a cuatro','ut_suceso'],['Antes de la salida','ut_antes'],['Entre semanas','ut_entre'],['Backyard','by_suceso'],['quedáis dos','by_duelo']],
   NV:[['pregunta','to_ranuras'],['Exprés','xp_reloj'],['Entrenador','co_carrera'],['varias carreras','cl_calendario'],['dificultad','to_portada'],['Exporta','to_ranuras'],['Opinar','to_portada']],

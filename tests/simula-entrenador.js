@@ -12,11 +12,13 @@ function dirige(S){
   ctx.doCoachStartRace();const g=G();
   g.coachGels=S.manos?g.coachSelectedRaces[g.coachRaceIdx].segs.filter(s=>s.aid).length:0;
   g.coachPreRaceBlock=S.manos?(S.habla||g.coachTrust<60?'mental_talk':'taper_race'):'nothing';
-  ctx.doCoachLaunchRace();const d=g.coachRaceData;
+  ctx.doCoachLaunchRace();
+  if(g.coachManana){const L=ctx.coachSalidaDe().choices.map((c,i)=>i).filter(i=>ctx.coachSalidaPuede(ctx.coachSalidaDe().choices[i]));ctx.eligeCoachManana(L[S.azar?Math.floor(R()*L.length):0]);}   // v141
+  const d=g.coachRaceData;if(!d)return;
   if(!S.manos)ctx.doCoachSkipRace();
   else while(!ctx.coachCarreraAcabada(d)){
-    const s=d.segments[g.coachRaceAnimIdx++];
-    if(s.isMidEvent&&s.midEvent){g.coachRaceEventPending=s.midEvent;ctx.doCoachMidRaceEvent(0);if(!g.coachRaceData)return;}
+    const s=d.segments[g.coachRaceAnimIdx++],ev=ctx.coachEventoEn?ctx.coachCarreraAcabada(d)?null:ctx.coachEventoEn(d,g.coachRaceAnimIdx-1):s.isMidEvent&&s.midEvent;   // v141: se decide al llegar
+    if(ev){g.coachRaceEventPending=ev;ctx.doCoachMidRaceEvent(S.azar?Math.floor(R()*ev.choices.length):0);if(!g.coachRaceData)return;if(d.dnfEn!=null)break;}
     if(s.isAid&&g.coachRaceAnimIdx<d.segments.length){g.coachRaceAidPaused=true;ctx.doCoachGiveGel(s.aidNum);ctx.doCoachTacticInfo(s.aidNum);if(s.legs<25)ctx.doCoachSocksChange();ctx.doCoachAidAdvice(ctx.coachVaVacio(s)?'bajar':'mantener');}
     else if(g.coachRaceAnimIdx<d.segments.length)ctx.doCoachRadio(S.ataca&&s.energy>40?2:4);
   }
@@ -35,7 +37,7 @@ function partida(sem,S,anios){
     g.coachSelectedRaces=[];ctx.shuffle(av.filter(r=>nivel.includes(r.tier))).slice(0,4).forEach(r=>ctx.doCoachToggleRace(r.id));
     let les=0,p=0;(g.coachSponsorPool||[]).slice(0,2).forEach(s=>ctx.doCoachAcceptSponsor(s.id));
     while(g.coachRaceIdx<g.coachSelectedRaces.length&&p++<20){
-      if(g.coachPendingEvent)ctx.doCoachEventChoice(S.niega&&g.coachPendingEvent.rasgo?1:S.manos?0:Math.floor(R()*g.coachPendingEvent.choices.length));
+      if(g.coachPendingEvent)ctx.doCoachEventChoice(S.niega&&g.coachPendingEvent.rasgo?1:S.manos&&!S.azar?0:Math.floor(R()*g.coachPendingEvent.choices.length));
       if(S.entrena!==0){const r=g.coachSelectedRaces[g.coachRaceIdx];ctx.doCoachTraining(S.solo||(g.coachBodyLoad>(S.tope||50)?'recuperacion':ctx.coachBloqueRecomendado(r)));}
       if(g.coachInjury&&g.coachInjury.racesLeft>0){les++;ctx.doCoachSaltarCarrera();continue;}
       if(S.delega){ctx.doCoachStartRace();ctx.doCoachDelegateRace();}else dirige(S);
@@ -63,7 +65,7 @@ if(require.main===module){
     if(S.rasgo)return;const r={};L.flat().forEach(z=>{r[z.rasgo]=(r[z.rasgo]||0)+1;});
     console.log(' '.repeat(26)+'rasgo que sale: '+Object.entries(r).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+pc(v/L.flat().length)).join(' · '));};
   console.log(`\n── ${A} temporadas, ${N} partidas por fila ──`);
-  fila('dirigir y entrenar',{manos:1});fila('dirigir sin entrenar',{manos:1,entrena:0});fila('entrenar, carrera sola',{});fila('delegar siempre',{delega:1});
+  fila('dirigir y entrenar',{manos:1});fila('dirigir sin entrenar',{manos:1,entrena:0});fila('dirigir, y contestar al azar',{manos:1,azar:1});fila('entrenar, carrera sola',{});fila('delegar siempre',{delega:1});
   for(const e of ['motivador','conservador','agresivo'])fila('dirigir, '+e,{manos:1,estilo:e});
   fila('atacar por radio',{manos:1,ataca:1});fila('solo volumen',{manos:1,solo:'volumen'});fila('solo recuperación',{manos:1,solo:'recuperacion'});fila('hablar siempre',{manos:1,habla:1});
   // RC-200 (v117): cada rasgo, con cualquiera, con quien encaja y con quien choca. Ninguno debe ganar siempre

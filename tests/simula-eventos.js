@@ -54,12 +54,14 @@ const JUEGA={
     ctx.cnPickEvent=pick;ctx.cnGoToRace=go;return L;
   },
   entrenador(N){
-    const S=require('./simula-entrenador.js'),{ctx,T}=S,carrera=[],entre=[];let p,q;
-    const lanza=ctx.doCoachLaunchRace,gen=ctx.generateCoachBetweenEvent;
-    ctx.doCoachLaunchRace=()=>{lanza();const d=T.getG().coachRaceData;if(d)p.push(d.segments.filter(s=>s.midEvent).map(s=>s.midEvent.id));};
+    const S=require('./simula-entrenador.js'),{ctx,T}=S,carrera=[],entre=[],salida=[];let p,q,w;
+    const lanza=ctx.doCoachLaunchRace,gen=ctx.generateCoachBetweenEvent,en=ctx.coachEventoEn;
+    ctx.doCoachLaunchRace=()=>{p.push([]);w.push([]);lanza();const g=T.getG();if(g.coachManana)w.at(-1).push(g.coachManana.id);if(!en&&g.coachRaceData)p.at(-1).push(...g.coachRaceData.segments.filter(s=>s.midEvent).map(s=>s.midEvent.id));};
+    if(en)ctx.coachEventoEn=(d,i)=>{const e=en(d,i);if(e)p.at(-1).push(e.id);return e;};
     ctx.generateCoachBetweenEvent=()=>{gen();const e=T.getG().coachPendingEvent;q.push(e?[e.id]:[]);};
-    for(let i=1;i<=N;i++){p=[];q=[];S.partida(i,{manos:1},12);carrera.push(p);entre.push(q);}
-    ctx.doCoachLaunchRace=lanza;ctx.generateCoachBetweenEvent=gen;return {carrera,entre};
+    for(let i=1;i<=N;i++){p=[];q=[];w=[];S.partida(i,{manos:1},12);carrera.push(p);entre.push(q);salida.push(w);}
+    if(en)ctx.coachEventoEn=en;
+    ctx.doCoachLaunchRace=lanza;ctx.generateCoachBetweenEvent=gen;return {carrera,entre,salida};
   },
   club(N){
     const S=require('./simula-club.js'),{ctx,T}=S,L=[];let p;
@@ -67,6 +69,15 @@ const JUEGA={
     ctx.generateClubEvent=()=>{gen();const e=T.getG().clubModeData?.pendingEvent;p.push(e?[e.id]:[]);};
     for(let i=1;i<=N;i++){p=[];S.partida(i,{});L.push(p);}
     ctx.generateClubEvent=gen;return L;
+  },
+  // Quince años de club (v141): lo que hay que decidir y las frases, carrera a carrera
+  clubCarrera(N,S0={}){
+    const S=require('./simula-club.js'),{ctx,T}=S,decide=[],frases=[];let p,q;
+    const av=ctx.recuerdaEvento,corre=ctx.clubCorre,pasa=ctx.clubPasaAlgo,sort=ctx.sorteaEvento;
+    ctx.clubPasaAlgo=(d,r,antes)=>{const antesDe=d.curso.antes[r.id];const x=pasa(d,r,antes);if(antes&&!antesDe){p.push([]);q.push([]);}if(x)p.at(-1).push(d.curso.suceso.id);return x;};
+    ctx.sorteaEvento=(l,L)=>{const e=sort(l,L);if(l==='club_frase'&&e)q.at(-1).push(e.id);return e;};
+    for(let i=1;i<=N;i++){p=[];q=[];S.partida(i,S0);decide.push(p);frases.push(q);}
+    void T;void av;void corre;ctx.clubPasaAlgo=pasa;ctx.sorteaEvento=sort;return {decide,frases};
   },
   // Vidas enteras de Ultratrail (v140): en carrera, antes de salir y entre semanas
   ultra(N){
@@ -89,8 +100,8 @@ const ENSENA={
   clasico(N){const r=JUEGA.clasico(N);dice('Clásico, en carrera',r.carrera,3);dice('Clásico, entre carreras',r.entre,1,'eventos');if(r.manana[0].length)dice('Clásico, antes de salir',r.manana,3);},
   expres(N){dice('Exprés, en carrera',JUEGA.expres(N*4),1);},
   canicross(N){dice('Canicross',JUEGA.canicross(N),1);},
-  entrenador(N){const r=JUEGA.entrenador(N);dice('Entrenador, en carrera',r.carrera,3);dice('Entrenador, entre carreras',r.entre,3,'huecos');},
-  club(N){dice('Club, uno al año',JUEGA.club(N),3,'años');},
+  entrenador(N){const r=JUEGA.entrenador(N);dice('Entrenador, en carrera',r.carrera,3);dice('Entrenador, antes de salir',r.salida,3);dice('Entrenador, entre carreras',r.entre,3,'huecos');},
+  club(N){dice('Club, uno al año',JUEGA.club(N),3,'años');const r=JUEGA.clubCarrera(N);dice('Club, algo que decidir',r.decide,9);dice('Club, la frase',r.frases,9);},
   ultra(N){const r=JUEGA.ultra(N);dice('Ultra, en carrera',r.carrera,3);dice('Ultra, antes de salir',r.salida,3);dice('Ultratrail, entre semanas',r.entre,1,'temporadas');},
   backyard(N){const r=JUEGA.backyard(N),m=dice('Backyard',r.L,1,'tiradas');dice('Backyard, antes de salir',r.salida,3,'tiradas');console.log(' '.repeat(29)+'uno cada '+n1(r.vueltas.reduce((a,b)=>a+b,0)/(m.porCarrera*m.carreras))+' vueltas');},
 };

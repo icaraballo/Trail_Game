@@ -594,7 +594,7 @@ window.goToCoachFromOverlap=()=>{
   if(!Array.isArray(G.coachRaceResults))G.coachRaceResults=[];
   if(G.coachRaceIdx==null)G.coachRaceIdx=0;
   if(G.coachSeason==null)G.coachSeason=1;
-  G.screen=!G.coachTrainerStyle?'coachStyleSelect':G.coachRaceData?'coachRace':'coachHome';   // RC-109: el estilo no se preguntaba nunca · v116: la carrera a medias sigue
+  G.screen=!G.coachTrainerStyle?'coachStyleSelect':G.coachRaceData?'coachRace':G.coachManana?'coachManana':'coachHome';   // RC-109: el estilo no se preguntaba nunca · v116: la carrera a medias sigue
   G.activeTab='game';render();reanudaCarreraAtleta();
 };
 

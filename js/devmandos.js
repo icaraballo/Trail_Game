@@ -375,6 +375,10 @@ const DEV_SACA={
     saca:id=>{clearCoachRaceTimer();G.coachRaceEventPending={...COACH_MID_RACE_EVENTS.find(e=>e.id===id)};G.screen='coachRace';},opc:()=>(G.coachRaceEventPending?.choices||[]).map(c=>c.text||c.label),contesta:i=>doCoachMidRaceEvent(i)},
   coachBetween:{txt:'Entre carreras',m:['coach'],va:()=>{if(!G.coachAthlete||!G.coachSelectedRaces?.length)devAvanza(()=>G.screen==='coachHome'&&G.coachAthlete&&G.coachSelectedRaces?.length,{que:'tener atleta y calendario'});},
     saca:id=>{G.coachPendingEvent={...COACH_BETWEEN_EVENTS.find(e=>e.id===id)};G.screen='coachEvent';},opc:()=>(G.coachPendingEvent?.choices||[]).map(c=>c.text||c.label),contesta:i=>doCoachEventChoice(i)},
+  coachSalida:{txt:'Antes de la salida',m:['coach'],va:()=>{if(!['coachPreRace','coachManana'].includes(G.screen))devAvanza(()=>G.screen==='coachPreRace',{que:'llegar a la previa'});},
+    saca:id=>{G.coachManana={id};G.screen='coachManana';},opc:()=>{const e=coachSalidaDe();return e?e.choices.map(c=>coachOpcionTxt(c,e.choices.length)):[];},contesta:i=>eligeCoachManana(i)},
+  clubAntes:{txt:'Antes de la salida',m:['club'],va:()=>devClubEnMarcha(),saca:id=>devSacaSucesoClub(id),opc:()=>devOpcClub(true),contesta:i=>doClubSuceso(i)},
+  clubDespues:{txt:'Después de la carrera',m:['club'],va:()=>devClubEnMarcha(),saca:id=>devSacaSucesoClub(id),opc:()=>devOpcClub(false),contesta:i=>doClubSuceso(i)},
   club:{txt:'En el club',m:['club'],va:()=>{},saca:id=>devSacaClub(id),opc:()=>(G.clubModeData?.pendingEvent?.options||[]).map(o=>o.text),contesta:i=>doClubEvent(i)},
   cn:{txt:'En carrera',m:['canicross'],va:()=>{const rs=G.cnRaceState;if(!(G.screen==='canicrossSegment'&&rs&&!rs.done))devAvanza(()=>G.screen==='canicrossSegment',{que:'salir a correr'});rs&&(rs.pendingEvent=null);},saca:id=>devSacaCn(id),
     opc:()=>(G.cnRaceState?.pendingEvent?.options||[]).map(o=>o.label||o.text),contesta:i=>cnMakeDecision(i)},
@@ -398,6 +402,38 @@ function devSacaBy(id,donde){
 }
 const devOpcUltra=salida=>{const e=ultraCarrera()&&ultraCarrera().evento;return e&&(e.id in SALIDA_ULTRA)===salida?montaUltra(e.id).choices.map(c=>c.text):[];};
 const devOpcBy=donde=>{const e=G.by&&G.by.evento;return e&&e.donde===donde?montaBy(e).choices.map(c=>c.text):[];};
+// v141: lo que pasa en las carreras del club. Se vuelve al principio del año, con gente apuntada, y se busca un resultado donde quepa
+const devOpcClub=antes=>{const s=G.clubModeData?.curso?.suceso;return s&&!!EVENTOS_CLUB[s.id][2].antes===antes?montaClub(G.clubModeData).choices.map(c=>c.text+' ('+c.ef.replace(/<[^>]*>/g,'')+')'):[];};
+function devClubEnMarcha(){
+  if(G.clubModeData.seasonSimulated)devAvanza(()=>!G.clubModeData.seasonSimulated&&G.screen==='clubHub',{que:'cerrar el año'});
+  const d=G.clubModeData;if(d.curso)return;
+  if(d.pendingEvent)devClubDecide();
+  DEV_PASO.clubCalendar();
+  if(!d.curso)throw new Error('La temporada se ha corrido entera');
+}
+function devSacaSucesoClub(id){
+  const d=G.clubModeData,c=d.curso,race=CLUB_RACES[0];
+  while(d.plantilla.length<4)d.plantilla.push(clubFicha(d,clubGenera(d,{min:22,max:30,pot:'medio'})));
+  const [a,b,x]=d.plantilla.map(r=>r.id);
+  Object.assign(c,{paso:0,mitad:false,llevan:{},toca:{},antes:{},hoy:null,juntos:null});d.seasonResults=[];G._clubSimIdx=0;
+  d.calAssignments={};CLUB_RACES.forEach((r,i)=>{if(clubAbierta(r,d))d.calAssignments[r.id]=i?[a,b]:[a,b,x];});
+  if(id==='ca_despide')d.plantilla[2].ultima=true;
+  if(id==='ca_tambor')d.socios=Math.max(20,d.socios);
+  if(id==='cd_copian')d.temporada=Math.max(3,d.temporada);
+  if(id==='cd_marca'&&!(d.clubSponsors||[]).length)d.clubSponsors=[{...CLUB_SPONSORS_POOL[0],seasonsLeft:1}];
+  const antes=!!EVENTOS_CLUB[id][2].antes,van=clubApuntados(race,d);let y=null;
+  for(const pos of antes?[null]:[[1,2,14],[5,9,17],[3,12,0],[2,8,15]]){
+    if(pos){
+      const R=clubCorre(race,van,d,{});R.forEach((r,i)=>{r.dnf=!pos[i];r.pos=pos[i]||99;});clubPagaPremio(race,R);
+      d.seasonResults=R;van.forEach(r=>{c.llevan[r.id]=1;});
+    }
+    const e=clubEntorno(d,race);y=candidatosClub(e,antes).find(z=>z.id===id);
+    if(y){c.suceso=clubSucesoDe(y,e);break;}
+  }
+  if(!y)throw new Error('Ese suceso no cabe en este club, ni ayudándole');
+  if(antes)c.antes[race.id]=true;else{c.paso=1;d.presupuesto+=d.seasonResults.reduce((s,r)=>s+r.prize,0);G._clubSimIdx=1;}
+  c.parada={tipo:'suceso',race:race.id};G.screen='clubParada';
+}
 function devIrATramo(){
   if(!devEnCarrera())devAvanza(()=>G.screen==='segment',{que:'salir a correr'});
   G.midRaceEvent=null;clearExpressTimer();G.screen='segment';
@@ -427,7 +463,7 @@ function devGrupos(){return [...DEV_EVENT_GROUPS,DEV_GRUPO_PROTE].map(g=>({...g,
 let DEV_LISTA_EV=null;
 function devEventos(){return DEV_LISTA_EV||(DEV_LISTA_EV=devGrupos().flatMap(g=>g.items().map(e=>({gid:g.id,id:e.id,titulo:gen(devPlain(e.title).replace(/\{\w+\}/g,'alguien')),modo:g.s.m[0],donde:g.s.txt}))));}
 const devEventoQueSale=()=>{for(const [gid,s] of Object.entries(DEV_SACA)){try{const o=s.opc();if(o.length&&s.contesta&&devEventoVisible(gid))return {gid,opc:o};}catch(e){/* ese modo no está */}}return null;};
-function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',manana:'manana',mananaCn:'manana',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',ultraEvento:'utEvento',ultraSalida:'utEvento',byVuelta:'byEvento',byCorral:'byEvento',bySalida:'byEvento',utEntre:'utEntre',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
+function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',manana:'manana',mananaCn:'manana',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',ultraEvento:'utEvento',ultraSalida:'utEvento',byVuelta:'byEvento',byCorral:'byEvento',bySalida:'byEvento',utEntre:'utEntre',coachSalida:'coachManana',clubAntes:'clubParada',clubDespues:'clubParada',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
 // Saca un evento ahora. Si no estás en su modo, monta una partida de ese modo
 function devSacaEvento(gid,id){
   const s=DEV_SACA[gid];

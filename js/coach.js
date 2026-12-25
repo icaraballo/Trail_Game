@@ -183,7 +183,7 @@ function coachSlotKeys(){
     'coachGels','coachGelsUsed','coachRadioUsed','coachAidExtras','coachPreRaceBlock',
     'coachSeasonObjective','coachInjury','coachInjurySequel','coachEarningsIni','coachLiquidada','coachSponsors','coachSponsorPool',
     'coachRadioWindowOpen','coachTrainingSelected','coachPool','_coachSlotNotifs',
-    'coachEmotionalState','coachDecisionLog','coachTrainerStyle','coachCuenta','coachDuros','coachPromesa'];
+    'coachEmotionalState','coachDecisionLog','coachTrainerStyle','coachCuenta','coachDuros','coachPromesa','coachManana','coachSinBloque','coachProx'];
 }
 
 // T101 (v88): saveCoachSlot guardaba el MISMO objeto que G (coachAthlete,
@@ -732,6 +732,7 @@ window.doCoachTraining=blockId=>{
       else{reactionMsg=`Entrena mirando el suelo. No está aquí.`;effMult=0.65;trustDelta=+1;}
       break;
   }
+  if(G.coachSinBloque){G.coachSinBloque=false;effMult=0;trustDelta=0;actualBlockId=blockId;reactionMsg='Manda una foto de los apuntes. Esta vez no hay bloque.';}   // v141: le dejaste los exámenes
   const usedBlock=TRAINING_BLOCKS.find(b=>b.id===actualBlockId)||block;
   // Lo que tenga pendiente contigo también entrena (lo avisa la pantalla)
   if(ev==='family_stress')effMult*=0.7;
@@ -867,13 +868,14 @@ function coachGelsCaben(n){if(coachGelsGratis())return true;return n*COACH_GEL_C
 const COACH_DIA_NEUTRO={text:'Un día como otro cualquiera.',energyMod:0,legsMod:0};
 function coachEventText(t){
   const a=G.coachAthlete;
-  return gen((t||'').replace(/\{\{(lo)\}\}/gi,(_,x)=>gen(x==='Lo'?'{Lo|La}':'{lo|la}',a?.rivalName)),a).replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival')).replace(/\{\{carrera\}\}/g,()=>esc(coachCambioDura()?.entra.name||'Una de las grandes'));
+  return gen((t||'').replace(/\{\{(lo)\}\}/gi,(_,x)=>gen(x==='Lo'?'{Lo|La}':'{lo|la}',a?.rivalName)),a).replace(/\{\{name\}\}/g,esc(a?.name||'el atleta')).replace(/\{\{n\}\}/g,esc((a?.name||'Tu atleta').split(' ')[0])).replace(/\{\{rival\}\}/g,esc(a?.rivalName||'el rival')).replace(/\{\{carrera\}\}/g,()=>esc(coachCambioDura()?.entra.name||'Una de las grandes'));
 }
 function coachPuedePagar(c){return !(c.money<0)||(G.coachEarnings||0)>=-c.money;}
 
 window.doCoachStartRace=()=>{
   const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
   if(!race||coachAdelantado()||(G.coachInjury&&G.coachInjury.racesLeft>0))return;
+  if(G.coachManana){G.screen='coachManana';render();return;}   // lo dejaste a medias antes de salir
   const puestos=Math.min(6,race.segs.filter(s=>s.aid).length);   // de entrada, uno por avituallamiento
   G.coachGels=coachGelsCaben(puestos)?puestos:0;G.coachGelsUsed=0;
   G.coachRadioUsed={};G.coachAidExtras={};G.coachPreRaceBlock=null;
@@ -969,15 +971,9 @@ function aplicaAjusteSalida(){
   return 5;
 }
 window.doCoachLaunchRace=()=>{
-  const race=(G.coachSelectedRaces||[])[G.coachRaceIdx];
-  if(!race)return;
-  const extra=aplicaAjusteSalida();
-  G._taperUsedThisRace=extra>0;
-  G.coachRaceData=coachBuildRaceData(race,extra);
-  G.coachRaceAnimIdx=0;G.coachRaceAidPaused=false;G.coachRaceEventPending=null;
-  G.coachGelsUsed=0;G.coachRadioUsed={};G.coachAidExtras={};
-  G.screen='coachRace';autoSave();render();
-  startCoachRaceAnim();
+  if(!(G.coachSelectedRaces||[])[G.coachRaceIdx])return;
+  if(coachPasaSalida()){G.screen='coachManana';autoSave();render();window.scrollTo?.(0,0);return;}   // v141: eventos-equipo.js
+  coachSale();
 };
 
 // ── La carrera (RC-01 y RC-111, v116) ───────────────────────────────────────
@@ -997,7 +993,7 @@ function coachBuildRaceData(race,extraEnergyBonus=0){
   const nombres=[...new Set([a.rivalName,hijo&&hijo.name,...shuffle([...COACH_PELOTON])].filter(n=>n&&!mios.includes(n)))].slice(0,C.rivales);
   const rivals=nombres.map(name=>({name,time:ref*(C.abanico[0]+Math.random()*C.abanico[1])})).sort((x,y)=>x.time-y.time);
   const data={race,segments,rivals,totalParticipants:rivals.length+1,
-    st:{...a.currentStats},rinde:(TRAINER_STYLES[G.coachTrainerStyle]?.perfMod||0)/100,calor:dc.hydMod<0?1.6:1,
+    st:{...a.currentStats,mental:Math.min(100,(a.currentStats.mental||0)+((G.coachProx||{}).mental||0))},rinde:(TRAINER_STYLES[G.coachTrainerStyle]?.perfMod||0)/100,calor:dc.hydMod<0?1.6:1,
     sale:{energia:100+(dc.energyMod||0)+extraEnergyBonus-carga*6,piernas:100+(dc.legsMod||0)-carga*5,agua:100+(dc.hydMod||0)}};
   coachRecalcula(data);
   coachPonEvento(data);
@@ -1030,22 +1026,12 @@ function coachRecalcula(data){
 // Al rival se le ve si va a menos de un 4 % de tiempo en ese punto
 function coachRivalCerca(data,i){const r=data.rivals.find(x=>x.name===G.coachAthlete.rivalName),s=data.segments[i];return !!r&&Math.abs(r.time*s.parte/s.cumTime-1)<0.04;}
 // C-31 (v116): cada evento, solo si viene a cuento. «Me quedé sin geles» salía con tres en el bolsillo.
+// v141: los nuevos, dónde salen y cuál toca, en eventos-equipo.js
 const COACH_EVENTO_SI={
   confidence_crash:(d,i)=>Math.min(d.segments[i].legs,d.segments[i].energy)<65,
   rival_block:coachRivalCerca,nemesis_passes:coachRivalCerca,
   gel_crisis:()=>coachGelsN()===0,
 };
-function coachPonEvento(data){
-  let i=Math.floor(data.segments.length*0.45);
-  while(i>0&&data.segments[i].isAid)i--;      // en 5 de las 12 carreras caía en un avituallamiento y no salía nunca
-  // DEV: fuerza un evento concreto por id, consumido una sola vez. Ver js/devmode.js.
-  const forzado=window.devTake?.('coachMidEvent');
-  // v136: el que lleve más sin salir; el que pide algo para salir pesa el doble. Se apunta al verlo (doCoachMidRaceEvent)
-  const lista=COACH_MID_RACE_EVENTS.filter(e=>!COACH_EVENTO_SI[e.id]||COACH_EVENTO_SI[e.id](data,i));
-  pasaVez('entrenador');
-  data.segments[i].isMidEvent=true;
-  data.segments[i].midEvent=COACH_MID_RACE_EVENTS.find(e=>e.id===forzado)||eligeEvento(eventosQueTocan('entrenador',lista.map(e=>({...e,peso:COACH_EVENTO_SI[e.id]?2:1}))));
-}
 // Riesgo de no llegar si sigue desde este avituallamiento: crece según baja de 30 de energía o 25 de piernas
 function coachRiesgo(data,s,ahorrando){
   const F=COACH_CARRERA.flojo,falta=(v,q)=>Math.max(0,F[q].tope-v)/F[q].tope;
@@ -1110,8 +1096,9 @@ function startCoachRaceAnim(){
     G.coachRaceAnimIdx++;
     if(coachCarreraAcabada(data)){clearCoachRaceTimer();render();return;}
     // Pause for mid-race event
-    if(seg.isMidEvent&&seg.midEvent){
-      G.coachRaceEventPending=seg.midEvent;clearCoachRaceTimer();autoSave();render();return;
+    const ev=coachEventoEn(data,G.coachRaceAnimIdx-1);
+    if(ev){
+      G.coachRaceEventPending=ev;clearCoachRaceTimer();autoSave();render();return;
     }
     // Pause for aid station
     if(seg.isAid&&G.coachRaceAnimIdx<data.segments.length){
@@ -1159,7 +1146,6 @@ function renderCoachRace(){
   const fb=document.getElementById('fin-bar');if(fb)fb.style.display='none';
   const kmDone=shown.reduce((s,x)=>s+x.km,0);
   const pct=Math.round(G.coachRaceAnimIdx/data.segments.length*100);
-  const rival=G.coachAthlete?.rivalName||'el rival';
   const aName=G.coachAthlete?.name||'el atleta';
   const dc=G.coachDayCondition;
   const gelsLeft=coachGelsN()-(G.coachGelsUsed||0);
@@ -1180,7 +1166,7 @@ function renderCoachRace(){
       <div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race.name)} · ${race.type} · ${raceDesnivel(race)}</span><span class="pz-cab-dato">${Math.round(kmDone)}/${race.km} km</span></div>
       <div class="pz-barra" style="margin-top:6px"><div class="pz-relleno" style="width:${pct}%;background:var(--acc)"></div></div>
     </div>
-    ${dc&&G.coachRaceAnimIdx<=1?`<div class="pz-diag">${dc.text}</div>`:''}
+    ${dc&&G.coachRaceAnimIdx<=1?`<div class="pz-diag">${dc.text}</div>`:''}${data.antes&&G.coachRaceAnimIdx<=1?`<div class="pz-diag">${data.antes}</div>`:''}
     ${!isDone?`<div style="text-align:right;margin-bottom:8px"><button class="pz-btn sec" style="width:auto;padding:5px 12px;margin:0;font-size:13px" onclick="doCoachSkipRace()">Saltar al resultado</button></div>`:''}
     ${shown.length===0?`<p class="pz-efectos" style="text-align:center;padding:30px 0">Todos detrás de la cinta.</p>`:''}
     <div id="coach-race-feed">
@@ -1194,6 +1180,7 @@ function renderCoachRace(){
         </div>
         <div style="color:var(--ink2)">${seg.narrative}</div>
         ${usedRadio?`<div class="pz-efectos" style="margin-top:3px">${usedRadio}</div>`:''}
+        ${seg.evMsg?`<div class="pz-efectos" style="margin-top:3px">${seg.evMsg}</div>`:''}
         ${seg.tacticMsg?`<div class="pz-efectos" style="margin-top:3px">${esc(seg.tacticMsg)}</div>`:''}
         ${isLast&&!isDone?`<div class="pz-efectos" style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px 12px">
           <span>${seg.puesto}.º</span>${coachDepositos(seg)}${gelsLeft>0?`<span>${plural(gelsLeft,'gel','geles')}</span>`:''}
@@ -1221,9 +1208,9 @@ function renderCoachRace(){
 
     ${midEvt&&!isDone?`<div class="pz-tarjeta" style="border-color:var(--avi-bar);border-width:1.5px;margin-top:10px">
       <span class="pz-etiqueta acento">En carrera</span>
-      <div class="pz-titulo" style="font-size:22px">${esc(midEvt.title)}</div>
-      <p style="font-style:italic;color:var(--ink2)">${(midEvt.desc||'').replace(/\{\{name\}\}/g,esc(aName)).replace(/\{\{rival\}\}/g,esc(rival))}</p>
-      ${midEvt.choices.map((c,ci)=>op(`doCoachMidRaceEvent(${ci})`,opcionHTML(c.text))).join('')}
+      <div class="pz-titulo" style="font-size:22px">${coachEventText(midEvt.title)}</div>
+      <p style="font-style:italic;color:var(--ink2);margin-bottom:10px">${coachEventText(midEvt.desc)}</p>
+      ${midEvt.choices.map((c,ci)=>op(`doCoachMidRaceEvent(${ci})`,opcionHTML(coachOpcionTxt(c,midEvt.choices.length)))).join('')}
     </div>`:''}
 
     ${aidSeg&&!midEvt?`<div class="pz-tarjeta" style="border-color:var(--ter-avi);margin-top:10px">
@@ -1370,10 +1357,10 @@ function coachDepositos(s){return `<span>Energía ${s.energy} %</span><span>Pier
 // Uno para todas: en directo, delegada, abandono, descalificación y la que se salta por lesión. Cada camino
 // tenía el suyo y a todos les faltaba algo. motivo: '' = terminó.
 const COACH_CONF_DNF={agotado:-3,abandono:-1,atajo:-4,cambio:-5};
-const COACH_DNF_TXT={agotado:'Abandono: se quedó sin nada',abandono:'Abandono, porque se lo dijiste',evento:'Abandono, porque se lo dijiste',atajo:'Descalificación por el atajo',cambio:'Abandono: te fuiste a medias'};
+const COACH_DNF_TXT={agotado:'Abandono: se quedó sin nada',abandono:'Abandono, porque se lo dijiste',evento:'Abandono, porque se lo dijiste',casa:'Os volvisteis a casa',atajo:'Descalificación por el atajo',cambio:'Abandono: te fuiste a medias'};
 function coachResTxt(r){return r.baja?'No corrió':r.dnf?'No terminó':r.pos+'.º';}
 function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=false,rivals=[]}={}){
-  const a=G.coachAthlete,dnf=!!motivo,baja=motivo==='lesion',est=TRAINER_STYLES[G.coachTrainerStyle]||{},ra=coachRasgo(),ef=ra.ef;
+  const a=G.coachAthlete,dnf=!!motivo,baja=motivo==='lesion'||motivo==='casa',est=TRAINER_STYLES[G.coachTrainerStyle]||{},ra=coachRasgo(),ef=ra.ef;
   let confMia=0,mental=0;
   const tope=v=>Math.max(0,Math.min(100,v));
   const prize=dnf||pos>8?0:Math.round((race.prize||0)*(PRIZE_TABLE[pos-1]||0)),coachCut=Math.round(prize*0.20);
@@ -1404,12 +1391,12 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
       if(G.coachNemesis)G.coachNemesis.wins=0;}
   }
   // DS01 (v95): la carga es del atleta y se acumula. Lo que no corre no le pesa; saltarse una es descansar.
-  G.coachBodyLoad=tope((G.coachBodyLoad||0)+(baja?-15:raceLoadGain(race.km)*parte+(est.bodyLoadMod||0)+(ef.cargaCarrera||0)));
+  G.coachBodyLoad=tope((G.coachBodyLoad||0)+(motivo==='casa'?0:baja?-15:raceLoadGain(race.km)*parte+(est.bodyLoadMod||0)+(ef.cargaCarrera||0)));
   if(G.coachInjurySequel)devuelveSecuela(G.coachInjurySequel,a.currentStats,Math.min(1,COACH_SECUELA.porCarrera*(1+(ef.secuela||0))));
   if(G.coachInjury){
     G.coachInjury.racesLeft=Math.max(0,(G.coachInjury.racesLeft||1)-1);
     if(G.coachInjury.racesLeft===0)G.coachInjury=null;
-  } else {
+  } else if(!baja){
     const load=G.coachBodyLoad,candidates=COACH_INJURY_TYPES.filter(t=>load>=t.causeLoad);
     if(candidates.length&&Math.random()<(load-65)/100*(1+(ef.lesion||0))){
       const inj=candidates[Math.floor(Math.random()*candidates.length)];
@@ -1426,14 +1413,14 @@ function cierraCarreraAtleta(race,{pos=null,time=0,motivo='',parte=1,delegada=fa
     G.coachLastDialogue=gen(G.coachLastDialogue,a);
   }
   const res={pos,dnf,dnfReason:motivo||null,prize,coachCut,raceName:race.name||'',tier:race.tier||'local',time:Math.round(time)};
-  if(baja)res.baja=true;if(marca)res.marca=true;if(delegada)res.delegated=true;
+  if(baja)res.baja=true;if(marca)res.marca=true;if(pos===1&&!dnf&&race.id)a.ganadas={[race.id]:G.coachSeason,...(a.ganadas||{})};if(delegada)res.delegated=true;
   if(confMia)res.confMia=confMia;if(mental)res.mental=mental;
   if(!coachYaEntreno())G.coachDuros=0;   // una carrera sin entrenar corta la racha de bloques duros
   if(!Array.isArray(G.coachRaceResults))G.coachRaceResults=[];
   G.coachRaceResults.push(res);
   G._lastRaceResult={...res,dialogue:G.coachLastDialogue};
   G.coachRaceIdx=(G.coachRaceIdx||0)+1;G.coachRaceData=null;G.coachRaceAidPaused=false;
-  G.coachRaceEventPending=null;G.coachDayCondition=null;G.coachPreRaceBlock=null;
+  G.coachRaceEventPending=null;G.coachDayCondition=null;G.coachPreRaceBlock=null;G.coachManana=null;G.coachProx={};
   if(!dnf&&pos<=3)logCoachDecision('podio_logrado','El atleta consiguió podio',true);
   if(motivo==='agotado')logCoachDecision('dnf_carrera','Siguió sin fuerzas y no llegó a la meta',false);
   if(motivo==='atajo')logCoachDecision('atajo','Miraste a otro lado y le descalificaron',false);
@@ -2070,30 +2057,6 @@ function renderCoachRepTab(){
   </div>`;
 }
 
-// ── Mid-race event resolution (Tanda 2) ──
-window.doCoachMidRaceEvent=choiceIdx=>{
-  const evt=G.coachRaceEventPending;if(!evt)return;
-  const choice=evt.choices[choiceIdx];if(!choice)return;
-  recuerdaEvento('entrenador',evt.id);
-  if(choice.trust)coachConfia(choice.trust);
-  if(choice.reputation)G.coachReputation=Math.min(100,(G.coachReputation||0)+(choice.reputation||0));
-  if(choice.dnf){coachAbandona('evento');return;}
-  const data=G.coachRaceData,s=data&&data.segments[G.coachRaceAnimIdx-1];
-  if(s){
-    s.dT+=choice.timeMod||0;s.dL+=choice.legBoost||0;s.dE+=(choice.energyBoost||0)-(choice.energyCost||0);
-    if(choice.azar&&Math.random()<choice.azar.prob){   // C-31 (v116): el riesgo que anunciaba y no existía
-      showToast(choice.azar.texto);
-      s.dT+=choice.azar.timeMod||0;
-      if(choice.azar.dnf&&G.coachRaceAnimIdx<data.segments.length){data.dnfEn=G.coachRaceAnimIdx;data.dnfMotivo=choice.azar.dnf;}
-    }
-    coachRecalcula(data);
-  }
-  if(!G.coachEventLog)G.coachEventLog=[];
-  G.coachEventLog.push({evtId:evt.id,choice:choice.text,trust:choice.trust||0});
-  G.coachRaceEventPending=null;
-  autoSave();startCoachRaceAnim();render();
-};
-
 // ── Between-race event generator (Tanda 1) ──
 // C-40 (v116): los que piden algo para tener sentido
 const COACH_ENTRE_SI={
@@ -2130,8 +2093,8 @@ function renderCoachEvent(){
   // Paso 6 de la dirección visual (2026-10-30): tipo Evento de familia gente; efectos en línea.
   el.innerHTML=`<div class="pz">
     <span class="pz-etiqueta fam-gente">Entre carreras · ${esc(name)}</span>
-    <div class="pz-titulo">${ev.title}</div>
-    <p style="font-style:italic;line-height:1.6">${desc}</p>
+    <div class="pz-titulo">${coachEventText(ev.title)}</div>
+    <p style="font-style:italic;line-height:1.6;margin-bottom:10px">${desc}</p>
     ${ev.choices.map((c,ci)=>{
       const meta=[];
       if(c.trust)meta.push(`<span class="${c.trust>0?'pz-mas':'pz-menos'}">${masMenos(coachGana(coachCharla(c.trust)))} confianza</span>`);
@@ -2139,6 +2102,8 @@ function renderCoachEvent(){
       if(c.money)meta.push(`<span class="${c.money>0?'pz-mas':'pz-menos'}">${c.money>0?'+':'−'}${fmtEur(Math.abs(c.money))}</span>`);
       if(c.reputation)meta.push(`<span class="pz-mas">+${c.reputation} de reputación</span>`);
       if(c.stat)Object.entries(c.stat).forEach(([k,v])=>meta.push(`<span class="pz-mas">+${v} ${statTxt(k)}</span>`));
+      if(c.sinBloque)meta.push('<span class="pz-menos">el próximo bloque no cuenta</span>');
+      if(c.prox)Object.entries(c.prox).forEach(([k,v])=>meta.push(`<span class="pz-mas">+${v} ${statTxt(k)} en la próxima carrera</span>`));
       if(c.promesa)meta.push(`si luego delegas, <span class="pz-menos">−${-COACH_RASGO.promesa} confianza</span>`);
       const cambio=c.carreraDura&&coachCambioDura();
       if(cambio)meta.push(`entra ${esc(cambio.entra.name)}${cambio.sale?` en lugar de ${esc(cambio.sale.name)}`:''}`);
@@ -2154,6 +2119,8 @@ window.doCoachEventChoice=choiceIdx=>{
   const delta=coachConfia(coachCharla(c.trust));
   coachApuntaGesto(c);
   if(c.promesa)G.coachPromesa=true;
+  if(c.sinBloque)G.coachSinBloque=true;
+  if(c.prox)G.coachProx={...c.prox};
   if(c.stat)Object.entries(c.stat).forEach(([k,v])=>coachSumaStat(G.coachAthlete,k,v));
   const cambio=c.carreraDura&&coachCambioDura();
   if(cambio){

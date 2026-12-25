@@ -57,6 +57,9 @@ const DEV_ARMABLE={
   descentFall:   {when:'tramo',    txt:()=>'Caída en la próxima bajada «a tope»'},
   midRaceEvent:  {when:'tramo',    txt:v=>'Evento en el próximo tramo: '+devEvtTitle(v)},
   coachMidEvent: {when:'carrera',  txt:v=>'Entrenador, en la próxima carrera: '+devEvtTitle(v)},
+  coachSalida:   {when:'carrera',  txt:v=>'Entrenador, antes de la próxima salida: '+devEvtTitle(v)},
+  clubAntes:     {when:'temporada',txt:v=>'Club, antes de la próxima carrera donde quepa: '+devEvtTitle(v)},
+  clubDespues:   {when:'temporada',txt:v=>'Club, después de la próxima carrera donde quepa: '+devEvtTitle(v)},
   cnEvent:       {when:'tramo',    txt:v=>'Canicross, próximo tramo: '+devEvtTitle(v)},
   manana:        {when:'carrera',  txt:v=>'La mañana de la próxima carrera: '+devEvtTitle(v)},
   ultraEvento:   {when:'tramo',    txt:v=>'Ultra, al acabar el próximo bloque: '+devEvtTitle(v)},
@@ -651,7 +654,7 @@ const DEV_EVENT_GROUPS=[
     canLaunch:()=>devIsClassic()&&G.gameMode!=='expres'?null:'Necesita Clásico: el balance de Exprés no enseña eventos mensuales',
     launch:id=>devLaunchMonthly(id)},
   {id:'coachMid',label:'Entrenador · en carrera',mode:'coach',when:'carrera',armKey:'coachMidEvent',
-    items:()=>COACH_MID_RACE_EVENTS.map(e=>({id:e.id,title:e.title})),
+    items:()=>COACH_MID_RACE_EVENTS.map(devTituloCoach),
     canLaunch:()=>G.coachAthlete&&G.coachRaceData&&G.screen==='coachRace'&&!G.coachRaceEventPending?null:'Necesita una carrera de Entrenador animándose (pantalla de carrera, sin otro evento abierto)',
     canArm:()=>G.coachAthlete?null:'Necesita un atleta de Entrenador',
     launch:id=>{
@@ -659,14 +662,21 @@ const DEV_EVENT_GROUPS=[
       G.coachRaceEventPending=COACH_MID_RACE_EVENTS.find(e=>e.id===id);
       if(typeof clearCoachRaceTimer==='function')clearCoachRaceTimer();
     }},
+  {id:'coachSalida',label:'Entrenador · antes de la salida',mode:'coach',when:'carrera',armKey:'coachSalida',items:()=>COACH_SALIDA_EVENTS.map(devTituloCoach),
+    canLaunch:()=>['coachPreRace','coachManana'].includes(G.screen)?null:'Necesita la previa de una carrera de Entrenador',canArm:()=>G.coachAthlete?null:'Necesita un atleta de Entrenador',launch:id=>{G.coachManana={id};G.screen='coachManana';}},
   {id:'coachBetween',label:'Entrenador · entre carreras',mode:'coach',when:'ya',
-    items:()=>COACH_BETWEEN_EVENTS.map(e=>({id:e.id,title:e.title})),
+    items:()=>COACH_BETWEEN_EVENTS.map(devTituloCoach),
     canLaunch:()=>G.coachAthlete?null:'Necesita un atleta de Entrenador (usa «Ir a Entrenador»)',
     launch:id=>{G.coachPendingEvent=COACH_BETWEEN_EVENTS.find(e=>e.id===id);G.screen='coachEvent';}},
   {id:'club',label:'Club',mode:'club',when:'ya',
     items:()=>CLUB_EVENTS.map(e=>({id:e.id,title:e.title})),
     canLaunch:()=>G.clubModeData?null:'Necesita un club fundado (usa «Ir a Club»)',
     launch:id=>{const ev=clubPreparaEvento(CLUB_EVENTS.find(e=>e.id===id),G.clubModeData);if(!ev)throw new Error('Ese evento no viene a cuento ahora (sin sitio, sin patrocinadores, poca gente…)');G.clubModeData.pendingEvent=ev;G.screen='clubEvent';}},
+  // v141: lo que pasa en las carreras del club. Los prepara devSacaSucesoClub (devmandos.js)
+  {id:'clubAntes',label:'Club · antes de la salida',mode:'club',when:'temporada',armKey:'clubAntes',items:()=>Object.entries(EVENTOS_CLUB).filter(([,e])=>e[2].antes).map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>G.clubModeData?.curso?null:'Necesita la temporada del club en marcha',canArm:()=>G.clubModeData?null:'Necesita un club',launch:id=>devSacaSucesoClub(id)},
+  {id:'clubDespues',label:'Club · después de la carrera',mode:'club',when:'temporada',armKey:'clubDespues',items:()=>Object.entries(EVENTOS_CLUB).filter(([,e])=>!e[2].antes).map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>G.clubModeData?.curso?null:'Necesita la temporada del club en marcha',canArm:()=>G.clubModeData?null:'Necesita un club',launch:id=>devSacaSucesoClub(id)},
   // v140: la ultra y el backyard. saca los prepara devmandos.js (devSacaUltra, devSacaBy)
   {id:'ultraEvento',label:'Ultra · en carrera',mode:'ultratrail',when:'tramo',armKey:'ultraEvento',items:()=>Object.entries(EVENTOS_ULTRA).map(([id,e])=>({id,title:e[0]})),
     canLaunch:()=>/^ut(Bloque|Bolsa|Evento)$/.test(G.screen)&&ultraCarrera()?null:'Necesita una ultra en carrera',canArm:()=>null,launch:id=>devSacaUltra(id)},
@@ -684,6 +694,7 @@ const DEV_EVENT_GROUPS=[
     items:()=>devCnPool().map(e=>({id:e.id,title:gen(e.text||e.id).replace(/\[DOG\]/g,'el perro').replace(/\[EX\]/g,'el de antes').replace('[KM]','X')})),
     canArm:()=>cnActiveDog()?null:'Necesita un perro (usa «Ir a Canicross»)'},
 ];
+function devTituloCoach(e){return {id:e.id,title:e.title.replace(/\{\{\w+\}\}/g,'tu atleta')};}
 function devEvtGroup(id){return DEV_EVENT_GROUPS.find(g=>g.id===id);}
 function devEvtTitle(id){
   for(const g of DEV_EVENT_GROUPS){
@@ -2070,7 +2081,9 @@ function devPendingNow(){
   (G.monthlyEvents||[]).forEach(e=>{if(e&&!e.resolved)put('monthly',e);});
   put('coachMid',G.coachRaceEventPending);
   put('coachBetween',G.coachPendingEvent);
+  if(G.coachManana&&coachSalidaDe())put('coachSalida',devTituloCoach(coachSalidaDe()));
   if(G.clubModeData)put('club',G.clubModeData.pendingEvent);
+  {const s=G.clubModeData?.curso?.suceso;if(s)put(EVENTOS_CLUB[s.id][2].antes?'clubAntes':'clubDespues',{id:s.id,title:montaClub(G.clubModeData).title});}
   if(G.cnRaceState)put('cn',G.cnRaceState.pendingEvent);
   return out;
 }
@@ -2120,6 +2133,8 @@ const DEV_RESOLVERS=[
   ['resolveMonthlyEvent','clasico',a=>(G.monthlyEvents||[])[a[0]],(ev,a)=>(ev.options||[])[a[1]]],
   ['doCoachMidRaceEvent','coach',a=>G.coachRaceEventPending,(ev,a)=>(ev.choices||[])[a[0]]],
   ['doCoachEventChoice','coach',a=>G.coachPendingEvent,(ev,a)=>(ev.choices||[])[a[0]]],
+  ['eligeCoachManana','coach',a=>coachSalidaDe(),(ev,a)=>(ev.choices||[])[a[0]]],
+  ['doClubSuceso','club',a=>G.clubModeData?.curso?.suceso&&montaClub(G.clubModeData),(ev,a)=>(ev.choices||[])[a[0]]],
   ['doClubEvent','club',a=>G.clubModeData&&G.clubModeData.pendingEvent,(ev,a)=>(ev.options||[])[a[0]]],
   ['cnMakeDecision','canicross',a=>G.cnRaceState&&G.cnRaceState.pendingEvent,(ev,a)=>(ev.options||[])[a[0]]],
 ];

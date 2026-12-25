@@ -1729,15 +1729,15 @@ const COACH_MID_RACE_EVENTS=[
   {id:'rival_block',title:'Pegado al rival',
    desc:'«{{rival}} me lleva bloqueado dos kilómetros en una senda estrecha. No puedo adelantar. ¿Qué hago?»',
    choices:[
-     {text:'«Paciencia. Tu momento llega en la bajada.»',trust:+2,timeMod:+25},
+     {text:'«Paciencia. Tu momento llega en la bajada.»',trust:+2,timeMod:+25,legBoost:4},
      {text:'«Presiona. Que sienta que estás ahí.»',trust:+1,timeMod:-20},
      {text:'«Ignóralo. Corre tu carrera.»',trust:+2,timeMod:+15},
    ]},
   {id:'shortcut_temptation',title:'Atajo tentador',
-   desc:'Una senda sin marcar corta la curva. Si le ven, le descalifican.',
+   desc:'Una senda sin marcar corta la curva.',
    choices:[
      {text:'«Por ahí no. Por las balizas.»',trust:+6},
-     {text:'«Decide tú. Yo no lo vi.»',trust:-3,timeMod:-120,azar:{prob:0.25,dnf:'atajo',texto:'Un juez lo ha visto: descalificación'}},
+     {text:'«Decide tú. Yo no lo vi.»',trust:-3,timeMod:-120,azar:{p:1/4,cuando:'le ven',si:{dnf:'atajo',txt:'Un juez lo ha visto.'},no:{txt:'No lo ha visto nadie.'}}},
    ]},
   {id:'weather_turn',title:'Tormenta repentina',
    desc:'Se cierra el cielo a mitad de carrera. {{name}} te mira.',
@@ -1754,15 +1754,15 @@ const COACH_MID_RACE_EVENTS=[
   {id:'cramp',title:'Calambre',
    desc:'{{name}} para en seco. Calambre en el gemelo. Te mira para saber qué hacer.',
    choices:[
-     {text:'Parar a estirar (+2 min)',trust:+3,timeMod:+120,legBoost:10},
+     {text:'Parar a estirar',trust:+3,timeMod:+120,legBoost:10},
      {text:'Bajar ritmo y soltar la zancada',trust:+1,timeMod:+55,legBoost:5},
      {text:'Aguantar y seguir',trust:-1,timeMod:+20},
    ]},
   {id:'fallen_competitor',title:'Corredor caído',
    desc:'Hay un corredor en el suelo a 10 metros. No parece grave, pero no se levanta.',
    choices:[
-     {text:'Parar a ayudar (+3 min)',trust:+7,timeMod:+180,reputation:4},
-     {text:'Preguntar si está bien y seguir (+30 s)',trust:+2,timeMod:+30},
+     {text:'Parar a ayudar',trust:+7,timeMod:+180,reputation:4},
+     {text:'Preguntar si está bien y seguir',trust:+2,timeMod:+30},
      {text:'«Hay avituallamiento cerca, alguien le ayudará.»',trust:-3,timeMod:0},
    ]},
   {id:'nemesis_passes',title:'El rival pasa',
@@ -1776,7 +1776,7 @@ const COACH_MID_RACE_EVENTS=[
    desc:'La baliza señala dos caminos. Otros corredores van por la izquierda. {{name}} duda.',
    choices:[
      {text:'«Izquierda, con el grupo.»',trust:+1},
-     {text:'«Derecha. Es la que estudiamos.»',trust:+2,timeMod:-60,azar:{prob:0.3,timeMod:+240,texto:'No era por ahí: toca volver'}},
+     {text:'«Derecha. Es la que estudiamos.»',trust:+2,timeMod:-60,azar:{p:1/3,cuando:'no era por ahí',si:{timeMod:+240,txt:'Toca volver.'},no:{txt:'Era por ahí.'}}},
    ]},
 ];
 
@@ -2563,7 +2563,7 @@ const INJURY_TYPES={
 };
 
 // ══════════════════════════════════════
-const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','manana','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance','proteHub'];
+const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','manana','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachManana','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance','proteHub'];
 const RACE_SCREENS=['manana','preRace','segment','aid','raceResult','midRaceEvent'];
 
 // ── CANICROSS ──────────────────────────────────────────

@@ -58,6 +58,8 @@ function partida(sem,S,anios=15){
 // Las paradas de la temporada (v128)
 function sigue(d,S){
   const p=d.curso.parada;
+  if(p.tipo==='suceso'){   // v141: lo que pasa antes o después de una carrera; quien juega bien, la primera que se pueda pagar
+    const L=ctx.montaClub(d).choices.filter(c=>!c.no);ctx.doClubSuceso((S.novato||S.azar?azar(L):L[S.segunda&&L[1]?1:0]).i);return;}
   if(p.tipo==='grande'){ctx.doClubTactica(S.novato?azar(['asegurar','ritmo','arriesgar']):S.tactica||'ritmo');return;}
   // a mitad de año, quien está tocado deja su sitio a quien pueda ocuparlo
   if(!S.novato&&!S.nada&&S.mitad!==false)T.CLUB_RACES.forEach((r,i)=>{if(i<d.curso.paso||!ctx.clubAbierta(r,d))return;
@@ -86,6 +88,7 @@ if(require.main===module){
   fila('no correr nunca',{nada:1});fila('no correr, con prensa',{nada:1,obras:['marketingHQ']});fila('con cantera',{cantera:3});
   console.log('── La cohesión, el carácter y lo que decides mientras corren (v128) ──');
   fila('cuida al grupo',{grupo:1});fila('cuida, y con psicólogo',{grupo:1,staff:['entrenador','fisio','psicologo']});fila('no lo cuida, con psicólogo',{staff:['entrenador','fisio','psicologo']});
+  fila('sucesos: al azar',{azar:1});fila('sucesos: la segunda',{segunda:1});
   for(const t of ['asegurar','arriesgar'])fila('grandes: '+t,{tactica:t});
   fila('a mitad de año no cambia',{mitad:false});fila('con un gregario',{gregario:1});fila('gregario y arriesgar',{gregario:1,tactica:'arriesgar'});
   fila('gregario, sin fisio',{gregario:1,staff:[],obras:[]});

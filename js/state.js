@@ -138,6 +138,9 @@ function freshState(){
     coachCuenta:{},           // v117: {rasgo: puntos} por lo que decides esta temporada con este atleta
     coachDuros:0,             // v117: bloques duros seguidos
     coachPromesa:false,       // v117: le dijiste que en la próxima estarías
+    coachManana:null,         // v141: {id} de lo que pasa antes de la salida (eventos-equipo.js)
+    coachSinBloque:false,     // v141: el próximo bloque no cuenta (exámenes)
+    coachProx:{},             // v141: {mental} de más en la próxima carrera
     _lastRaceResult:null,     // datos de la última carrera para pantalla post-carrera
     coachSeason:1,            // temporada con el atleta actual
     coachTemporadas:0,        // v116: años que llevas de entrenador, con quien sea (Carrera de Vida)
@@ -1366,7 +1369,7 @@ function aplicaEntre(o){
 // salido no vuelve en las MEMORIA_EVENTOS siguientes; si no queda nada nuevo que encaje, vuelve algo de lo más antiguo.
 // Así añadir eventos hace que se repitan menos, no que salgan más: si pasa algo lo decide otro dado, antes.
 const MEMORIA_EVENTOS=12;
-const MEMORIA_ESPERA={carrera:3,ultra:3,backyard:1};   // y ni aun así vuelve lo de las tres últimas carreras: mejor un tramo sin nada
+const MEMORIA_ESPERA={carrera:3,ultra:3,backyard:1,entrenador:3,entrenador_salida:3,club_carrera:9,club_frase:25};   // y ni aun así vuelve lo de las tres últimas carreras: mejor un tramo sin nada
 function memoriaDe(lista){
   if(!G.memoria||typeof G.memoria!=='object')G.memoria={};
   const m=G.memoria[lista];

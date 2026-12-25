@@ -17,7 +17,8 @@ function clubTodos(d){return [...(d.plantilla||[]),...(d.cantera||[])];}
 const entre=(v,min,max)=>Math.max(min,Math.min(max,v));
 
 // Los que hoy tendría apuntados cada carrera: sin quien se ha ido y solo si está abierta (RC-69, v118)
-function clubAbierta(race,d){return d.abreExtra===race.id||((race.repReq||0)<=(d.reputacion??0)&&(race.sociosReq||0)<=(d.socios??0));}
+// v141: con la temporada en marcha vale también lo que teníais al empezarla: perder un punto por un suceso no cierra la que ya está apuntada
+function clubAbierta(race,d){const c=d.curso||{};return d.abreExtra===race.id||((race.repReq||0)<=Math.max(d.reputacion??0,c.rep??0)&&(race.sociosReq||0)<=Math.max(d.socios??0,c.socios??0));}
 function clubApuntados(race,d){
   if(!clubAbierta(race,d))return [];
   const ids=(d.calAssignments||{})[race.id]||[];
@@ -53,7 +54,8 @@ function clubCapitanDice(r){
 // Parte del riesgo que quita a los demás quien va de Gregario: cuenta el mejor, no se suman
 function clubProtege(runner,van){return Math.max(0,...(van||[]).filter(x=>x.id!==runner.id&&x.role==='gregario').map(x=>clubCaracter(x).protege));}
 // Cómo llega a la segunda mitad del año (RC-198, v128)
-function clubForma(d,id){return d.curso&&d.curso.forma&&d.curso.forma[id]||0;}
+// v141: un golpe o una fiebre (c.toca) pesan en la próxima que corra, y solo en esa
+function clubForma(d,id){const c=d.curso;return c?(c.toca&&c.toca[id]?CLUB_FORMA.tocado:c.forma&&c.forma[id]||0):0;}
 
 // ── Lo que le duele al grupo (RC-204, v128): sale de lo que decides, y se enseña antes de correr ──
 function clubSueldo(r){return r.currentSalary||r.salary||0;}
@@ -93,6 +95,7 @@ function clubRendimiento(runner,race,d,llevadas){
   base+=d._monthlyFocusBonus||0;   // plan de la temporada: «Resultados»
   const cap=clubCapitan(d);if(cap)base+=clubCaracter(cap).capitan.grupo||0;   // RC-203 (v128)
   base+=clubForma(d,runner.id);
+  const hoy=d.curso&&d.curso.hoy;if(hoy&&hoy.race===race.id)base+=hoy.rinde;   // v141: lo que ha pasado antes de salir
   // C9 Filosofía
   const fil=clubFil(d);
   if(fil.specBonus&&runner.spec===fil.specBonus)base+=5;
@@ -133,10 +136,16 @@ function clubCorre(race,runners,d,llevan,tactica){
   });
   const llegan=res.filter(r=>!r.dnf).sort((a,b)=>b.perf-a.perf);
   llegan.forEach((r,i)=>{r.pos=1+i+(dios?0:rivales.filter(x=>x>r.perf).length);});
-  if(llegan[0]){const p=llegan[0].pos;llegan[0].prize=Math.round((race.prize||0)*(p===1?1:p===2?0.6:p===3?0.4:0));}
+  clubPagaPremio(race,res);
   // La fuerza se guarda redondeada: para comparar ya no hace falta
   res.forEach(r=>{r.perf=Math.round(r.perf);r.de=field.rivals+runners.length;});
   return res;
+}
+// El premio de una carrera es uno, el del mejor puesto
+function clubPagaPremio(race,res){
+  res.forEach(r=>{r.prize=0;});
+  const m=res.filter(r=>!r.dnf&&!r.fuera).sort((a,b)=>a.pos-b.pos)[0];
+  if(m)m.prize=Math.round((race.prize||0)*(m.pos===1?1:m.pos===2?0.6:m.pos===3?0.4:0));
 }
 // Un corredor solo
 function simClubRace(runner,race,clubData){return clubCorre(race,[runner],clubData||G.clubModeData||{})[0];}
@@ -213,7 +222,8 @@ function clubSeasonClosing(d){
   const wages=cta.sueldos??clubMonthlyWage()*12,staffCost=cta.staff??clubStaffAnual(d),socioIncome=clubCuotas(d);
   // v96: premios, inscripciones y sponsors ya entraron al simular. netBalance es el año entero, para
   // enseñarlo; closing es lo que queda por aplicar.
-  const netBalance=socioIncome+totalPrize+sponsorIncome-raceCosts-wages-staffCost;
+  const sucesos=cta.sucesos||0;   // v141: lo que costó (o dio) lo que pasó en las carreras. Ya está cobrado
+  const netBalance=socioIncome+totalPrize+sponsorIncome+sucesos-raceCosts-wages-staffCost;
   const closing=socioIncome-wages-staffCost;
   const socioGain=Math.round((podiums*2.5+top10+(d.reputacion/20))*Math.max(0,1-d.socios/CLUB_SOCIOS_SOFT_CAP));   // v96: techo blando
   const socioLoss=results.length===0?3:0,socioMkt=clubSociosMarketing(d);
@@ -221,7 +231,7 @@ function clubSeasonClosing(d){
   const socios=entre(d.socios+socioGain-socioLoss+socioMkt,3,999),presupuesto=d.presupuesto+closing;
   const obj=clubObjectiveDeltas(d),rojo=presupuesto<0;
   return {participaciones:results.length,carreras:new Set(results.map(r=>r.race.id)).size,podiums,top10,wins,dnfs,totalPrize,staffCost,sponsorIncome,raceCosts,wages,
-    socioIncome,netBalance,closing,socioGain,socioLoss,socioMkt,socios,reputacion:d.reputacion,presupuesto,obj,rojo,
+    socioIncome,sucesos,netBalance,closing,socioGain,socioLoss,socioMkt,socios,reputacion:d.reputacion,presupuesto,obj,rojo,
     fin:{socios:entre(socios+obj.socios,3,999),reputacion:entre(d.reputacion+obj.rep,0,100),presupuesto,cohesion:entre(d.cohesion+obj.cohesion-(rojo?10:0),0,100)}};
 }
 // RC-67 (v118): el objetivo se mira con las cifras del cierre. La función se busca por su id (RC-40, v114).
@@ -273,7 +283,8 @@ function clubMercado(d){
 }
 function clubJuveniles(d){
   const t=(d.temporada||1)-1,fuera=new Set([...clubTodos(d),...(d.fuera||[])].map(x=>x.id));
-  const L=shuffle(CLUB_YOUTH_POOL.filter(r=>!fuera.has(r.id)&&r.age+t<=20)).slice(0,2).map(r=>({...r,stats:{...r.stats},age:r.age+t}));
+  // v141: primero, el chaval de la bicicleta que apuntaste el año pasado
+  const L=[...(d.reserva||[]).map(r=>({...r,age:17})),...shuffle(CLUB_YOUTH_POOL.filter(r=>!fuera.has(r.id)&&r.age+t<=20)).slice(0,2).map(r=>({...r,stats:{...r.stats},age:r.age+t}))];
   while(L.length<3)L.push(clubGenera({...d,juveniles:L},{min:17,max:19,pot:'alto'}));
   return L;
 }
@@ -339,14 +350,15 @@ function initClubModeData(name,specialty,filosofia,archetype){
     leyendas:[],ascensos:0,         // para el final: quién se retiró en el club y cuántos subieron de la cantera
     fin:null,finOferta:false,       // RC-74: 'elite' o 'quince' cuando el club se despide
     // v128
-    curso:null,                     // la temporada a medias: {paso, mitad, llevan, forma, tacticas, parada} (RC-198)
+    curso:null,                     // la temporada a medias: {paso, mitad, llevan, forma, tacticas, parada} (RC-198); v141: {suceso, antes, toca, hoy, juntos, solos, rep, socios}
     fichajes:0,                     // cuántos has fichado este año (RC-204)
+    reserva:[],                     // v141: quien saldrá entre los juveniles del año que viene (eventos-equipo.js)
   };
 }
 // Lo que se prepara al empezar cada temporada
 function clubAbreTemporada(d){
   d.nivelInicio=CLUB_LEVELS.indexOf(clubNivel(d));
-  d.mercado=clubMercado(d);d.juveniles=clubJuveniles(d);
+  d.mercado=clubMercado(d);d.juveniles=clubJuveniles(d);d.reserva=[];
   if(!d.pendingEvent)generateClubEvent();
   generateClubObjective();
 }
@@ -403,19 +415,23 @@ function clubEfectos(o,ev,d){
     o.entra&&ev.nuevo?`<span class="pz-mas">entra en la plantilla</span> · <span class="pz-menos">${fmtEur(ev.nuevo.salary)}/mes</span>`:'',
     o.dejaPatro&&p?`<span class="pz-menos">pierdes ${fmtEur(p.monthlyIncome)}/mes</span>`:'',
     o.recorte?`<span class="pz-mas">el equipo técnico cuesta un ${Math.round(o.recorte*100)} % menos este año</span>`:'',
-    o.abre?`<span class="pz-mas">se abre esa carrera este año</span>`:''].filter(Boolean);
+    o.abre?`<span class="pz-mas">se abre esa carrera este año</span>`:'',...(ev.race?clubEfectosCarrera(o,ev,d,nom):[])].filter(Boolean);
   return L.length?L.join(' · '):'Sin efecto';
+}
+// Lo común a cualquier opción del club
+function clubSuma(d,o){
+  if(o.repDelta)d.reputacion=entre((d.reputacion??0)+o.repDelta,0,100);
+  if(o.sociosDelta)d.socios=entre((d.socios??8)+o.sociosDelta,3,999);
+  if(o.cohesionDelta)d.cohesion=entre((d.cohesion??50)+o.cohesionDelta,0,100);
+  // RC-42 (v114): sin suelo en 0. Con él, cualquier evento con dinero borraba la deuda entera.
+  d.presupuesto=(d.presupuesto||0)-Math.round(o.cost||0)+Math.round(o.income||0);
 }
 window.doClubEvent=idx=>{
   const d=G.clubModeData;if(!d||!d.pendingEvent)return;
   const ev=d.pendingEvent,opt=ev.options[idx];if(!opt)return;
   if(clubSinFondos(d,opt.cost)){showToast('Sin fondos para esa opción');return;}
   let aviso='Decidido';
-  if(opt.repDelta)d.reputacion=entre((d.reputacion??0)+opt.repDelta,0,100);
-  if(opt.sociosDelta)d.socios=entre((d.socios??8)+opt.sociosDelta,3,999);
-  if(opt.cohesionDelta)d.cohesion=entre((d.cohesion??50)+opt.cohesionDelta,0,100);
-  // RC-42 (v114): sin suelo en 0. Con él, cualquier evento con dinero borraba la deuda entera.
-  d.presupuesto=(d.presupuesto||0)-Math.round(opt.cost||0)+Math.round(opt.income||0);
+  clubSuma(d,opt);
   if(opt.entra&&ev.nuevo&&d.plantilla.length<clubMax(d)){d.plantilla.push(clubFicha(d,ev.nuevo));aviso=`${ev.nuevo.name} se une al club`;}
   if(opt.abre)d.abreExtra=opt.abre;
   if(opt.recorte)d.recorteStaff=opt.recorte;
@@ -459,7 +475,7 @@ window.doClubSimulateSeason=()=>{
   const d=G.clubModeData;if(!d||clubCorrida(d))return;
   // RC-69 (v118): no contestar salía siempre a cuenta
   if(d.pendingEvent){showToast('Antes hay algo que contestar');G.screen='clubEvent';render();return;}
-  d.curso={paso:0,mitad:false,llevan:{},forma:{},tacticas:{},parada:null};
+  d.curso={paso:0,mitad:false,llevan:{},forma:{},tacticas:{},parada:null,suceso:null,antes:{},toca:{},hoy:null,juntos:null,solos:false,rep:d.reputacion,socios:d.socios};
   d.seasonResults=[];
   d.cuentas={sueldos:clubMonthlyWage()*12,staff:clubStaffAnual(d)};
   G._clubSimIdx=0;
@@ -467,7 +483,7 @@ window.doClubSimulateSeason=()=>{
 };
 // Corre hasta la siguiente parada, o hasta el final. Por fecha; el cansancio cuenta las que lleva cada uno.
 function clubAvanza(d){
-  const c=d.curso;c.parada=null;
+  const c=d.curso;c.parada=null;c.suceso=null;c.antes=c.antes||{};c.toca=c.toca||{};
   for(;c.paso<CLUB_RACES.length;c.paso++){
     const race=CLUB_RACES[c.paso];
     if(race.month>=CLUB_PARADAS.mes&&!c.mitad){
@@ -475,10 +491,18 @@ function clubAvanza(d){
       if(d.seasonResults.length){c.forma=clubFormaDe(d.seasonResults,d);c.parada={tipo:'mitad'};break;}
     }
     const van=clubApuntados(race,d);if(!van.length)continue;
+    if(clubPasaAlgo(d,race,true))break;   // v141: antes de la salida
     const tactica=c.tacticas[race.id];
     if(CLUB_PARADAS.niveles.includes(race.tier)&&!tactica){c.parada={tipo:'grande',race:race.id};break;}
     d.presupuesto-=(race.cost||0)*van.length;
-    clubCorre(race,van,d,c.llevan,tactica).forEach(r=>{if(tactica)r.tactica=tactica;d.presupuesto+=r.prize;d.seasonResults.push(r);c.llevan[r.runner.id]=(c.llevan[r.runner.id]||0)+1;});
+    const R=clubCorre(race,van,d,c.llevan,tactica),juntos=c.juntos===race.id;
+    if(juntos)R.forEach(r=>{r.dnf=false;r.prize=0;r.pos=r.de;r.fuera='Juntos';});
+    R.forEach(r=>{if(tactica&&!juntos)r.tactica=tactica;d.presupuesto+=r.prize;d.seasonResults.push(r);c.llevan[r.runner.id]=(c.llevan[r.runner.id]||0)+1;delete c.toca[r.runner.id];});
+    c.hoy=null;
+    if(!juntos){
+      if(clubPasaAlgo(d,race,false)){c.paso++;break;}   // y después: se para, ya con esta corrida
+      clubFrase(d,race);
+    }
   }
   if(!c.parada)clubTermina(d);
   G.screen=clubPorVer(d)?'clubSimulate':d.curso?'clubParada':'clubSimulate';
@@ -535,6 +559,7 @@ window.doClubSimSigue=salta=>{
 // Quien no quiera decidir nada más: cada cual a su ritmo y el calendario como estaba
 window.doClubHastaElFinal=()=>{
   const d=G.clubModeData;if(!d||!d.curso)return;
+  d.curso.solos=true;   // v141: nada que decidir; las frases siguen
   CLUB_RACES.forEach(r=>{if(!d.curso.tacticas[r.id])d.curso.tacticas[r.id]='ritmo';});
   while(d.curso)clubAvanza(d);
 };
@@ -1148,13 +1173,14 @@ function renderClubSimulate(){
     <div class="pz-barra" style="margin:6px 0 14px"><div class="pz-relleno" style="width:${Math.round((idx/(ids.length+quedan))*100)}%;background:var(--acc)"></div></div>
     <div class="pz-franja ${m.dnf?'dnf':m.pos<=3?'podio':'fuera'}">
       <div class="pz-franja-sub" style="margin:0 0 4px">${esc(m.race.name)} · ${clubRaceKm(m.race)} km</div>
-      <div class="pz-franja-num"${m.dnf?' style="font-size:36px"':''}>${m.dnf?'Nadie llega a meta':m.pos+'.º'}</div>
-      <div class="pz-franja-sub">${m.dnf?'Los vuestros se quedan por el camino':`de ${m.de||m.rivals+1} · ${esc(m.runner.name)}`}</div>
+      <div class="pz-franja-num"${m.dnf||m.fuera?' style="font-size:36px"':''}>${m.dnf?'Nadie llega a meta':m.fuera||m.pos+'.º'}</div>
+      <div class="pz-franja-sub">${m.dnf?'Los vuestros se quedan por el camino':m.fuera?'De la mano, y sin mirar el reloj':`de ${m.de||m.rivals+1} · ${esc(m.runner.name)}`}</div>
     </div>
     <div class="pz-tarjeta" style="padding:2px 14px">
-      ${van.map(r=>clubFila(`${esc(r.runner.flag)} ${esc(r.runner.name)}`,r.dnf?'No terminó':r.pos+'.º',r.dnf?'pz-menos':r.pos<=3?'pz-mas':'')).join('')}
+      ${van.map(r=>clubFila(`${esc(r.runner.flag)} ${esc(r.runner.name)}`,r.dnf?'No terminó':r.fuera||r.pos+'.º',r.dnf?'pz-menos':r.pos<=3?'pz-mas':'')).join('')}
       ${premio>0?clubFila('Premio para el club',fmtEur(premio,true),'pz-mas'):''}
     </div>
+    ${van.filter(r=>r.frase).map(r=>`<p style="margin:0 0 12px;line-height:1.55">${esc(r.frase)}</p>`).join('')}
     ${m.tactica&&m.tactica!=='ritmo'?`<p class="pz-efectos" style="margin-bottom:12px">${clubTacticaCuenta(m.tactica,van)}</p>`:''}
     <button class="pz-btn" onclick="doClubSimSigue()">${idx+1<ids.length?'Siguiente carrera →':d.curso?'Seguir →':'Terminar la temporada →'}</button>
     ${idx+1<ids.length?`<button class="pz-btn sec" onclick="doClubSimSigue(true)">${d.curso?'Ir a la siguiente decisión':'Ir al balance'}</button>`:''}
@@ -1184,6 +1210,7 @@ function renderClubParada(){
   const el=$main();
   const d=G.clubModeData,p=d&&d.curso&&d.curso.parada;if(!p){G.screen='clubHub';render();return;}
   hideChrome();
+  if(p.tipo==='suceso'){renderClubSuceso(d);return;}   // v141
   const solos=`<button class="pz-btn sec" onclick="doClubHastaElFinal()">Que sigan sin mí hasta el final</button>`;
   if(p.tipo==='grande'){
     const race=CLUB_RACES.find(r=>r.id===p.race),van=clubApuntados(race,d),f=CLUB_TIER_FIELD[race.tier],greg=van.find(r=>r.role==='gregario');
@@ -1378,6 +1405,7 @@ function renderClubSeasonEnd(){
       ${c.totalPrize?clubEuros('Premios en carrera',c.totalPrize):''}
       ${(d.sponsorOutcomes||[]).map(o=>clubEuros(`${esc(o.name)} · ${esc(o.objective||'')}: ${o.met?'cumplido':'no cumplido, se va'}`,(o.base||0)+(o.bonus||0))).join('')}
       ${c.raceCosts>0?clubEuros('Inscripciones',-c.raceCosts):''}
+      ${c.sucesos?clubEuros('Imprevistos en las carreras',c.sucesos):''}
       ${clubEuros('Sueldos de los corredores',-c.wages)}
       ${c.staffCost>0?clubEuros('Equipo técnico',-c.staffCost):''}
       ${clubFila('<b>El año</b>',`<b>${fmtEur(c.netBalance,true)}</b>`,c.netBalance>=0?'pz-mas':'pz-menos')}
