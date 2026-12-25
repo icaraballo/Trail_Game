@@ -13,7 +13,7 @@
 const {build,sources}=require('./_bundle');
 
 const {T}=build(['freshState','ACHIEVEMENTS','RACES_DB','SPEC_RACES','SPONSORS_DB','BETWEEN_EVENTS',
-  'EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','CIRCUITS_DB','TRAINING_BLOCKS','RIVALS_POOL',
+  'EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','EXPRESS_CUANDO','CIRCUITS_DB','TRAINING_BLOCKS','RIVALS_POOL',
   'CLUB_RUNNER_POOL','CLUB_ARCHETYPES','COACH_ATHLETE_POOL','COACH_BETWEEN_EVENTS','COACH_MID_RACE_EVENTS',
   'CLUB_SPONSORS_POOL','COACH_SPONSORS_POOL','SEASON_OBJECTIVES','RACE_STRATEGIES','FAME_ACTIONS',
   'TIER_LABEL_RACE','CLUB_OBJECTIVES','CLUB_YOUTH_POOL','LIFE_ATHLETE_POOL','RIVAL_INCIDENTS',
@@ -276,8 +276,8 @@ let sinRama=0, sinDisparo=0;
 // la pisaba el `else` de la segunda cadena.
 for(const e of eventosCarrera)
   if(typeof T.MID_RACE_RESOLVERS[e.id]!=='function'){err('evento sin resolutor: se dispara y no pasa nada', e.id);sinRama++;}
-for(const e of T.EXPRESS_TIMED_EVENTS)
-  if(!resolutor.includes("e.id==='"+e.id+"'")){err('evento con contador que nadie puede disparar', e.id);sinDisparo++;}
+for(const e of eventosCarrera)   // v136: lo que hace falta para que salgan está en una tabla
+  if(!T.EXPRESS_CUANDO[e.id]){err('evento de Exprés que nadie puede disparar', e.id);sinDisparo++;}
 if(!sinRama) ok('los '+eventosCarrera.length+' eventos de carrera tienen resolutor en MID_RACE_RESOLVERS');
 // Y al revés: un resolutor que ningún dato puede disparar es contenido muerto.
 // Los ocho clásicos y los de modo normal no están en esas dos tablas, así que
@@ -286,7 +286,7 @@ const idsDato=new Set(eventosCarrera.map(e=>e.id));
 const huerfanosEv=Object.keys(T.MID_RACE_RESOLVERS).filter(id=>!idsDato.has(id)&&!resolutor.includes("id:'"+id+"'"));
 if(huerfanosEv.length) avi(huerfanosEv.length+' resolutores no aparecen en ninguna tabla de eventos', huerfanosEv.join(', '));
 else ok('los '+Object.keys(T.MID_RACE_RESOLVERS).length+' resolutores son disparables');
-if(!sinDisparo) ok('los '+T.EXPRESS_TIMED_EVENTS.length+' eventos con contador son disparables');
+if(!sinDisparo) ok('los '+eventosCarrera.length+' eventos de Exprés tienen cuándo salir');
 // La cadena if/else solo nombra el id de la primera opción: con tres o más,
 // la tercera cae en el mismo `else` que la segunda y hace lo que no toca.
 let tresOps=0;

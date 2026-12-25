@@ -7,6 +7,10 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '136':[
+    '~ Lo que pasa en carrera ya no se repite tanto. El juego recuerda lo que te ha salido, y tarda en volver. En todos los modos, también entre carreras y al cerrar el año.',
+    '+ Los ocho que más salían se cuentan de varias maneras. A verte viene más gente que los de siempre.',
+  ],
   '135':[],   // solo el panel de desarrollo
   '134':[
     '~ Clásico: la jornada pesa. Trabajar todo el día da más dinero, pero el entreno rinde menos y llegas más cargado. Con media jornada se gana más y te lesionas menos.',

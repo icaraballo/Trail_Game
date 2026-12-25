@@ -39,7 +39,7 @@ const CN_EVENTS_SPECIAL=[
    options:[{label:'Dejar que mire (+3 vínculo, +15 s)',bondMod:3,timeLoss:15},{label:'Sujetar y seguir (−3 vínculo)',bondMod:-3}]},
   {id:'arroyo',   text:'[DOG] encuentra un arroyo y bebéis los dos: +10 de piernas', piernas:10},
   {id:'espectad', text:'Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:1, bondMod:4},
-  {id:'coj_grave',text:'[DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
+  {id:'coj_grave',cada:12, text:'[DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
    options:[{label:'Dejar la carrera (+2 vínculo)',retire:true,bondMod:2},{label:'Seguir (−3 vínculo, riesgo de lesión grave)',injuryRisk:true,injurySevere:true,bondMod:-3}]},
 ];
 
@@ -262,17 +262,18 @@ function cnSorteaEvento(rs){
       if(found)return{...found,eventType};
     }
   }
-  if(Math.random()>0.60)return null;
+  if(Math.random()>0.57)return null;
   const seg=(rs.segs||[])[rs.currentSeg]||{},ya=(rs.eventLog||[]).map(x=>x.event&&x.event.id);
-  const de=(lista,eventType)=>{
-    const pool=lista.filter(e=>!ya.includes(e.id)&&(!e.si||e.si(rs,seg)));
-    return pool.length?{...pool[Math.floor(Math.random()*pool.length)],eventType}:null;
-  };
-  const r=Math.random();
-  if(d.bond>=75&&r<0.15)return de(CN_EVENTS_RARE,'rare');
-  if(r<0.3)return de(CN_EVENTS_SPECIAL,'special');
-  if(r<0.65)return de(CN_EVENTS_POS,'pos');
-  return de(CN_EVENTS_NEG,'neg');
+  // v136: cada clase conserva su parte (buenos y malos, 35 % cada una) repartida entre los suyos que encajan, y de
+  // todos ellos sale el que lleve más sin salir. Antes la clase mala solo tenía dos, y salían en una de cada dos carreras.
+  // `cada`: carreras que tiene que esperar como poco (la cojera grave puede acabar la carrera: tan rara como antes).
+  const raros=d.bond>=75?0.15:0,L=[[CN_EVENTS_RARE,'rare',raros],[CN_EVENTS_SPECIAL,'special',0.3-raros],[CN_EVENTS_POS,'pos',0.35],[CN_EVENTS_NEG,'neg',0.35]].flatMap(([lista,eventType,parte])=>{
+    const pool=parte?lista.filter(e=>!ya.includes(e.id)&&(!e.si||e.si(rs,seg))&&haceQueSalio('canicross',e.id)>(e.cada||0)):[];
+    return pool.map(e=>({...e,eventType,peso:parte/pool.length}));
+  });
+  const toca=sorteaEvento('canicross',L);if(!toca)return null;
+  const {peso,...ev}=toca;void peso;
+  return ev;
 }
 
 function cnReplaceVars(text,km){
@@ -1015,7 +1016,7 @@ window.cnStartRace=idx=>{
 window.cnGoToRace=()=>{
   // Paso 6: los consumibles elegidos se gastan al tomar la salida
   const rs=G.cnRaceState;
-  if(rs&&rs.pack&&!rs.packUsed){Object.keys(rs.pack).forEach(k=>{if(rs.pack[k])G.cnConsumables[k]=Math.max(0,(Number(G.cnConsumables[k])||0)-1);});rs.packUsed=true;
+  if(rs&&rs.pack&&!rs.packUsed){pasaVez('canicross');Object.keys(rs.pack).forEach(k=>{if(rs.pack[k])G.cnConsumables[k]=Math.max(0,(Number(G.cnConsumables[k])||0)-1);});rs.packUsed=true;
     // v122: la equipación cuenta aquí, la que llevas puesta. Antes se sumaba al abrir la precarrera, con la de la vez anterior.
     rs.sync=Math.max(0,Math.min(100,(rs.sync||0)+cnEquipStartSync(rs,cnActiveDog())));}
   G.screen='canicrossSegment';render();

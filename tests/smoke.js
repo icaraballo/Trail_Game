@@ -957,7 +957,7 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     t('devWhyNot dice la primera condición que falla y su valor', w&&w.label==='Carrera de 35 km o más'&&w.val==='21 km', JSON.stringify(w));
     T.getG().midRaceEventTriggered={hat:true};
     t('y distingue lo que ya salió (por su marca, no por el id)', ctx.devWhyNot('hat_blown').label==='Ya salió en esta carrera');
-    t('todas las entradas tienen conds y chance', ids.every(id=>Array.isArray(C[id].conds)&&C[id].conds.length&&typeof C[id].chance==='function'));
+    t('todas las entradas tienen conds, y ninguna tira su propio dado', ids.every(id=>Array.isArray(C[id].conds)&&C[id].conds.length&&!C[id].chance));
   }
 
   // Carga única: tres formatos y tope de tamaño

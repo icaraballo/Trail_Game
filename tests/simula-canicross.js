@@ -61,15 +61,18 @@ function partida(sem,S){
   }
   return {c,cu,seg:g.followers,mental:g.runner.stats.mental};
 }
-console.log('fila                     | nivel T1/T3/T6/T12 (tú T12) | victorias T1/T3/T6/T12 | podios | corre | dinero T1/T5/T12 | puesto medio | h de entreno | acierto  salud vínculo perros');
 function fila(n,S){
   if(SOLO&&!n.includes(SOLO))return;
   const L=[];for(let i=1;i<=N;i++)L.push(partida(i,S));
   const m=(y,k)=>med(L.map(x=>x.c[y-1][k])),todo=k=>med(L.map(x=>med(x.c.map(y=>y[k])))),cu=k=>med(L.map(x=>x.cu[k])),v=(ys,k,d=0)=>ys.map(y=>m(y,k).toFixed(d)).join('/');
   console.log(n.padEnd(24),'|',v([1,3,6,12],'nivel').padEnd(12),'('+m(12,'yo').toFixed(0)+')','|',v([1,3,6,12],'gana',1),'· media',todo('gana').toFixed(2),'|',todo('podio').toFixed(2),'|',todo('n').toFixed(1),'|',v([1,5,12],'dinero').padEnd(15),'|',v([3,6,12],'puesto',1).padEnd(13),'|',(cu('horas')/cu('meses')).toFixed(0),'|',(cu('acierto')/cu('tramos')*100).toFixed(0)+'%',todo('salud').toFixed(0),todo('vinc').toFixed(0),cu('perros').toFixed(1),cu('ordenes')?'· órdenes que salen '+(cu('obedece')/cu('ordenes')*100).toFixed(0)+'%':'','· Mental',med(L.map(x=>x.mental)).toFixed(0));
 }
+if(require.main===module){
+console.log('fila                     | nivel T1/T3/T6/T12 (tú T12) | victorias T1/T3/T6/T12 | podios | corre | dinero T1/T5/T12 | puesto medio | h de entreno | acierto  salud vínculo perros');
 fila('lee siempre',{lee:1});fila('lee 6 de cada 10',{});fila('siempre mantener',{lee:'mantener'});fila('siempre apretar',{lee:'apretar'});fila('al azar',{lee:'azar'});
 Object.keys(PLAN).forEach(h=>fila('horas: '+h+', tier 2',{horas:h,fijo:2}));
 RAZAS.forEach(r=>fila('raza: '+r,{raza:r}));['cachorro','rescate','retirado'].forEach(o=>fila('origen: '+o,{origen:o}));
 fila('comida siempre',{lleva:['recovery']});fila('escarpines siempre',{lleva:['booties']});fila('agua e izquierda',{orden:'sitio'});fila('siempre lo más rápido',{opcion:'tiempo'});
 ['treat','ignore','retire'].forEach(x=>fila('displasia: '+x,{displasia:x}));
+}
+module.exports={partida,T,ctx,ANIOS};

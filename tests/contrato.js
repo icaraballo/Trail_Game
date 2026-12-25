@@ -20,7 +20,7 @@ const PENDIENTE={
     vacDaysTotal:'bien: es un tope fijo',cnHoursTotal:'bien: es un tope fijo',
   },
   claves:{
-    'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo',
+    'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo','EXPRESS_CUANDO.val':'bien: lo pinta el panel de desarrollo',
   },
 };
 // Tablas cuyas claves de dentro son ids que se leen con una variable (PESOS[causa], FRASES[persona]…)

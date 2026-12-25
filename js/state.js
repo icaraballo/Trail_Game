@@ -61,6 +61,7 @@ function freshState(){
     seasonDiary:[],
     midRaceEvent:null,
     midRaceEventTriggered:{},
+    memoria:{},                  // v136: {lista:{vez, vistos:{id:vez en que salió}, textos:{id:[formas ya contadas]}}}
     stormActive:false,
     tormentaKm:null,climaPrevio:null,   // RC-82 (v125): dónde te espera la tormenta (o no) y el tiempo que hacía antes
     sponsorFallos:{},                   // RC-103 (v125): {marca:{n:fallos seguidos, hasta:año en que vuelve}}
@@ -1288,6 +1289,48 @@ function getSeasonEffects(month){
     otoño:{label:'Otoño',trainingMod:-0.03,note:'Se hace de noche antes: el entreno rinde un 3 % menos.'},
   }[s];
 }
+// ── LA MEMORIA DE LOS EVENTOS (v136, RC-216) ─────────────────────
+// Cada lista de eventos («carrera», «entre», «canicross»…) lleva su cuenta de veces: carreras, huecos o años. Lo que ha
+// salido no vuelve en las MEMORIA_EVENTOS siguientes; si no queda nada nuevo que encaje, vuelve algo de lo más antiguo.
+// Así añadir eventos hace que se repitan menos, no que salgan más: si pasa algo lo decide otro dado, antes.
+const MEMORIA_EVENTOS=12;
+const MEMORIA_ESPERA={carrera:3};   // y ni aun así vuelve lo de las tres últimas carreras: mejor un tramo sin nada
+function memoriaDe(lista){
+  if(!G.memoria||typeof G.memoria!=='object')G.memoria={};
+  const m=G.memoria[lista];
+  if(!m||!m.vistos||!m.textos)G.memoria[lista]={vez:Number(m&&m.vez)||0,vistos:{},textos:{}};
+  return G.memoria[lista];
+}
+// Empieza otra carrera (o hueco, o año) de esa lista
+function pasaVez(lista){memoriaDe(lista).vez++;}
+// Hace cuántas veces salió: 0 es en esta misma, Infinity es nunca. Solo mira.
+function haceQueSalio(lista,id){const m=(G.memoria||{})[lista],v=m&&m.vistos&&m.vistos[id];return v==null?Infinity:(m.vez||0)-v;}
+function recuerdaEvento(lista,id){const m=memoriaDe(lista);m.vistos[id]=m.vez;}
+// De los que encajan, los que tocan. lista: [{id, peso}]; id es con el que se recuerda. Solo mira: lo usa también el panel.
+function eventosQueTocan(lista,encajan){
+  const hace=e=>haceQueSalio(lista,e.id),libres=encajan.filter(e=>hace(e)>(MEMORIA_ESPERA[lista]||0)),nuevos=libres.filter(e=>hace(e)>MEMORIA_EVENTOS);
+  if(nuevos.length)return nuevos;
+  // El tercio más antiguo, y no el más antiguo a secas: con pocas opciones saldrían siempre en el mismo orden
+  return libres.sort((a,b)=>hace(b)-hace(a)).slice(0,Math.ceil(libres.length/3));
+}
+function eligeEvento(L){
+  let x=Math.random()*L.reduce((s,e)=>s+(e.peso??1),0);
+  for(const e of L){x-=e.peso??1;if(x<0)return e;}
+  return L[L.length-1]||null;
+}
+function sorteaEvento(lista,encajan){
+  const e=eligeEvento(eventosQueTocan(lista,encajan));
+  if(e)recuerdaEvento(lista,e.id);
+  return e;
+}
+// Qué forma de contarlo toca: ninguna se repite hasta que han salido todas. caben: los números de las que encajan hoy
+function sorteaTexto(lista,id,caben){
+  const m=memoriaDe(lista);let ya=m.textos[id]||[],L=caben.filter(n=>!ya.includes(n));
+  if(!L.length){const ultima=ya[ya.length-1];ya=[];L=caben.length>1?caben.filter(n=>n!==ultima):caben;}
+  const n=L[Math.floor(Math.random()*L.length)];
+  m.textos[id]=[...ya,n];
+  return n;
+}
 function getTrainingEvent(blockId,q){
   const ft=window.devTake?.('trainingEvent');   // DEV: evento armado desde el panel
   if(ft)return TRAINING_EVENTS_POOL.find(e=>e.id===ft)||null;
@@ -1323,7 +1366,8 @@ function generateMonthlyEvents(){
   const hasClub=G.club&&G.club.id!=='none';
   const curPct=currentWorkPct(4),hasWork=sueldoDe(curPct)>0;   // se cierra el año: el último trimestre (v119)
   const pool=MONTHLY_EVENTS_POOL.filter(e=>(!e.requiresClub||hasClub)&&(!e.requiresWork||hasWork)&&(!e.requiresFisio||hasFisio()));
-  if(Math.random()<0.6)G.monthlyEvents.push({...pool[Math.floor(Math.random()*pool.length)],resolved:false});
+  pasaVez('mensual');
+  if(Math.random()<0.6){const e=sorteaEvento('mensual',pool);if(e)G.monthlyEvents.push({...e,resolved:false});}
   // 2a: Evento de ascenso laboral si lleva 3+ temporadas en la misma jornada
   if(hasWork&&G.gameMode!=='expres'){
     if(!G.workSeasonCount)G.workSeasonCount={pct:curPct,seasons:0};

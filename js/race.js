@@ -396,7 +396,7 @@ function initRace(){
   G.aidSelected=[];
   G.terrainCondition=getTerrainCondition(race,G.weather,G.clima);
   G.paceLog=[];
-  G.midRaceEventTriggered={};G.midRaceEvent=null;G.stormActive=false;G.stormProtected=false;
+  G.midRaceEventTriggered={};G.midRaceEvent=null;G.stormActive=false;G.stormProtected=false;pasaVez('carrera');
   // RC-82 (v125): un dado por carrera, con el riesgo que se anuncia. Se tiraba en cada tramo, y salía en tres de cada cuatro largas
   G.climaPrevio=null;G.tormentaKm=race.km>=35&&Math.random()<(race.weather_risk||0)?20+Math.random()*(race.km*0.75-20):null;
 
@@ -1037,17 +1037,10 @@ window.doPace=p=>{
 
 
 // ── EVENTOS MID-RACE ──────────────────
-// Fragmentado en subfunciones por sistema (CR-20) — antes era una única función de ~600 líneas.
-// Cada subfunción devuelve un evento o null; checkMidRaceEvents() las llama en orden y
-// retorna el primer evento que dispare. Orden entre sistemas: clima → terreno → lesiones →
-// fatiga → social → exprés (no es el orden intercalado original línea a línea — ver nota en
-// Tareas/Instrucciones.md § Tanda — Auditoría Carrera Clásico sobre el riesgo de prioridad).
+// v136 (RC-216): en cada tramo, un dado decide si pasa algo (EVENTOS_POR_TRAMO) y otro, qué: se elige entre los que
+// encajan (candidatosEnCarrera) y no han salido hace poco (sorteaEvento, state.js). Antes cada evento tiraba el suyo.
 
-// T72 (v90): las mismas cinco líneas abrían las seis subfunciones de eventos.
-// No era solo duplicación: el despachador llama hasta a siete sistemas por tick
-// y cada uno recalculaba el reduce sobre los tramos. Ahora se calcula una vez
-// por tick y se pasa. El parámetro es opcional a propósito — devmode.js y
-// cualquier llamada suelta siguen funcionando sin pasarlo.
+// Dónde vas: se calcula una vez por tramo y lo leen todas las condiciones
 function raceProgressCtx(){
   const race=G.selectedRaces[G.currentRaceIdx];
   if(!race)return null;
@@ -1058,14 +1051,13 @@ function raceProgressCtx(){
   return {race,segs,totalKm,doneKm,pct:totalKm>0?doneKm/totalKm:0,antes:segs[G.seg-1]?.type,sigue:segs[G.seg]?.type};
 }
 
-// Pasos 9 y 10 del rediseño del modo dev (v98). Catálogo de los eventos de carrera de Clásico:
-// qué sale (build), cuándo puede salir (conds, puras) y con qué probabilidad (chance). Las
-// check*() de abajo solo recorren sus entradas en el orden de siempre. `key` es la marca de
-// G.midRaceEventTriggered, que no siempre es el id (hat → hat_blown). `env` es el contexto de
-// la check*() (raceProgressCtx, más mental donde se leía); sin él —el modo dev lanza el evento
-// a mano— build calcula lo que necesita. Las etiquetas de conds las enseña el panel dev en
-// «¿Qué puede salir ahora?».
-// Comprobado con un diferencial contra v97: mismos eventos y mismas marcas con la misma semilla.
+// Catálogo de los eventos de carrera de Clásico (v98): qué sale (build) y cuándo puede salir (conds, puras). `key` es la
+// marca de G.midRaceEventTriggered, que no siempre es el id (hat → hat_blown). `env` es dónde vas (raceProgressCtx, con
+// tu mental); sin él —el panel lanza el evento a mano— build calcula lo que necesita. Las etiquetas de conds las enseña
+// el panel en «¿Qué puede salir ahora?».
+// v136: `peso` es cuánto sale frente a los demás (1 si no se dice). Una condición con `propio` es de ese recorrido, ese
+// tiempo o ese mes, y el evento que la lleva pesa el doble: lo de aquí, antes que lo que vale para cualquier sitio.
+// `cada`: las carreras que tiene que esperar como poco para volver, si son más de las que ya pide la memoria.
 // Probabilidad de lesión de un evento, en % y con tu dificultad: la misma cuenta que hace el resolutor
 function pctLesion(p){return Math.round(Math.min(0.95,p*modeCfg().injuryRiskMult)*100);}
 function classicEvtKm(env){return env&&env.doneKm!==undefined?env.doneKm:((raceProgressCtx()||{}).doneKm||0);}
@@ -1073,18 +1065,76 @@ function classicEvtMental(env){return env&&env.mental!==undefined?env.mental:get
 // Condición de tramo de carrera recorrido, la más repetida del catálogo.
 function classicPct(a,b){return {label:'Entre el '+Math.round(a*100)+' % y el '+Math.round(b*100)+' % de la carrera',ok:e=>e.pct>=a&&e.pct<b,val:e=>Math.round(e.pct*100)+' %'};}
 const TRAMO_TXT={climb:'subida',descent:'bajada',flat:'llano'};
-const trasUn=t=>({label:'Justo después de una '+TRAMO_TXT[t],ok:e=>e.antes===t,val:e=>TRAMO_TXT[e.antes]||'salida'});
+const trasUn=t=>({propio:1,label:'Justo después de una '+TRAMO_TXT[t],ok:e=>e.antes===t,val:e=>TRAMO_TXT[e.antes]||'salida'});
 // Cuántos van por detrás y por delante de ti ahora mismo
 function detras(){const c=computeLiveClass();return c.length-1-c.findIndex(x=>x.me);}
 function delante(){return computeLiveClass().findIndex(x=>x.me);}
+const conDelante=n=>({label:'Entre el 2.º y el '+(n+1)+'.º puesto',ok:()=>{const d=delante();return d>=1&&d<=n;},val:()=>(delante()+1)+'.º'});
+const enMeses=(txt,...m)=>({propio:1,label:txt,ok:()=>m.includes(G.selectedRaces[G.currentRaceIdx]?.month||6),val:()=>'mes '+(G.selectedRaces[G.currentRaceIdx]?.month||6)});
+const haciaUn=t=>({propio:1,label:'Justo antes de una '+TRAMO_TXT[t],ok:e=>e.sigue===t,val:e=>TRAMO_TXT[e.sigue]||'meta'});
 const conDetras=n=>({label:n===1?'Alguien por detrás':n+' o más por detrás',ok:()=>detras()>=n,val:()=>detras()+' detrás'});
+// Varias formas de contar los que más salen (v136): [título, lo que se lee, cuándo encaja]. Las opciones y las cifras son
+// las mismas, así que ni ellas ni el desenlace pueden hablar de cabras si hoy son burros. {km} es donde vas.
+const conTrabajo=()=>G.gameMode!=='expres'&&sueldoDe(currentWorkPct(G.selectedRaces[G.currentRaceIdx]?.quarter||1))>0;
+const MID_TEXTOS={
+  friends_cheer:[
+    ['Han venido a verte','Km {km}. Tu madre, con un abrigo que no pega con el monte. Lleva una hora ahí.'],
+    ['Han venido a verte','Km {km}. Dos del trabajo. No sabían que esto iba tan despacio, y se lo dicen a todo el mundo.',conTrabajo],
+    ['Han venido a verte','Km {km}. Una pancarta con tu nombre. Está mal escrito.'],
+    ['Han venido a verte','Km {km}. Tus sobrinos, con un cencerro. No te ven: están jugando con el cencerro.'],
+    ['Han venido a verte','Km {km}. Tu vecino. No sabías que le gustaba esto. Él tampoco.'],
+    ['Han venido a verte','Km {km}. Los de siempre, pero en otra curva: se han perdido y os encontráis de casualidad.'],
+    ['Han venido a verte','Km {km}. Un amigo corre a tu lado en vaqueros. Aguanta cien metros.'],
+    ['Tu nombre en el suelo','Km {km}. Alguien lo ha pintado, y lo pisas sin querer. En la curva están los de la brocha.'],
+  ],
+  injured_runner:[
+    ['Corredor en el suelo','Está sentado junto a la senda, con la mano en el tobillo. No hay nadie más. Te mira.'],
+    ['No quiere sentarse','Va haciendo eses, sin color en la cara. Dice que está bien. No hay nadie más.'],
+    ['«¿En qué puesto voy?»','Se sujeta la mano contra el pecho: la muñeca no está donde debe. Quiere saber su puesto. No hay nadie más.'],
+    ['Alguien llora en una piedra','Dice que no le duele nada, y llora. No hay nadie más.'],
+  ],
+  trail_blocked:[
+    ['Un rebaño en el sendero','Km {km}. Las cabras ocupan todo el camino. El pastor está lejos y ellas no tienen prisa.'],
+    ['Un rebaño en el sendero','Km {km}. Ovejas, de lado a lado. El perro que debería moverlas mira hacia otra parte.'],
+    ['Dos burros en el sendero','Km {km}. Ocupan todo el camino y no se apartan. Uno te huele el dorsal.'],
+    ['Una oveja perdida','Km {km}. Corre delante de ti por la senda. Si paras, para. Si corres, corre.'],
+  ],
+  hat_blown:[
+    ['La gorra sale volando','Una ráfaga te la quita y la deja unos metros cuesta abajo. Hace sol.'],
+    ['La gorra se queda atrás','Una rama te la ha quitado. Se balancea, por encima de tu mano. Hace sol.'],
+    ['Tu gorra tiene otro dueño','Te la habías quitado para beber. Un perro se la ha llevado y te mira desde diez metros. Hace sol.'],
+  ],
+  sock_adjust:[
+    ['Rozadura en el pie','Km {km}. Hay una arruga en el calcetín, y roza cada vez más.'],
+    ['Arena en la zapatilla','Km {km}. Es poca. En cada paso lija un poco.'],
+    ['El calcetín se ha bajado','Km {km}. Va hecho una bola, justo debajo del talón.'],
+    ['Un agujero en el calcetín','Km {km}. Está en el dedo gordo, y el dedo ya ha salido a mirar.'],
+  ],
+  empty_aid:[
+    ['Te has quedado sin agua','El bidón pierde por el tapón y en el km {km} no queda ni un trago. El siguiente puesto está a varios kilómetros.'],
+    ['El bidón se ha quedado en la bajada','Km {km}. Echas la mano atrás y no está. Ha debido de saltar en la última piedra. El siguiente puesto está a varios kilómetros.',e=>e.antes==='descent'],
+    ['El bidón se ha quedado en el muro','Km {km}. Lo dejaste en el puesto, para tener las dos manos libres. El siguiente está a varios kilómetros.',e=>(e.segs||[]).slice(0,G.seg).some(s=>s.aid)],
+  ],
+  crowd_cameras:[
+    ['Cámaras y público','La carrera cruza un pueblo. Gente a los dos lados, una cámara de la organización y muchos móviles.'],
+    ['Un dron encima','Te sigue desde hace un kilómetro. Al entrar en el pueblo, todos miran hacia arriba, y después a ti.'],
+    ['Una boda','Sale de la iglesia justo cuando pasáis. Os tiran arroz a todos, y el fotógrafo no sabe a quién enfocar.'],
+    ['La hora del recreo','Un colegio entero, con las manos fuera de la valla. Una profesora graba con el móvil.',()=>![7,8].includes(G.selectedRaces[G.currentRaceIdx]?.month)],
+  ],
+  bottleneck:[
+    ['Tapón en la subida','Km {km}. La canal se pasa de uno en uno, y hay ocho delante.'],
+    ['Una escalera de hierro','Km {km}. Está clavada en la roca y solo cabe una persona. Hay ocho delante.'],
+    ['Nadie mete prisa','Km {km}. Alguien se ha quedado a media canal, con los ojos cerrados. Es vértigo. Hay ocho esperando.'],
+  ],
+};
+// La forma que toca hoy: la elige el sorteo (env.texto); sin él, la primera
+function midTexto(id,env){const [title,desc]=MID_TEXTOS[id][(env&&env.texto)||0];return {title,desc:desc.replace('{km}',Math.round(classicEvtKm(env)))};}
 const CLASSIC_MID_RACE_EVENTS={
   // ⛈ TORMENTA — km >20, carreras >=35km, 1 sola vez por carrera
   storm:{key:'storm',system:'clima',
     conds:[{label:'Sin tormenta activa',ok:e=>!G.stormActive,val:e=>G.stormActive?'tormenta activa':'sin tormenta'},
       {label:'Carrera de 35 km o más',ok:e=>e.totalKm>=35,val:e=>e.totalKm+' km'},
       {label:'Hoy toca, y has llegado a ella',ok:e=>G.tormentaKm!=null&&e.doneKm>=G.tormentaKm,val:e=>G.tormentaKm==null?'hoy no':'km '+Math.round(G.tormentaKm)}],
-    chance:e=>1,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'storm',
@@ -1098,13 +1148,11 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 💨 EL VIENTO SE LLEVA LA GORRA — condiciones adversas, 1 vez
   hat_blown:{key:'hat',system:'clima',
-    conds:[{label:'Sol o calor extremo',ok:()=>G.weather==='soleado'||climaHoy('calor'),val:()=>G.clima||G.weather},
+    conds:[{propio:1,label:'Sol o calor extremo',ok:()=>G.weather==='soleado'||climaHoy('calor'),val:()=>G.clima||G.weather},
       classicPct(0.1,0.7)],
-    chance:e=>0.22,
     build:env=>{
       return{id:'hat_blown',
-        title:'La gorra sale volando',
-        desc:'Una ráfaga te la quita y la deja unos metros cuesta abajo. Hace sol.',
+        ...midTexto('hat_blown',env),
         choices:[
           {text:'Volver a por ella (+1 min 30 s)',id:'get_hat'},
           {text:'Olvidarse y seguir (−6 hidratación)',id:'ignore_hat'},
@@ -1113,10 +1161,9 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🌡 CAMBIO BRUSCO DE TEMPERATURA — altitud o otoño/invierno, 1 vez
   temp_change:{key:'temp_change',system:'clima',
-    conds:[{label:'De octubre a abril, y sin calor',ok:()=>!climaHoy('calor')&&[10,11,3,4,12,1,2].includes(G.selectedRaces[G.currentRaceIdx]?.month||6),val:e=>'mes '+(G.selectedRaces[G.currentRaceIdx]?.month||6)+(G.selectedRaces[G.currentRaceIdx]?.altitude?' · altitud':' · sin altitud')},
+    conds:[{propio:1,label:'De octubre a abril, y sin calor',ok:()=>!climaHoy('calor')&&[10,11,3,4,12,1,2].includes(G.selectedRaces[G.currentRaceIdx]?.month||6),val:e=>'mes '+(G.selectedRaces[G.currentRaceIdx]?.month||6)+(G.selectedRaces[G.currentRaceIdx]?.altitude?' · altitud':' · sin altitud')},
       {label:'Sin la chaqueta de la bolsa puesta',ok:()=>!llevasAbrigo(),val:()=>llevasAbrigo()?'puesta':'sin ella'},
       classicPct(0.15,0.65)],
-    chance:e=>0.14,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'temp_change',
@@ -1130,10 +1177,9 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🥶 MANOS CONGELADAS — invierno/cresta, 1 vez
   frozen_hands:{key:'frozen_hands',system:'clima',
-    conds:[{label:'Frío: invierno, nieve o temporal fuera del verano',ok:()=>haceFrio()&&![6,7,8].includes(G.selectedRaces[G.currentRaceIdx]?.month),val:e=>G.weather+' · mes '+(G.selectedRaces[G.currentRaceIdx]?.month||6)},
+    conds:[{propio:1,label:'Frío: invierno, nieve o temporal fuera del verano',ok:()=>haceFrio()&&![6,7,8].includes(G.selectedRaces[G.currentRaceIdx]?.month),val:e=>G.weather+' · mes '+(G.selectedRaces[G.currentRaceIdx]?.month||6)},
       {label:'Sin la chaqueta de la bolsa puesta',ok:()=>!llevasAbrigo(),val:()=>llevasAbrigo()?'puesta':'sin ella'},
       classicPct(0.15,0.7)],
-    chance:e=>0.16,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'frozen_hands',
@@ -1148,10 +1194,9 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🌫 PERDERSE EN RUTA — Mental bajo + clima extremo/tormenta, 1 vez por carrera
   lost:{key:'lost',system:'terreno',
-    conds:[{label:'Nevada, temporal o tormenta',ok:()=>climaHoy('nevada','temporal')||G.stormActive,val:()=>(G.clima||G.weather)+(G.stormActive?' + tormenta':'')},
+    conds:[{propio:1,label:'Nevada, temporal o tormenta',ok:()=>climaHoy('nevada','temporal')||G.stormActive,val:()=>(G.clima||G.weather)+(G.stormActive?' + tormenta':'')},
       {label:'Mental por debajo de 65',ok:e=>e.mental<65,val:e=>'mental '+e.mental},
       classicPct(0.3,0.8)],
-    chance:e=>0.22,
     build:env=>{
       const doneKm=classicEvtKm(env);
       const mental=classicEvtMental(env);
@@ -1166,9 +1211,8 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🟫 CAÍDA EN EL BARRO — terreno barro o invierno, 1 vez
   mud_fall:{key:'mud',system:'terreno',
-    conds:[{label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
+    conds:[{propio:1,label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
       classicPct(0.3,0.8)],
-    chance:e=>0.22,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'mud_fall',
@@ -1183,16 +1227,13 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🐐 SENDERO BLOQUEADO POR ANIMALES — carreras pirenaicas, tramo 10%-60%, 1 vez
   trail_blocked:{key:'trail_blocked',system:'terreno',
     conds:[classicPct(0.1,0.6)],
-    chance:e=>0.09,
     build:env=>{
-      const doneKm=classicEvtKm(env);
       return{id:'trail_blocked',
-        title:'Un rebaño en el sendero',
-        desc:`Km ${Math.round(doneKm)}. Las cabras ocupan todo el camino. El pastor está lejos y ellas no tienen prisa.`,
+        ...midTexto('trail_blocked',env),
         choices:[
-          {text:'Esperar a que pasen, y estirar mientras (+1 min 30 s, +5 piernas)',id:'wait_herd'},
+          {text:'Esperar, y estirar mientras (+1 min 30 s, +5 piernas)',id:'wait_herd'},
           {text:'Rodear por la ladera (+20 s, −7 piernas)',id:'detour_herd'},
-          {text:'Abrirte paso con calma (+40 s, +1 Mental, +80 seguidores; 1 de cada 4 veces se espantan: +2 min)',id:'weave_herd'},
+          {text:'Abrirte paso con calma (+40 s, +1 Mental, +80 seguidores; 1 de cada 4 veces hay espantada: +2 min)',id:'weave_herd'},
         ]
       };
     }},
@@ -1200,7 +1241,6 @@ const CLASSIC_MID_RACE_EVENTS={
   confusing_fork:{key:'confusing_fork',system:'terreno',
     conds:[{label:'Carrera de 15 km o más',ok:e=>e.totalKm>=15,val:e=>e.totalKm+' km'},
       conDetras(3),classicPct(0.15,0.7)],
-    chance:e=>0.11,
     build:env=>{
       const doneKm=classicEvtKm(env);
       const mental=classicEvtMental(env);
@@ -1216,9 +1256,8 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🥾 BARRO HASTA EL TOBILLO — bajada lluviosa, 1 vez
   ankle_mud:{key:'ankle_mud',system:'terreno',
-    conds:[{label:'Terreno de barro',ok:()=>G.terrainCondition.id==='barro',val:()=>G.terrainCondition.id},trasUn('descent'),
+    conds:[{propio:1,label:'Terreno de barro',ok:()=>G.terrainCondition.id==='barro',val:()=>G.terrainCondition.id},trasUn('descent'),
       classicPct(0.3,0.8)],
-    chance:e=>0.35,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'ankle_mud',
@@ -1232,8 +1271,7 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 📐 FALSA LLANURA — tramo 15%-65%, 1 vez
   false_flat:{key:'false_flat',system:'terreno',
-    conds:[{label:'Justo después de un llano',ok:e=>e.antes==='flat',val:e=>TRAMO_TXT[e.antes]||'salida'},classicPct(0.15,0.65)],
-    chance:e=>0.18,
+    conds:[{propio:1,label:'Justo después de un llano',ok:e=>e.antes==='flat',val:e=>TRAMO_TXT[e.antes]||'salida'},classicPct(0.15,0.65)],
     build:env=>{
       return{id:'false_flat',
         title:'Parece llano y no lo es',
@@ -1253,7 +1291,6 @@ const CLASSIC_MID_RACE_EVENTS={
   endless_climb:{key:'endless_climb',system:'terreno',
     conds:[{label:'Carrera con 2.000 m de desnivel o más',ok:e=>raceGainTotal(G.selectedRaces[G.currentRaceIdx])>=2000,val:e=>raceGainTotal(G.selectedRaces[G.currentRaceIdx])+' m'},
       trasUn('climb'),classicPct(0.3,0.65)],
-    chance:e=>0.35,
     build:env=>{
       return{id:'endless_climb',
         title:'La subida no tiene fin',
@@ -1268,11 +1305,9 @@ const CLASSIC_MID_RACE_EVENTS={
   injured_runner:{key:'injured_runner',system:'lesiones',
     conds:[{label:'Carrera de 18 km o más',ok:e=>e.totalKm>=18,val:e=>e.totalKm+' km'},
       classicPct(0.25,0.75)],
-    chance:e=>0.15,
     build:env=>{
       return{id:'injured_runner',
-        title:'Corredor en el suelo',
-        desc:'Está sentado junto a la senda, con la mano en el tobillo. No hay nadie más. Te mira.',
+        ...midTexto('injured_runner',env),
         choices:[
           {text:'Parar y ayudarle hasta que llegue un voluntario (+2 min, +2 Mental, +200 seguidores)',id:'help'},
           {text:'Apuntar su dorsal y avisar en el siguiente puesto (+20 s)',id:'warn'},
@@ -1282,9 +1317,8 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 😬 RESBALÓN SIN CAÍDA — terreno técnico o húmedo, tramo 20%-75%, 1 vez
   slip_nf:{key:'slip_nf',system:'lesiones',
-    conds:[{label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
+    conds:[{propio:1,label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
       classicPct(0.2,0.75)],
-    chance:e=>0.18,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'slip_nf',
@@ -1298,9 +1332,9 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 💥 CAÍDA GRAVE — barro/nieve/técnico, tramo 30%-70%, 1 vez
   bad_fall:{key:'bad_fall',system:'lesiones',
-    conds:[{label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
+    conds:[{propio:1,label:'Terreno de barro o nieve',ok:e=>(G.terrainCondition.id==='barro'||G.terrainCondition.id==='nieve'),val:e=>G.terrainCondition.id},
       classicPct(0.3,0.7)],
-    chance:e=>0.08,
+    peso:()=>0.4,cada:40,   // una caída fea no es una más: tan rara como antes
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'bad_fall',
@@ -1315,14 +1349,11 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🧦 ROZADURA EN EL PIE — cualquier tramo (20%-70%), 1 vez
   sock_adjust:{key:'sock',system:'fatiga',
     conds:[classicPct(0.2,0.7)],
-    chance:e=>0.12,
     build:env=>{
-      const doneKm=classicEvtKm(env);
       return{id:'sock_adjust',
-        title:'Rozadura en el pie',
-        desc:`Km ${Math.round(doneKm)}. Hay una arruga en el calcetín, y roza cada vez más.`,
+        ...midTexto('sock_adjust',env),
         choices:[
-          {text:'Parar a recolocarlo (+1 min)',id:'fix_sock'},
+          {text:'Parar a arreglarlo (+1 min)',id:'fix_sock'},
           {text:'Aguantar el roce (−8 piernas)',id:'push_sock'},
         ]
       };
@@ -1330,12 +1361,9 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🫗 AVITUALLAMIENTO VACÍO — cualquier carrera, tramo 20%-70%, 1 vez
   empty_aid:{key:'empty_aid',system:'fatiga',
     conds:[classicPct(0.2,0.7)],
-    chance:e=>0.12,
     build:env=>{
-      const doneKm=classicEvtKm(env);
       return{id:'empty_aid',
-        title:'Te has quedado sin agua',
-        desc:`El bidón pierde por el tapón y en el km ${Math.round(doneKm)} no queda ni un trago. El siguiente puesto está a varios kilómetros.`,
+        ...midTexto('empty_aid',env),
         choices:[
           {text:'Bajar el ritmo y racionarte (+1 min, −4 hidratación)',id:'ration'},
           {text:'Beber de un arroyo (+10 hidratación; 4 de cada 10 veces sienta mal: −12 energía)',id:'stream'},
@@ -1346,7 +1374,6 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🤢 GEL EN MAL ESTADO — tramo 25%-65%, 1 vez
   bad_gel:{key:'bad_gel',system:'fatiga',
     conds:[{label:'Llevas geles en el bolsillo',ok:()=>gelesQuedan()>0,val:()=>gelesQuedan()+' geles'},classicPct(0.25,0.65)],
-    chance:e=>0.10,
     build:env=>{
       return{id:'bad_gel',
         title:'El gel sabe raro',
@@ -1360,7 +1387,6 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🍬 MINI CRISIS DE HAMBRE — tramo 35%-75%, 1 vez
   hunger_crisis:{key:'hunger_crisis',system:'fatiga',
     conds:[classicPct(0.35,0.75)],
-    chance:e=>0.13,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'hunger_crisis',
@@ -1377,7 +1403,6 @@ const CLASSIC_MID_RACE_EVENTS={
   mid_trap:{key:'mid_trap',system:'fatiga',
     conds:[{label:'Carrera con 1.500 m de desnivel o más',ok:()=>raceGainTotal(G.selectedRaces[G.currentRaceIdx])>=1500,val:()=>raceGainTotal(G.selectedRaces[G.currentRaceIdx])+' m'},trasUn('climb'),
       classicPct(0.25,0.65)],
-    chance:e=>0.11,
     build:env=>{
       return{id:'mid_trap',
         title:'Otra cumbre falsa',
@@ -1392,7 +1417,6 @@ const CLASSIC_MID_RACE_EVENTS={
   heavy_legs:{key:'heavy_legs',system:'fatiga',
     conds:[{label:'Carga en aviso',ok:e=>nivelCarga()>=1,val:e=>'carga '+(G.bodyLoad||0)},
       classicPct(0.35,0.75)],
-    chance:e=>0.14,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'heavy_legs',
@@ -1409,7 +1433,6 @@ const CLASSIC_MID_RACE_EVENTS={
   stone_legs:{key:'stone_legs',system:'fatiga',
     conds:[{label:'Carga en aviso',ok:e=>nivelCarga()>=1,val:e=>'carga '+(G.bodyLoad||0)},
       trasUn('descent'),classicPct(0.55,0.85)],
-    chance:e=>0.35,
     build:env=>{
       const doneKm=classicEvtKm(env);
       return{id:'stone_legs',
@@ -1425,12 +1448,9 @@ const CLASSIC_MID_RACE_EVENTS={
   // 👥 AMIGOS ANIMANDO — tramo cualquiera (15%-85%), 1 vez por carrera
   friends_cheer:{key:'friends',system:'social',
     conds:[classicPct(0.15,0.85)],
-    chance:e=>0.18,
     build:env=>{
-      const doneKm=classicEvtKm(env);
       return{id:'friends_cheer',
-        title:'Han venido a verte',
-        desc:`Km ${Math.round(doneKm)}. Al girar un recodo alguien grita tu nombre. Son los de siempre, con una sábana pintada.`,
+        ...midTexto('friends_cheer',env),
         choices:[
           {text:'Acelerar con el subidón (ganas 40 s, −6 energía, +4 Mental)',id:'sprint'},
           {text:'Saludar y seguir a tu ritmo (+4 Mental, +120 seguidores)',id:'wave'},
@@ -1441,8 +1461,7 @@ const CLASSIC_MID_RACE_EVENTS={
   sabotage:{key:'sabotage',system:'social',
     conds:[{label:'Carrera de 15 km o más',ok:e=>e.totalKm>=15,val:e=>e.totalKm+' km'},
       classicPct(0.35,0.75)],
-    chance:e=>e.mental<50?0.18:0.10,
-    // Tras marcar, sortea el escenario: la misma tirada que hacía la check*() en v97.
+    peso:e=>e.mental<50?2:1,
     roll:e=>{const L=CLASSIC_MID_RACE_EVENTS.sabotage.scenarios.filter(s=>!s.detras||detras()>=s.detras);return{...e,scenario:L[Math.floor(Math.random()*L.length)]};},
     scenarios:[
       {title:'Un rival te pregunta por dónde es',
@@ -1465,7 +1484,6 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🏃 RIVAL PIDE PASO — tramo 20%-75%, 1 vez
   rival_pass:{key:'rival_pass',system:'social',
     conds:[conDetras(1),classicPct(0.2,0.75)],
-    chance:e=>0.13,
     build:env=>{
       return{id:'rival_pass',
         title:'«¡Paso, por favor!»',
@@ -1480,11 +1498,9 @@ const CLASSIC_MID_RACE_EVENTS={
   // 📸 PÚBLICO Y CÁMARAS — tramos populares, 1 vez
   crowd_cameras:{key:'crowd_cameras',system:'social',
     conds:[classicPct(0.2,0.8)],
-    chance:e=>0.10,
     build:env=>{
       return{id:'crowd_cameras',
-        title:'Cámaras y público',
-        desc:'La carrera cruza un pueblo. Gente a los dos lados, una cámara de la organización y muchos móviles.',
+        ...midTexto('crowd_cameras',env),
         choices:[
           {text:'Pararte a chocar manos (+15 s, +3 Mental, +100 seguidores)',id:'wave_crowd'},
           {text:'Subir el ritmo para la cámara (ganas 50 s, −6 energía, +250 seguidores)',id:'show_off'},
@@ -1495,12 +1511,9 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🚧 ATASCO EN SUBIDA TÉCNICA — tramo 20%-65%, 1 vez
   bottleneck:{key:'bottleneck',system:'social',
     conds:[trasUn('climb'),classicPct(0.2,0.65)],
-    chance:e=>0.28,
     build:env=>{
-      const doneKm=classicEvtKm(env);
       return{id:'bottleneck',
-        title:'Tapón en la subida',
-        desc:`Km ${Math.round(doneKm)}. La canal se pasa de uno en uno, y hay ocho delante.`,
+        ...midTexto('bottleneck',env),
         choices:[
           {text:'Esperar tu turno, y descansar mientras (+1 min 30 s, +6 piernas)',id:'wait_jam'},
           {text:'Buscar otra línea por la roca (−5 piernas y ganas 10 s; si resbala, −8 piernas y +45 s)',id:'alt_line'},
@@ -1512,7 +1525,6 @@ const CLASSIC_MID_RACE_EVENTS={
   nickname_shout:{key:'nickname_shout',system:'social',
     conds:[{label:'500 seguidores o más',ok:e=>(G.followers||0)>=500,val:e=>(G.followers||0)+' seguidores'},
       classicPct(0.2,0.8)],
-    chance:e=>0.13,
     build:env=>{
       const nick=G.runner.name||'crack';
       return{id:'nickname_shout',
@@ -1526,9 +1538,8 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 🥢 BASTÓN PRESTADO — carreras con bastones (>30km), tramo 15%-55%, 1 vez
   lent_pole:{key:'lent_pole',system:'social',
-    conds:[{label:'Carrera de 30 km o más',ok:e=>e.totalKm>=30,val:e=>e.totalKm+' km'},
+    conds:[{propio:1,label:'Carrera de 30 km o más',ok:e=>e.totalKm>=30,val:e=>e.totalKm+' km'},
       classicPct(0.15,0.55)],
-    chance:e=>0.08,
     build:env=>{
       return{id:'lent_pole',
         title:'Un bastón en el suelo',
@@ -1543,7 +1554,6 @@ const CLASSIC_MID_RACE_EVENTS={
   // 🐕 PERRO FAN — zona rural, 1 vez (modo normal)
   dog_fan:{key:'dog_fan',system:'social',
     conds:[classicPct(0.2,0.75)],
-    chance:e=>0.09,
     build:env=>{
       return{id:'dog_fan',
         title:'Un perro te sigue',
@@ -1556,201 +1566,65 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
 };
 
-// SISTEMA 1: CLIMA Y AMBIENTE
-// Paso 10 (v98): las cinco check*() recorren sus entradas del catálogo en el orden en que
-// estaban escritas, con la misma lógica de cortocircuito: la tirada solo se hace si la marca
-// no está puesta y todas las condiciones pasan, y la primera que sale se devuelve. Así el
-// número y el orden de las llamadas a Math.random no cambian (diferencial contra v97).
-function classicEventsRun(ids,env){
-  for(const id of ids){
-    const c=CLASSIC_MID_RACE_EVENTS[id];
-    if(G.midRaceEventTriggered[c.key])continue;
-    if(!c.conds.every(k=>k.ok(env)))continue;
-    if(Math.random()<c.chance(env)){
-      G.midRaceEventTriggered[c.key]=true;
-      return c.build(c.roll?c.roll(env):env);
-    }
-  }
-  return null;
+// Cuándo encaja cada uno de los de Exprés (v136: eran doce `if`, cada uno con su dado)
+const conPiernas=n=>({label:'Menos de '+n+' de piernas',ok:()=>G.runner.legs<n,val:()=>Math.round(G.runner.legs)+' de piernas'});
+const EXPRESS_CUANDO={
+  xp_final:{peso:()=>2,conds:[classicPct(0.85,1)]},
+  xp_last_descent:{conds:[haciaUn('descent'),classicPct(0.65,0.95)]},
+  xp_descent:{conds:[haciaUn('descent'),classicPct(0.2,0.75)]},
+  xp_rival_wheel:{conds:[conDetras(1),classicPct(0.25,0.7),{label:'Dos tramos o más a ritmo o apretando',ok:()=>(G.paceLog||[]).filter(p=>p==='steady'||p==='push').length>=2,val:()=>(G.paceLog||[]).filter(p=>p==='steady'||p==='push').length+' tramos'}]},
+  xp_climb_attack:{conds:[haciaUn('climb'),classicPct(0.2,0.8),conDelante(5)]},
+  xp_rival:{conds:[classicPct(0.3,0.8),conDelante(5)]},
+  xp_slippery:{conds:[trasUn('descent'),classicPct(0.2,0.75),{label:'Terreno de barro',ok:()=>G.terrainCondition.id==='barro',val:()=>G.terrainCondition.id}]},
+  xp_heat_cold:{conds:[enMeses('En verano o en invierno',6,7,8,12,1,2),classicPct(0.15,0.6)]},
+  xp_cramp:{conds:[classicPct(0.4,1),conPiernas(35)]},
+  xp_double_cramp:{conds:[classicPct(0.45,1),conPiernas(30),{label:'Carga en aviso',ok:()=>nivelCarga()>=1,val:()=>'carga '+(G.bodyLoad||0)}]},
+  xp_storm_timed:{conds:[{propio:1,label:'Calor extremo o temporal, sin tormenta aún',ok:()=>climaHoy('calor','temporal')&&!G.stormActive,val:()=>G.clima||G.weather},classicPct(0.25,0.7)]},
+  xp_fork:{conds:[classicPct(0.15,0.65)]},
+  xn_public_final:{conds:[classicPct(0.8,1)]},
+  xn_heat_wave:{conds:[enMeses('En verano',6,7,8),{label:'Sol o calor extremo',ok:()=>G.weather==='soleado'||climaHoy('calor'),val:()=>G.clima||G.weather}]},
+  xn_rival_position:{conds:[{label:'El de delante, a un minuto o menos',ok:()=>{const c=computeLiveClass(),i=c.findIndex(x=>x.me);return i>0&&c[i].time-c[i-1].time<=60;},val:()=>(delante()+1)+'.º'}]},
+  xn_breathing:{conds:[{propio:1,label:'Carrera en altura',ok:e=>!!e.race.altitude,val:e=>e.race.altitude?'sí':'no'}]},
+  xn_fog:{conds:[{propio:1,label:'En altura sin sol, temporal o nevada',ok:e=>(!!e.race.altitude&&G.weather!=='soleado')||climaHoy('temporal','nevada'),val:()=>G.clima||G.weather}]},
+  xn_terrain_bump:{conds:[trasUn('descent')]},
+  xn_endless_climb:{conds:[trasUn('climb')]},
+  xn_sign_down:{conds:[conDetras(2)]},
+  xn_runner_fallen:{conds:[classicPct(0.1,1)]},
+  xn_goat:{conds:[classicPct(0.05,0.95)]},xn_dog:{conds:[classicPct(0.05,0.95)]},xn_retired_rival:{conds:[classicPct(0.05,0.95)]},
+};
+// Los que cuentan lo mismo en Clásico y en Exprés se recuerdan juntos: cabras ayer, hoy no hay cabras
+const MISMO_TEMA={xn_goat:'trail_blocked',xn_dog:'dog_fan',xn_endless_climb:'endless_climb',xn_runner_fallen:'injured_runner',xn_retired_rival:'injured_runner',xp_fork:'confusing_fork',xp_double_cramp:'xp_cramp'};
+const EXPRESS_TOPE={xp:2,xn:2};   // de cada clase, por carrera
+const EXPRESS_RELOJ=0.55;   // cuando encaja alguno con reloj, las veces que sale uno de ellos: es lo propio de Exprés
+// Si pasa algo en un tramo. Medido para que salgan los mismos que antes: 2,1 por carrera en Clásico y 3,1 en Exprés
+const EVENTOS_POR_TRAMO={clasico:0.74,expres:0.82};
+// Lo que hace falta para que salga, sea de Clásico o de Exprés: {def, marca, clase}
+function eventoDeCarrera(id){
+  const c=CLASSIC_MID_RACE_EVENTS[id];
+  if(c)return {def:c,marca:c.key,clase:null};
+  return EXPRESS_CUANDO[id]?{def:EXPRESS_CUANDO[id],marca:id,clase:id.slice(0,2)}:null;
 }
-function checkWeatherAndEnvironmentEvents(ctx){
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  return classicEventsRun(['storm','hat_blown','temp_change','frozen_hands'],ctx);
+const cuentaExpres=clase=>clase==='xp'?'_xpTimedCount':'_xpNarrCount';
+function entornoDeCarrera(){const ctx=raceProgressCtx();return ctx&&{...ctx,mental:getEffStat('mental')};}
+// Todos los que encajan en este tramo, con su peso. No cambia nada: lo leen el sorteo y el panel de desarrollo
+function candidatosEnCarrera(env){
+  const ya=G.midRaceEventTriggered||{},ids=Object.keys(CLASSIC_MID_RACE_EVENTS).filter(id=>id!=='storm');
+  if(G.gameMode==='expres')ids.push(...Object.keys(EXPRESS_CUANDO));
+  return ids.flatMap(id=>{
+    const {def,marca,clase}=eventoDeCarrera(id);
+    if(ya[marca]||(clase&&(ya[cuentaExpres(clase)]||0)>=EXPRESS_TOPE[clase])||!def.conds.every(k=>k.ok(env))||haceQueSalio('carrera',MISMO_TEMA[id]||id)<=(def.cada||0))return [];
+    return [{id:MISMO_TEMA[id]||id,evento:id,peso:(def.peso?def.peso(env):1)*(!clase&&def.conds.some(k=>k.propio)?2:1)}];
+  });
 }
-
-// SISTEMA 2: TERRENO Y NAVEGACIÓN
-function checkTerrainNavigationEvents(ctx){
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  const mental=getEffStat('mental');
-  return classicEventsRun(['lost','mud_fall','trail_blocked','confusing_fork','ankle_mud','false_flat','endless_climb'],{...ctx,mental});
+// Lo prepara para salir: marca que ya salió y elige cómo se cuenta
+function montaEvento(id,env){
+  const {def,marca,clase}=eventoDeCarrera(id),ya=G.midRaceEventTriggered;
+  ya[marca]=true;
+  if(clase){const k=cuentaExpres(clase);ya[k]=(ya[k]||0)+1;return {...[...EXPRESS_TIMED_EVENTS,...EXPRESS_NARRATIVE_EVENTS].find(e=>e.id===id)};}
+  const formas=MID_TEXTOS[id];
+  if(formas)env={...env,texto:sorteaTexto('carrera',id,formas.map((f,n)=>n).filter(n=>!formas[n][2]||formas[n][2](env)))};
+  return def.build(def.roll?def.roll(env):env);
 }
-
-// SISTEMA 3: LESIONES Y CAÍDAS
-function checkInjuryAndFallEvents(ctx){
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  return classicEventsRun(['injured_runner','slip_nf','bad_fall'],ctx);
-}
-
-// SISTEMA 4: FATIGA Y ENERGÍA
-function checkFatigueAndEnergyEvents(ctx){
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  return classicEventsRun(['sock_adjust','empty_aid','bad_gel','hunger_crisis','mid_trap','heavy_legs','stone_legs'],ctx);
-}
-
-// SISTEMA 5: SOCIAL Y RIVAL
-function checkSocialAndRivalEvents(ctx){
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  const mental=getEffStat('mental');
-  return classicEventsRun(['friends_cheer','sabotage','rival_pass','crowd_cameras','bottleneck','nickname_shout','lent_pole','dog_fan'],{...ctx,mental});
-}
-
-// SISTEMA 6: EXPRÉS — TIMED (solo modo exprés, máx. 2 por carrera)
-function checkExpressTimedEvents(ctx){
-  if(G.gameMode!=='expres')return null;
-  ctx=ctx||raceProgressCtx();
-  if(!ctx)return null;
-  const {pct,antes,sigue}=ctx;
-  const r=G.runner;
-  const xpTimed=G.midRaceEventTriggered._xpTimedCount||0;
-  if(xpTimed<2){
-      // Último tramo: casi garantizado km 85%+
-      if(!G.midRaceEventTriggered.xp_final&&pct>=0.85){
-        if(Math.random()<0.82){
-          G.midRaceEventTriggered.xp_final=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_final')};
-        }
-      }
-      // Último descenso: en el último 20% si hay descenso
-      if(!G.midRaceEventTriggered.xp_last_descent&&sigue==='descent'&&pct>=0.65&&pct<0.95){
-        if(Math.random()<0.45){
-          G.midRaceEventTriggered.xp_last_descent=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_last_descent')};
-        }
-      }
-      // Bajada técnica: terreno técnico o piernas bajas
-      if(!G.midRaceEventTriggered.xp_descent&&sigue==='descent'&&pct>=0.2&&pct<0.75){
-        if(Math.random()<0.55){
-          G.midRaceEventTriggered.xp_descent=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_descent')};
-        }
-      }
-      // Rival a rueda: cuando llevas steady o push varios tramos
-      if(!G.midRaceEventTriggered.xp_rival_wheel&&detras()>=1&&pct>=0.25&&pct<0.7&&(G.paceLog||[]).filter(p=>p==='steady'||p==='push').length>=2){
-        if(Math.random()<0.4){
-          G.midRaceEventTriggered.xp_rival_wheel=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_rival_wheel')};
-        }
-      }
-      // Ataque en subida: cuando estés en top 5
-      if(!G.midRaceEventTriggered.xp_climb_attack&&sigue==='climb'&&pct>=0.2&&pct<0.8){
-        const myPos=computeLiveClass().findIndex(e=>e.me)+1;
-        if(myPos>1&&myPos<=6&&Math.random()<0.45){
-          G.midRaceEventTriggered.xp_climb_attack=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_climb_attack')};
-        }
-      }
-      // Rival simple: top 5
-      if(!G.midRaceEventTriggered.xp_rival&&pct>=0.3&&pct<0.8){
-        const myPos=computeLiveClass().findIndex(e=>e.me)+1;
-        if(myPos>1&&myPos<=6&&Math.random()<0.35){
-          G.midRaceEventTriggered.xp_rival=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_rival')};
-        }
-      }
-      // Paso resbaladizo: barro/nieve
-      if(!G.midRaceEventTriggered.xp_slippery&&antes==='descent'&&pct>=0.2&&pct<0.75&&G.terrainCondition.id==='barro'){
-        if(Math.random()<0.6){
-          G.midRaceEventTriggered.xp_slippery=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_slippery')};
-        }
-      }
-      // Golpe calor/frío: verano o invierno
-      if(!G.midRaceEventTriggered.xp_heat_cold&&pct>=0.15&&pct<0.6){
-        const m=G.selectedRaces[G.currentRaceIdx]?.month||6;
-        const extreme=[6,7,8,12,1,2].includes(m);
-        if(extreme&&Math.random()<0.4){
-          G.midRaceEventTriggered.xp_heat_cold=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_heat_cold')};
-        }
-      }
-      // Calambre simple: piernas<35
-      if(!G.midRaceEventTriggered.xp_cramp&&pct>=0.4&&r.legs<35){
-        if(Math.random()<0.55){
-          G.midRaceEventTriggered.xp_cramp=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_cramp')};
-        }
-      }
-      // Calambre doble: piernas<30 y la carga en aviso
-      if(!G.midRaceEventTriggered.xp_double_cramp&&pct>=0.45&&r.legs<30&&nivelCarga()>=1){
-        if(Math.random()<0.65){
-          G.midRaceEventTriggered.xp_double_cramp=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_double_cramp')};
-        }
-      }
-      // Tormenta: clima extremo
-      if(!G.midRaceEventTriggered.xp_storm_timed&&climaHoy('calor','temporal')&&!G.stormActive&&pct>=0.25&&pct<0.7){
-        if(Math.random()<0.5){
-          G.midRaceEventTriggered.xp_storm_timed=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_storm_timed')};
-        }
-      }
-      // Bifurcación: aleatorio
-      if(!G.midRaceEventTriggered.xp_fork&&pct>=0.15&&pct<0.65){
-        if(Math.random()<0.22){
-          G.midRaceEventTriggered.xp_fork=true;
-          G.midRaceEventTriggered._xpTimedCount=(xpTimed+1);
-          return{...EXPRESS_TIMED_EVENTS.find(e=>e.id==='xp_fork')};
-        }
-      }
-  }
-  return null;
-}
-
-// SISTEMA 6: EXPRÉS — NARRATIVE (solo modo exprés, máx. 2 por carrera)
-function checkExpressNarrativeEvents(ctx){
-  if(G.gameMode!=='expres')return null;
-  const xpNarr=G.midRaceEventTriggered._xpNarrCount||0;
-  if(xpNarr>=2)return null;
-
-  // Pool de narrativos no usados
-  const usedNarr=Object.keys(G.midRaceEventTriggered).filter(k=>k.startsWith('xn_'));
-  const availNarr=EXPRESS_NARRATIVE_EVENTS.filter(e=>!usedNarr.includes(e.id));
-  if(availNarr.length>0&&Math.random()<0.30){
-    // Cada uno, en su sitio (I-07, v126): la mitad salían donde no podían pasar
-    const race=G.selectedRaces[G.currentRaceIdx]||{},{pct=0,antes}=ctx||raceProgressCtx()||{},yo=computeLiveClass(),i=yo.findIndex(x=>x.me);
-    const cabe={
-      xn_public_final:()=>pct>=0.8, xn_heat_wave:()=>[6,7,8].includes(race.month)&&(G.weather==='soleado'||climaHoy('calor')),
-      xn_rival_position:()=>i>0&&yo[i].time-yo[i-1].time<=60, xn_breathing:()=>!!race.altitude,
-      xn_fog:()=>(!!race.altitude&&G.weather!=='soleado')||climaHoy('temporal','nevada'), xn_terrain_bump:()=>antes==='descent',
-      xn_endless_climb:()=>antes==='climb', xn_sign_down:()=>detras()>=2, xn_runner_fallen:()=>pct>=0.1,
-    };
-    const candidates=availNarr.filter(e=>!cabe[e.id]||cabe[e.id]());
-    if(!candidates.length)return null;
-    const picked=candidates[Math.floor(Math.random()*candidates.length)];
-    G.midRaceEventTriggered[picked.id]=true;
-    G.midRaceEventTriggered._xpNarrCount=(xpNarr+1);
-    return{...picked};
-  }
-  return null;
-}
-
-// ── Organizadora: llama a las 7 subfunciones en orden, retorna el primer evento que dispare ──
 function checkMidRaceEvents(){
   const race=G.selectedRaces[G.currentRaceIdx];
   if(!race)return null;
@@ -1758,25 +1632,15 @@ function checkMidRaceEvents(){
   // DEV: evento armado desde el panel (devmode.js lo construye; sin ?dev=1 no existe)
   const forcedId=window.devTake?.('midRaceEvent');
   if(forcedId){ const f=window.devBuildMidRaceEvent?.(forcedId); if(f)return f; }
-
-  // Orden aleatorio en cada tick (Fisher-Yates) — con orden fijo, el primer
-  // sistema de la lista (clima) ganaba siempre los empates de elegibilidad
-  // frente al resto (CR-20). Barajar da a los 7 sistemas la misma oportunidad.
-  const sistemas=[
-    checkWeatherAndEnvironmentEvents,checkTerrainNavigationEvents,
-    checkInjuryAndFallEvents,checkFatigueAndEnergyEvents,
-    checkSocialAndRivalEvents,checkExpressTimedEvents,checkExpressNarrativeEvents,
-  ];
-  for(let i=sistemas.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [sistemas[i],sistemas[j]]=[sistemas[j],sistemas[i]];
-  }
-  const ctx=raceProgressCtx();
-  for(const sistema of sistemas){
-    const ev=sistema(ctx);
-    if(ev)return ev;
-  }
-  return null;
+  const env=entornoDeCarrera();
+  // La tormenta va aparte: su dado es el del tiempo, y se tiró en la salida
+  if(!G.midRaceEventTriggered.storm&&CLASSIC_MID_RACE_EVENTS.storm.conds.every(k=>k.ok(env)))return montaEvento('storm',env);
+  if(Math.random()>=EVENTOS_POR_TRAMO[G.gameMode==='expres'?'expres':'clasico'])return null;
+  let L=candidatosEnCarrera(env);
+  const reloj=L.filter(e=>e.evento.startsWith('xp_'));
+  if(eventosQueTocan('carrera',reloj).length&&Math.random()<EXPRESS_RELOJ)L=reloj;
+  const e=sorteaEvento('carrera',L);
+  return e&&montaEvento(e.evento,env);
 }
 
 // Paso 6 de la dirección visual (2026-10-30): tipo Evento, referencia «Evento en carrera»
@@ -1852,20 +1716,20 @@ const MID_RACE_RESOLVERS={
     }
   },
   injured_runner:(r,mental,choiceId)=>{
-    if(choiceId==='help'){ G.time+=120;fairPlayMental(2);addFollowers(200);G.fairPlayCount=(G.fairPlayCount||0)+1;G._helpingCount=(G._helpingCount||0)+1;G.raceEvent='Te quedas con él hasta que llega un voluntario. +2 min, +2 Mental, +200 seguidores.';
+    if(choiceId==='help'){ G.time+=120;fairPlayMental(2);addFollowers(200);G.fairPlayCount=(G.fairPlayCount||0)+1;G._helpingCount=(G._helpingCount||0)+1;G.raceEvent='Esperas allí hasta que llega un voluntario. +2 min, +2 Mental, +200 seguidores.';
     } else if(choiceId==='warn'){ G.time+=20;G.raceEvent='Apuntas el dorsal y avisas en el puesto siguiente. +20 s.';
     } else { raceMental(-3);G.raceEvent='Sigues. A los dos kilómetros todavía le ves la cara. −3 Mental.';
     }
   },
   friends_cheer:(r,mental,choiceId)=>{
-    if(choiceId==='sprint'){ G.time=Math.max(0,G.time-40);drain(r,'energy',6);raceMental(4);G.raceEvent='Aceleras hasta que dejas de oírles. Ganas 40 s. −6 energía, +4 Mental.';
-    } else { raceMental(4);addFollowers(120);G.raceEvent='Saludas y sigues. Se les oye dos curvas más allá. +4 Mental, +120 seguidores.';
+    if(choiceId==='sprint'){ G.time=Math.max(0,G.time-40);drain(r,'energy',6);raceMental(4);G.raceEvent='Aceleras, y no miras el pulso hasta la curva siguiente. Ganas 40 s. −6 energía, +4 Mental.';
+    } else { raceMental(4);addFollowers(120);G.raceEvent='Levantas la mano y sigues a lo tuyo. +4 Mental, +120 seguidores.';
     }
   },
   hat_blown:(r,mental,choiceId)=>{
     if(choiceId==='get_hat'){
       G.time+=90;
-      G.raceEvent='Bajas a por ella. Estaba en una zarza. +1 min 30 s.';
+      G.raceEvent='Vuelves a por ella. Te la pones del revés, con las prisas. +1 min 30 s.';
     } else {
       // sin gorra: más hidratación perdida en tramos solares
       drain(G.runner,'hydration',6);
@@ -1875,7 +1739,7 @@ const MID_RACE_RESOLVERS={
   sock_adjust:(r,mental,choiceId)=>{
     if(choiceId==='fix_sock'){
       G.time+=60;
-      G.raceEvent='Te sientas, estiras el calcetín y vuelves a atarte. +1 min.';
+      G.raceEvent='Te descalzas, lo arreglas y vuelves a atarte. +1 min.';
     } else {
       // riesgo de ampolla: piernas pierden algo más al final
       drain(G.runner,'legs',8);
@@ -2092,9 +1956,9 @@ const MID_RACE_RESOLVERS={
     } else {r.hydration=Math.min(100,r.hydration+4);G.raceEvent='Lo tiras en el siguiente cubo y bebes hasta quitarte el sabor. +4 hidratación.';}
   },
   trail_blocked:(r,mental,choiceId)=>{
-    if(choiceId==='wait_herd'){ G.time+=90;sumaPiernas(r,5);G.raceEvent='Pasan a su ritmo. Estiras contra una piedra. +1 min 30 s, +5 piernas.';
+    if(choiceId==='wait_herd'){ G.time+=90;sumaPiernas(r,5);G.raceEvent='El camino se despeja solo. Estiras contra una piedra. +1 min 30 s, +5 piernas.';
     } else if(choiceId==='detour_herd'){ G.time+=20;drain(r,'legs',7);G.raceEvent='Rodeas por la ladera, a media altura y con los tobillos torcidos. +20 s, −7 piernas.';
-    } else { raceMental(1);addFollowers(80);if(Math.random()<0.25){G.time+=120;G.raceEvent='Una se espanta y se van todas senda abajo, delante de ti. +2 min, +1 Mental, +80 seguidores: hay vídeo.';}else{G.time+=40;G.raceEvent='Se apartan lo justo, mirándote. +40 s, +1 Mental, +80 seguidores.';}
+    } else { raceMental(1);addFollowers(80);if(Math.random()<0.25){G.time+=120;G.raceEvent='Espantada, senda abajo y delante de ti. +2 min, +1 Mental, +80 seguidores: hay vídeo.';}else{G.time+=40;G.raceEvent='Queda el hueco justo, y pasas de lado. +40 s, +1 Mental, +80 seguidores.';}
     }
   },
   confusing_fork:(r,mental,choiceId)=>{

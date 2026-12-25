@@ -86,6 +86,15 @@ function filas(nombre,quien,modo,N,A=15){const L=[];for(let i=1;i<=N;i++)L.push(
   console.log(nombre.padEnd(20)+[1,2,3,4,6,10,15].filter(y=>y<=A).map(y=>`a${y} ${m(y,'gana').toFixed(1)}·${m(y,'pod').toFixed(1)}/${m(y,'n').toFixed(1)} ${m(y,'pos').toFixed(0)}.º #${Math.round(m(y,'rk'))} st${Math.round(m(y,'util'))} €${Math.round(m(y,'din'))}`).join(' | ')
     +` || lesiones ${med(t.map(z=>z.les)).toFixed(2)} · sin acabar ${med(t.map(z=>z.dnf)).toFixed(2)} · carga ${Math.round(med(t.map(z=>z.carga)))} · quiebra ${L.filter(x=>x.length<A).length}`);return L;}
 
+// Una partida de Exprés de `anios` temporadas
+function partidaExpres(sem,S={},anios=3){semilla(ctx,sem);T.setG(T.freshState());const g=G();g.gameMode='expres';g.runner.name='Bot';g.runner.specialty=['fondista','montanero','tecnico','todoterreno'][sem%4];g.runner.age=25;ctx.doStart();const c=[];
+  for(let y=1;y<=anios;y++){[...T.RACES_DB,...ctx.getSpecRaces()].filter(r=>ctx.canAccessRace(r)).sort((a,b)=>b.prize-a.prize).slice(0,5).forEach(r=>ctx.toggleExpresRace(r.id));
+    const s=ctx.getExpressSponsors().sort((a,b)=>b.salary-a.salary)[0];g._expressSponsorPool=[s];ctx.selectExpressSponsor(s.id,s.cat);let p=0;g.screen='expresPrep';const les=g.injuryHistory.length;
+    while(g.screen!=='expresSeasonBalance'&&p++<60){if(g.screen==='expresPrep')ctx.doExpresPrep(S.prep||(g.bodyLoad>55?'rest':'train'));
+      if(g.screen==='raceResult'){ctx.afterRace();continue;}corre({ritmo:S.ritmo,geles:0,cena:'pasta'});g.screen='raceResult';}
+    const f=g.raceResults.filter(r=>!r.dnf);c.push({g:f.filter(r=>r.pos===1).length,p:f.filter(r=>r.pos<=3).length,rk:g.ranking,les:g.injuryHistory.length-les});ctx.doNextYear(ctx.seasonYearNet());}
+  return c;}
+
 const MODOS=['facil','medio','dificil','hardcore'];
 const PRUEBAS={
   carreras(N=100){
@@ -125,16 +134,9 @@ const PRUEBAS={
   },
   expres(N=150){
     console.log('── Exprés: victorias·podios de cinco, por temporada ──');
-    const una=(sem,S)=>{semilla(ctx,sem);T.setG(T.freshState());const g=G();g.gameMode='expres';g.runner.name='Bot';g.runner.specialty=['fondista','montanero','tecnico','todoterreno'][sem%4];g.runner.age=25;ctx.doStart();const c=[];
-      for(let y=1;y<=3;y++){[...T.RACES_DB,...ctx.getSpecRaces()].filter(r=>ctx.canAccessRace(r)).sort((a,b)=>b.prize-a.prize).slice(0,5).forEach(r=>ctx.toggleExpresRace(r.id));
-        const s=ctx.getExpressSponsors().sort((a,b)=>b.salary-a.salary)[0];g._expressSponsorPool=[s];ctx.selectExpressSponsor(s.id,s.cat);let p=0;g.screen='expresPrep';const les=g.injuryHistory.length;
-        while(g.screen!=='expresSeasonBalance'&&p++<60){if(g.screen==='expresPrep')ctx.doExpresPrep(S.prep||(g.bodyLoad>55?'rest':'train'));
-          if(g.screen==='raceResult'){ctx.afterRace();continue;}corre({ritmo:S.ritmo,geles:0,cena:'pasta'});g.screen='raceResult';}
-        const f=g.raceResults.filter(r=>!r.dnf);c.push({g:f.filter(r=>r.pos===1).length,p:f.filter(r=>r.pos<=3).length,rk:g.ranking,les:g.injuryHistory.length-les});ctx.doNextYear(ctx.seasonYearNet());}
-      return c;};
-    for(const [n,S] of [['entrena o descansa',{}],['siempre entrena',{prep:'train'}],['siempre descansa',{prep:'rest'}],['siempre foco',{prep:'focus'}],['ritmos al azar',{ritmo:alAzar}]]){const L=[];for(let i=1;i<=N;i++)L.push(una(i,S));
+    for(const [n,S] of [['entrena o descansa',{}],['siempre entrena',{prep:'train'}],['siempre descansa',{prep:'rest'}],['siempre foco',{prep:'focus'}],['ritmos al azar',{ritmo:alAzar}]]){const L=[];for(let i=1;i<=N;i++)L.push(partidaExpres(i,S));
       console.log(n.padEnd(20)+[0,1,2].map(y=>`T${y+1} ${med(L.map(x=>x[y].g)).toFixed(1)}·${med(L.map(x=>x[y].p)).toFixed(1)} #${Math.round(med(L.map(x=>x[y].rk)))} les ${med(L.map(x=>x[y].les)).toFixed(2)}`).join(' | '));}
   },
 };
 if(require.main===module){const q=process.argv[2]||'todo',N=+process.argv[3]||undefined;for(const k of q==='todo'?Object.keys(PRUEBAS):q.split(',')){PRUEBAS[k](N);console.log('');}}
-module.exports={T,ctx,corre,nueva,ganar,partida,reparte,alAzar,PERFIL};
+module.exports={T,ctx,corre,nueva,ganar,partida,partidaExpres,reparte,alAzar,PERFIL};

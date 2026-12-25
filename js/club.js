@@ -380,16 +380,16 @@ function clubPreparaEvento(def,d){
 }
 function generateClubEvent(){
   const d=G.clubModeData;if(!d||d.pendingEvent)return;
+  pasaVez('club');
   if(Math.random()>=0.65)return;
   const coh=d.cohesion??50,rep=d.reputacion??0,presup=d.presupuesto??0;
   const peso=e=>e.tipo==='conflicto'&&d.staff&&d.staff.psicologo?CLUB_STAFF_TYPES.psicologo.menosConflictos:e.tipo==='medios'?clubFil(d).mediaBonus||1:1;
   let pool=CLUB_EVENTS.filter(e=>coh>=(e.minCohesion??0)&&coh<=(e.maxCohesion??100)&&rep>=(e.minRep??0)&&presup<=(e.maxPresupuesto??Infinity));
   while(pool.length){
-    let x=Math.random()*pool.reduce((s,e)=>s+peso(e),0),def=pool[pool.length-1];
-    for(const e of pool){x-=peso(e);if(x<0){def=e;break;}}
+    const def=eligeEvento(eventosQueTocan('club',pool.map(e=>({...e,peso:peso(e)}))));if(!def)return;
     const ev=clubPreparaEvento(def,d);
-    if(ev){d.pendingEvent=ev;return;}
-    pool=pool.filter(e=>e!==def);
+    if(ev){d.pendingEvent=ev;recuerdaEvento('club',def.id);return;}
+    pool=pool.filter(e=>e.id!==def.id);
   }
 }
 // Todo lo que hace una opción, dicho antes de tocarla (RC-69, v118)

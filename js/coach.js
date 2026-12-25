@@ -1040,9 +1040,11 @@ function coachPonEvento(data){
   while(i>0&&data.segments[i].isAid)i--;      // en 5 de las 12 carreras caía en un avituallamiento y no salía nunca
   // DEV: fuerza un evento concreto por id, consumido una sola vez. Ver js/devmode.js.
   const forzado=window.devTake?.('coachMidEvent');
+  // v136: el que lleve más sin salir; el que pide algo para salir pesa el doble. Se apunta al verlo (doCoachMidRaceEvent)
   const lista=COACH_MID_RACE_EVENTS.filter(e=>!COACH_EVENTO_SI[e.id]||COACH_EVENTO_SI[e.id](data,i));
+  pasaVez('entrenador');
   data.segments[i].isMidEvent=true;
-  data.segments[i].midEvent=COACH_MID_RACE_EVENTS.find(e=>e.id===forzado)||lista[Math.floor(Math.random()*lista.length)];
+  data.segments[i].midEvent=COACH_MID_RACE_EVENTS.find(e=>e.id===forzado)||eligeEvento(eventosQueTocan('entrenador',lista.map(e=>({...e,peso:COACH_EVENTO_SI[e.id]?2:1}))));
 }
 // Riesgo de no llegar si sigue desde este avituallamiento: crece según baja de 30 de energía o 25 de piernas
 function coachRiesgo(data,s,ahorrando){
@@ -2072,6 +2074,7 @@ function renderCoachRepTab(){
 window.doCoachMidRaceEvent=choiceIdx=>{
   const evt=G.coachRaceEventPending;if(!evt)return;
   const choice=evt.choices[choiceIdx];if(!choice)return;
+  recuerdaEvento('entrenador',evt.id);
   if(choice.trust)coachConfia(choice.trust);
   if(choice.reputation)G.coachReputation=Math.min(100,(G.coachReputation||0)+(choice.reputation||0));
   if(choice.dnf){coachAbandona('evento');return;}
@@ -2108,14 +2111,12 @@ function generateCoachBetweenEvent(){
   if(!G.coachAthlete)return;
   const already=(G.coachEventLog||[]).map(e=>e.evtId);
   const queja=COACH_BETWEEN_EVENTS.find(e=>e.rasgo&&e.rasgo===G.coachTrait&&!already.includes(e.id)&&COACH_ENTRE_SI[e.id]());
+  pasaVez('entrenador_entre');
   if(queja){G.coachPendingEvent=queja;return;}
-  const pool=COACH_BETWEEN_EVENTS.filter(e=>{
-    if(e.rasgo)return false;
-    const times=already.filter(id=>id===e.id).length;
-    return Math.random()<(e.prob||0.10)&&times<2&&(!COACH_ENTRE_SI[e.id]||COACH_ENTRE_SI[e.id]());
-  });
-  if(!pool.length)return;
-  G.coachPendingEvent=pool[Math.floor(Math.random()*pool.length)];
+  // v136: primero si pasa algo (lo mismo que antes, siete de cada diez veces) y después qué
+  if(Math.random()>=0.7)return;
+  const e=sorteaEvento('entrenador_entre',COACH_BETWEEN_EVENTS.filter(e=>!e.rasgo&&(!COACH_ENTRE_SI[e.id]||COACH_ENTRE_SI[e.id]())).map(e=>({id:e.id,peso:e.prob})));
+  if(e)G.coachPendingEvent=COACH_BETWEEN_EVENTS.find(x=>x.id===e.id);
 }
 
 // ── Render between-race event (Tanda 1) ──

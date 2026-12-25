@@ -671,17 +671,10 @@ function devClassicMidTitle(id){
 function devClassicBuildReady(){return typeof CLASSIC_MID_RACE_EVENTS==='object';}
 
 // Construye un evento de carrera por id. Lo usa checkMidRaceEvents() (race.js) al consumir
-// «midRaceEvent» y el botón Lanzar. Marca las mismas banderas que la check*() que lo saca.
+// «midRaceEvent» y el botón Lanzar.
 window.devBuildMidRaceEvent=id=>{
   if(!G.midRaceEventTriggered)G.midRaceEventTriggered={};
-  const t=G.midRaceEventTriggered;
-  let ev=EXPRESS_TIMED_EVENTS.find(e=>e.id===id);
-  if(ev){t[id]=true;t._xpTimedCount=(t._xpTimedCount||0)+1;return {...ev};}
-  ev=EXPRESS_NARRATIVE_EVENTS.find(e=>e.id===id);
-  if(ev){t[id]=true;t._xpNarrCount=(t._xpNarrCount||0)+1;return {...ev};}
-  // Clásicos: el catálogo de race.js. Se marca su `key`, que no siempre es el id.
-  const c=CLASSIC_MID_RACE_EVENTS[id];
-  if(c){t[c.key]=true;return c.build();}
+  if(eventoDeCarrera(id))return montaEvento(id,entornoDeCarrera()||{});   // v136: el mismo camino que el juego
   devLog('warn','No se puede construir el evento de carrera «'+id+'»');
   return null;
 };
@@ -1488,27 +1481,15 @@ function devSystemsBody(){
     <div class="dev-ev"><span class="t">👋 Retiradas de rivales</span>${devBtn('Lanzar',()=>checkRivalRetirements(),{when:'ya',need:()=>G.carreraVida&&G.lifecyclePhase==='coach'?null:'Solo actúa con Carrera de Vida en fase Entrenador'})}</div>`;
 }
 
-// «¿Qué puede salir ahora?» — versión ligera (paso 8). Las check*() de race.js solo leen G
-// y escriben G.midRaceEventTriggered, y todas sus tiradas son Math.random()<p o
-// Math.random()*n: con el azar a 0 y una copia de las marcas, cada sistema devuelve lo que
-// saldría si la suerte acompaña. Se restaura todo al terminar.
+// «¿Qué puede salir ahora?». v136: pregunta a la misma lista que el sorteo (candidatosEnCarrera), que no cambia nada.
+// toca: si la memoria le deja salir ahora o le quedan carreras de espera.
 function devEligibleNow(){
-  const saveT=G.midRaceEventTriggered, saveR=Math.random, out=[], seen=new Set();
-  try{
-    G.midRaceEventTriggered=JSON.parse(JSON.stringify(saveT||{}));
-    Math.random=()=>0;                                  // toda tirada «p» con p>0 pasa
-    const ctx=raceProgressCtx();
-    if(!ctx)return out;
-    for(const fn of [checkWeatherAndEnvironmentEvents,checkTerrainNavigationEvents,checkInjuryAndFallEvents,
-                     checkFatigueAndEnergyEvents,checkSocialAndRivalEvents,checkExpressTimedEvents,checkExpressNarrativeEvents]){
-      for(let i=0;i<40;i++){ const ev=fn(ctx); if(!ev||seen.has(ev.id))break; seen.add(ev.id); out.push({id:ev.id,title:ev.title,sys:fn.name}); }
-    }
-  } finally { G.midRaceEventTriggered=saveT; Math.random=saveR; }
-  return out;
+  const env=entornoDeCarrera();if(!env)return [];
+  const L=candidatosEnCarrera(env),tocan=eventosQueTocan('carrera',L).map(e=>e.evento);
+  return L.map(e=>({id:e.evento,title:devEvtTitle(e.evento).replace(/ \([^()]*\)$/,''),sys:(CLASSIC_MID_RACE_EVENTS[e.evento]||{}).system||e.evento.slice(0,2),toca:tocan.includes(e.evento),hace:haceQueSalio('carrera',e.id)}));
 }
 window.devEligibleNow=devEligibleNow;
-const DEV_SYS_LABEL={checkWeatherAndEnvironmentEvents:'clima',checkTerrainNavigationEvents:'terreno',checkInjuryAndFallEvents:'lesiones y caídas',
-  checkFatigueAndEnergyEvents:'fatiga',checkSocialAndRivalEvents:'social y rivales',checkExpressTimedEvents:'Exprés con contador',checkExpressNarrativeEvents:'Exprés narrativo'};
+const DEV_SYS_LABEL={clima:'clima',terreno:'terreno',lesiones:'lesiones y caídas',fatiga:'fatiga',social:'social y rivales',xp:'Exprés con contador',xn:'Exprés narrativo'};
 // Qué id sale de cada marca de midRaceEventTriggered (no siempre coinciden: «hat» → hat_blown).
 function devTriggeredIds(){
   const t=G.midRaceEventTriggered||{};
@@ -1528,32 +1509,31 @@ function devEligibleBody(){
   const rest=all.filter(id=>!canIds.has(id)&&!done.includes(id));
   const ctx=raceProgressCtx();
   return `<div class="dev-note">Tramo ${G.seg+1} · km ${Math.round(ctx.doneKm)} de ${ctx.totalKm} (${Math.round(ctx.pct*100)} %) · clima ${esc(G.weather||'—')}. ${devBtn('Actualizar',()=>devPaintBody(true),{raw:true,cls:'dev-sm'})}</div>
-    <div class="dev-note"><b>Puede salir en este tramo</b> (${can.length})</div>
-    ${can.length?can.map(e=>`<div class="dev-ev"><span class="t">${esc(e.title||e.id)} <small>${esc(e.id)} · ${DEV_SYS_LABEL[e.sys]||e.sys}</small></span></div>`).join(''):'<div class="dev-note">Ninguno.</div>'}
+    <div class="dev-note"><b>Encaja en este tramo</b> (${can.length}). En gris, los que han salido hace poco y esperan</div>
+    ${can.length?can.map(e=>`<div class="dev-ev"${e.toca?'':' style="opacity:.55"'}><span class="t">${esc(e.title||e.id)} <small>${esc(e.id)} · ${DEV_SYS_LABEL[e.sys]||e.sys}${e.hace===Infinity?'':' · salió hace '+plural(e.hace,'carrera','carreras')}</small></span></div>`).join(''):'<div class="dev-note">Ninguno.</div>'}
     <div class="dev-note"><b>Ya salió en esta carrera</b> (${done.length})</div>
     <div class="dev-note">${done.length?done.map(esc).join(' · '):'—'}</div>
     <details open><summary class="dev-note"><b>No puede salir ahora</b> (${rest.length})</summary>${rest.map(id=>`<div class="dev-ev"><span class="t"><small>${esc(id)}</small>${devWhyNotHtml(id)}</span></div>`).join('')}</details>
-    <div class="dev-note">Salvedad: los narrativos de Exprés dependen del mes y la altitud, y como mucho salen dos por carrera; con probabilidad 0 un evento nunca aparece aunque se cumpla todo lo demás.</div>`;
+    <div class="dev-note">En cada tramo, un dado decide si pasa algo (${Math.round(EVENTOS_POR_TRAMO[G.gameMode==='expres'?'expres':'clasico']*100)} %) y otro, cuál de los que no están en gris. En Exprés, como mucho dos con contador y dos sin él por carrera.</div>`;
 }
 // Paso 10: la primera condición que falla, con su valor actual.
 function devWhyNot(id){
-  const c=CLASSIC_MID_RACE_EVENTS[id];
+  const {def:c,marca,clase}=eventoDeCarrera(id)||{};
   if(!c)return null;
-  if((G.midRaceEventTriggered||{})[c.key])return {label:'Ya salió en esta carrera',val:''};
-  const ctx=raceProgressCtx();if(!ctx)return {label:'Sin carrera en curso',val:''};
-  const env={...ctx,mental:getEffStat('mental')};
+  if((G.midRaceEventTriggered||{})[marca])return {label:'Ya salió en esta carrera',val:''};
+  if(clase&&G.gameMode!=='expres')return {label:'Solo en Exprés',val:''};
+  const env=entornoDeCarrera();if(!env)return {label:'Sin carrera en curso',val:''};
   for(const k of c.conds){
     let ok=false,val='';
     try{ok=!!k.ok(env);val=k.val?k.val(env):'';}catch(e){val='error: '+e.message;}
     if(!ok)return {label:k.label,val};
   }
-  let p=0;try{p=c.chance(env);}catch(e){}
-  return {label:'Todas se cumplen: depende de la tirada ('+Math.round(p*100)+' % por tramo)',val:'',ok:true};
+  return {label:clase&&((G.midRaceEventTriggered||{})[cuentaExpres(clase)]||0)>=EXPRESS_TOPE[clase]?'Encaja, pero ya han salido los de su clase':'Encaja: depende del sorteo',val:'',ok:true};
 }
 window.devWhyNot=devWhyNot;
 function devWhyNotHtml(id){
   const w=devWhyNot(id);
-  if(!w)return String(id).startsWith('xp_')?' · <small>Exprés con contador: condiciones en checkExpressTimedEvents()</small>':String(id).startsWith('xn_')?' · <small>Exprés narrativo: condiciones en checkExpressNarrativeEvents()</small>':'';
+  if(!w)return '';
   return ` · ${w.ok?'':'✗ '}${esc(w.label)}${w.val?' <small>(ahora: '+esc(String(w.val))+')</small>':''}`;
 }
 

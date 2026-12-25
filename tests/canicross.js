@@ -90,7 +90,7 @@ console.log('\n── RC-94 · Lo que se promete, pasa ──');
 
 console.log('\n── RC-75 · Los eventos miran dónde estáis ──');
 {
-  const sale=(rs,n=1500)=>{const v={};for(let i=0;i<n;i++){rs.eventLog=[];const e=ctx.cnPickEvent.length&&T.CN_EVENTS_POS[1].si?ctx.cnPickEvent(rs):ctx.cnPickEvent(rs.month);if(e)v[e.id]=(v[e.id]||0)+1;}return v;};
+  const sale=(rs,n=1500)=>{const v={};for(let i=0;i<n;i++){rs.eventLog=[];ctx.pasaVez?.('canicross');const e=ctx.cnPickEvent.length&&T.CN_EVENTS_POS[1].si?ctx.cnPickEvent(rs):ctx.cnPickEvent(rs.month);if(e)v[e.id]=(v[e.id]||0)+1;}return v;};
   caso('en llano y sin nieve no sale ni la cuesta ni la nieve', ()=>{const v=sale(enCarrera('cn_volcanic',0));return [!v.cuesta&&!v.nieve&&v.mirada>0,JSON.stringify(v)];});
   caso('en la subida nevada salen las dos', ()=>{const v=sale(enCarrera('cn_moncayo',1,{rs:{tempReal:0}}));return [v.cuesta>0&&v.nieve>0,JSON.stringify(v)];});
   caso('yendo a una no sale «no vais a una»', ()=>{const v=sale(enCarrera('cn_guadarrama',2)),w=sale(enCarrera('cn_guadarrama',2,{rs:{sync:30}}));return [!v.dessinc&&w.dessinc>0,v.dessinc+' '+w.dessinc];});

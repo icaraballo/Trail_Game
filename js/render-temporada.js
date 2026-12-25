@@ -1282,8 +1282,9 @@ window.afterRace=()=>{
   // aleatoria solo cambia cuando hay algo armado.
   const fb=window.devTake?.('betweenEvent');
   const forcedBetween=fb?BETWEEN_EVENTS.find(e=>e.id===fb):null;
+  pasaVez('entre');
   if(forcedBetween||Math.random()<0.65){
-    const ev={...(forcedBetween||BETWEEN_EVENTS[Math.floor(Math.random()*BETWEEN_EVENTS.length)])};
+    const ev={...(forcedBetween||sorteaEvento('entre',BETWEEN_EVENTS))};
     // T18: el fisio solo neutraliza el susto si el cuerpo está por debajo del
     // umbral en el que deja de cubrir. Cargado, el evento se resuelve normal.
     if(ev.id==='injury'&&hasFisioVal&&getBodyLoad()<(modeCfg().fisio?.onset??65)){
