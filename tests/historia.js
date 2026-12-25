@@ -22,7 +22,7 @@ const fila=(year,pos,o={})=>({name:'Trail de la Sierra Alta',year,pos,time:9000,
 
 console.log('\n── RC-33, RC-178, RC-179 · Los logros miden lo que dicen ──');
 {
-  caso('los contadores que leen, alguien los escribe', ()=>{const src=Object.entries(sources()).filter(([f])=>!/save|devmode|state/.test(f)).map(([,s])=>s).join('\n'),mal=[...new Set([...src.matchAll(/check:\(\)=>[^\n]*?G\.(_\w+)/g)].map(m=>m[1]))].filter(k=>!new RegExp('G\\.'+k+'\\s*(=[^=]|\\+\\+)').test(src));return [!mal.length,mal.join()];});
+  caso('los contadores que leen, alguien los escribe', ()=>{const src=Object.entries(sources()).filter(([f])=>!/save|^dev|state/.test(f)).map(([,s])=>s).join('\n'),mal=[...new Set([...src.matchAll(/check:\(\)=>[^\n]*?G\.(_\w+)/g)].map(m=>m[1]))].filter(k=>!new RegExp('G\\.'+k+'\\s*(=[^=]|\\+\\+)').test(src));return [!mal.length,mal.join()];});
   caso('«una temporada entera» no se da a mitad de año', ()=>{const g=enMeta(1,{raceResults:[{pos:1,dnf:false},{pos:1,dnf:false}],careerHistory:[fila(2,1),fila(2,1)]});const antes=tiene('perfect_season')||tiene('no_injury');g.trainingLog={};cierra();return [!antes&&tiene('perfect_season')&&tiene('no_injury'),antes+' '+g.unlockedAchievements];});
   caso('«completar 3 temporadas», al acabar la 3.ª', ()=>{corredor({year:3,careerHistory:[fila(3,8)]});ctx.checkAndUnlockAchievements();const a=tiene('year_3');cierra();return !a&&tiene('year_3');});
   caso('la primera carrera no es un récord batido; la segunda, si mejoras, sí', ()=>{enMeta(9);const a=tiene('first_pb');const pb=copia(G().personalBests);enMeta(9,{personalBests:pb},'pinar',9000);return !a&&tiene('first_pb');});
@@ -97,7 +97,7 @@ console.log('\n── RC-60 y decisión 10 · A cada quien, lo suyo ──');
   caso('se pregunta al crear la partida, y se guarda', ()=>{corredor({screen:'intro'});const x=texto();G().runner.genero='f';ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return [/Corredora/.test(x)&&G().runner.genero==='f',x.slice(0,200)];});
   caso('y se nota: «Montañera», «Entrenadora novata»', ()=>{const v=g=>{corredor({runner:{genero:g}});G().runner.specialty='montanero';G().screen='seasonStart';const a=texto();T.setG(T.freshState());G().runner.genero=g;G().gameMode='coach';ctx.renderCoachHub&&(G().screen='coachHub');return a+texto();};const f=v('f'),m=v('m');return [/Montañera/.test(f)&&/Entrenadora novata/.test(f)&&/Montañero/.test(m)&&/Entrenador novato/.test(m)&&!/montanero/.test(f+m),f.slice(0,300)];});
   caso('una perra, con sus cosas', ()=>ctx.gen('sol{o|a}',{name:'Lur',sex:'hembra'})==='sola'&&ctx.gen('{él|ella}',{name:'Lur',sexo:'macho'})==='él');
-  caso('ninguna frase le habla en masculino a quien juega', ()=>{const src=Object.entries(sources()).filter(([f])=>!/devmode|novedades/.test(f)).map(([,s])=>s).join('\n');const m=src.match(/(llegas|sales|saldrás|vienes|vas|te notas) (tocado|fresco|cansado|cargado|entero|vacío|sereno|suelto|tranquilo|solo)\b|a ti mismo|contigo mismo|Ya estás inscrito/gi);return [!m,(m||[]).join(' · ')];});
+  caso('ninguna frase le habla en masculino a quien juega', ()=>{const src=Object.entries(sources()).filter(([f])=>!/^dev|novedades/.test(f)).map(([,s])=>s).join('\n');const m=src.match(/(llegas|sales|saldrás|vienes|vas|te notas) (tocado|fresco|cansado|cargado|entero|vacío|sereno|suelto|tranquilo|solo)\b|a ti mismo|contigo mismo|Ya estás inscrito/gi);return [!m,(m||[]).join(' · ')];});
 }
 
 console.log('\n── RC-61 a 63, RC-142 a 146, decisiones 9 y 12 · El mundo ──');

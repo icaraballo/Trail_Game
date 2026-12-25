@@ -16,7 +16,7 @@ const juego=o=>{T.setG(Object.assign(T.freshState(),{gameMode:'medio',screen:'se
 
 console.log('\n── RC-193 · Las ventanas son del juego ──');
 {
-  const quedan=FILES.filter(f=>f!=='devmode.js').map(f=>[f,(src[f].replace(/\/\/.*$/gm,'').match(/(?<![\w.])(alert|confirm|prompt)\(/g)||[]).length]).filter(x=>x[1]);
+  const quedan=FILES.filter(f=>!/^dev/.test(f)).map(f=>[f,(src[f].replace(/\/\/.*$/gm,'').match(/(?<![\w.])(alert|confirm|prompt)\(/g)||[]).length]).filter(x=>x[1]);
   caso('ningún alert() ni confirm() del navegador',()=>[!quedan.length,quedan.map(x=>x.join(' ')).join(', ')]);
   caso('romper un contrato ya no lleva su propia ventana',()=>!/break-confirm-overlay/.test(src['render-clasico.js']));
   // Con la de verdad: nada pasa hasta que contestas

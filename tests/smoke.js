@@ -1854,7 +1854,7 @@ console.log('\n── v111 · guardar, cargar y cobrar ──');
   t('una tirada dañada no rompe la pantalla: no se ofrece', T.byTiradaGuardada()===null);
   T.LS.set('ut_propias',JSON.stringify([{id:"a');alert(1)//",name:'<b>x</b>',bloques:[1]}]));
   t('las claves sueltas se leen limpias de HTML', !/[<>'"]/.test(T.utPropias()[0].id+T.utPropias()[0].name));
-  t('nadie lee localStorage sin limpiar', Object.keys(src).filter(f=>f!=='save.js'&&f!=='devmode.js').every(f=>!/JSON\.parse\(LS\.get/.test(src[f])));
+  t('nadie lee localStorage sin limpiar', Object.keys(src).filter(f=>f!=='save.js'&&!/^dev/.test(f)).every(f=>!/JSON\.parse\(LS\.get/.test(src[f])));
   t('ningún nombre tecleado entra sin limpiar', Object.keys(src).every(f=>!/(runner\.name|runName|_cnDogName|_clubNameDraft|\.nombre)=(_?\w+|e\.target|this)\.value/.test(src[f])));
   Object.assign(T.LS,real);ctx.alert=viejo.alert;ctx.confirm=viejo.confirm;
 }

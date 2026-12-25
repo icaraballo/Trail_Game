@@ -428,12 +428,12 @@ if(!sinDefinir) ok('los '+manejadores.size+' manejadores citados desde el HTML e
 // pasarse. Al migrar una pantalla el número baja y aquí se avisa de bajar su
 // techo, para que lo ganado no se pueda volver a perder. Cuando un fichero llega
 // a 0 se quita de la lista y desde ahí cualquier hex es ERROR.
-// devmode.js queda fuera a propósito: el panel de desarrollo tiene estilo propio.
+// Los dev*.js quedan fuera a propósito: el panel de desarrollo tiene estilo propio.
 bloque('10 · Dirección visual: hex fuera de los tokens');
 // Vacía desde el 2026-10-30 (paso 6 acabado): ningún fichero puede tener hex fuera del bloque de
 // tokens. Si algún día hace falta una excepción, va aquí con su techo y su porqué.
 const HEX_TECHO={};
-const HEX_FUERA=new Set(['devmode.js']);
+const HEX_FUERA=new Set(FILES.filter(f=>/^dev/.test(f)));
 // `&#127939;` es una entidad HTML, no un color; `#tab-nav` un selector, no un hex.
 const RE_HEX=/(?<![&\w])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g;
 function sinTokens(html){

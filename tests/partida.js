@@ -29,7 +29,7 @@ console.log('\n── RC-101 · Mirar los logros ──');
   t('y «Volver» te devuelve donde estabas', pulsa(/← Volver/)&&G().screen==='seasonStart'&&G().activeTab==='runner'&&G().money===4000, G().screen);
   setG({screen:'canicrossHub'});
   const fuente=require('./_bundle').sources();
-  t('ningún botón abre los logros sin apuntar de dónde viene', Object.values(fuente).join('').split("G.screen='achievements'").length-1===1);
+  t('ningún botón abre los logros sin apuntar de dónde viene', Object.entries(fuente).filter(([k])=>!/^dev/.test(k)).map(([,s])=>s).join('').split("G.screen='achievements'").length-1===1);
 }
 
 console.log('\n── RC-49 · «Unirse a un club» ──');
@@ -163,7 +163,7 @@ console.log('\n── RC-145, 180, 181 y 183 · Cargar e importar ──');
   t('sin sitio, importar lo dice y no culpa al texto', ctx.importFromText(txt,1)===false&&ctx.importFromText.lastError==='No cabe');T.LS.set=set;
   t('y con sitio, entra', ctx.importFromText(txt,1)===true&&disco(1).year===60);
   const f=require('./_bundle').sources();
-  t('ningún aviso escribe «&amp;»', Object.entries(f).filter(([k])=>k!=='devmode.js').every(([,s])=>!/showToast\([^;]*\besc\(/.test(s)));
+  t('ningún aviso escribe «&amp;»', Object.entries(f).filter(([k])=>!/^dev/.test(k)).every(([,s])=>!/showToast\([^;]*\besc\(/.test(s)));
 }
 
 console.log('\n── RC-148 · Dos pestañas ──');

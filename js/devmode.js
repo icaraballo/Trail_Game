@@ -25,7 +25,7 @@
 const DEV={
   armed:{},                                   // clave → valor; se consume con devTake
   god:{clasico:false,coach:false,club:false,cn:false},
-  ui:{tab:'partida',open:{},dock:'auto',sheet:60,width:400,help:true,drawer:false,info:{}},
+  ui:{tab:'partida',open:{},dock:'auto',sheet:60,width:500,help:true,drawer:false,info:{}},
   ach:{backup:null,dirty:false},              // antes _devAchievementsBackup/_devAchievementsDirty
   dirty:{},                                   // campos del editor cambiados sin aplicar
   log:[], trail:[], diary:[], checks:[], watchdog:[],
@@ -194,14 +194,15 @@ window.devAct=devAct;
 
 function devPushUndo(label){
   try{
-    DEV.undo.push({label,json:JSON.stringify(serializableState()),t:Date.now()});
-    if(DEV.undo.length>10)DEV.undo.shift();
+    devCopiaEmpieza();   // v135: el panel nunca escribe en tu partida (devescenas.js)
+    DEV.undo.push({label,foto:devFoto(),t:Date.now()});
+    if(DEV.undo.length>15)DEV.undo.shift();
   }catch(e){devLog('warn','No se pudo guardar la instantánea para deshacer: '+e.message);}
 }
 window.devUndo=()=>{
   const u=DEV.undo.pop();
   if(!u){devStatus('No hay nada que deshacer',true);return;}
-  try{devLoadState(u.json,'Deshacer «'+u.label+'»');devStatus('Deshecho: '+u.label);render();}
+  try{devPonFoto(u.foto);devStatus('Deshecho: '+u.label);render();}
   catch(e){devStatus('No se pudo deshacer: '+e.message,true);}
 };
 
@@ -557,83 +558,7 @@ window.devSetInjury=(type)=>{
 };
 
 // ── Logros ──
-function devAchDiff(){return G.gameMode==='canicross'?'canicross':(G.gameMode||'medio');}
 function devGlobalAchs(){try{return JSON.parse(LS.get('globalAchs')||'{}');}catch(e){return {};}}
-window.devUnlockAllAchievements=()=>{
-  // Solo en memoria — NO toca localStorage['globalAchs'], así que no ensucia
-  // el historial de logros real de otras partidas guardadas. Además respalda
-  // G.unlockedAchievements antes de forzarlo: serializableState() (save.js)
-  // usa ese respaldo mientras dure la sesión dev, así ningún guardado normal
-  // (cambiar de pantalla, terminar algo) persiste el desbloqueo de prueba.
-  if(!DEV.ach.dirty){
-    DEV.ach.backup=[...(G.unlockedAchievements||[])];
-    DEV.ach.dirty=true;
-  }
-  if(!G.achievementMeta)G.achievementMeta={};
-  G.unlockedAchievements=ACHIEVEMENTS.map(a=>a.id);
-  ACHIEVEMENTS.forEach(a=>{if(!G.achievementMeta[a.id])G.achievementMeta[a.id]={difficulty:G.gameMode||'medio',year:G.year||1};});
-  showToast('DEV: todos los logros desbloqueados (solo esta partida)');
-  render();
-};
-window.devEndAchPreview=()=>{
-  if(!DEV.ach.dirty)return;
-  G.unlockedAchievements=[...(DEV.ach.backup||[])];
-  DEV.ach.dirty=false;DEV.ach.backup=null;
-  render();
-};
-
-// Toggle individual — a diferencia de "desbloquear todos" (cheat de vista
-// previa, no persiste), esto es una edición real: entra/sale de
-// G.unlockedAchievements normal, persiste igual que si el jugador lo hubiera
-// ganado o nunca lo hubiera tenido. También actualiza localStorage['globalAchs']
-// — la pantalla de logros (renderAchievements()) lee de ahí, NO de
-// G.unlockedAchievements, así que sin esto el toggle no se vería en pantalla
-// aunque el toast confirmara el cambio (bug encontrado 2026-09-02).
-// P5 (v98): «bloquear de nuevo» también borra el logro de globalAchs, que es un trofeo
-// global compartido entre partidas. Quien llama lo confirma antes (pestaña Logros).
-window.devToggleAchievement=(id)=>{
-  if(!id)return;
-  if(!Array.isArray(G.unlockedAchievements))G.unlockedAchievements=[];
-  const globalAchs=devGlobalAchs();
-  const idx=G.unlockedAchievements.indexOf(id);
-  if(idx>=0){
-    G.unlockedAchievements.splice(idx,1);
-    delete globalAchs[id];
-    LS.set('globalAchs',JSON.stringify(globalAchs));
-    showToast('DEV: logro bloqueado de nuevo (también en el trofeo global)');
-  }else{
-    G.unlockedAchievements.push(id);
-    if(!G.achievementMeta)G.achievementMeta={};
-    const diff=devAchDiff();
-    if(!G.achievementMeta[id])G.achievementMeta[id]={difficulty:diff,year:G.year||G.cnSeason||1};
-    if(!globalAchs[id])globalAchs[id]={difficulty:diff,year:G.year||G.cnSeason||1};
-    LS.set('globalAchs',JSON.stringify(globalAchs));
-    showToast('DEV: logro desbloqueado');
-  }
-  render();
-};
-
-// Desbloquear por categoría — edición real (igual que el toggle individual, no el cheat
-// de "vista previa"). P6 (v98): el comentario de v97 decía que no había logros de
-// Entrenador ni de Club; los hay desde CR-38 (mode:'coach' y mode:'club'). Los 7 «club_*»
-// sin etiqueta siguen en General: son de unirte a un club en Clásico, no de fundarlo.
-function devAchCat(a){return a.mode==='cn'||a.mode==='expres'||a.mode==='coach'||a.mode==='club'?a.mode:'general';}
-window.devUnlockCategory=(cat)=>{
-  const targets=ACHIEVEMENTS.filter(a=>cat==='todos'||devAchCat(a)===cat);
-  if(!Array.isArray(G.unlockedAchievements))G.unlockedAchievements=[];
-  const globalAchs=devGlobalAchs();
-  const diff=devAchDiff();
-  if(!G.achievementMeta)G.achievementMeta={};
-  targets.forEach(a=>{
-    if(!G.unlockedAchievements.includes(a.id))G.unlockedAchievements.push(a.id);
-    if(!G.achievementMeta[a.id])G.achievementMeta[a.id]={difficulty:diff,year:G.year||G.cnSeason||1};
-    if(!globalAchs[a.id])globalAchs[a.id]={difficulty:diff,year:G.year||G.cnSeason||1};
-  });
-  LS.set('globalAchs',JSON.stringify(globalAchs));
-  showToast('DEV: '+targets.length+' logro(s) desbloqueados');
-  render();
-};
-
 // ══ §5 MODOS ═══════════════════════════════════════════════════════════
 // Las secciones por modo se pintan desde esta tabla. Añadir Backyard o Ultratrail es
 // añadir una entrada.
@@ -654,7 +579,7 @@ const DEV_MODES={
     seasonEnd:()=>devForceSeasonEnd('club'), simulate:n=>devSimulateClubSeasons(n),
     noRace:'Club no tiene carrera en curso: la temporada entera se resuelve al simularla.',
     has:()=>!!G.clubModeData, missing:'Aún no hay club fundado', jump:()=>devJumpToClub()},
-  canicross:{label:'Canicross',icon:'🐕',provisional:true,active:()=>G.gameMode==='canicross',
+  canicross:{label:'Canicross',icon:'🐕',active:()=>G.gameMode==='canicross',
     inRace:()=>{const rs=G.cnRaceState;return !!(rs&&rs.rivals&&rs.rivals.length&&!rs.done);},
     win:()=>devWinCnRace(), lose:()=>devLoseCnRace(), god:'cn', godLabel:'Canicross',
     seasonEnd:()=>devForceSeasonEnd('canicross'), simulate:n=>devSimulateCanicrossSeasons(n),
@@ -670,10 +595,6 @@ function devActiveMode(){
 // Los diez grupos de datos de §1.1 del diseño, con cómo se lanza y cómo se arma cada uno.
 // can() devuelve null si se puede, o el motivo si no. Lanzar = que salga ya; armar = que
 // salga en cuanto el juego llegue a ese momento (se consume con devTake).
-const DEV_CLASSIC_MID_IDS=['storm','hat_blown','temp_change','frozen_hands','lost','mud_fall','trail_blocked',
-  'confusing_fork','ankle_mud','false_flat','endless_climb','injured_runner','slip_nf','bad_fall','sock_adjust',
-  'empty_aid','bad_gel','hunger_crisis','mid_trap','heavy_legs','stone_legs','friends_cheer','sabotage',
-  'rival_pass','crowd_cameras','bottleneck','nickname_shout','lent_pole','dog_fan'];
 const devClassicRace=()=>devIsClassic()&&!!(G.selectedRaces||[])[G.currentRaceIdx]&&!!(G.rivals&&G.rivals.length)
   &&['segment','aid','midRaceEvent'].includes(G.screen);
 function devCnPool(){
@@ -682,7 +603,7 @@ function devCnPool(){
 }
 const DEV_EVENT_GROUPS=[
   {id:'mid',label:'Clásico/Exprés · en carrera',mode:'clasico',when:'tramo',armKey:'midRaceEvent',
-    items:()=>DEV_CLASSIC_MID_IDS.map(id=>({id,title:devClassicMidTitle(id)})),
+    items:()=>Object.keys(CLASSIC_MID_RACE_EVENTS).map(id=>({id,title:devClassicMidTitle(id)})),
     ready:()=>devClassicBuildReady(),
     notReady:'Disponible tras el paso 9 (catálogo de textos de race.js)',
     canLaunch:()=>G.screen==='segment'&&devClassicRace()?null:'Necesita una carrera de Clásico o Exprés en curso, en la pantalla de tramo',
@@ -819,51 +740,7 @@ window.devClubOfferFromCoach=()=>devAct('Oferta de Club estando en Entrenador',(
   devStatus('Atajo de prueba: jugando, esta oferta hoy no llega desde Entrenador');
 });
 
-// ══ §7 CAMPOS DEL EDITOR ═══════════════════════════════════════════════
-// Rutas verificadas contra freshState() (state.js) y los init de cada modo
-// (initClubModeData, cnInitDog, el atleta de Entrenador).
 const DEV_STATS=['resistencia','velocidad','subida','bajada','nutricion','mental'];
-const DEV_FIELDS=[
-  {sec:'eco',k:'money',label:'Dinero',type:'num',min:0},
-  {sec:'eco',k:'debt',label:'Deuda',type:'num',min:0},
-  {sec:'eco',k:'forcedFullTime',label:'Jornada forzosa por deuda',type:'bool'},
-  {sec:'tiempo',k:'year',label:'Año',type:'num',min:1},
-  {sec:'tiempo',k:'currentQuarter',label:'Trimestre',type:'num',min:1,max:4},
-  {sec:'dif',k:'gameMode',label:'Dificultad',type:'sel',opts:DEV_CLASSIC_MODES,warn:'No pasa por la pantalla de selección; los multiplicadores cambian desde ya'},
-  ...DEV_STATS.map(s=>({sec:'runner',k:'runner.stats.'+s,label:s,type:'num',min:0,max:100})),
-  {sec:'runner',k:'runner.energy',label:'Energía',type:'num',min:0,max:100},
-  {sec:'runner',k:'runner.hydration',label:'Hidratación',type:'num',min:0,max:100},
-  {sec:'runner',k:'runner.legs',label:'Piernas',type:'num',min:0,max:100},
-  {sec:'runner',k:'runner.age',label:'Edad',type:'num',min:14,max:80,cond:()=>G.runner&&G.runner.age!=null},
-  {sec:'fama',k:'ranking',label:'Ranking',type:'num',min:1,max:999},
-  {sec:'fama',k:'specRanking',label:'Ranking de especialidad',type:'num',min:1,max:999},
-  {sec:'fama',k:'followers',label:'Seguidores',type:'num',min:0},
-  {sec:'coach',k:'coachReputation',label:'Reputación',type:'num',min:0,max:100},
-  {sec:'coach',k:'coachSeason',label:'Temporada',type:'num',min:1},
-  {sec:'coach',k:'coachTrust',label:'Confianza',type:'num',min:0,max:100},
-  ...DEV_STATS.map(s=>({sec:'coach',k:'coachAthlete.currentStats.'+s,label:'Atleta · '+s,type:'num',min:0,max:100,
-    cond:()=>!!(G.coachAthlete&&G.coachAthlete.currentStats&&G.coachAthlete.currentStats[s]!==undefined)})),
-  {sec:'club',k:'clubModeData.reputacion',label:'Reputación',type:'num',min:0,max:100},
-  {sec:'club',k:'clubModeData.temporada',label:'Temporada',type:'num',min:1},
-  {sec:'club',k:'clubModeData.presupuesto',label:'Presupuesto',type:'num'},
-  {sec:'club',k:'clubModeData.socios',label:'Socios',type:'num',min:3},
-  {sec:'club',k:'clubModeData.cohesion',label:'Cohesión',type:'num',min:0,max:100},
-  {sec:'club',k:'clubModeData.redSeasons',label:'Temporadas en rojo',type:'num',min:0,max:()=>CLUB_RED_SEASONS_MAX},
-  {sec:'cn',k:'cnMoney',label:'Dinero',type:'num'},
-  {sec:'cn',k:'cnSeason',label:'Temporada',type:'num',min:1},
-  {sec:'cn',k:'dog.speed',label:'Perro · velocidad',type:'num',min:0,max:100},
-  {sec:'cn',k:'dog.stamina',label:'Perro · resistencia',type:'num',min:0,max:100},
-  {sec:'cn',k:'dog.bond',label:'Perro · vínculo',type:'num',min:0,max:100},
-  {sec:'cn',k:'dog.health',label:'Perro · salud',type:'num',min:0,max:100},
-  {sec:'cn',k:'dog.age',label:'Perro · edad',type:'num',min:0,cond:()=>cnActiveDog()&&cnActiveDog().age!=null},
-  {sec:'vida',k:'carreraVida',label:'Carrera de Vida',type:'bool'},
-  {sec:'vida',k:'lifecyclePhase',label:'Fase',type:'sel',opts:['runner','overlap','coach','club'],warn:'No lanza las pantallas de transición'},
-  // Salud (se pintan en su pestaña, con el mismo mecanismo)
-  {sec:'salud-runner',k:'bodyLoad',label:'Carga corporal',type:'num',min:0,max:100},
-  {sec:'salud-coach',k:'coachBodyLoad',label:'Carga del atleta',type:'num',min:0,max:100},
-  {sec:'salud-cn',k:'dog.health',label:'Salud del perro',type:'num',min:0,max:100,id:'dog.health#salud'},
-];
-function devFieldId(f){return f.id||f.k;}
 // Canicross (rediseño, paso 1): las rutas «dog.x» del panel siguen valiendo y apuntan al
 // perro que compite, que ahora vive en G.dogs[] (cnActiveDog()).
 function devPathRoot(obj,ps){
@@ -881,26 +758,6 @@ function devSetPath(obj,path,v){
   for(let i=0;i<ps.length-1;i++){if(o[ps[i]]==null)throw new Error('No existe '+ps.slice(0,i+1).join('.'));o=o[ps[i]];}
   o[ps[ps.length-1]]=v;
 }
-function devFieldRange(f){
-  const mx=typeof f.max==='function'?f.max():f.max;
-  if(f.min!=null&&mx!=null)return f.min+'–'+mx;
-  if(f.min!=null)return '≥ '+f.min;
-  if(mx!=null)return '≤ '+mx;
-  return '';
-}
-// Valida y recorta. Devuelve {v} o {error}.
-function devFieldParse(f,raw){
-  if(f.type==='bool')return {v:raw==='true'||raw===true};
-  if(f.type==='sel')return f.opts.includes(raw)?{v:raw}:{error:'Valor no permitido'};
-  const s=String(raw).trim().replace(',','.');
-  if(s===''||!Number.isFinite(Number(s)))return {error:'No es un número'};
-  let n=Number(s);
-  const mx=typeof f.max==='function'?f.max():f.max;
-  if(f.min!=null)n=Math.max(f.min,n);
-  if(mx!=null)n=Math.min(mx,n);
-  return {v:n};
-}
-
 // ══ §8 INTERFAZ: CARCASA, PINTADO, ANCLAJE, BUSCADOR ═════════════════════
 // Colores hex (el proyecto no usa variables CSS para esto), objetivos táctiles de 40 px y
 // nada que dependa del hover.
@@ -1151,9 +1008,6 @@ window.devUnwatch=p=>{
 const DEV_TABS=[
   {id:'partida',icon:'🎮',label:'Partida',help:'Lo que afecta a la partida del modo en el que estás: carrera, temporada, saltos y recetas de prueba.',paint:()=>devTabPartida()},
   {id:'eventos',icon:'⚡',label:'Eventos',help:'Todos los eventos del juego. «Lanzar» lo muestra ya; «Armar» hace que salga en cuanto el juego llegue a ese momento.',paint:()=>devTabEventos()},
-  {id:'salud',icon:'🩹',label:'Salud',help:'Lesiones, secuelas y carga, separadas por modo. Cada modo tiene su propio sistema.',paint:()=>devTabSalud()},
-  {id:'estado',icon:'✏️',label:'Estado',help:'Cambia cualquier valor. Nada se aplica hasta que pulsas Aplicar o Enter.',paint:()=>devTabEstado()},
-  {id:'logros',icon:'🏆',label:'Logros',help:'Marca, desmarca y comprueba logros. Desmarcar también lo quita del trofeo global.',paint:()=>devTabLogros()},
   {id:'partidas',icon:'💾',label:'Partidas',help:'Instantáneas, JSON de la partida, guardado y semilla aleatoria.',paint:()=>devTabPartidas()},
   {id:'diagnostico',icon:'🔬',label:'Diagnóstico',help:'Para cazar bugs: qué ha pasado, qué no has visto nunca y qué no cuadra.',paint:()=>devTabDiagnostico()},
   {id:'consola',icon:'›_',label:'Consola',help:'Como la consola de F12: ejecuta código, te responde y recoge los errores del juego.',paint:()=>devTabConsola()},
@@ -1179,6 +1033,8 @@ function devPaint(){
   if(!DEV.mounted)return;
   devRefreshChrome();
   if(!devIsOpen())return;
+  if(window.dpPinta)dpPinta();
+  if(DP.tab!=='avanzado')return;   // v135: lo de aquí abajo es la pestaña «Avanzado» de devpanel.js
   if(DEV.ui.tab==='consola'){devConsoleLive();return;}
   devPaintBody();
 }
@@ -1221,34 +1077,11 @@ function devRefreshChrome(){
   const hb=$d('dev-helpbtn');if(hb)hb.style.opacity=DEV.ui.help?'1':'.45';
 }
 
-function devShellHtml(){
-  const legend=Object.keys(DEV_WHEN).map(k=>devWhen(k)).join('');
-  return `
-    <div class="dev-resize" id="dev-resize"></div>
-    <div class="dev-grip" id="dev-grip"><span></span></div>
-    <div class="dev-top">
-      <div class="dev-headrow">
-        <div class="dev-ctx" id="dev-ctx"></div>
-        <button type="button" class="dev-hbtn" onclick="devUndo()" title="Deshacer la última acción del panel">↶</button>
-        <button type="button" class="dev-hbtn" onclick="devCycleDock()" title="Anclaje: lateral o inferior">⇆</button>
-        <button type="button" class="dev-hbtn" id="dev-helpbtn" onclick="devToggleHelp()" title="Mostrar u ocultar ayudas">?</button>
-        <button type="button" class="dev-hbtn" onclick="devToggleDrawer(false)" title="Cerrar (Esc)">✕</button>
-      </div>
-      <div class="dev-status" id="dev-status">Panel listo · º abre y cierra</div>
-      <div class="dev-strip" id="dev-armed"></div>
-      <div class="dev-strip" id="dev-watchrow"></div>
-      <div class="dev-search"><input id="dev-q" placeholder="🔍 Buscar sección o acción…" autocomplete="off" oninput="devSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';devSearch('');}"><div class="dev-results" id="dev-results" hidden></div></div>
-      <div class="dev-tabs" id="dev-tabs"></div>
-    </div>
-    <div id="dev-body"></div>
-    <div class="dev-legend">${legend}</div>`;
-}
-
 // ── Abrir, cerrar y anclaje ──
 window.devToggleDrawer=(force)=>{
   DEV.ui.drawer=typeof force==='boolean'?force:!DEV.ui.drawer;
   devSaveUI();devApplyDock();
-  if(DEV.ui.drawer){if(DEV.ui.tab==='consola')DEV.errNew=0;devRefreshChrome();devPaintBody(true);}
+  if(DEV.ui.drawer){if(DEV.ui.tab==='consola'&&DP.tab==='avanzado')DEV.errNew=0;dpPinta(true);devRefreshChrome();if(DP.tab==='avanzado')devPaintBody(true);}
   else devRefreshBadge();
 };
 function devDockMode(){
@@ -1260,10 +1093,11 @@ function devApplyDock(){
   const dr=$d('dev-drawer');if(!dr)return;
   const mode=devDockMode();const open=devIsOpen();
   dr.className=(open?'open ':'')+mode;
+  document.body.classList.toggle('dev-lado',mode==='side');
   document.body.classList.toggle('dev-open',open);   // con el panel abierto, su ✕ sustituye al botón
   if(mode==='side'){
-    DEV.ui.width=Math.max(360,Math.min(720,Number(DEV.ui.width)||400));
-    dr.style.width=DEV.ui.width+'px';dr.style.height='';
+    DEV.ui.width=Math.max(420,Math.min(760,Number(DEV.ui.width)||500));
+    dr.style.width=DEV.ui.width+'px';dr.style.height='';document.body.style.setProperty('--dev-ancho',DEV.ui.width+'px');
     document.body.style.paddingBottom='';
   }else{
     const h=[35,60,90].includes(DEV.ui.sheet)?DEV.ui.sheet:60;
@@ -1281,7 +1115,7 @@ function devWireResize(){
   const rz=$d('dev-resize'),grip=$d('dev-grip');
   if(rz)rz.addEventListener('pointerdown',e=>{
     e.preventDefault();rz.setPointerCapture(e.pointerId);
-    const move=ev=>{DEV.ui.width=Math.max(360,Math.min(720,window.innerWidth-ev.clientX));devApplyDock();};
+    const move=ev=>{DEV.ui.width=Math.max(420,Math.min(760,window.innerWidth-ev.clientX));devApplyDock();};
     const up=()=>{rz.removeEventListener('pointermove',move);rz.removeEventListener('pointerup',up);devSaveUI();};
     rz.addEventListener('pointermove',move);rz.addEventListener('pointerup',up);
   });
@@ -1308,142 +1142,6 @@ function devWireResize(){
   });
 }
 
-// ── Buscador global ──
-// Índice de secciones con sus acciones y palabras clave. Al elegir, cambia de pestaña,
-// abre la sección, baja hasta ella y la resalta.
-const DEV_INDEX=[
-  ['partida','race-clasico','Carrera en curso · Clásico/Exprés','ganar perder modo dios rivales tramo saltar reservas clima'],
-  ['partida','race-coach','Carrera en curso · Entrenador','ganar perder modo dios'],
-  ['partida','race-club','Carrera en curso · Club','modo dios simular'],
-  ['partida','race-canicross','Carrera en curso · Canicross','ganar perder modo dios perro'],
-  ['partida','season','Temporada','forzar fin simular temporadas trimestre'],
-  ['partida','recipes','Recetas de prueba','receta preparar playtest casilla'],
-  ['partida','jump','Ir a otro modo o pantalla','saltar salto libre pantalla clasico entrenador club canicross'],
-  ['partida','vida','Carrera de Vida','oferta solapamiento retirada hazte entrenador club'],
-  ['partida','p-coach','Entrenador · slots','slot atleta reputación abrir'],
-  ['partida','p-club','Club · plantilla, objetivo y sponsors','fichar quitar corredor objetivo sponsors'],
-  ['partida','p-eco','Clásico: economía y fama','sponsor romper contrato marca propia circuitos némesis retiradas invitaciones'],
-  ['eventos','evt-mid','Eventos de carrera de Clásico','evento tormenta carrera lanzar armar'],
-  ['eventos','evt-xpTimed','Exprés con contador','evento expres contador'],
-  ['eventos','evt-xpNarr','Exprés narrativos','evento expres narrativo'],
-  ['eventos','evt-between','Eventos entre carreras','evento entre carreras'],
-  ['eventos','evt-training','Eventos de entreno','evento entrenamiento bloque'],
-  ['eventos','evt-monthly','Eventos mensuales','evento mensual balance'],
-  ['eventos','evt-coachMid','Entrenador en carrera','evento entrenador carrera'],
-  ['eventos','evt-coachBetween','Entrenador entre carreras','evento entrenador'],
-  ['eventos','evt-club','Eventos de Club','evento club'],
-  ['eventos','evt-cn','Eventos de Canicross','evento perro canicross'],
-  ['eventos','evt-sys','Sistemas','caída bajada condición del día clima crisis deuda oferta invitaciones retiradas'],
-  ['eventos','evt-now','¿Qué puede salir ahora?','elegibles por qué no sale'],
-  ['salud','h-runner','Salud · Corredor','lesión tendinitis rotura fractura secuela carga zona roja'],
-  ['salud','h-coach','Salud · Atleta','lesión entrenador carga'],
-  ['salud','h-cn','Salud · Perro','lesión almohadillas luxación salud'],
-  ['salud','h-club','Salud · Club','abandono dnf'],
-  ['estado','f-eco','Economía','dinero deuda jornada forzosa'],
-  ['estado','f-tiempo','Tiempo','año trimestre'],
-  ['estado','f-dif','Dificultad','modo dificultad'],
-  ['estado','f-runner','Corredor','stats energía hidratación piernas edad'],
-  ['estado','f-fama','Rankings y fama','ranking seguidores'],
-  ['estado','f-coach','Entrenador (valores)','reputación confianza temporada atleta'],
-  ['estado','f-club','Club (valores)','presupuesto socios cohesión rojo reputación'],
-  ['estado','f-cn','Canicross (valores)','perro dinero temporada'],
-  ['estado','f-vida','Carrera de Vida (valores)','fase'],
-  ['estado','f-balance','Balance de la dificultad','inspector multiplicadores modecfg'],
-  ['logros','a-list','Logros','desbloquear bloquear categoría vista previa comprobar'],
-  ['partidas','s-snaps','Instantáneas','snapshot restaurar guardar'],
-  ['partidas','s-json','JSON de la partida','exportar importar archivo descargar'],
-  ['partidas','s-save','Guardado del juego','autoguardado almacenamiento lleno ranuras'],
-  ['partidas','s-seed','Semilla aleatoria','semilla random reproducir'],
-  ['partidas','s-report','Informe de bug','informe bug reporte'],
-  ['diagnostico','d-diary','Diario de eventos','diario eventos opciones'],
-  ['diagnostico','d-cov','Cobertura de eventos','cobertura vistos no vistos'],
-  ['diagnostico','d-trail','Rastro de pantallas','rastro pantallas'],
-  ['diagnostico','d-watchdog','Vigilante de pantallas','vigilante render estado'],
-  ['diagnostico','d-checks','Comprobaciones en vivo','nan rangos comprobaciones'],
-  ['diagnostico','d-break','Desgloses','desglose cuenta del año cierre club última carrera'],
-  ['diagnostico','d-ach','Logros que deberían haber saltado','logros por qué no salta'],
-  ['diagnostico','d-report','Informe de bug','informe bug'],
-  ['consola','c-console','Consola','código eval repl errores'],
-  ['consola','c-inspector','Inspector de G','inspector árbol G'],
-];
-window.devSearch=q=>{
-  const box=$d('dev-results');if(!box)return;
-  const s=String(q||'').trim().toLowerCase();
-  if(!s){box.hidden=true;box.innerHTML='';return;}
-  const norm=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-  const ns=norm(s);
-  const hits=DEV_INDEX.filter(([,,t,kw])=>norm(t+' '+kw).includes(ns)).slice(0,12);
-  box.hidden=false;
-  box.innerHTML=hits.length?hits.map(([tab,sec,t])=>`<button type="button" onclick="devGoTo('${tab}','${sec}')">${esc(t)} <small>· ${esc((DEV_TABS.find(x=>x.id===tab)||{}).label||tab)}</small></button>`).join(''):'<div class="dev-note" style="padding:8px">Sin resultados</div>';
-};
-window.devGoTo=(tab,sec)=>{
-  const q=$d('dev-q');if(q)q.value='';
-  devSearch('');
-  DEV.ui.open[sec]=true;devSaveUI();
-  devSetTab(tab);
-  const el=$d('dev-sec-'+sec);
-  if(el){el.open=true;el.scrollIntoView({block:'start'});el.classList.add('dev-flash');setTimeout(()=>el.classList.remove('dev-flash'),1500);}
-};
-
-// ── Campos del editor (Estado y Salud) ──
-function devFieldRow(f){
-  if(f.cond&&!f.cond())return '';
-  const id=devFieldId(f);
-  let cur;try{cur=devGetPath(G,f.k);}catch(e){cur=undefined;}
-  const dirty=id in DEV.dirty;
-  const val=dirty?DEV.dirty[id]:(cur==null?'':cur);
-  const attrs=`data-fid="${esc(id)}" onkeydown="devFieldKey(event,this)"`;
-  let input;
-  if(f.type==='bool'){
-    input=`<select class="dev-in${dirty?' dirty':''}" ${attrs} onchange="devFieldInput(this)"><option value="true"${String(val)==='true'?' selected':''}>sí</option><option value="false"${String(val)!=='true'?' selected':''}>no</option></select>`;
-  }else if(f.type==='sel'){
-    const opts=f.opts.includes(val)?f.opts:[String(val),...f.opts];
-    input=`<select class="dev-in${dirty?' dirty':''}" ${attrs} onchange="devFieldInput(this)">${opts.map(o=>`<option value="${esc(o)}"${o===String(val)?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
-  }else{
-    input=`<input class="dev-in${dirty?' dirty':''}" type="text" inputmode="decimal" value="${esc(String(val))}" ${attrs} oninput="devFieldInput(this)">`;
-  }
-  return `<div class="dev-f"><label title="${esc(f.k)}">${esc(f.label)}</label>${input}<button type="button" class="dev-b dev-sm" onclick="devFieldApply('${esc(id)}')">Aplicar</button>${dirty?`<button type="button" class="dev-b dev-sm" onclick="devFieldCancel('${esc(id)}')" title="Descartar">✕</button>`:'<span></span>'}${devFieldRange(f)?`<span class="dev-range">${devFieldRange(f)}</span>`:''}${f.warn?`<div class="dev-warn">${f.warn}</div>`:''}<div class="dev-ferr" id="dev-ferr-${esc(id)}"></div></div>`;
-}
-function devFieldsOf(sec){return DEV_FIELDS.filter(f=>f.sec===sec);}
-function devFieldsBlock(sec){
-  const fs=devFieldsOf(sec);
-  const rows=fs.map(devFieldRow).join('');
-  const anyDirty=fs.some(f=>devFieldId(f) in DEV.dirty);
-  return rows+(anyDirty?`<div class="dev-row"><button type="button" class="dev-b" onclick="devFieldsApplyAll('${sec}')">Aplicar todo</button><button type="button" class="dev-b" onclick="devFieldsDiscard('${sec}')">Descartar</button></div>`:'');
-}
-window.devFieldInput=el=>{
-  const id=el.dataset.fid;if(!id)return;
-  DEV.dirty[id]=el.value;el.classList.add('dirty');
-  const er=$d('dev-ferr-'+id);if(er)er.textContent='';
-};
-window.devFieldKey=(ev,el)=>{
-  if(ev.key==='Enter'){ev.preventDefault();devFieldInput(el);devFieldApply(el.dataset.fid);}
-  else if(ev.key==='Escape'){ev.preventDefault();devFieldCancel(el.dataset.fid);}
-};
-function devFieldApplyOne(id){
-  const f=DEV_FIELDS.find(x=>devFieldId(x)===id);if(!f)return false;
-  const raw=id in DEV.dirty?DEV.dirty[id]:devGetPath(G,f.k);
-  const p=devFieldParse(f,raw);
-  if(p.error){const er=$d('dev-ferr-'+id);if(er)er.textContent=p.error+' — no se aplica';devStatus(f.label+': '+p.error,true);return false;}
-  delete DEV.dirty[id];
-  devSetPath(G,f.k,p.v);
-  return true;
-}
-window.devFieldApply=id=>{
-  const f=DEV_FIELDS.find(x=>devFieldId(x)===id);if(!f)return;
-  const p=devFieldParse(f,id in DEV.dirty?DEV.dirty[id]:devGetPath(G,f.k));
-  if(p.error){const er=$d('dev-ferr-'+id);if(er)er.textContent=p.error+' — no se aplica';devStatus(f.label+': '+p.error,true);return;}
-  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  devAct('Estado · '+f.label+' = '+p.v,()=>devFieldApplyOne(id));
-};
-window.devFieldCancel=id=>{delete DEV.dirty[id];if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();devPaintBody(true);};
-window.devFieldsApplyAll=sec=>{
-  const ids=devFieldsOf(sec).map(devFieldId).filter(id=>id in DEV.dirty);
-  if(!ids.length)return;
-  devAct('Estado · aplicar '+ids.length+' campo(s)',()=>{ids.forEach(devFieldApplyOne);});
-};
-window.devFieldsDiscard=sec=>{devFieldsOf(sec).forEach(f=>{delete DEV.dirty[devFieldId(f)];});devPaintBody(true);};
-
 // ══ §9 PESTAÑAS ═══════════════════════════════════════════════════════
 // ── 9.1 Partida ──
 function devTabPartida(){
@@ -1453,10 +1151,6 @@ function devTabPartida(){
     help:'Ganar y Perder terminan la carrera en curso por el camino real (fijan el tiempo o la posición y llaman a la función del juego). '+devHelpGod()});
   h+=devSec('season','📅 Temporada',()=>devSeasonBody(am),{open:true,
     help:'Resuelve N temporadas sin jugarlas, con un calendario elegido solo y tiempos aproximados. Mueve la economía como un cierre real. Útil para llegar lejos, no para medir el balance.'});
-  h+=devSec('recipes','🧪 Recetas de prueba',()=>devRecipesBody(),{
-    help:'Dejan la partida lista para comprobar una casilla del plan de playtest. Antes hacen una instantánea. Confirma siempre el hallazgo en una partida normal.'});
-  h+=devSec('jump','🧭 Ir a otro modo o pantalla',()=>devJumpBody(),{
-    help:'Cambia de pantalla sin pasar por el juego. Algunas necesitan contexto (una carrera, un club…) y pueden salir vacías o romperse.'});
   h+=devSec('vida','🌱 Carrera de Vida',()=>devVidaBody(),{open:!!G.carreraVida,
     help:'Ofertas y transiciones del arco narrativo. Pasan por las funciones reales salvo donde se avisa.'});
   if(am==='coach'||G.coachAthlete)h+=devSec('p-coach','📋 Entrenador · slots',()=>devCoachBody(),{open:am==='coach'});
@@ -1472,7 +1166,6 @@ function devHelpGod(){return 'Modo dios: mientras esté activo, toda carrera de 
 function devRaceBody(mid){
   const M=DEV_MODES[mid];
   let b='';
-  if(M.provisional)b+='<div class="dev-warn">Provisional: Canicross se reescribe (Diseno-Canicross).</div>';
   if(M.has&&!M.has())b+=`<div class="dev-empty">${M.missing}. ${devBtn('Ir a '+M.label,()=>M.jump(),{when:'ya'})}</div>`;
   if(M.inRace){
     b+=`<div class="dev-row">${devBtn('🏆 Ganar ya',()=>M.win(),{when:'ya',cls:'dev-good',need:()=>M.inRace()?null:M.needsRace})}${devBtn('🥴 Perder ya',()=>M.lose(),{when:'ya',cls:'dev-danger',need:()=>M.inRace()?null:M.needsRace})}</div>`;
@@ -1534,46 +1227,6 @@ function devSeasonBody(am){
       <div class="dev-warn">Escribe G.currentQuarter como los enlaces «Otros trimestres» de la jornada laboral. No dispara lo que el juego hace al cambiar de trimestre.</div>`;
   }
   return h;
-}
-function devScreenGroup(s){
-  if(s.startsWith('canicross')||s.startsWith('prote'))return 'Canicross';
-  if(s.startsWith('club'))return 'Club';
-  if(s.startsWith('coach'))return 'Entrenador';
-  if(s.startsWith('expres'))return 'Exprés';
-  if(['lifeAthleteOffer','lifeRetirement','overlapHub'].includes(s))return 'Carrera de Vida';
-  if(['achievements','modeSelect','intro','saveScreen','careerEnd','debtCrisis','retirement'].includes(s))return 'Comunes';
-  return 'Clásico';
-}
-const DEV_SCREEN_NEEDS=[
-  {label:'Carrera en curso',test:s=>['segment','aid','midRaceEvent','raceResult'].includes(s),ok:()=>!!(G.rivals&&G.rivals.length&&(G.selectedRaces||[])[G.currentRaceIdx])},
-  {label:'Carrera de Canicross en curso',test:s=>s==='canicrossSegment',ok:()=>DEV_MODES.canicross.inRace()},
-  {label:'Club fundado',test:s=>s.startsWith('club')&&!['clubCreate','clubOffer'].includes(s),ok:()=>!!G.clubModeData},
-  {label:'Atleta',test:s=>s.startsWith('coach')&&!['coachSelect','coachIntro','coachStyleSelect'].includes(s),ok:()=>!!G.coachAthlete},
-  {label:'La Protectora abierta',test:s=>s.startsWith('prote'),ok:()=>!!G.prote},
-  {label:'Perro',test:s=>s.startsWith('canicross')&&s!=='canicrossCreateDog',ok:()=>!!cnActiveDog()},
-];
-function devScreenNeedText(s){
-  const n=DEV_SCREEN_NEEDS.find(x=>x.test(s));
-  if(!n)return '';
-  return n.ok()?'✓ Necesita: '+n.label+' (lo hay)':'⚠ Necesita: '+n.label+'. Ahora no lo hay: puede salir vacía o romperse.';
-}
-window.devScreenSel=el=>{const n=$d('dev-screen-need');if(n)n.textContent=devScreenNeedText(el.value);};
-function devJumpBody(){
-  const groups={};
-  for(const s of devAllScreens()){(groups[devScreenGroup(s)]=groups[devScreenGroup(s)]||[]).push(s);}
-  const order=['Clásico','Exprés','Entrenador','Club','Canicross','Carrera de Vida','Comunes'];
-  const sel=`<select id="dev-screen" class="dev-in" style="flex:1" onchange="devScreenSel(this)">${order.filter(g=>groups[g]).map(g=>`<optgroup label="${g}">${groups[g].map(s=>`<option value="${s}"${G.screen===s?' selected':''}>${s}</option>`).join('')}</optgroup>`).join('')}</select>`;
-  return `<div class="dev-row">
-      ${devBtn('🏃 Clásico',()=>devJumpToClassic(),{when:'ya'})}
-      ${devBtn('📋 Entrenador',()=>devJumpToCoach(),{when:'ya'})}
-      ${devBtn('🏕 Club',()=>devJumpToClub(),{when:'ya'})}
-      ${devBtn('🐕 Canicross',()=>devJumpToCanicross(),{when:'ya'})}
-      ${devBtn('🏠 Protectora',()=>devJumpToProtectora(),{when:'ya'})}
-      ${devBtn('🏔 Ultra suelta',()=>devJumpToUltraSuelta(),{when:'ya'})}
-    </div>
-    <div class="dev-note">Entrenador pasa por el flujo real de transición (bonus de fama y pantalla coachIntro). Club crea el club de pruebas con evento y objetivo, como doClubCreate().</div>
-    <div class="dev-row">${sel}${devBtn('Ir →',()=>{const s=devVal('dev-screen');if(!s)throw new Error('Elige una pantalla');G.screen=s;G.activeTab='game';},{when:'ya'})}</div>
-    <div class="dev-warn" id="dev-screen-need">${devScreenNeedText(G.screen)}</div>`;
 }
 function devVidaBody(){
   return `<div class="dev-row">${devBtn('🏔 Forzar oferta «hazte entrenador»',()=>devForceAthleteOffer(),{when:'ya'})}</div>
@@ -1644,79 +1297,6 @@ function devEcoBody(){
   return h;
 }
 
-// ── 9.3 Salud ──
-function devTabSalud(){
-  const am=devActiveMode();
-  return devSec('h-runner','🏃 Corredor (Clásico/Exprés)',()=>devHealthRunner(),{open:am==='clasico',
-      help:'Lesiones del corredor con devSetInjury(), que hace lo mismo que una lesión de verdad: baja por carreras, secuela recuperable e historial.'})
-    +devSec('h-coach','📋 Atleta (Entrenador)',()=>devHealthCoach(),{open:am==='coach',
-      help:'La lesión pasa por applyCoachInjury(), la misma función que usa el juego: cuesta confianza y deja entrada en el log.'})
-    +devSec('h-cn','🐕 Perro (Canicross, provisional)',()=>devHealthDog(),{open:am==='canicross'})
-    +devSec('h-club','🏕 Club',()=>devHealthClub(),{open:am==='club'});
-}
-function devHealthRunner(){
-  let h=`<div class="dev-note">Ahora: <b>${G.injuryType?esc((INJURY_TYPES[G.injuryType]||{}).label||G.injuryType)+' · '+G.injuryRacesLeft+' carrera(s) de baja':'sin lesión'}</b></div>
-    <div class="dev-row">${['tendinitis','rotura','fractura'].map(t=>devBtn(esc((INJURY_TYPES[t]||{}).label||t),()=>devSetInjury(t),{when:'ya',cls:'dev-sm'})).join('')}${devBtn('Quitar lesión',()=>devSetInjury(null),{when:'ya',cls:'dev-sm'})}</div>`;
-  const seq=Object.entries(G.injurySequel||{}).filter(([,v])=>v>0);
-  h+=`<div class="dev-note"><b>Secuela pendiente</b>: ${seq.length?seq.map(([k,v])=>esc(k)+' −'+v).join(' · '):'ninguna'}</div>`;
-  if(seq.length)h+=`<div class="dev-row">${devBtn('Curar secuela',()=>{let i=0;while(Object.keys(G.injurySequel||{}).length&&i++<20)recoverInjurySequel(1);},{when:'ya'})}</div><div class="dev-note">recoverInjurySequel(1) hasta vaciarla: devuelve lo perdido a los stats.</div>`;
-  h+=devFieldsBlock('salud-runner');
-  h+=`<div class="dev-row">${devBtn('Carga a 0',()=>{G.bodyLoad=0;},{when:'ya',cls:'dev-sm'})}${devBtn('Carga en rojo (90)',()=>{G.bodyLoad=90;},{when:'ya',cls:'dev-sm'})}</div>`;
-  const z=G.redZoneZeroHits||{};
-  h+=`<div class="dev-note"><b>Zona roja de la carrera en curso</b> (se pone a cero al terminarla)</div>
-    <table class="dev-tbl"><tr><td>redZoneStreak</td><td>tramos seguidos con energía, hidratación o piernas por debajo de 10</td><td class="r">${G.redZoneStreak||0}</td></tr>
-    <tr><td>redZoneMax</td><td>la racha más larga de esta carrera</td><td class="r">${G.redZoneMax||0}</td></tr>
-    <tr><td>redZoneZeroHits</td><td>qué reserva tocó 0 en algún tramo</td><td class="r">${['energy','hydration','legs'].filter(k=>z[k]).join(', ')||'—'}</td></tr></table>
-    <div class="dev-note">Al terminar la carrera, resolveRedZoneConsequence() decide la secuela con cuántas tocaron 0 y la racha máxima.</div>`;
-  return h;
-}
-function devHealthCoach(){
-  if(!G.coachAthlete)return `<div class="dev-empty">Aún no hay atleta. ${devBtn('Ir a Entrenador',()=>devJumpToCoach(),{when:'ya'})}</div>`;
-  let h=`<div class="dev-note">Ahora: <b>${G.coachInjury?esc(G.coachInjury.label)+' · '+G.coachInjury.racesLeft+' carrera(s)':'sin lesión'}</b></div>
-    <div class="dev-row">${COACH_INJURY_TYPES.map(inj=>devBtn(esc(inj.label),()=>applyCoachInjury(inj),{when:'ya',cls:'dev-sm'})).join('')}${devBtn('Quitar lesión',()=>{G.coachInjury=null;devuelveSecuela(G.coachInjurySequel||{},G.coachAthlete.currentStats,1);},{when:'ya',cls:'dev-sm'})}</div>
-    <div class="dev-note">Quitar no devuelve los stats que quitó la lesión (el juego tampoco lo hace al curarse).</div>`;
-  const mio=TRAINER_TRAITS.find(x=>x.id===G.coachTrait);
-  h+=`<div class="dev-note"><b>Tu rasgo</b>: ${mio?mio.label:'ninguno'} (al cerrar la temporada se vuelve a decidir)</div>
-    <div class="dev-row">${TRAINER_TRAITS.map(x=>devBtn(x.label,()=>{G.coachTrait=x.id;},{when:'ya',cls:'dev-sm'})).join('')}</div>`;
-  h+=devFieldsBlock('salud-coach');
-  return h;
-}
-function devHealthDog(){
-  if(!cnActiveDog())return `<div class="dev-empty">Aún no hay perro. ${devBtn('Ir a Canicross',()=>devJumpToCanicross(),{when:'ya'})}</div>`;
-  const d=cnActiveDog();
-  return `<div class="dev-warn">Provisional: Canicross se reescribe.</div>
-    <div class="dev-note">Ahora: <b>${d.injury?esc(d.injury)+' · '+cnMesesTxt(d.injuryRaces||0):'sin lesión'}</b></div>
-    <div class="dev-row">${devBtn('Almohadillas (1 mes)',()=>{d.injury='almohadillas';d.injuryRaces=1;d.injuryMes=null;},{when:'ya',cls:'dev-sm'})}${devBtn('Luxación (2 meses)',()=>{d.injury='luxacion';d.injuryRaces=2;d.injuryMes=null;},{when:'ya',cls:'dev-sm'})}${devBtn('Quitar lesión',()=>{d.injury=null;d.injuryRaces=0;},{when:'ya',cls:'dev-sm'})}</div>
-    <div class="dev-note">Escribe dog.injury y dog.injuryRaces como cnFinishRace(). No resta salud (el juego resta 20 al lesionarse en carrera).</div>
-    ${devFieldsBlock('salud-cn')}`;
-}
-function devHealthClub(){
-  const d=G.clubModeData;
-  let h='<div class="dev-note">Este modo no tiene lesiones: solo abandonos al simular la temporada.</div>';
-  if(!d)return h+`<div class="dev-empty">Aún no hay club. ${devBtn('Ir a Club',()=>devJumpToClub(),{when:'ya'})}</div>`;
-  h+=`<div class="dev-row"><select id="dev-club-dnf" class="dev-in" style="flex:1"><option value="*">Cualquiera (el primero que corra)</option>${[...d.plantilla,...(d.cantera||[])].map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select>${devBtn('Forzar abandono',()=>{devArm('clubDnf',devVal('dev-club-dnf')||'*');},{raw:true,when:'temporada'})}</div>
-    <div class="dev-note">Se consume en la primera carrera simulada de ese corredor. Si el modo dios de Club está activo, gana el abandono.</div>`;
-  return h;
-}
-
-// ── 9.4 Estado ──
-function devTabEstado(){
-  const noData=(what,btn)=>`<div class="dev-empty">Aún no hay ${what}. ${btn}</div>`;
-  const am=devActiveMode();
-  let h='';
-  h+=devSec('f-eco','💶 Economía (Clásico/Exprés)',()=>devFieldsBlock('eco'),{open:am==='clasico'});
-  h+=devSec('f-tiempo','🗓 Tiempo',()=>devFieldsBlock('tiempo'),{open:am==='clasico'});
-  h+=devSec('f-dif','🎚 Dificultad',()=>devFieldsBlock('dif'),{});
-  h+=devSec('f-runner','🏃 Corredor',()=>devFieldsBlock('runner')+`<div class="dev-row">${devBtn('Stats a 90',()=>{DEV_STATS.forEach(s=>{G.runner.stats[s]=90;});},{when:'ya',cls:'dev-sm'})}${devBtn('Stats a 30',()=>{DEV_STATS.forEach(s=>{G.runner.stats[s]=30;});},{when:'ya',cls:'dev-sm'})}</div>`,{open:am==='clasico'});
-  h+=devSec('f-fama','⭐ Rankings y fama',()=>devFieldsBlock('fama'),{});
-  h+=devSec('f-coach','📋 Entrenador',()=>G.coachAthlete||G.coachReputation?devFieldsBlock('coach'):noData('atleta de Entrenador',devBtn('Ir a Entrenador',()=>devJumpToCoach(),{when:'ya'})),{open:am==='coach'});
-  h+=devSec('f-club','🏕 Club',()=>G.clubModeData?devFieldsBlock('club'):noData('club',devBtn('Ir a Club',()=>devJumpToClub(),{when:'ya'})),{open:am==='club'});
-  h+=devSec('f-cn','🐕 Canicross',()=>cnActiveDog()?devFieldsBlock('cn'):noData('perro',devBtn('Ir a Canicross',()=>devJumpToCanicross(),{when:'ya'})),{open:am==='canicross'});
-  h+=devSec('f-vida','🌱 Carrera de Vida',()=>devFieldsBlock('vida'),{open:!!G.carreraVida});
-  h+=devSec('f-balance','⚖️ Balance de la dificultad (solo lectura)',()=>devBalanceBody(),{
-    help:'Multiplicadores efectivos de modeCfg() por modo, para comparar dificultades sin jugar carreras. Independiente del modo real de la partida.'});
-  return h+'<div class="dev-note">La carga corporal y la del atleta están en Salud. El modo de juego se cambia en Partida · Ir a otro modo.</div>';
-}
 window.devBalanceMode=el=>{DEV.balanceMode=el.value;devPaintBody(true);};
 function devBalanceBody(){
   const modes=['facil','medio','dificil','hardcore','expres','coach'];
@@ -1734,55 +1314,6 @@ function devBalanceBody(){
 }
 
 // ── 9.5 Logros ──
-function devAchState(){
-  if(!DEV.ui.ach)DEV.ui.ach={q:'',mode:'todos',rarity:'todas',status:'todos'};
-  return DEV.ui.ach;
-}
-function devTabLogros(){
-  const st=devAchState();
-  const cats=[['todos','Todos'],['general','General/Clásico'],['cn','Canicross'],['expres','Exprés'],['coach','Entrenador'],['club','Club']];
-  const rar=['todas','easy','medium','hard','legendary','joke'];
-  const body=()=>`
-    <div class="dev-row"><input class="dev-in" style="flex:1" placeholder="Buscar logro…" value="${esc(st.q)}" oninput="devAchFilter('q',this.value)"></div>
-    <div class="dev-row">
-      <select class="dev-in" onchange="devAchFilter('mode',this.value)">${cats.map(([v,l])=>`<option value="${v}"${st.mode===v?' selected':''}>${l} (${v==='todos'?ACHIEVEMENTS.length:ACHIEVEMENTS.filter(a=>devAchCat(a)===v).length})</option>`).join('')}</select>
-      <select class="dev-in" onchange="devAchFilter('rarity',this.value)">${rar.map(v=>`<option value="${v}"${st.rarity===v?' selected':''}>${v}</option>`).join('')}</select>
-      <select class="dev-in" onchange="devAchFilter('status',this.value)">${[['todos','Todos'],['si','Desbloqueados'],['no','Bloqueados']].map(([v,l])=>`<option value="${v}"${st.status===v?' selected':''}>${l}</option>`).join('')}</select>
-    </div>
-    <div class="dev-row">
-      ${devBtn('Desbloquear categoría',()=>devUnlockCategory(st.mode),{when:'ya',confirm:()=>'Desbloquear '+(st.mode==='todos'?ACHIEVEMENTS.length:ACHIEVEMENTS.filter(a=>devAchCat(a)===st.mode).length)+' logros de verdad (también en el trofeo global)?'})}
-      ${DEV.ach.dirty?devBtn('Terminar vista previa',()=>devEndAchPreview(),{when:'ya'}):devBtn('Vista previa de todos',()=>devUnlockAllAchievements(),{when:'ya'})}
-      ${devBtn('Comprobar logros ahora',()=>{const before=new Set(G.unlockedAchievements||[]);checkAndUnlockAchievements();const nuevos=(G.unlockedAchievements||[]).filter(id=>!before.has(id));devStatus(nuevos.length?'Nuevos: '+nuevos.join(', '):'checkAndUnlockAchievements(): ninguno nuevo');},{when:'ya'})}
-      ${devBtn('¿Por qué no salta?',()=>devGoTo('diagnostico','d-ach'),{raw:true})}
-    </div>
-    ${DEV.ach.dirty?'<div class="dev-warn">Vista previa activa: no se guarda (los guardados usan la lista real).</div>':''}
-    <div class="dev-note">Los 7 «club_*» de General son de unirte a un club en Clásico, no de fundar el modo Club: por eso cuentan ahí (CR-38, v76).</div>
-    <div id="dev-ach-list">${devAchListHtml()}</div>`;
-  return devSec('a-list','🏆 Logros ('+(G.unlockedAchievements||[]).length+'/'+ACHIEVEMENTS.length+')',body,{open:true,eager:true});
-}
-function devAchListHtml(){
-  const st=devAchState();
-  const un=new Set(G.unlockedAchievements||[]);
-  const q=st.q.trim().toLowerCase();
-  const list=ACHIEVEMENTS.filter(a=>(st.mode==='todos'||devAchCat(a)===st.mode)&&(st.rarity==='todas'||a.rarity===st.rarity)
-    &&(st.status==='todos'||(st.status==='si')===un.has(a.id))
-    &&(!q||(a.label+' '+a.id+' '+(a.desc||'')).toLowerCase().includes(q)));
-  if(!list.length)return '<div class="dev-note">Ningún logro con estos filtros.</div>';
-  return list.slice(0,300).map(a=>`<div class="dev-chk"><input type="checkbox"${un.has(a.id)?' checked':''} onchange="devAchCheck('${a.id}',this)"><div class="t"><b>${esc(a.label)}</b> <small style="color:#999">${a.rarity} · ${devAchCat(a)} · ${a.id}</small><details><summary>descripción</summary>${esc(a.desc||'')}</details></div></div>`).join('')
-    +(list.length>300?'<div class="dev-note">… y '+(list.length-300)+' más: afina el filtro.</div>':'');
-}
-window.devAchFilter=(k,v)=>{
-  devAchState()[k]=v;devSaveUI();
-  const el=$d('dev-ach-list');
-  if(el){const prev=DEV._reg;DEV._reg='b';el.innerHTML=devAchListHtml();DEV._reg=prev;}
-};
-window.devAchCheck=(id,el)=>{
-  const un=(G.unlockedAchievements||[]).includes(id);
-  if(un&&!confirm('Esto también lo quita del trofeo global, compartido entre partidas. ¿Seguir?')){el.checked=true;return;}
-  devAct((un?'Bloquear logro ':'Desbloquear logro ')+id,()=>devToggleAchievement(id));
-};
-
-// ── 9.6 Partidas ──
 function devSnaps(){return devLSGet('dev_snaps',[]);}
 function devSnapName(){const m=modeLabelOf(G.gameMode);const am=devActiveMode();
   const y=am==='coach'?'temp. '+G.coachSeason:am==='club'&&G.clubModeData?'temp. '+G.clubModeData.temporada:am==='canicross'?'temp. '+G.cnSeason:'año '+G.year;
@@ -1992,7 +1523,7 @@ function devEligibleBody(){
   let can=[];
   try{can=devEligibleNow();}catch(e){return '<div class="dev-errtxt">Error preguntando a los sistemas: '+esc(e.message)+'</div>';}
   const done=devTriggeredIds();
-  const all=[...DEV_CLASSIC_MID_IDS,...EXPRESS_TIMED_EVENTS.map(e=>e.id),...EXPRESS_NARRATIVE_EVENTS.map(e=>e.id)];
+  const all=[...Object.keys(CLASSIC_MID_RACE_EVENTS),...EXPRESS_TIMED_EVENTS.map(e=>e.id),...EXPRESS_NARRATIVE_EVENTS.map(e=>e.id)];
   const canIds=new Set(can.map(e=>e.id));
   const rest=all.filter(id=>!canIds.has(id)&&!done.includes(id));
   const ctx=raceProgressCtx();
@@ -2032,6 +1563,7 @@ function devTabDiagnostico(){
   h+=devSec('d-diary','📓 Diario de eventos ('+DEV.diary.length+')',()=>devDiaryBody(),{open:true});
   h+=devSec('d-cov','📊 Cobertura de eventos',()=>devCoverageBody(),{help:'Qué eventos has visto alguna vez jugando y cuáles nunca. Se guarda entre sesiones.'});
   h+=devSec('d-now','🔮 ¿Qué puede salir ahora?',()=>devEligibleBody(),{help:'Pregunta a los sistemas de eventos qué saldría en este tramo si la suerte acompañara. No cambia nada de la partida.'});
+  h+=devSec('d-balance','⚖ Los multiplicadores de cada dificultad',()=>devBalanceBody(),{});
   h+=devSec('d-trail','👣 Rastro de pantallas',()=>devTrailBody(),{});
   h+=devSec('d-watchdog','🐕‍🦺 Vigilante de pantallas'+(DEV.watchdog.length?' ⚠ '+DEV.watchdog.length:''),()=>devWatchdogBody(),{open:DEV.watchdog.length>0,
     help:'Avisa si una pantalla cambia la partida solo por mostrarse. Eso no debería pasar nunca. Una pantalla que redirige (por ejemplo, el evento de carrera sin evento) cambia «screen», y eso está permitido.'});
@@ -2715,19 +2247,6 @@ const DEV_RECIPES=[
     pasos:()=>{devRecipeClassic('expres');G.year=3;devRecipeStartRace(devRecipeRaces(5),0);},
     luego:'Arma un evento con contador (Eventos · Exprés con contador), corre un tramo y deja que el contador expire: se elige la opción por defecto.'},
 ];
-function devRecipesBody(){
-  return `<div class="dev-warn">Llega rápido al sitio, pero confirma el hallazgo en una partida normal: ya ha pasado que el bug estaba en el atajo.</div>
-    <div class="dev-row"><select id="dev-recipe" class="dev-in" style="flex:1">${DEV_RECIPES.map(r=>`<option value="${r.id}">S${esc(r.sesion)} · ${esc(r.label)}</option>`).join('')}</select>
-    ${devBtn('Preparar',()=>devRecipeRun(devVal('dev-recipe')),{raw:true,when:'ya'})}</div>`;
-}
-window.devRecipeRun=id=>{
-  const r=DEV_RECIPES.find(x=>x.id===id);if(!r)return;
-  devSnapNew('Antes de: '+r.label);
-  devAct('Receta · '+r.label,()=>r.pasos());
-  devStatus('Receta «'+r.label+'» (sesión '+r.sesion+' · '+r.casilla+'). Ahora: '+r.luego);
-  showToast('DEV: receta lista — mira la línea de estado del panel');
-};
-
 // ══ §13 ARRANQUE Y ENVOLTORIOS ══════════════════════════════════════════
 function devSetSeed(seed){
   if(seed==null||seed===''||!Number.isFinite(Number(seed))){
@@ -2806,10 +2325,8 @@ function devInit(){
   document.body.appendChild(dr);
   // 4. Carcasa, una sola vez
   const prev=DEV._reg;DEV._reg='c';
-  dr.innerHTML=devShellHtml();
   DEV._reg=prev;
   DEV.mounted=true;
-  devWireResize();
   // 5. Consola: lo capturado durante la carga y lo que venga
   const buf=window.__devBuf||[];
   for(const [l,a,t] of buf){const e=devLog(l,(a||[]).map(devArgText).join(' '),a);if(e)e.t=t||e.t;}
@@ -2832,7 +2349,6 @@ function devInit(){
   devLoadNames();
   devApplyDock();
   devRefreshBadge();
-  if(devIsOpen()){devRefreshChrome();devPaintBody(true);}
   devLog('dev','Modo desarrollador listo (v'+GAME_BUILD+')');
 }
 window.devInit=devInit;

@@ -17,7 +17,7 @@ const caso=(nombre,f)=>{let ok=false,extra='';try{const r=f();ok=Array.isArray(r
 
 // ── Los textos ──────────────────────────────────────────────────────────────
 // novedades.js cuenta versiones viejas con las palabras de entonces; en save.js, la tabla de nombres reales retirados
-const FUERA=/^(devmode|novedades)\.js$/;
+const FUERA=/^(dev[a-z]+|novedades)\.js$/;
 const TEXTOS=[];
 for(const [f,src] of Object.entries(sources())){
   if(FUERA.test(f)||!src)continue;

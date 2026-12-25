@@ -18,7 +18,7 @@ export async function abreChrome(){
   let cdp;for(let i=0;i<60&&!cdp;i++){await espera(250);try{cdp=fs.readFileSync(path.join(perfil,'DevToolsActivePort'),'utf8').split('\n')[0].trim();}catch{}}
   if(!cdp)throw new Error('Chrome no arranca');
   // Devuelve {cmd, cierra}: cmd(método, parámetros, tope) habla con esa página
-  async function pagina({ancho=360,alto=740,escala=1,medios=[],antes}={}){
+  async function pagina({ancho=360,alto=740,escala=1,medios=[],antes,ruta="/",movil=true}={}){
     const ver=await (await fetch(`http://127.0.0.1:${cdp}/json/version`)).json();
     const ws=new WebSocket(ver.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
     let n=0;const pend=new Map(),oye=[];
@@ -31,10 +31,10 @@ export async function abreChrome(){
     const cierra=async()=>{try{await manda('Target.closeTarget',{targetId});}catch{}ws.close();};
     try{
       await cmd('Page.enable');
-      await cmd('Emulation.setDeviceMetricsOverride',{width:ancho,height:alto,deviceScaleFactor:escala,mobile:true});
+      await cmd('Emulation.setDeviceMetricsOverride',{width:ancho,height:alto,deviceScaleFactor:escala,mobile:movil});
       await cmd('Emulation.setEmulatedMedia',{features:medios});
       if(antes)await antes(cmd,f=>oye.push(f));
-      await cmd('Page.navigate',{url:`http://127.0.0.1:${puerto}/`});
+      await cmd('Page.navigate',{url:`http://127.0.0.1:${puerto}${ruta}`});
       for(let i=0;i<80;i++){await espera(100);const r=await cmd('Runtime.evaluate',{expression:"document.readyState==='complete'&&typeof render==='function'&&typeof G==='object'"});if(r.result.value===true)break;}
     }catch(e){await cierra();throw e;}
     return {cmd,cierra};

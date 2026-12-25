@@ -64,7 +64,7 @@ compilar. Desarrollado con [Claude Code](https://claude.com/claude-code).
 ```
 npm ci        # solo para las herramientas de desarrollo (eslint)
 npm run check # lint + pruebas + contenido
-npm run bot   # con Chrome: se juega con teclado y un jugador automático recorre todos los modos
+npm run bot   # con Chrome: se juega con teclado, se prueba el panel de desarrollo y un jugador automático recorre todos los modos
 ```
 
 ## Licencia

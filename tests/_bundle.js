@@ -12,7 +12,7 @@ const fs=require('fs'), vm=require('vm'), path=require('path');
 // coach/club/canicross y en el navegador después— y eso es justo lo que hace
 // que un test pase y el navegador reviente. Corregido con T53 (v92).
 const FILES=['constants.js','state.js','save.js','novedades.js','ventanas.js','race.js','coach.js','club.js','canicross.js','canicross-render.js','protectora.js','protectora-render.js','backyard.js','backyard-render.js','ultra.js','ultra-render.js','ultratrail.js','ultratrail-render.js',
-  'render-core.js','render-clasico.js','render-temporada.js','devmode.js'];
+  'render-core.js','render-clasico.js','render-temporada.js','devmode.js','devescenas.js','devmandos.js','devsesiones.js','devpanel.js'];
 const JS_DIR=process.env.TG_JS||path.join(__dirname,'..','js');
 
 // Fuente de cada fichero, por si un test quiere inspeccionar el texto (T47 lo
