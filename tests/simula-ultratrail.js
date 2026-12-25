@@ -19,6 +19,10 @@ function nueva(o={}){
   if(o.vet)u.veterania=o.vet;if(o.carga)u.carga=o.carga;
   return g;
 }
+// Los sucesos (v140): contesta al azar entre lo que se puede. S.eventos=false los quita; S.elige:n, siempre la misma
+function contesta(S,m,decide){const L=m.choices.filter(c=>!c.no);return decide((S.elige!=null?L[Math.min(S.elige,L.length-1)]:L[Math.floor(R()*L.length)]).i);}
+function pasaUltra(S,salida){if(S.eventos===false||!ctx.ultraPasaAlgo)return;const e=ctx.ultraPasaAlgo(salida);if(e)contesta(S,ctx.montaUltra(e.id),ctx.ultraDecide);}
+function pasaBy(S,donde){if(S.eventos===false||!ctx.byPasaAlgo)return;const e=ctx.byPasaAlgo(donde);if(e)return contesta(S,ctx.montaBy(e),ctx.byDecide);}
 // ── La carrera ──
 const RITMO={
   fijo:()=>'steady',apretar:()=>'push',conservar:()=>'conservar',
@@ -31,9 +35,9 @@ const RITMO={
   mezcla:()=>R()<0.4?'push':'steady',
 };
 function corre(S={}){
-  const c=ctx.ultraCarrera(),r=G().runner,fr=RITMO[S.ritmo||'fijo'];let p=0;
+  const c=ctx.ultraCarrera(),r=G().runner,fr=RITMO[S.ritmo||'fijo'];let p=0;pasaUltra(S,true);
   while(!c.fin&&p++<90){
-    const res=ctx.ultraCorrerBloque(fr(c,r));if(res==='fin'||c.fin)break;
+    const res=ctx.ultraCorrerBloque(fr(c,r));if(res==='fin'||c.fin)break;pasaUltra(S);
     if(c.enBolsa){if(ctx.ultraBateriaEnBolsa(c))ctx.ultraParar('bateria');if(r.energy<78)ctx.ultraParar('comer');if(c.pies>=2)ctx.ultraParar('pies');else if(c.pies===1)ctx.ultraParar('calcetines');
       if(c.sueno||c.lucidez<25)ctx.ultraParar('dormir');c.enBolsa=false;c.paradaUsada=[];}
     if(S.bebe!==false)ctx.ultraParar('beber');if(S.come!==false&&r.energy<78)ctx.ultraParar('comer');
@@ -56,12 +60,12 @@ function filaCarrera(n,id,o,S={}){
 }
 // ── El backyard ──
 function tirada(S,dif,corredor,ultra){
-  ctx.byStart(ultra||{corredor,dificultad:dif});const b=G().by;let p=0,cuela=null;
+  ctx.byStart(ultra||{corredor,dificultad:dif});const b=G().by;let p=0,cuela=null;pasaBy(S,'salida');
   while(b.phase!=='end'&&p++<400){
     if(b.lap>0)ctx.byALaLineaLogica();
     if(S.fuerte)ctx.byFarolFuerte();
     const e=S.esf||['suave','medio','vivo'].find(x=>ctx.byTiempoPrevisto(x)<=(S.margen||57))||'vivo';
-    if(ctx.bySalir(e)==='end')break;ctx.byEntrarCorral();
+    if(ctx.bySalir(e)==='end')break;pasaBy(S,'vuelta');ctx.byEntrarCorral();if(pasaBy(S,'corral')==='silla'){ctx.byTerminar();break;}
     if(S.sienta==='siempre'&&ctx.byHacer('sentarse')==='silla'){ctx.byTerminar();break;}
     if(S.come==='gel')while(b.energia<80&&b.corral>=1&&b.corralUsado.filter(x=>x==='gel').length<8)ctx.byHacer('gel');
     else if(S.come!=='nada')while(b.energia<80&&b.corral>=5)ctx.byHacer('comer');
@@ -108,7 +112,7 @@ function vida(sem,S={}){
       const d=ctx.utDef(ci.obj.id),se=ctx.utSemaforo(d),falta=k=>{const z=se.find(q=>q.k===k);return z.pide-z.v;};
       if(S.reco&&u.dinero>700&&u.semana>=u.recuperaHasta){const sec=ctx.utSectores(d).find(x=>ctx.utReco(d.id,x)<2);if(sec)ctx.utReconocerSector(d.id,sec);}
       const plan=S.plan&&ci.fase==='especifico'?S.plan:ci.fase==='afinado'?'afinar':T.UT_PLANES[ci.fase].filter(x=>!x.coste||u.dinero>x.coste+1200).map(x=>[x.id,Object.entries(x.gana).reduce((a,[k,v])=>a+v*Math.max(0.2,falta(k)),0)]).sort((a,b)=>b[1]-a[1])[0][0];
-      const t=ctx.utTocaTirada()?['noche','mochila','nutricion','solo'][Math.floor(R()*4)]:null;ctx.utHacerFase(plan,S.vol||(u.carga>55?'suave':'normal'),t);
+      const t=ctx.utTocaTirada()?['noche','mochila','nutricion','solo'][Math.floor(R()*4)]:null;if(ctx.utHacerFase(plan,S.vol||(u.carga>55?'suave':'normal'),t)==='ok'&&S.eventos!==false&&ctx.utPasaAlgo){const e=ctx.utPasaAlgo();if(e)contesta(S,ctx.montaUt(e.id),ctx.utDecide);}
     }
     const ix=ctx.utIndice();
     anios.push({t:u.temporada,edad:g.runner.age,ix:ix.valido?ix.valor:0,sem:(u.semanasRecupera||{})[u.temporada]||0,st:{...g.runner.stats},prep:med(Object.values(u.prep)),dinero:u.dinero,esc:u.escalon});
@@ -131,6 +135,8 @@ function filaVida(n,S){
   return L;
 }
 
+module.exports={T,ctx,vida,tirada,corre,nueva,race};
+if(require.main===module){
 bloque('carrera',()=>{
   ['tresvalles','collado','leire','macizo','branas','hielo','costa','millas'].forEach(id=>filaCarrera(`${id} · preparación 75`,id,{prep:75}));
   Object.keys(RITMO).forEach(r=>filaCarrera(`macizo · ritmo ${r}`,'macizo',{prep:60},{ritmo:r}));
@@ -141,6 +147,7 @@ bloque('carrera',()=>{
   filaCarrera('macizo · sin comer','macizo',{prep:60},{come:false});filaCarrera('macizo · sin beber','macizo',{prep:60},{bebe:false});
 });
 bloque('tiempo',()=>{
+  if(ctx.ultraPasaAlgo)['macizo','millas','collado'].forEach(id=>{filaCarrera(`${id} · sin sucesos`,id,{prep:60},{eventos:false});[0,1,2].forEach(n=>filaCarrera(`${id} · siempre la opción ${n+1}`,id,{prep:60},{elige:n}));});
   ['nublado','calor','lluvia','tormenta','frio'].forEach(t=>filaCarrera(`macizo · ${t}`,'macizo',{prep:60,tiempo:t}));
   [['base',95],['encaje',95],['estomago',95],['nocturna',95],['termica',95]].forEach(([k,v])=>['nublado','calor'].forEach(t=>filaCarrera(`macizo · ${t} · ${k} ${v}, lo demás 45`,'macizo',{prep:45,preps:{[k]:v},tiempo:t})));
   filaCarrera('macizo · calor · todo 45','macizo',{prep:45,tiempo:'calor'});filaCarrera('macizo · nublado · todo 45','macizo',{prep:45,tiempo:'nublado'});
@@ -149,6 +156,7 @@ bloque('backyard',()=>{
   Object.keys(T.BY_EVENTOS).forEach(d=>{filaBackyard('sensato',{},d);filaBackyard('sensato y cuida el ánimo',{animo:1},d);filaBackyard('se sienta con lo que sobra',{sienta:'resto'},d);});
   filaBackyard('se sienta una vez',{sienta:'siempre'});filaBackyard('solo geles',{come:'gel'});filaBackyard('sin comer',{come:'nada'});filaBackyard('siempre suave',{esf:'suave'});filaBackyard('siempre vivo',{esf:'vivo'});
   filaBackyard('entra tarde siempre',{tarde:1,animo:1});filaBackyard('entra tarde cuando quedan 9',{tarde:9,animo:1});filaBackyard('sale fuerte siempre',{fuerte:1});filaBackyard('pacta',{pacto:1,animo:1});filaBackyard('se sienta a la vista',{vista:1,animo:1});filaBackyard('a la vista, repite',{vista:'repite'});
+  if(ctx.byPasaAlgo){filaBackyard('sin sucesos',{eventos:false});[0,1,2].forEach(n=>filaBackyard(`siempre la opción ${n+1}`,{elige:n}));}
   const L=filaBackyard('sensato (por circuito)',{animo:1},'nacional',['metronomo']);['corrible','mixto','tecnico'].forEach(c=>{const l=L.filter(x=>x.circ===c);console.log('   ',c,pc(l.filter(x=>x.gana).length,l.length),'de',l.length);});
 });
 bloque('finales',()=>{
@@ -162,3 +170,4 @@ bloque('vidas',()=>{
   filaVida('voluntario un año sí y otro no',{voluntario:1});filaVida('voluntario siempre',{voluntario:'siempre'});
   filaVida('vuelve siempre antes de tiempo',{recupera:'volver'});filaVida('dos carreras al año, sin backyard',{max:2,backyard:false});filaVida('se apunta a todo',{todo:1,max:9});filaVida('reconoce los recorridos',{reco:1});filaVida('cuida el ánimo y va al backyard de debajo',{animo:1,modesto:1});
 });
+}

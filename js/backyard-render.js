@@ -28,7 +28,7 @@ function renderByMenu(){
     <button class="pz-btn sec" style="margin-top:14px" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
 }
-window.byContinuar=()=>{const s=byTiradaGuardada();if(!s)return;G.by=s;G.screen=s.phase==='corral'?'byCorral':'byBell';render();};
+window.byContinuar=()=>{const s=byTiradaGuardada();if(!s)return;G.by=s;G.screen=s.evento?'byEvento':s.phase==='corral'?'byCorral':s.phase==='loop'?'byLoop':'byBell';render();};
 
 // El campamento: a qué backyard te apuntas y con quién (§ 24, § 18).
 function renderByPre(){
@@ -56,7 +56,7 @@ function renderByPre(){
     <button class="pz-btn sec" onclick="backToMainMenu()">← Menú principal</button>
   </div>`;
 }
-window.byEmpezar=()=>{const p=G._byPre||{};byStart({corredor:p.corredor,dificultad:p.dif,tenso:p.tenso});G._byPre=null;G.screen='byBell';render();};
+window.byEmpezar=()=>{const p=G._byPre||{};byStart({corredor:p.corredor,dificultad:p.dif,tenso:p.tenso});G._byPre=null;G.screen=byPasaAlgo('salida')?'byEvento':'byBell';render();};
 
 // La campana: cada hora te pregunta lo mismo, y esa repetición es el juego (§ 18).
 function renderByBell(){
@@ -91,9 +91,10 @@ function renderByBell(){
 // RC-156 (v114): dentro de Ultratrail la tirada se guarda con la partida, y se guardaba antes de
 // cambiar de pantalla: cerrar la app tras perder una vuelta te la devolvía. Ahora, siempre después.
 function byIr(pantalla){G.screen=pantalla;if(G.by&&G.by.ut)autoSave();render();window.scrollTo(0,0);}
-window.byBotonSalir=()=>{const b=G.by;b.aviso=null;b.bitacora=null;const r=bySalir(b.esfuerzo);byIr(r==='end'?'byEnd':'byLoop');};
+window.byBotonSalir=()=>{const b=G.by;b.aviso=null;b.bitacora=null;const r=bySalir(b.esfuerzo);byIr(r==='end'?'byEnd':byPasaAlgo('vuelta')?'byEvento':'byLoop');};
 window.byBotonNoSalgo=()=>{byNoSalgo();byIr('byEnd');};
-window.byBotonRutina=()=>{const r=byEncadenar();byIr(r==='end'?'byEnd':r==='bell'?'byBell':'byCorral');};
+window.byBotonRutina=()=>{const r=byEncadenar();byIr({end:'byEnd',bell:'byBell',evento:'byEvento',corral:'byCorral'}[r]);};
+window.byAlCorral=()=>{byEntrarCorral();byIr(byPasaAlgo('corral')?'byEvento':'byCorral');};
 
 // La vuelta: la que menos hace. Ya decidiste al salir (§ 18).
 function renderByLoop(){
@@ -103,7 +104,7 @@ function renderByLoop(){
   el.innerHTML=`<div class="pz">
     <div class="pz-cab-carrera"><div class="pz-cab-fila"><span class="pz-cab-nombre">Vuelta ${b.lap} · ${BY_KM_VUELTA.toString().replace('.',',')} km</span><span class="pz-cab-dato">${byMinSeg(b.lastLap)}</span></div></div>
     ${lineas.map(x=>`<div class="narrative-item">${esc(x.t)}</div>`).join('')}
-    <button class="pz-btn" style="margin-top:12px" onclick="byEntrarCorral();G.screen='byCorral';render();window.scrollTo(0,0)">Al corral — ${Math.max(0,Math.floor(60-b.lastLap))} min →</button>
+    <button class="pz-btn" style="margin-top:12px" onclick="byAlCorral()">Al corral — ${Math.max(0,Math.floor(60-b.lastLap))} min →</button>
   </div>`;
 }
 
@@ -123,6 +124,7 @@ function renderByCorral(){
     </div>
     ${b.aviso?`<div class="pz-diag ojo"><b>${b.aviso}</b></div>`:''}
     ${b.bitacora?`<div class="pz-diag">${b.bitacora}</div>`:''}
+    ${sucesoRecienteHTML(b.log,x=>x.lap===b.lap)}
     <div class="pz-tarjeta">
       ${byBarra('Piernas',b.piernas)}${byBarra('Energía',b.energia)}${byBarra('Lucidez',b.lucidez)}
       <div class="pz-efectos" style="margin-top:4px">${BY_PIES[b.pies]} · ${byAnimoTxt(b.animo)}${musica?' · con música':''}${b.pacto?` · con ${esc(b.pacto.name)}`:''}</div>

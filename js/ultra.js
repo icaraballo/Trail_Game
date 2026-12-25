@@ -332,8 +332,10 @@ function ultraStart({carrera,corredor,repuesto,bastones,chaqueta,sinRivales,obje
     vet:enModo?(G.ut.veterania||0):0,
     tiempo,
     alucina:enModo?(G.ut.opciones?.alucina||'pantalla'):'diario',
+    evento:null,sinBolsa:false,   // v140: el suceso pendiente, y si tu bolsa de vida se fue a otro sitio (eventos-ultra.js)
   };
   if(enModo)G.ut.carrera=carreraNueva;else G.ut={carrera:carreraNueva};   // en el modo, la misma carcasa (nada de copias)
+  pasaVez('ultra');pasaVez('ultra_salida');
   ultraLog(`El parte: ${ULTRA_TIEMPO[tiempo].txt}`);
   if(sinRivales)ultraLog(`Sales a las ${race.salida}:00, ${yo('sol{o|a}')}, sin dorsal. Nadie te espera en la meta.`);
   else ultraLog(race.noches?`Salida a las ${race.salida}:00. ${rivales.length+1} frontales en la plaza del pueblo.`
@@ -357,7 +359,7 @@ function ultraCosteTramo(c,s,nReco,p,log,t,luz){
   // nocturna de noche y la térmica solo con calor (RC-161). Ir sobrado da un poco (hasta −0,15).
   mult*=1+(d.base||0)*0.1+(baja?(d.encaje||0)*0.25:0)+(noche?(d.nocturna||0)*0.15:0)+(sol?0.03+(d.termica||0)*ULTRA_CALOR.tiempo:0);
   if(m){
-    if(m.bastones)mult*=s.type==='climb'?0.95:s.type==='flat'?1.01:1;   // bastones: subir mejor
+    if(m.bastones)mult*=s.type==='climb'?1-0.05*m.bastones:s.type==='flat'?1.01:1;   // bastones: subir mejor (con uno, la mitad)
     if(m.chaqueta)mult*=1.01;                                          // la chaqueta pesa
   }
   if(nReco!=null)mult*=[1.03,1.01,1,0.98][nReco];
@@ -478,7 +480,7 @@ function ultraCorrerBloque(ritmo){
   }
   c.bloque++;
   c.enBolsa=b.fin==='bolsa_vida';
-  if(c.enBolsa)c.bolsaN++;
+  if(c.enBolsa){c.bolsaN++;if(ultraSinBolsa(c))ultraLog('Tu bolsa no está. Llevaba el número de otro.');}
   // Sueño obligatorio (§ 12): en las de dos noches, con la lucidez hundida no se sigue sin dormir
   if(c.noches>=2&&c.lucidez<=10&&!c.sueno){c.sueno=true;ultraLog('Te duermes andando. Das dos pasos fuera del sendero sin darte cuenta. Hay que dormir.');}
   return c.enBolsa?'bolsa':'avituallamiento';
@@ -507,7 +509,7 @@ function ultraRivalesBloque(t0){
   let caen=0;const nombres=[];
   c.rivales.filter(x=>!x.out).forEach(x=>{
     const desgaste=1+(1-x.aguante)*prog*prog*0.6;
-    x.time+=Math.round(blockBase*x.mult*desgaste*ULTRA_TIEMPO[c.tiempo||'nublado'].rival*(0.95+Math.random()*0.1)*(ultraEsNoche(c,x.time)?1.06:1));
+    x.time+=Math.round(blockBase*x.mult*desgaste*ULTRA_TIEMPO[c.tiempo||'nublado'].rival*(0.95+Math.random()*0.1)*(ultraEsNoche(c,x.time)?1.06:1))+ultraSucesoRival();
     x.km=b.km[1];
     const pDrop=0.006+(1-x.aguante)*prog*0.03+(ultraEsNoche(c,x.time)?0.005:0);
     if(Math.random()<pDrop){x.out=true;x.motivo='abandono';caen++;}
@@ -550,6 +552,7 @@ function ultraParar(id){
   const lista=c.enBolsa?ULTRA_BOLSA:ultraAvitualla(c);
   const a=lista.find(x=>x.id===id);if(!a)return false;
   if(c.paradaUsada.includes(id)&&id!=='gel')return false;
+  if(id==='calcetines'&&ultraSinBolsa(c))return false;
   c.paradaUsada.push(id);
   G.time+=a.min*60;
   const abs=[1,0.5,0.15][c.estomago]*(0.7+getEffStat('nutricion')/170)*(1+(c.vet||0)/300);
@@ -573,8 +576,10 @@ function ultraAvitualla(c){
 }
 // ¿Hay batería esperando en esta bolsa? La del repuesto, en la primera; en las de dos noches,
 // otra en la segunda (la dejaste preparada).
+// La primera bolsa de vida se perdió por el camino: ni calcetines ni batería (eventos-ultra.js)
+function ultraSinBolsa(c){return !!c.sinBolsa&&c.enBolsa&&c.bolsaN===1;}
 function ultraBateriaEnBolsa(c){
-  const f=c.frontal;if(!c.enBolsa||(f.bolsas||[]).includes(c.bolsaN))return false;
+  const f=c.frontal;if(!c.enBolsa||ultraSinBolsa(c)||(f.bolsas||[]).includes(c.bolsaN))return false;
   return (c.bolsaN===1&&f.repuesto==='bolsa')||(c.bolsaN===2&&c.noches>=2);
 }
 function ultraRetirarse(){

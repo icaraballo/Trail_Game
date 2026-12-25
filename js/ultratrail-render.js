@@ -169,7 +169,7 @@ function renderUtHub(){
 }
 window.utBoton=()=>{
   const ci=utCiclo();
-  if(ci.fase==='backyard'){if(utEmpezarBackyard()){G.screen='byBell';autoSave();render();window.scrollTo(0,0);}return;}
+  if(ci.fase==='backyard'){if(utEmpezarBackyard()){G.screen=byPasaAlgo('salida')?'byEvento':'byBell';autoSave();render();window.scrollTo(0,0);}return;}
   // Las fases y la recuperación tienen su pantalla de decisión; lo demás avanza directo
   if(['base','especifico','afinado'].includes(ci.fase)){G._utFase={fase:ci.fase,plan:null,vol:'normal'};G.screen='utFase';render();window.scrollTo(0,0);return;}
   if(ci.fase==='recuperacion'){G.screen='utRecup';render();window.scrollTo(0,0);return;}
@@ -183,7 +183,7 @@ window.utVolverDeBackyard=()=>{utCerrarBackyard();G.screen='utHub';autoSave();re
 // Al acabar una fase o una recuperación: a la carrera, al cierre de año o al hub.
 function utTrasAvanzar(r){
   G._utFase=null;
-  G.screen=r==='carrera'?'utPre':r==='temporada'?'utTemporada':'utHub';
+  G.screen=r==='carrera'?'utPre':r==='temporada'?'utTemporada':r==='ok'&&utPasaAlgo()?'utEntre':'utHub';
   if(r==='carrera')G._utPre=null;
   autoSave();render();window.scrollTo(0,0);
 }

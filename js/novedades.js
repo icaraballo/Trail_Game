@@ -7,6 +7,13 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '140':[
+    '+ Ultratrail: en carrera pasan cosas, y decides tú. Un bar abierto, un búho que se lleva la gorra, las cuatro de la mañana. Tres o cuatro por carrera, según la hora, el tiempo y cómo vas.',
+    '+ Backyard: la vaca que se ha puesto de pie, tu equipo dormido con la olla en la mano, y lo que se dice cuando quedáis dos. Uno cada cuatro o cinco vueltas, y la rutina se para.',
+    '+ Antes de la salida, también: la bolsa de vida con el número de otro, el sitio en el corral.',
+    '+ Ultratrail: entre semanas también hay vida.',
+    '~ Lo que sale en una carrera no vuelve en las tres siguientes.',
+  ],
   '139':[
     '+ Clásico y Exprés: 92 cosas nuevas en carrera. Avispas, jamón, un túnel, la niña del vaso, bajar de culo por el barro. Según el sitio, el mes, el tiempo y quién corre a tu lado.',
     '+ La mañana de la carrera: calcetines que se quedan en casa, sitios donde no se puede aparcar, un dorsal con guantes. En una de cada tres, también en Canicross.',

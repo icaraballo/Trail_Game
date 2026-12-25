@@ -157,7 +157,10 @@ function byStart({corredor,dificultad,ultra,tenso}){
     ut:!!ultra, base:ultra?ultra.base:null,
     // «Modo tenso» (§ 18): el corral corre en tiempo real. Opcional; por defecto, no.
     tenso:!!tenso,
+    // v140: lo que pasa (eventos-ultra.js): el suceso pendiente, lo que deja para la vuelta siguiente y dónde montaste
+    evento:null, luego:[], sitio:0, piesQuietos:0,
   };
+  byMemoria();pasaVez('backyard');pasaVez('backyard_salida');
   G.by.animo=byClamp(70+G.by.dia*-8);
   byLog(`${BY_ORGANIZADOR} toca el cencerro en ${BY_LUGAR}. ${ev.n} corredores en la línea.`);
   // El circuito decide mucho y no se decía en ningún sitio (RC-154)
@@ -204,6 +207,7 @@ function byTiempoPrevisto(esf){
   if(b.lucidez<15)t+=(15-b.lucidez)*0.25;
   t+=byFrenoAnimo();
   if(b.pacto)t+=1.5;   // correr acompañado: los dos más lentos
+  t+=(b.luego||[]).reduce((a,x)=>a+x.min,0);   // lo que te dejó un suceso para esta vuelta (eventos-ultra.js)
   return t;
 }
 
@@ -222,10 +226,12 @@ function byCorrerVuelta(esf){
   let pierna=e.piernas*res*(1+n/160)*b.circ.piernas*(noche&&b.circ.asfaltoNoche?1.2:1)*(b.pies>=2?1.15:1);
   if(b.pacto)pierna*=0.85;
   if(b.farol.fuerte)pierna+=2;
+  (b.luego||[]).forEach(x=>{pierna-=x.piernas;if(!x.masDe||t>x.masDe)b.animo+=x.animo;if(x.masDe&&t>x.masDe)byLog(`Pasas de ${x.masDe} minutos. En la barra lo celebran.`);});
+  b.luego=[];
   b.piernas=byClamp(b.piernas-pierna);
   b.energia=byClamp(b.energia-e.energia*(1.3-b.st.est/200)*(b.base!=null?1.25-b.base/200:1));
   b.lucidez=byClamp(b.lucidez-(noche?6*(1.3-b.st.mente/100):1.5)-n*0.015);
-  if(Math.random()<0.06+(llueve?0.12:0)+n*0.002)b.pies=Math.min(3,b.pies+1);
+  if(Math.random()<0.06+(llueve?0.12:0)+n*0.002&&b.piesQuietos!==n)b.pies=Math.min(3,b.pies+1);
   // Ánimo: las horas, la noche y la lluvia lo bajan; la compañía lo sostiene, y una cabeza fuerte aguanta
   b.animo-=(1.2+n*0.04)*(1.5-b.st.mente/100);
   if(noche&&!b.pacto)b.animo-=2;
@@ -259,6 +265,8 @@ function byCampanaRivales(){
   const noche=byEsNoche(n),tardeDia2=n>=33&&n<=37;
   const caen=[];
   vivos.forEach(r=>{
+    if(r.noSale){caen.push(r);return;}      // lo decidió un suceso (eventos-ultra.js)
+    if(r.sale){r.sale=false;return;}
     let h=1/(1+Math.exp(-(n-r.cap)/2.5));
     if(noche)h*=1.3;
     if(tardeDia2)h*=1.25;
@@ -310,10 +318,18 @@ function byFarolRival(){
 // ── El corral ──────────────────────────
 function byEntrarCorral(){
   const b=G.by;
-  b.corral=Math.max(0,Math.floor(60-b.lastLap));
+  b.corral=Math.max(0,Math.floor(60-b.lastLap))+(b.sitio&&b.lap%b.sitio===0?1:0);   // el sitio junto a los baños
   b.corralUsado=[];
   b.phase='corral';
   byGuardar();
+}
+// A partir de cierta fatiga, puede que no te levantes. El juego no lo impide (§ 18).
+function bySeQueda(){
+  const b=G.by;
+  if(Math.random()>=byClamp((40-byPeor())/60,0,0.5))return false;
+  b.result={kind:'dnf',laps:b.lap,why:'Te sentaste. Suena el cencerro y no te levantas.'};
+  byLog('Te sientas un momento. Cuando quieres darte cuenta, el cencerro ya ha sonado.');
+  return true;
 }
 function byAccionCabe(min){return G.by.corral>=min;}
 // Aplica una acción del corral. Devuelve false si no cabía.
@@ -329,13 +345,7 @@ function byHacer(id){
   if(id==='siesta'){b.lucidez=byClamp(b.lucidez+18*Math.max(0.35,1-b.lap/140));b.piernas=byClamp(b.piernas+0.5);}   // la deuda de sueño se acumula
   if(id==='equipo')b.animo=byClamp(b.animo+6);
   if(id==='sentarse'){
-    // A partir de cierta fatiga, puede que no te levantes. El juego no lo impide (§ 18).
-    const peor=Math.min(b.piernas,b.energia,b.lucidez,b.animo);
-    if(Math.random()<byClamp((40-peor)/60,0,0.5)){
-      b.result={kind:'dnf',laps:b.lap,why:'Te sentaste. Suena el cencerro y no te levantas.'};
-      byLog('Te sientas un momento. Cuando quieres darte cuenta, el cencerro ya ha sonado.');
-      return 'silla';
-    }
+    if(bySeQueda())return 'silla';
     // RC-15: con +1,5 y +3, sentarse en cada vuelta ganaba hasta el Mundial
     b.piernas=byClamp(b.piernas+0.4);b.energia=byClamp(b.energia+2);b.lucidez=byClamp(b.lucidez+2);b.animo=byClamp(b.animo+1);
   }
@@ -463,7 +473,9 @@ function byEncadenar(){
     const r=bySalir(b.rutina.esfuerzo);
     hechas++;
     if(r==='end')return 'end';
+    if(byPasaAlgo('vuelta')){motivo='Ha pasado algo.';break;}
     byEntrarCorral();
+    if(byPasaAlgo('corral')){motivo='Ha pasado algo.';break;}
     const falta=byRutinaMin()-b.corral;
     if(falta>0){motivo=`Tu rutina ya no cabe en la hora. Te faltan ${falta} minuto${falta>1?'s':''}. ¿Qué quitas?`;break;}
     b.rutina.acciones.forEach(id=>byHacer(id));
@@ -477,5 +489,5 @@ function byEncadenar(){
   b.bitacora=`Vueltas ${ini.lap}−${b.lap} · rutina mantenida${caidoTxt} · piernas ${Math.round(ini.piernas)}→${Math.round(b.piernas)}`;
   b.aviso=motivo||null;
   byGuardar();
-  return b.phase==='bell'?'bell':'corral';
+  return b.evento?'evento':b.phase==='bell'?'bell':'corral';
 }

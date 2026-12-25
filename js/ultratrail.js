@@ -494,6 +494,7 @@ function utNueva({nombre,perfil,edad,alucina,tenso,genero}){
     piedras:{saldo:0,ultima:null},sorteo:null,sorteos:[],creditoVoluntario:[],
     material:{frontal:false,bastones:false,chaqueta:false,zapatillasKm:250},indices:{},
     reco:{},recoSuelo:{},recoDia:null,vispera:null,
+    evento:null,huboSuceso:0,   // v140: lo que pasa entre semanas (eventos-ultra.js), una vez por temporada como mucho
     veterania:0,semanasRecupera:{},final:null,retirado:false,contactoSponsor:false,
     // Opciones de partida, por defecto apagadas: alucinaciones en pantalla (§ 14) y modo tenso (§ 18)
     opciones:{alucina:ULTRA_ALUCINA[alucina]?alucina:'pantalla',tenso:!!tenso}};

@@ -143,7 +143,7 @@ function utPreMaterialHTML(race,sel){
       <div class="pz-fila"><span class="pz-fila-txt"><b>Zapatillas</b><div class="pz-efectos">${m.zapatillasKm>=UT_ZAPAS_VIDA?'Gastadas: las piernas lo van a notar.':`${m.zapatillasKm} km de ${UT_ZAPAS_VIDA}.`}</div></span></div>
     </div>`;
 }
-window.utSalir=()=>{const p=G._utPre||{};ultraStart({carrera:p.carrera,corredor:p.corredor,repuesto:p.repuesto,bastones:p.bastones,chaqueta:p.chaqueta,sinRivales:p.sinRivales,objetivo:p.sinRivales?G.ut?.final?.proyecto?.objetivo:undefined});G._utPre=null;G.screen='utBloque';utGuardarCarrera();render();window.scrollTo(0,0);};
+window.utSalir=()=>{const p=G._utPre||{};ultraStart({carrera:p.carrera,corredor:p.corredor,repuesto:p.repuesto,bastones:p.bastones,chaqueta:p.chaqueta,sinRivales:p.sinRivales,objetivo:p.sinRivales?G.ut?.final?.proyecto?.objetivo:undefined});G._utPre=null;G.screen=ultraPasaAlgo(true)?'utEvento':'utBloque';utGuardarCarrera();render();window.scrollTo(0,0);};
 
 // El avituallamiento: paras (o no) y eliges ritmo para el bloque que viene.
 function renderUtBloque(){
@@ -181,11 +181,11 @@ function utGuardarCarrera(){
 function ultraSueltaGuardada(){try{const s=LS.json('ultra_run',null);return s&&s.v===1&&s.ut?.carrera&&!s.ut.carrera.fin?s:null;}catch(e){return null;}}
 window.utContinuarSuelta=()=>{const s=ultraSueltaGuardada();if(!s)return;
   ['ut','selectedRaces','seg','time','paceLog','runner','weather'].forEach(k=>{G[k]=s[k];});G.currentRaceIdx=0;
-  G.screen=['utBloque','utBolsa'].includes(s.screen)?s.screen:'utBloque';render();window.scrollTo(0,0);};
+  G.screen=['utBloque','utBolsa','utEvento'].includes(s.screen)?s.screen:'utBloque';render();window.scrollTo(0,0);};
 window.utParar=id=>{ultraParar(id);utGuardarCarrera();render();};
 window.utRetirarme=()=>{ultraRetirarse();G.screen='utFin';utGuardarCarrera();render();};
 window.utSalirBolsa=()=>{const c=ultraCarrera();c.enBolsa=false;c.paradaUsada=[];G.screen='utBloque';utGuardarCarrera();render();window.scrollTo(0,0);};
-window.utCorrer=()=>{const r=ultraCorrerBloque(ultraCarrera().ritmo);G.screen=r==='fin'?'utFin':r==='bolsa'?'utBolsa':'utBloque';utGuardarCarrera();render();window.scrollTo(0,0);};
+window.utCorrer=()=>{const r=ultraCorrerBloque(ultraCarrera().ritmo);G.screen=r==='fin'?'utFin':ultraPasaAlgo()?'utEvento':r==='bolsa'?'utBolsa':'utBloque';utGuardarCarrera();render();window.scrollTo(0,0);};
 
 // La bolsa de vida: el cronómetro de parada corre a la vista y debe ser incómoda (§ 14, 2).
 function renderUtBolsa(){
@@ -198,9 +198,10 @@ function renderUtBolsa(){
       <div class="pz-franja-sub" style="margin:0 0 2px">Bolsa de vida · en la bolsa</div>
       <div class="pz-franja-num" style="font-size:52px">${parado} min</div>
     </div>
+    ${sucesoRecienteHTML(c.log,x=>x.bloque===c.bloque)}
     ${utEstado()}
-    ${ULTRA_BOLSA.map(a=>{const hecho=c.paradaUsada.includes(a.id),no=a.id==='bateria'&&!ultraBateriaEnBolsa(c);
-      return `<button class="pz-opcion sin-check${hecho||no?' pz-bloqueado':''}" style="padding:10px 14px" ${hecho||no?'':`onclick="utParar('${a.id}')"`}><span style="float:right" class="pz-num">${a.min}'</span><b>${a.label}</b>${hecho?'<div class="pz-efectos">hecho</div>':no&&a.id==='bateria'?'<div class="pz-efectos">no la dejaste aquí</div>':''}</button>`;}).join('')}
+    ${ULTRA_BOLSA.map(a=>{const hecho=c.paradaUsada.includes(a.id),sin=ultraSinBolsa(c),no=a.id==='bateria'?!ultraBateriaEnBolsa(c):a.id==='calcetines'&&sin;
+      return `<button class="pz-opcion sin-check${hecho||no?' pz-bloqueado':''}" style="padding:10px 14px" ${hecho||no?'':`onclick="utParar('${a.id}')"`}><span style="float:right" class="pz-num">${a.min}'</span><b>${a.label}</b>${hecho?'<div class="pz-efectos">hecho</div>':no?`<div class="pz-efectos">${sin?'tu bolsa no ha llegado':'no la dejaste aquí'}</div>`:''}</button>`;}).join('')}
     ${c.sueno?`<div class="pz-diag menos" style="margin-top:12px">Te estás durmiendo de pie. Duerme antes de salir o retírate aquí.</div>`:''}
     <button class="pz-btn" style="margin-top:12px" ${c.sueno?'disabled':'onclick="utSalirBolsa()"'}>Salir de la bolsa →</button>
     ${c.sueno?`<button class="pz-btn sec" onclick="utRetirarme()">Retirarme aquí</button>`:''}

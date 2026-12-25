@@ -186,7 +186,7 @@ function devPuesto(){
   const m=devModo();
   if(m==='coach'){const d=G.coachRaceData;if(!d||G.screen!=='coachRace')return null;const i=Math.max(0,Math.min(d.segments.length,G.coachRaceAnimIdx)-1);return {pos:d.segments[i].puesto,total:(d.rivals||[]).length+1};}
   if(m==='canicross'){const rs=G.cnRaceState;if(!rs||rs.done||G.screen!=='canicrossSegment')return null;const t=rs.rivals.map(r=>cnRivalTime(r,rs.currentSeg)).filter(Number.isFinite);return {pos:t.filter(x=>x<rs.time+(rs.timePenalty||0)).length+1,total:t.length+1};}
-  if(m==='ultratrail'||m==='ultra'){const c=ultraCarrera();if(!c||c.fin||!/^ut(Bloque|Bolsa)$/.test(G.screen))return null;return {pos:c.rivales.filter(r=>!r.out&&r.time<G.time).length+1,total:c.rivales.filter(r=>!r.out).length+1};}
+  if(m==='ultratrail'||m==='ultra'){const c=ultraCarrera();if(!c||c.fin||!/^ut(Bloque|Bolsa|Evento)$/.test(G.screen))return null;return {pos:c.rivales.filter(r=>!r.out&&r.time<G.time).length+1,total:c.rivales.filter(r=>!r.out).length+1};}
   if(m==='clasico'||m==='expres'){if(!devEnCarrera())return null;return {pos:G.rivals.filter(r=>r.time<G.time).length+1,total:G.rivals.length+1};}
   return null;
 }
@@ -378,8 +378,26 @@ const DEV_SACA={
   club:{txt:'En el club',m:['club'],va:()=>{},saca:id=>devSacaClub(id),opc:()=>(G.clubModeData?.pendingEvent?.options||[]).map(o=>o.text),contesta:i=>doClubEvent(i)},
   cn:{txt:'En carrera',m:['canicross'],va:()=>{const rs=G.cnRaceState;if(!(G.screen==='canicrossSegment'&&rs&&!rs.done))devAvanza(()=>G.screen==='canicrossSegment',{que:'salir a correr'});rs&&(rs.pendingEvent=null);},saca:id=>devSacaCn(id),
     opc:()=>(G.cnRaceState?.pendingEvent?.options||[]).map(o=>o.label||o.text),contesta:i=>cnMakeDecision(i)},
+  ultraEvento:{txt:'En carrera',m:['ultratrail','ultra'],va:()=>devAUltra(),saca:id=>devSacaUltra(id),opc:()=>devOpcUltra(false),contesta:i=>utElige(montaUltra(ultraCarrera().evento.id).choices[i].i)},
+  ultraSalida:{txt:'Antes de la salida',m:['ultratrail','ultra'],va:()=>devAUltra(),saca:id=>devSacaUltra(id),opc:()=>devOpcUltra(true),contesta:i=>utElige(montaUltra(ultraCarrera().evento.id).choices[i].i)},
+  byVuelta:{txt:'En la vuelta',m:['backyard'],va:()=>devABackyard(),saca:id=>devSacaBy(id,'vuelta'),opc:()=>devOpcBy('vuelta'),contesta:i=>byElige(montaBy(G.by.evento).choices[i].i)},
+  byCorral:{txt:'En el corral',m:['backyard'],va:()=>devABackyard(),saca:id=>devSacaBy(id,'corral'),opc:()=>devOpcBy('corral'),contesta:i=>byElige(montaBy(G.by.evento).choices[i].i)},
+  bySalida:{txt:'Antes de la salida',m:['backyard'],va:()=>devABackyard(),saca:id=>devSacaBy(id,'salida'),opc:()=>devOpcBy('salida'),contesta:i=>byElige(montaBy(G.by.evento).choices[i].i)},
+  utEntre:{txt:'Entre semanas',m:['ultratrail'],va:()=>{if(!G.ut||!G.ut.prep)devAvanza(()=>G.screen==='utHub',{que:'tener corredor'});},saca:id=>{G.ut.evento={id};G.screen='utEntre';},opc:()=>G.ut&&G.ut.evento?montaUt(G.ut.evento.id).choices.map(c=>c.text):[],contesta:i=>utEntreElige(montaUt(G.ut.evento.id).choices[i].i)},
   prote:{txt:'En la casa',m:['protectora'],va:()=>{},saca:id=>{G.prote.evento=id;G.screen='proteEvento';},opc:()=>(PR_EVENTOS.find(e=>e.id===G.prote?.evento)?.op||[]).map(o=>o.l),contesta:i=>prEventoElegir(i)},
 };
+// La ultra y el backyard (v140): llegar hasta donde cabe, sacarlo y leer sus opciones
+function devAUltra(){if(ultraCarrera())ultraCarrera().evento=null;if(!ultraCarrera()||ultraCarrera().fin||!/^ut(Bloque|Bolsa)$/.test(G.screen)){if(ultraCarrera()&&!ultraCarrera().fin)G.screen='utBloque';else devACarrera();}if(!ultraCarrera().bloque)devAvanza(()=>G.screen==='utBloque'&&ultraCarrera().bloque>=1,{que:'correr el primer bloque'});}
+function devABackyard(){if(G.by)G.by.evento=null;if(!G.by||G.by.result)devACarrera();else if(G.by.phase!=='corral'){if(G.by.phase==='bell')G.screen='byBell';devACarrera();}}
+function devSacaUltra(id){ultraCarrera().evento={id:id.replace('ultra:','')};G.screen='utEvento';}
+function devSacaBy(id,donde){
+  const b=G.by,x=id.replace('by:',''),quedan={b_cinco:5,b_una_mas:3,b_dormido:3,b_risa:2,b_equipo:2,b_musica:2}[x];
+  if(quedan){byVivos().slice(quedan-1).forEach(r=>{r.out=true;r.outLap=b.lap;});byMaterializar();}
+  b.phase={salida:'bell',vuelta:'loop',corral:'corral'}[donde];if(donde==='corral')b.corral=Math.max(8,b.corral);else if(donde==='vuelta')b.lastLap=Math.min(b.lastLap,54);
+  b.evento=bySuceso(x,donde);G.screen='byEvento';
+}
+const devOpcUltra=salida=>{const e=ultraCarrera()&&ultraCarrera().evento;return e&&(e.id in SALIDA_ULTRA)===salida?montaUltra(e.id).choices.map(c=>c.text):[];};
+const devOpcBy=donde=>{const e=G.by&&G.by.evento;return e&&e.donde===donde?montaBy(e).choices.map(c=>c.text):[];};
 function devIrATramo(){
   if(!devEnCarrera())devAvanza(()=>G.screen==='segment',{que:'salir a correr'});
   G.midRaceEvent=null;clearExpressTimer();G.screen='segment';
@@ -409,7 +427,7 @@ function devGrupos(){return [...DEV_EVENT_GROUPS,DEV_GRUPO_PROTE].map(g=>({...g,
 let DEV_LISTA_EV=null;
 function devEventos(){return DEV_LISTA_EV||(DEV_LISTA_EV=devGrupos().flatMap(g=>g.items().map(e=>({gid:g.id,id:e.id,titulo:gen(devPlain(e.title).replace(/\{\w+\}/g,'alguien')),modo:g.s.m[0],donde:g.s.txt}))));}
 const devEventoQueSale=()=>{for(const [gid,s] of Object.entries(DEV_SACA)){try{const o=s.opc();if(o.length&&s.contesta&&devEventoVisible(gid))return {gid,opc:o};}catch(e){/* ese modo no está */}}return null;};
-function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',manana:'manana',mananaCn:'manana',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
+function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',manana:'manana',mananaCn:'manana',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',ultraEvento:'utEvento',ultraSalida:'utEvento',byVuelta:'byEvento',byCorral:'byEvento',bySalida:'byEvento',utEntre:'utEntre',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
 // Saca un evento ahora. Si no estás en su modo, monta una partida de ese modo
 function devSacaEvento(gid,id){
   const s=DEV_SACA[gid];

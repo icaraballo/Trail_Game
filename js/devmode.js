@@ -59,6 +59,12 @@ const DEV_ARMABLE={
   coachMidEvent: {when:'carrera',  txt:v=>'Entrenador, en la próxima carrera: '+devEvtTitle(v)},
   cnEvent:       {when:'tramo',    txt:v=>'Canicross, próximo tramo: '+devEvtTitle(v)},
   manana:        {when:'carrera',  txt:v=>'La mañana de la próxima carrera: '+devEvtTitle(v)},
+  ultraEvento:   {when:'tramo',    txt:v=>'Ultra, al acabar el próximo bloque: '+devEvtTitle(v)},
+  ultraSalida:   {when:'carrera',  txt:v=>'Antes de la próxima ultra: '+devEvtTitle(v)},
+  byVuelta:      {when:'tramo',    txt:v=>'Backyard, en la próxima vuelta: '+devEvtTitle(v)},
+  byCorral:      {when:'tramo',    txt:v=>'Backyard, en el próximo corral: '+devEvtTitle(v)},
+  bySalida:      {when:'carrera',  txt:v=>'Antes del próximo backyard: '+devEvtTitle(v)},
+  utEntre:       {when:'ya',       txt:v=>'Ultratrail, al volver al plan: '+devEvtTitle(v)},
   betweenEvent:  {when:'carrera',  txt:v=>'Al terminar la próxima carrera: '+devEvtTitle(v)},
   trainingEvent: {when:'carrera',  txt:v=>'Al elegir el próximo bloque de entreno: '+devEvtTitle(v)},
   dayCondition:  {when:'carrera',  txt:v=>'Condición del día de la próxima carrera: '+v},
@@ -661,6 +667,19 @@ const DEV_EVENT_GROUPS=[
     items:()=>CLUB_EVENTS.map(e=>({id:e.id,title:e.title})),
     canLaunch:()=>G.clubModeData?null:'Necesita un club fundado (usa «Ir a Club»)',
     launch:id=>{const ev=clubPreparaEvento(CLUB_EVENTS.find(e=>e.id===id),G.clubModeData);if(!ev)throw new Error('Ese evento no viene a cuento ahora (sin sitio, sin patrocinadores, poca gente…)');G.clubModeData.pendingEvent=ev;G.screen='clubEvent';}},
+  // v140: la ultra y el backyard. saca los prepara devmandos.js (devSacaUltra, devSacaBy)
+  {id:'ultraEvento',label:'Ultra · en carrera',mode:'ultratrail',when:'tramo',armKey:'ultraEvento',items:()=>Object.entries(EVENTOS_ULTRA).map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>/^ut(Bloque|Bolsa|Evento)$/.test(G.screen)&&ultraCarrera()?null:'Necesita una ultra en carrera',canArm:()=>null,launch:id=>devSacaUltra(id)},
+  {id:'ultraSalida',label:'Ultra · antes de la salida',mode:'ultratrail',when:'carrera',armKey:'ultraSalida',items:()=>Object.keys(SALIDA_ULTRA).map(id=>({id:'ultra:'+id,title:textoSalida(id)[0]})),
+    canLaunch:()=>/^ut(Bloque|Bolsa|Evento)$/.test(G.screen)&&ultraCarrera()?null:'Necesita una ultra en carrera',launch:id=>devSacaUltra(id)},
+  {id:'byVuelta',label:'Backyard · en la vuelta',mode:'backyard',when:'tramo',armKey:'byVuelta',items:()=>Object.entries(EVENTOS_BY).filter(([,e])=>e[2]==='vuelta').map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>G.by&&!G.by.result?null:'Necesita un backyard en marcha',canArm:()=>null,launch:id=>devSacaBy(id,'vuelta')},
+  {id:'byCorral',label:'Backyard · en el corral',mode:'backyard',when:'tramo',armKey:'byCorral',items:()=>Object.entries(EVENTOS_BY).filter(([,e])=>e[2]==='corral').map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>G.by&&!G.by.result?null:'Necesita un backyard en marcha',canArm:()=>null,launch:id=>devSacaBy(id,'corral')},
+  {id:'bySalida',label:'Backyard · antes de la salida',mode:'backyard',when:'carrera',armKey:'bySalida',items:()=>Object.keys(SALIDA_BY).map(id=>({id:'by:'+id,title:textoSalida(id)[0]})),
+    canLaunch:()=>G.by&&!G.by.result?null:'Necesita un backyard en marcha',launch:id=>devSacaBy(id,'salida')},
+  {id:'utEntre',label:'Ultratrail · entre semanas',mode:'ultratrail',when:'ya',armKey:'utEntre',items:()=>Object.entries(EVENTOS_UT).map(([id,e])=>({id,title:e[0]})),
+    canLaunch:()=>G.ut&&G.ut.prep?null:'Necesita una partida de Ultratrail',canArm:()=>null,launch:id=>{G.ut.evento={id};G.screen='utEntre';}},
   {id:'cn',label:'Canicross',mode:'canicross',when:'tramo',armKey:'cnEvent',provisional:true,
     items:()=>devCnPool().map(e=>({id:e.id,title:gen(e.text||e.id).replace(/\[DOG\]/g,'el perro').replace(/\[EX\]/g,'el de antes').replace('[KM]','X')})),
     canArm:()=>cnActiveDog()?null:'Necesita un perro (usa «Ir a Canicross»)'},
@@ -2044,6 +2063,10 @@ function devPendingNow(){
   put('between',G.pendingEvent);
   if(G.manana)put(esMananaCn(G.manana.id)?'mananaCn':'manana',G.manana);
   put('training',G.trainingEvent);
+  {const c=ultraCarrera(),b=G.by,de=(id,t)=>({id,title:t});
+    if(c&&c.evento){const sal=c.evento.id in SALIDA_ULTRA;put(sal?'ultraSalida':'ultraEvento',sal?de('ultra:'+c.evento.id,textoSalida(c.evento.id)[0]):de(c.evento.id,EVENTOS_ULTRA[c.evento.id][0]));}
+    if(b&&b.evento){const sal=b.evento.donde==='salida';put(sal?'bySalida':b.evento.donde==='vuelta'?'byVuelta':'byCorral',sal?de('by:'+b.evento.id,textoSalida(b.evento.id)[0]):de(b.evento.id,EVENTOS_BY[b.evento.id][0]));}
+    if(G.ut&&G.ut.evento)put('utEntre',de(G.ut.evento.id,EVENTOS_UT[G.ut.evento.id][0]));}
   (G.monthlyEvents||[]).forEach(e=>{if(e&&!e.resolved)put('monthly',e);});
   put('coachMid',G.coachRaceEventPending);
   put('coachBetween',G.coachPendingEvent);
@@ -2054,6 +2077,8 @@ function devPendingNow(){
 function devMomentText(mode){
   if(mode==='coach')return 'temporada '+(G.coachSeason||1)+', carrera '+((G.coachRaceIdx||0)+1);
   if(mode==='club')return G.clubModeData?'temporada '+G.clubModeData.temporada:'';
+  if(mode==='backyard')return G.by?'vuelta '+G.by.lap:'';
+  if(mode==='ultratrail')return 'temporada '+(G.ut?.temporada||1)+(ultraCarrera()?', bloque '+ultraCarrera().bloque:'');
   if(mode==='canicross')return 'temporada '+(G.cnSeason||1)+(G.cnRaceState?', tramo '+((G.cnRaceState.currentSeg||0)+1):'');
   const races=G.selectedRaces||[];
   return 'año '+G.year+' · T'+G.currentQuarter+(races[G.currentRaceIdx]?' · carrera '+(G.currentRaceIdx+1)+' ('+races[G.currentRaceIdx].name+'), tramo '+((G.seg||0)+1):'');
@@ -2084,11 +2109,14 @@ function devDiaryPush(e){
   if(DEV.diary.length>200)DEV.diary.length=200;
 }
 // Resolutores: se captura el pendiente y la opción antes, y el efecto después.
-const DEV_EFFECT_RE=/^(money|time|bodyLoad|followers|runner\.|coach|clubModeData\.|dog\.)/;
+const DEV_EFFECT_RE=/^(money|time|bodyLoad|followers|runner\.|coach|clubModeData\.|dog\.|ut\.(dinero|carga|prep|carrera\.(lucidez|estomago|pies|frontal))|by\.(lap|lastLap|corral|piernas|energia|lucidez|animo|pies|inv))/;
 const DEV_RESOLVERS=[
   ['resolveMidRaceEvent','clasico',a=>G.midRaceEvent,(ev,a)=>(ev.choices||[]).find(c=>c.id===a[1])],
   ['handleEv','clasico',a=>G.pendingEvent,(ev,a)=>(ev.choices||[])[a[1]]],
   ['eligeManana','clasico',a=>G.manana,(ev,a)=>(ev.choices||[])[a[0]]],
+  ['utElige','ultratrail',a=>ultraCarrera()&&ultraCarrera().evento&&montaUltra(ultraCarrera().evento.id),(ev,a)=>ev.choices.find(c=>c.i===a[0])],
+  ['byElige','backyard',a=>G.by&&G.by.evento&&montaBy(G.by.evento),(ev,a)=>ev.choices.find(c=>c.i===a[0])],
+  ['utEntreElige','ultratrail',a=>G.ut&&G.ut.evento&&montaUt(G.ut.evento.id),(ev,a)=>ev.choices.find(c=>c.i===a[0])],
   ['resolveMonthlyEvent','clasico',a=>(G.monthlyEvents||[])[a[0]],(ev,a)=>(ev.options||[])[a[1]]],
   ['doCoachMidRaceEvent','coach',a=>G.coachRaceEventPending,(ev,a)=>(ev.choices||[])[a[0]]],
   ['doCoachEventChoice','coach',a=>G.coachPendingEvent,(ev,a)=>(ev.choices||[])[a[0]]],

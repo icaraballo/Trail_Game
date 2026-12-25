@@ -1366,7 +1366,7 @@ function aplicaEntre(o){
 // salido no vuelve en las MEMORIA_EVENTOS siguientes; si no queda nada nuevo que encaje, vuelve algo de lo más antiguo.
 // Así añadir eventos hace que se repitan menos, no que salgan más: si pasa algo lo decide otro dado, antes.
 const MEMORIA_EVENTOS=12;
-const MEMORIA_ESPERA={carrera:3};   // y ni aun así vuelve lo de las tres últimas carreras: mejor un tramo sin nada
+const MEMORIA_ESPERA={carrera:3,ultra:3,backyard:1};   // y ni aun así vuelve lo de las tres últimas carreras: mejor un tramo sin nada
 function memoriaDe(lista){
   if(!G.memoria||typeof G.memoria!=='object')G.memoria={};
   const m=G.memoria[lista];

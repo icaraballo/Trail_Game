@@ -255,7 +255,7 @@ function updateFinBar(){
   if(!bar)return;
   // paso 6: en carrera la sustituye la cabecera de carrera (TG-Direccion-Visual § 4)
   const screens=['clubCreate','intro','workSetup','canicrossAntigua','modeSelect','saveScreen','segment','aid','midRaceEvent',
-    'byMenu','byPre','byBell','byLoop','byCorral','byEnd','glosario','achievements'];   // Backyard no tiene dinero   // la mañana de carrera sí lleva la barra (el dinero importa)
+    'byMenu','byPre','byBell','byLoop','byCorral','byEvento','byEnd','glosario','achievements'];   // Backyard no tiene dinero   // la mañana de carrera sí lleva la barra (el dinero importa)
   // Ultra y Ultratrail (ut*): la carrera no lleva barra y la carcasa pinta su dinero en el hub
   bar.style.display=screens.includes(G.screen)||(typeof G.screen==='string'&&/^ut[A-Z]/.test(G.screen))?'none':'block';
   aplicarModoChasis();

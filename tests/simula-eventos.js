@@ -1,8 +1,9 @@
 // Cuánto se repiten los eventos (v136, RC-216): juega partidas enteras de cada modo y apunta lo que sale en cada carrera.
-//   node tests/simula-eventos.js [clasico|expres|canicross|entrenador|club|todo] [partidas=60]
+//   node tests/simula-eventos.js [clasico|expres|canicross|entrenador|club|ultra|backyard|todo] [partidas=60]
 //   TG_JS=<copia de js/> node tests/simula-eventos.js …   otra copia, para comparar
 // No aprueba ni suspende: enseña cifras. Las de referencia están en TG-race § El sorteo de eventos.
 // Quien quiera las cifras sin leerlas (tests/eventos.js) usa mide().
+const {semilla}=require('./_bundle');
 const n1=x=>x.toFixed(1),pc=x=>Math.round(x*100)+' %';
 
 // L: partidas; cada una, una lista de carreras; cada carrera, los ids que han salido, en orden.
@@ -67,6 +68,22 @@ const JUEGA={
     for(let i=1;i<=N;i++){p=[];S.partida(i,{});L.push(p);}
     ctx.generateClubEvent=gen;return L;
   },
+  // Vidas enteras de Ultratrail (v140): en carrera, antes de salir y entre semanas
+  ultra(N){
+    const S=require('./simula-ultratrail.js'),{ctx,T}=S,carrera=[],salida=[],entre=[];let p,q,w;
+    const pasa=ctx.ultraPasaAlgo,ut=ctx.utPasaAlgo,ini=ctx.ultraStart,nt=ctx.utNuevaTemporada;
+    ctx.ultraStart=(...a)=>{p.push([]);q.push([]);return ini(...a);};ctx.utNuevaTemporada=(...a)=>{w.push([]);return nt(...a);};
+    ctx.ultraPasaAlgo=s=>{const e=pasa(s);if(e)(s?q:p).at(-1).push(e.id);return e;};ctx.utPasaAlgo=()=>{const e=ut();if(e)w.at(-1).push(e.id);return e;};
+    for(let i=1;i<=N;i++){p=[];q=[];w=[[]];S.vida(i,{ritmo:i%2?'fijo':'lee'});carrera.push(p);salida.push(q);entre.push(w);}
+    void T;ctx.ultraPasaAlgo=pasa;ctx.utPasaAlgo=ut;ctx.ultraStart=ini;ctx.utNuevaTemporada=nt;return {carrera,salida,entre};
+  },
+  // Ocho tiradas seguidas por persona, de local a mundial
+  backyard(N){
+    const S=require('./simula-ultratrail.js'),{ctx,T}=S,L=[],salida=[],vueltas=[];let p,q;const pasa=ctx.byPasaAlgo;
+    ctx.byPasaAlgo=d=>{const e=pasa(d);if(e)(d==='salida'?q:p).at(-1).push(e.id);return e;};
+    for(let i=1;i<=N;i++){semilla(ctx,i);T.setG(T.freshState());p=[];q=[];for(let k=0;k<8;k++){p.push([]);q.push([]);vueltas.push(S.tirada({animo:1},['local','nacional','internacional','mundial'][k%4],['liebre','metronomo','veterano','mental'][(i+k)%4]).laps);}L.push(p);salida.push(q);}
+    ctx.byPasaAlgo=pasa;return {L,salida,vueltas};
+  },
 };
 const ENSENA={
   clasico(N){const r=JUEGA.clasico(N);dice('Clásico, en carrera',r.carrera,3);dice('Clásico, entre carreras',r.entre,1,'eventos');if(r.manana[0].length)dice('Clásico, antes de salir',r.manana,3);},
@@ -74,6 +91,8 @@ const ENSENA={
   canicross(N){dice('Canicross',JUEGA.canicross(N),1);},
   entrenador(N){const r=JUEGA.entrenador(N);dice('Entrenador, en carrera',r.carrera,3);dice('Entrenador, entre carreras',r.entre,3,'huecos');},
   club(N){dice('Club, uno al año',JUEGA.club(N),3,'años');},
+  ultra(N){const r=JUEGA.ultra(N);dice('Ultra, en carrera',r.carrera,3);dice('Ultra, antes de salir',r.salida,3);dice('Ultratrail, entre semanas',r.entre,1,'temporadas');},
+  backyard(N){const r=JUEGA.backyard(N),m=dice('Backyard',r.L,1,'tiradas');dice('Backyard, antes de salir',r.salida,3,'tiradas');console.log(' '.repeat(29)+'uno cada '+n1(r.vueltas.reduce((a,b)=>a+b,0)/(m.porCarrera*m.carreras))+' vueltas');},
 };
 module.exports={JUEGA,mide};
 if(require.main===module){const q=process.argv[2]||'todo',N=+process.argv[3]||60;for(const k of q==='todo'?Object.keys(ENSENA):q.split(','))ENSENA[k](N);}

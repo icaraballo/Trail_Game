@@ -167,7 +167,7 @@ function devTiempoPara(pos,tiempos){
 }
 function devUltraAcaba(pos){
   const c=ultraCarrera();if(!c||c.fin)throw new Error('No hay carrera en curso');
-  const race=G.selectedRaces[0];let p=0;
+  const race=G.selectedRaces[0];let p=0;c.evento=null;
   while(!c.fin&&p++<200){
     // Con el cuerpo entero y con margen sobre la barrera, para que solo decida el puesto
     Object.assign(G.runner,{energy:90,hydration:90,legs:90});c.lucidez=90;c.sueno=false;c.pies=0;c.enBolsa=false;c.paradaUsada=[];
@@ -183,6 +183,7 @@ function devUltraAcaba(pos){
 }
 function devBackyardAcaba(gana){
   const b=G.by;if(!b||b.result)throw new Error('No hay tirada en curso');
+  b.evento=null;
   if(!gana){byNoSalgo();if(!b.result)byTerminar();G.screen='byEnd';return;}
   let p=0;
   while(b.phase!=='end'&&p++<600){
@@ -299,6 +300,7 @@ const DEV_PASO={
   utObjetivos:()=>{G.screen='utHub';},utPiedras:()=>{G.screen='utHub';},utMaterial:()=>{G.screen='utHub';},utFinanzas:()=>{G.screen='utHub';},utReco:()=>{G.screen='utObjetivos';},
   utPre:()=>utSalir(),
   utBloque:()=>{const c=ultraCarrera(),r=G.runner,p=devFinCarrera();if(p){devAcabaEn(p);return;}ultraParar('beber');if(r.energy<78)ultraParar('comer');if(c.sueno||c.lucidez<25)ultraParar('dormir');devRitmoUltra();},
+  utEvento:()=>utElige(devLibre(montaUltra(ultraCarrera().evento.id))),byEvento:()=>byElige(devLibre(montaBy(G.by.evento))),utEntre:()=>utEntreElige(devLibre(montaUt(G.ut.evento.id))),
   utBolsa:()=>{const c=ultraCarrera();if(ultraBateriaEnBolsa(c))ultraParar('bateria');if(G.runner.energy<78)ultraParar('comer');utSalirBolsa();},
   utFin:()=>{if(G.ut)utVolverDeCarrera();else throw new Error('La ultra ha terminado');},
   utTemporada:()=>{if(G.ut.final&&!G.ut.final.hecho)G.screen='utEpilogo';else utSiguienteTemporada();},
@@ -320,6 +322,8 @@ function devHorasCn(){
   if(!G.cnHoursCmd)G.cnHoursCmd='water';
 }
 
+// La primera opción de un suceso que se puede coger
+const devLibre=m=>(m.choices.find(c=>!c.no&&!c.cost)||m.choices[0]).i;
 // Una pantalla de la que no se sale: la partida ha terminado
 const DEV_FINALES=['careerEnd','clubDissolved','proteFin','utFinal','byEnd','retirement'];
 function devPaso(){
@@ -433,6 +437,7 @@ function devUtApunta(filtro=d=>!d.major){
   utInscribirse(c.id);
 }
 const devUt=(s,antes)=>{devNueva('ultratrail');devUtApunta();G.ut.material={...G.ut.material,frontal:true,bastones:true,chaqueta:true};if(antes)antes();if(s)devHasta(s);};
+function devUtNoche(){devNueva('ultratrail');devUtApunta(d=>d.noches===1);G.ut.material={...G.ut.material,frontal:true,bastones:true,chaqueta:true};devHasta('utBloque');}
 function devUtEpilogo(antes){devNueva('ultratrail',{edad:48});const u=G.ut;u.temporada=12;u.dinero=4000;if(antes)antes(u);G.screen='utEpilogo';}
 const devUtConoce=u=>{for(const r of ULTRA_RACES.slice(0,4))utSectores(r).forEach(s=>utSubirReco(r.id,s,2));u.visitas.push({tipo:'voluntario',id:ULTRA_RACES[0].id,t:2},{tipo:'voluntario',id:ULTRA_RACES[1].id,t:3});};
 const devClub=(antes,s)=>{devNueva('club');if(antes)antes(G.clubModeData);if(s)devHasta(s);};
@@ -577,6 +582,9 @@ const DEV_ESCENAS=[
   {id:'ut_salida',m:'ultratrail',va:'utPre',txt:'La salida de tu carrera',monta:()=>devUt('utPre')},
   {id:'ut_carrera',m:'ultratrail',va:'utBloque',txt:'En carrera',monta:()=>{devUt('utBloque');devUltraTramo(3);}},
   {id:'ut_vacio',m:'ultratrail',va:'utBloque',txt:'En carrera, sin piernas',monta:()=>{devUt('utBloque');devUltraTramo(3);G.runner.legs=20;}},
+  {id:'ut_suceso',m:'ultratrail',va:'utEvento',txt:'En carrera pasa algo',sub:'Un búho',monta:()=>{devUtNoche();devUltraTramo(3);devSacaUltra('u_buho');}},
+  {id:'ut_antes',m:'ultratrail',va:'utEvento',txt:'Antes de la salida',sub:'La bolsa de vida, con el número de otro',monta:()=>{devUtNoche();devSacaUltra('ultra:su_bolsa');}},
+  {id:'ut_entre',m:'ultratrail',va:'utEntre',txt:'Entre semanas',sub:'Un veterano vende su mochila',monta:()=>{devUt();G.ut.evento={id:'w_mochila'};G.screen='utEntre';}},
   {id:'ut_gana',m:'ultratrail',va:'utFin',txt:'La meta: ganas',monta:()=>{devUt('utBloque');devAcabaEn(1);}},
   {id:'ut_meta',m:'ultratrail',va:'utFin',txt:'No terminas',sub:'Lesión a mitad de carrera',monta:()=>{devUt('utBloque');devUltraTramo(2);devLesiona('x');}},
   {id:'ut_backyard',m:'ultratrail',va:'byBell',txt:'El backyard de otoño',monta:()=>{devNueva('ultratrail');G.ut.dinero=3000;utAceptarBackyard('local');G.ut.semana=UT_BACKYARD.semana;devHasta('byBell');}},
@@ -595,6 +603,8 @@ const DEV_ESCENAS=[
   {id:'by_campana',m:'backyard',va:'byBell',txt:'La campana',sub:'Primera vuelta',monta:()=>{devNueva('backyard');devHasta('byBell');}},
   {id:'by_vuelta',m:'backyard',va:'byLoop',txt:'Al acabar la vuelta',monta:()=>{devNueva('backyard');devHasta('byLoop');}},
   {id:'by_corral',m:'backyard',va:'byCorral',txt:'En el corral, de noche',sub:'Tras doce vueltas',monta:()=>{devNueva('backyard');devHasta('byCorral');devByVueltas(12);}},
+  {id:'by_suceso',m:'backyard',va:'byEvento',txt:'En el corral pasa algo',sub:'Tu equipo discute',monta:()=>{devNueva('backyard');devHasta('byCorral');devByVueltas(6);devSacaBy('b_discuten','corral');}},
+  {id:'by_duelo',m:'backyard',va:'byEvento',txt:'Quedáis dos',sub:'Su equipo le pide que pare',monta:()=>{devNueva('backyard');devHasta('byCorral');devByVueltas(6);devSacaBy('b_equipo','corral');}},
   {id:'by_gana',m:'backyard',va:'byEnd',txt:'El final: ganas',monta:()=>{devNueva('backyard');devHasta('byBell');devAcabaEn(1);}},
   {id:'by_pierde',m:'backyard',va:'byEnd',txt:'El final: no sales',monta:()=>{devNueva('backyard');devHasta('byBell');devAcabaEn(99);}},
   // ── Carrera de Vida

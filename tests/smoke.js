@@ -1361,7 +1361,7 @@ console.log('\n── Backyard (paso 5 del orden, reto suelto) ──');
   T.bySalir('medio');T.byEntrarCorral();T.byHacer('siesta');T.byHacer('pies');T.byFijarRutina();
   b.piernas=30;b.energia=30;b.phase='bell';
   const fin=T.byEncadenar();
-  t('la rutina se para y dice por qué', (fin==='corral'||fin==='bell'||fin==='end')&&(b.aviso||b.result));
+  t('la rutina se para y dice por qué', (fin==='corral'||fin==='bell'||fin==='evento'||fin==='end')&&(b.aviso||b.result));
   t('nombres solo en constantes: las figuras del formato no van en los textos',
     !/Txomin|Arrizabal|Marangoni/.test(src['backyard.js'].split('// ── Utilidades')[1])&&!/Txomin|Arrizabal|Marangoni/.test(src['backyard-render.js']));
   t('el Backyard no guarda en una ranura de partida', /G\.gameMode==='backyard'\)\{G\._saveSlot=null;/.test(src['render-core.js']));
