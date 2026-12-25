@@ -7,6 +7,12 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '138':[
+    '+ Canicross: 44 cosas nuevas en carrera. Conejos, charcos, petardos, puentes que se ven por debajo y un bocadillo que ya no está. Algunas, solo de tu raza.',
+    '~ Cada botón dice todo lo que hace, y después se cuenta cómo acabó.',
+    '~ El perro cojea mucho menos, y solo si hay motivo: piedra, nieve, cansancio o una lesión de esta temporada.',
+    '~ La orden «Deja» corta las distracciones, y solo eso.',
+  ],
   '137':[
     '+ Clásico y Exprés: el ánimo. Cómo estás estas semanas, contado con una frase. Lo mueven los resultados y lo que te pasa, y se nota en carrera y al entrenar.',
     '+ 43 cosas nuevas entre carreras: comidas familiares, bodas, clubes que no convencen, hoteles que se equivocan. En Exprés también, que no tenía ninguna.',

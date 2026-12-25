@@ -394,9 +394,9 @@ function devSacaClub(id){
   d.pendingEvent=ev;G.screen='clubEvent';
 }
 function devSacaCn(id){
-  const rs=G.cnRaceState,x=devCnPool().find(e=>e.id===id),{si,...e}=x;void si;
-  const ev={...e,eventType:x._t,km:2+rs.currentSeg};
-  if(ev.decision){rs.pendingEvent=ev;}else{cnApplyEventAuto(ev,rs);rs.eventLog.push({seg:rs.currentSeg,event:ev,resolved:true});}
+  const rs=G.cnRaceState,x=devCnPool().find(e=>e.id===id);
+  const ev={...cnMontaEvento(x,rs),eventType:x._t,km:2+rs.currentSeg};
+  if(ev.decision){rs.pendingEvent=ev;}else rs.eventLog.push({seg:rs.currentSeg,event:ev,resolved:true,...cnApplyEventAuto(ev,rs)});
   G.screen='canicrossSegment';
 }
 const DEV_GRUPO_PROTE={id:'prote',label:'La Protectora',items:()=>PR_EVENTOS.map(e=>({id:e.id,title:e.titulo}))};

@@ -62,7 +62,7 @@ if(!window.DEV_ON){
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v137</title>
+<title>Trail Game · v138</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -937,31 +937,31 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=137"></script>
-<script src="js/constants.js?v=137"></script>
-<script src="js/state.js?v=137"></script>
-<script src="js/save.js?v=137"></script>
-<script src="js/novedades.js?v=137"></script>
-<script src="js/ventanas.js?v=137"></script>
-<script src="js/race.js?v=137"></script>
-<script src="js/coach.js?v=137"></script>
-<script src="js/club.js?v=137"></script>
-<script src="js/canicross.js?v=137"></script>
-<script src="js/canicross-render.js?v=137"></script>
-<script src="js/protectora.js?v=137"></script>
-<script src="js/protectora-render.js?v=137"></script>
-<script src="js/backyard.js?v=137"></script>
-<script src="js/backyard-render.js?v=137"></script>
-<script src="js/ultra.js?v=137"></script>
-<script src="js/ultra-render.js?v=137"></script>
-<script src="js/ultratrail.js?v=137"></script>
-<script src="js/ultratrail-render.js?v=137"></script>
+<script src="lib/avisos-version.js?v=138"></script>
+<script src="js/constants.js?v=138"></script>
+<script src="js/state.js?v=138"></script>
+<script src="js/save.js?v=138"></script>
+<script src="js/novedades.js?v=138"></script>
+<script src="js/ventanas.js?v=138"></script>
+<script src="js/race.js?v=138"></script>
+<script src="js/coach.js?v=138"></script>
+<script src="js/club.js?v=138"></script>
+<script src="js/canicross.js?v=138"></script>
+<script src="js/canicross-render.js?v=138"></script>
+<script src="js/protectora.js?v=138"></script>
+<script src="js/protectora-render.js?v=138"></script>
+<script src="js/backyard.js?v=138"></script>
+<script src="js/backyard-render.js?v=138"></script>
+<script src="js/ultra.js?v=138"></script>
+<script src="js/ultra-render.js?v=138"></script>
+<script src="js/ultratrail.js?v=138"></script>
+<script src="js/ultratrail-render.js?v=138"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=137"></script>
-<script src="js/render-clasico.js?v=137"></script>
-<script src="js/render-temporada.js?v=137"></script>
+<script src="js/render-core.js?v=138"></script>
+<script src="js/render-clasico.js?v=138"></script>
+<script src="js/render-temporada.js?v=138"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -975,7 +975,7 @@ iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   // v135: el panel son cinco ficheros, y en este orden (async=false): devmode (consola, diagnóstico y carga),
   // devescenas (la copia, los pasos y las escenas), devmandos (editar, logros, eventos) y devpanel (lo que se ve).
-  const dev=['js/devmode.js?v=137','js/devescenas.js?v=137','js/devmandos.js?v=137','js/devsesiones.js?v=137','js/devpanel.js?v=137'];
+  const dev=['js/devmode.js?v=138','js/devescenas.js?v=138','js/devmandos.js?v=138','js/devsesiones.js?v=138','js/devpanel.js?v=138'];
   dev.forEach((src,i)=>{
     const s=document.createElement('script');s.async=false;s.src=src;
     if(i===dev.length-1)s.onload=()=>{if(window.DEV_ON)render();};

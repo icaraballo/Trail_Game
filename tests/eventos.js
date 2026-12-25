@@ -2,7 +2,7 @@
 //   node tests/eventos.js
 // Las cifras de aquí son topes flojos, para que salte si algo se rompe; las buenas las enseña tests/simula-eventos.js.
 const {build,scorer,domStub,semilla}=require('./_bundle');
-const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','CLASSIC_MID_RACE_EVENTS','EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','EXPRESS_CUANDO','MID_TEXTOS','MISMO_TEMA','MEMORIA_EVENTOS','BETWEEN_EVENTS','MONTHLY_EVENTS_POOL','ANIMO','ENTRE_PROB','SPONSORS_DB','CLUBS']);
+const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','CLASSIC_MID_RACE_EVENTS','EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','EXPRESS_CUANDO','MID_TEXTOS','MISMO_TEMA','MEMORIA_EVENTOS','BETWEEN_EVENTS','MONTHLY_EVENTS_POOL','ANIMO','ENTRE_PROB','SPONSORS_DB','CLUBS','CN_EVENTS_POS','CN_EVENTS_NEG','CN_EVENTS_SPECIAL','CN_EVENTS_RARE','CANICROSS_RACES','CN_MONTHS','CN_REV']);
 const t=scorer();semilla(ctx,136);const pinta=domStub(ctx),render=ctx.render;for(const f of ['render','showToast'])ctx[f]=()=>{};ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const G=()=>T.getG(),copia=x=>JSON.parse(JSON.stringify(x)),pc=x=>Math.round(x*100)+' %';
@@ -53,7 +53,7 @@ console.log('\n── El sorteo de cada modo ──');
   mira('Clásico: menos de 1 de cada 20 con algo de las tres anteriores, y 2 por carrera',c.carrera,3,{repite:0.05,de:1.8,a:2.6,tope:0.22});
   mira('Clásico, entre carreras: nunca el mismo dos veces seguidas',c.entre,1,{repite:0,de:1,a:1,tope:0.3});
   mira('Exprés: menos de 1 de cada 20 repite de la anterior, y 3 por carrera',JUEGA.expres(60),1,{repite:0.05,de:2.7,a:3.5,tope:0.25});
-  mira('Canicross: menos de 1 de cada 10 repite de la anterior',JUEGA.canicross(12),1,{repite:0.1,de:2.4,a:3.1,tope:0.35});
+  mira('Canicross: nada de las tres anteriores, y ninguno en más de 1 de cada 9',JUEGA.canicross(12),3,{repite:0.03,de:2.4,a:3.1,tope:0.11});
   const e=JUEGA.entrenador(12);
   mira('Entrenador: uno por carrera, y ninguno de las tres anteriores',e.carrera,3,{repite:0.05,de:0.95,a:1.05,tope:0.2});
   mira('Entrenador, entre carreras: siete de cada diez veces',e.entre,3,{repite:0.05,de:0.6,a:0.8,tope:0.12});
@@ -107,5 +107,48 @@ console.log('\n── Lo que pasa entre carreras ──');
   caso('sin dinero, lo que cuesta no se puede', ()=>{const g=en({money:10});g.pendingEvent=ctx.montaEntre('e_robo');ctx.handleEv('e_robo',0);return g.money===10&&g.pendingEvent;});
   caso('ninguno repite un título de los del cierre del año', ()=>{const m=new Set(T.MONTHLY_EVENTS_POOL.map(e=>e.title));return !E.some(e=>m.has(e.title));});
   caso('la partida se guarda con el evento a medias', ()=>{const g=en();g.pendingEvent=ctx.montaEntre('e_comida');g.proxima={piernas:-2};g.animo=44;ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return G().pendingEvent.choices.length===3&&G().proxima.piernas===-2&&G().animo===44;});
+}
+console.log('\n── Canicross (v138) ──');
+{
+  const CLASES={pos:T.CN_EVENTS_POS,neg:T.CN_EVENTS_NEG,special:T.CN_EVENTS_SPECIAL,rare:T.CN_EVENTS_RARE},TODOS=Object.values(CLASES).flat(),nuevos=TODOS.filter(e=>/^cn_/.test(e.id));
+  // En carrera con Txuri, en el tramo i de una carrera, con un equipo a `dif` segundos (en positivo, por delante)
+  const en=(id='cn_guadarrama',i=1,o={},perro={},dif=5)=>{const g=T.freshState();Object.assign(g,{gameMode:'canicross',canicrossMode:true,cnSeason:3,cnEmpezada:true,screen:'canicrossSegment',activeTab:'game',followers:500,_saveSlot:0});g.runner.name='Ane';T.setG(g);
+    Object.assign(ctx.cnAddDog(ctx.cnInitDog('Txuri',perro.breed||'mestizo')),{bond:60,health:80,age:4,temperament:['estoico'],sex:'macho',races:5},perro);
+    const def=T.CANICROSS_RACES.find(r=>r.id===id),segs=copia(def.segs);g.cnSelectedRaces=[def];g.cnMonthIdx=T.CN_MONTHS.indexOf(def.month);
+    g.cnRaceState={raceId:id,raceName:def.name,season:3,km:def.km,tier:def.tier,month:def.month,numSegs:segs.length,segs,rivals:[{id:'x',name:'Iria · Lur',age:30,splits:segs.map((_,k)=>k?300:300-dif)}],basePace:240,currentSeg:i,time:300*(i+1),timePenalty:0,bondDelta:0,dogBond:g.dogs[0].bond,runnerEnergy:60,impulso:null,
+      eventLog:[],retired:false,injuryPending:null,done:false,sync:55,mood:60,fatigueGained:20,behaviour:{id:'clavado',wants:'mantener'},tempReal:4,weatherTimeline:segs.map(()=>'seco'),pack:{},packUsed:true,...o};return g;};
+  const foto=()=>{const g=G(),r=g.cnRaceState;return {timeLoss:r.timePenalty,piernas:r.runnerEnergy,bondMod:r.bondDelta,syncMod:r.sync,fatiga:r.fatigueGained,salud:g.dogs[0].health,mentalMod:g.runner.stats.mental,seguidores:g.followers,ritmo:JSON.stringify(r.impulso),descalzo:r.pack.booties,lesion:r.injuryPending};};
+  const NUM=['timeLoss','piernas','bondMod','syncMod','fatiga','salud','mentalMod','seguidores'];
+  // Cada manera de acabar que tiene una opción: [dado, vínculo, sabe la orden, lo que hace esa rama]
+  const lados=o=>o.azar?[[0,60,0,o.azar.si],[0.999,60,0,o.azar.no]]:o.segun?[[0.999,60,1,o.segun.si],[0.999,30,0,o.segun.no]]:[[0.999,60,0,{}]];
+  const bien=(antes,o,x,dado)=>{const d=foto(),mal=NUM.filter(k=>d[k]-antes[k]!==(o[k]||0)+(x[k]||0));const r=o.ritmo||x.ritmo;
+    if(d.ritmo!==JSON.stringify(r||null))mal.push('ritmo');if((d.lesion||null)!==(x.lesion||(o.injuryRisk&&dado<0.4?(o.injurySevere?'luxacion':'almohadillas'):null)))mal.push('lesión');if(d.descalzo!==(o.descalzo?false:antes.descalzo))mal.push('escarpines');return mal;};
+  const dicho=(txt,o)=>NUM.filter(k=>o[k]&&!new RegExp('(^|\\D)'+(k==='timeLoss'&&Math.abs(o[k])>=60?Math.abs(o[k])/60+' min':Math.abs(o[k]))+'(\\D|$)').test(txt));
+
+  caso('son 44 nuevos y los 14 de siempre, sin repetir nombre con otro modo', ()=>[nuevos.length===44&&TODOS.length===58&&new Set(TODOS.map(e=>e.id)).size===58&&![...T.BETWEEN_EVENTS,...T.MONTHLY_EVENTS_POOL].some(e=>/^cn_/.test(e.id)),nuevos.length+' '+TODOS.length]);
+  caso('cada opción hace lo que dice su botón, y nada más', ()=>{const mal=[];
+    for(const e of TODOS)(e.options||[]).forEach((o,i)=>{for(const [dado,bond,sabe,x] of lados(o)){const g=en('cn_campeonato',1,{pack:{booties:true}},{bond});g.dogs[0].commands={easy:sabe,leaveit:sabe};g.cnRaceState.pendingEvent=ctx.cnMontaEvento(e,g.cnRaceState);
+      const b=g.cnRaceState.pendingEvent.options[i].label,a=foto(),sig=ctx.cnNextSegment,fin=ctx.cnFinishRace;ctx.cnNextSegment=ctx.cnFinishRace=()=>{};try{conDado(dado,()=>ctx.cnMakeDecision(i));}finally{ctx.cnNextSegment=sig;ctx.cnFinishRace=fin;}
+      const m=[...bien(a,o,x,dado),...dicho(b,o),...dicho(b,x)];if(o.retire&&!g.cnRaceState.retired)m.push('retira');if((x.lesion&&!/almohadillas rozadas/.test(b))||(o.injuryRisk&&!/riesgo de lesión/.test(b))||(o.descalzo&&!/sin escarpines/.test(b))||(o.ritmo&&!/más rápido/.test(b))||/undefined|NaN|[{}]|\[|\(\)/.test(b))m.push('botón');
+      if(m.length)mal.push(e.id+'/'+i+' '+m.join('+')+': '+b);}});
+    return [!mal.length,mal.slice(0,4).join(' · ')];});
+  caso('y los que no se deciden hacen lo que cuentan', ()=>{const mal=[];for(const e of TODOS.filter(e=>!e.options)){const g=en('cn_campeonato',1);const a=foto(),r=ctx.cnApplyEventAuto(ctx.cnMontaEvento(e,g.cnRaceState),g.cnRaceState),m=[...bien(a,e,{},0.99),...dicho(r.hecho,e)];if(m.length)mal.push(e.id+' '+m.join('+')+': '+r.hecho);}return [!mal.length,mal.slice(0,4).join(' · ')];});
+  caso('ninguna opción es peor en todo que otra', ()=>{const v=(o,sabe)=>{const s=(x,p=1)=>({t:-(x.timeLoss||0)*p,f:-(x.fatiga||0)*p,l:-((x.lesion||x.injuryRisk?1:0)+(x.injurySevere?1:0)+(x.descalzo?1:0)+(x.retire?3:0))*p,r:(x.ritmo?1:0)*p,...Object.fromEntries(['piernas','bondMod','syncMod','salud','mentalMod','seguidores'].map(k=>[k,(x[k]||0)*p]))});
+      const a=s(o);for(const [x,p] of o.azar?[[o.azar.si,o.azar.p],[o.azar.no,1-o.azar.p]]:o.segun?[[sabe?o.segun.si:o.segun.no,1]]:[]){const b=s(x,p);for(const k in a)a[k]+=b[k];}return a;};
+    const mal=TODOS.filter(e=>e.options).flatMap(e=>[true,false].flatMap(sabe=>e.options.flatMap((o,i)=>e.options.filter((q,j)=>j!==i&&Object.keys(v(o,sabe)).every(k=>v(o,sabe)[k]<=v(q,sabe)[k])).map(()=>e.id+': '+o.l+(sabe?' (sabe)':'')))));return [!mal.length,mal.join(' · ')];});
+  caso('todos pueden salir', ()=>{const vis=new Set();
+    for(const r of T.CANICROSS_RACES)r.segs.forEach((_,i)=>{for(const [o,p,dif] of [[{},{},5],[{sync:80},{bond:90,breed:'husky'},-5],[{sync:30,tempReal:14},{breed:'vizsla'},5],[{weatherTimeline:r.segs.map((_,k)=>k<i?'seco':'nieve'),tempReal:0,pack:{booties:true}},{breed:'malinois'},5],[{weatherTimeline:r.segs.map(()=>'lluvia'),fatigueGained:60},{commands:{leaveit:1}},5]]){
+      const g=en(r.id,i,o,p,dif);g.dogs.unshift({id:99,name:'Lur',retired:true,destiny:'familia',status:'adoptado'});g.cnRaceResults=[{raceId:r.id,season:1,dogId:g.activeDogId,pos:4}];ctx.cnCandidatos(g.cnRaceState).forEach(e=>vis.add(e.id));}});
+    const f=TODOS.map(e=>e.id).filter(id=>!vis.has(id));return [!f.length,f.join()];});
+  caso('siempre hay de sobra: en cada tramo, ocho o más', ()=>{let min=99,donde='';for(const r of T.CANICROSS_RACES)r.segs.forEach((_,i)=>{const n=ctx.cnCandidatos(en(r.id,i,{},{},99).cnRaceState).length;if(n<min){min=n;donde=r.id+' '+i;}});return [min>=8,min+' en '+donde];});
+  caso('en el último tramo nada cuesta piernas ni sincronía: saldría gratis', ()=>{const mal=[];for(const r of T.CANICROSS_RACES)for(const e of ctx.cnCandidatos(en(r.id,r.segs.length-1,{sync:80,tempReal:13},{bond:90}).cnRaceState))if(/piernas|syncMod|ritmo/.test(JSON.stringify(e)))mal.push(e.id);return [!mal.length,[...new Set(mal)].join()];});
+  caso('cojear pide un motivo: piedra, nieve, cansancio o una lesión de este año', ()=>{const c=(...a)=>ctx.cnCandidatos(en(...a).cnRaceState).filter(e=>/^coj/.test(e.id)).length;const v=[c('cn_otono',1),c('cn_otono',1,{fatigueGained:60}),c('cn_guadarrama',3),c('cn_otono',1,{},{injuryT:3}),c('cn_otono',1,{},{injuryT:2}),c('cn_guadarrama',3,{eventLog:[{event:{id:'cojera'}}]})];return [v.join()==='0,2,2,2,0,0',v.join()];});
+  caso('«Deja» corta una distracción, no una espiga', ()=>{const sale=id=>{const g=en('cn_otono',1,{skipDistraction:true});ctx.window.devTake=()=>id;try{ctx.cnDecide('mantener','');}finally{ctx.window.devTake=undefined;}return !!g.cnRaceState.pendingEvent;};const v=[sale('cn_conejo'),sale('ardilla'),sale('cn_espiga')];return [v.join()==='false,false,true',v.join()];});
+  caso('«Se fía de ti» se lee en carrera, y es lo que mira el mosquetón', ()=>{const f=b=>{const g=en('cn_otono',1,{},{bond:b});return [ctx.cnSeFia(g.cnRaceState),ctx.cnFraseVinculo(b)[0]].join();};return [f(50)==='true,Se fía de ti'&&/^false/.test(f(49))&&!/Se fía/.test(f(49)),f(49)+' '+f(50)];});
+  caso('el botón de una orden dice si la sabe', ()=>{const f=n=>{const g=en('cn_otono',2);g.dogs[0].commands={easy:n};return ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_talones'),g.cnRaceState).options[0].label;};return [f(1)==='Pedirle «Despacio» (la sabe: +5 sincronía)'&&f(0)==='Pedirle «Despacio» (aún no la sabe: +10 s)',f(1)+' · '+f(0)];});
+  caso('después se cuenta qué hiciste y cómo acabó, en carrera y al final', ()=>{const g=en('cn_otono',1);g.cnRaceState.pendingEvent={...ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_mosqueton'),g.cnRaceState),eventType:'neg'};ctx.cnMakeDecision(0);const a=pinta(render).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');g.cnRaceState.done=true;g.cnRaceState.finalPos=2;g.screen='canicrossPostRace';const b=pinta(render);return [/Txuri corre diez metros por delante, suelto\. Llamarle\. Vuelve, y se pone a tu lado\. \+6 vínculo/.test(a)&&/Vuelve, y se pone a tu lado/.test(b),a.slice(a.indexOf('mosquet')-40,a.indexOf('mosquet')+200)];});
+  caso('la hembra se escribe en femenino, y el que vive con la familia, con su nombre', ()=>{const g=en('cn_otono',1,{},{sex:'hembra'});g.dogs.unshift({id:99,name:'Lur',retired:true,destiny:'familia'});const f=id=>ctx.cnReplaceVars(TODOS.find(e=>e.id===id).text,3);return [/suelta\.$/.test(f('cn_mosqueton'))&&/Vaya perra/.test(f('cn_palmada'))&&/vive con Lur/.test(f('cn_familia'))&&/^Llamarla /.test(ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_mosqueton'),g.cnRaceState).options[0].label),f('cn_mosqueton')];});
+  caso('del perro, lo que hace: nunca lo que siente ni lo que quiere', ()=>{const x=JSON.stringify(TODOS).match(/\b(quier\w+|sient\w+|parece\w*|feliz|content\w+|asustad\w+|miedo|triste\w*|alegr\w+|nervios\w+|orgullos\w+)\b/gi);return [!x,(x||[]).join()];});
+  caso('la partida se guarda con uno a medias', ()=>{const g=en('cn_otono',1);g.cnRev=T.CN_REV;g.cnRaceState.pendingEvent={...ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_nudo'),g.cnRaceState),eventType:'neg'};const a=JSON.stringify(g.cnRaceState.pendingEvent);ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return [JSON.stringify(G().cnRaceState?.pendingEvent)===a,JSON.stringify(G().cnRaceState?.pendingEvent)];});
 }
 t.done('LOS EVENTOS NO SE REPITEN');

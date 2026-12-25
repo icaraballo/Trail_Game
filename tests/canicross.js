@@ -81,8 +81,7 @@ console.log('\n── RC-94 · Lo que se promete, pasa ──');
   caso('«Lleváis el mismo ritmo» hace más rápido el tramo que viene', ()=>{const n=tramo(),r=tramo('ritmo');return [r<n*0.98,n+' → '+r];});
   caso('«Se adelanta a lo que vas a hacer», también', ()=>{const n=tramo(),r=tramo('autopilot');return [r<n*0.97,n+' → '+r];});
   caso('«te arrastra cuesta arriba» te descansa las piernas', ()=>{const rs=enCarrera('cn_guadarrama',1,{rs:{runnerEnergy:50}});ctx.cnApplyEventAuto(evento('cuesta'),rs);return [rs.runnerEnergy===60,rs.runnerEnergy];});
-  caso('en cada pregunta, ninguna opción es peor en todo', ()=>{const mal=[...T.CN_EVENTS_NEG,...T.CN_EVENTS_SPECIAL].filter(e=>e.options&&!e.options.some(o=>o.injuryRisk)).filter(e=>{const [a,b]=e.options,p=(x,y)=>(x.bondMod||0)<=(y.bondMod||0)&&(x.timeLoss||0)>=(y.timeLoss||0);return p(a,b)||p(b,a);});return [!mal.length,mal.map(e=>e.id).join()];});
-  caso('y el botón dice los segundos que cuesta', ()=>{const mal=[...T.CN_EVENTS_NEG,...T.CN_EVENTS_SPECIAL].flatMap(e=>e.options||[]).filter(o=>o.timeLoss&&!/\+\d+ (s|min)/.test(o.label));return [!mal.length,mal.map(o=>o.label).join(' | ')];});
+  // Que ninguna opción sea peor en todo y que el botón diga lo que hace: tests/eventos.js, § Canicross
   caso('Mental ayuda a que obedezca', ()=>{const rs=enCarrera('cn_guadarrama',0,{dog:{bond:40}}),d=G().dogs[0],s=G().runner.stats;s.mental=40;const a=ctx.cnObedience(d,rs,'forward');s.mental=90;return [ctx.cnObedience(d,rs,'forward')>a+0.05,a];});
   caso('y se ve en tu pestaña', ()=>{partida();return /Mental/.test(texto());});
   caso('diez temporadas de pretemporada no la llevan a 100', ()=>{const g=partida();g.runner.stats.mental=50;for(let i=0;i<12;i++){g.cnPreseasonDone=[];['salida','social'].forEach(ctx.cnDoPreseasonAct);}return [g.runner.stats.mental<95&&g.runner.stats.mental>70,g.runner.stats.mental];});

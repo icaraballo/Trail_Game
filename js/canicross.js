@@ -10,38 +10,128 @@ const CN_BREED_MODS={
 };
 const CN_ENTRENO_MIN=8;   // horas al mes (el perro solo o juntos) por debajo de las que un malinois se estresa
 
-// Eventos de carrera (RC-94 y RC-75, v122). Cada uno pide su sitio con `si(rs,seg)`: antes la nieve salía a 8 °C y
-// la cuesta, en llano. Lo que hacen: bondMod (vínculo), mentalMod (tu Mental, para siempre), piernas (las tuyas),
-// ritmo {mult,tramos} (los tramos siguientes) y, en las opciones, timeLoss y syncMod. El texto dice lo que hace.
+// ── LOS EVENTOS DE CARRERA (RC-94 y RC-75, v122; 44 más en la v138, RC-216) ─────
+// Cada uno pide su sitio con `si(rs,seg)`: antes la nieve salía a 8 °C y la cuesta, en llano.
+// Lo que hacen, el suceso o cada una de sus opciones:
+//   timeLoss (segundos; en negativo, ganados) · piernas (las tuyas) · bondMod (vínculo) · syncMod (sincronía) · fatiga y
+//   salud (del perro) · mentalMod (tu Mental, para siempre) · seguidores · ritmo {mult,tramos} (los tramos siguientes) ·
+//   descalzo (acaba sin escarpines) · lesion · injuryRisk · retire
+//   azar {p,si,no}: a suertes · segun {orden|fia,si,no}: si sabe esa orden, o si se fía de ti
+// El texto y la opción (`l`) solo cuentan lo que pasa: el efecto lo escribe cnEfectos(), y así el botón no puede mentir.
+// Y del perro se cuenta lo que hace, nunca lo que siente. `dice`: cómo acabó, cuando podía acabar de dos maneras.
+// `propio`: de ese suelo, tiempo o raza; pesa el doble. `distrae`: la orden «Deja» lo corta. `cada`: carreras que espera.
 const CN_AGOTADO=65;   // de fatiga: a partir de aquí el perro no pide apretar (a 100 se para)
 const cnFatigaHoy=rs=>(Number((cnActiveDog()||{}).fatigue)||0)+(rs.fatigueGained||0);
 const cnQuedan=rs=>(rs.numSegs||0)-(rs.currentSeg||0)-1;   // tramos que faltan después de este
+const cnSuelo=rs=>cnSegSurface(rs,rs.currentSeg||0);
+const cnPisa=(rs,...s)=>s.includes(cnSuelo(rs));
+const cnLlueve=rs=>(rs.weatherTimeline||[])[rs.currentSeg||0]==='lluvia';
+const cnHaceCalor=rs=>{const t=cnSegTemp(rs,rs.currentSeg||0);return t>=12||t>cnComfort(cnActiveDog()).max;};
+const cnDescalzo=rs=>!(rs.pack&&rs.pack.booties);
+const cnEsRaza=r=>(cnActiveDog()||{}).breed===r;
+// Cojear pide un motivo: piedra, nieve, cansancio o una lesión de esta temporada. Y una vez por carrera, no dos
+const cnMotivoCojera=rs=>(cnFatigaHoy(rs)>50||cnPisa(rs,'piedra','nieve')||(cnActiveDog()||{}).injuryT===(G.cnSeason||1))
+  &&!(rs.eventLog||[]).some(x=>x.event&&['cojera','coj_grave'].includes(x.event.id));
+// El último perro tuyo que vive con una familia, y la primera carrera del que corre ahora
+function cnConFamilia(){return cnDogs().filter(x=>x.retired&&x.destiny==='familia').pop()||null;}
+function cnPrimeraCarrera(){const d=cnActiveDog();return ((G.cnRaceResults||[]).find(r=>d&&r.dogId===d.id)||{}).raceId;}
+
 const CN_EVENTS_POS=[
-  {id:'mirada',  text:'[DOG] se gira a mirarte en el km [KM]',                     bondMod:5,  mentalMod:1},
-  {id:'ritmo',   text:'Lleváis el mismo ritmo sin esfuerzo. El próximo tramo saldrá más rápido', bondMod:8, ritmo:{mult:0.96,tramos:1}, si:rs=>(rs.sync||0)>=60&&cnQuedan(rs)>=1},
-  {id:'rival',   text:'[DOG] ladra al pasar junto a otro equipo',                   bondMod:4,  mentalMod:1, si:rs=>cnRivalCerca(rs)},
-  {id:'cuesta',  text:'[DOG] te arrastra cuesta arriba sin que se lo pidas: +10 de piernas', piernas:10, bondMod:5, si:(rs,seg)=>seg.type==='climb'},
-  {id:'nieve',   text:'[DOG] encuentra nieve sin pisar y enloquece de alegría',      bondMod:6, si:rs=>cnSegSurface(rs,rs.currentSeg)==='nieve'},
+  {id:'mirada',  text:'[DOG] se gira a mirarte en el km [KM].', bondMod:5, mentalMod:1},
+  {id:'ritmo',   text:'Lleváis el mismo ritmo sin esfuerzo.', bondMod:8, ritmo:{mult:0.96,tramos:1}, si:rs=>(rs.sync||0)>=60},
+  {id:'rival',   text:'[DOG] ladra al pasar junto a otro equipo.', bondMod:4, mentalMod:1, si:rs=>cnRivalCerca(rs)},
+  {id:'cuesta',  text:'[DOG] te arrastra cuesta arriba sin que se lo pidas.', piernas:10, bondMod:5, propio:true, si:(rs,seg)=>seg.type==='climb'},
+  {id:'nieve',   text:'[DOG] encuentra nieve sin pisar y se revuelca en ella.', bondMod:6, propio:true, si:rs=>cnPisa(rs,'nieve')},
+  {id:'cn_tronco',  text:'Hay un tronco cruzado en la senda. [DOG] lo salta. Tú, casi.', bondMod:5, si:rs=>!cnPisa(rs,'pista')},
+  {id:'cn_recta',   text:'Pista recta, y la línea tensa como una cuerda.', bondMod:4, ritmo:{mult:0.96,tramos:1}, si:(rs,seg)=>seg.type==='flat'&&cnPisa(rs,'pista')},
+  {id:'cn_trazada', text:'[DOG] elige la trazada seca, y tú vas detrás.', piernas:6, bondMod:2, propio:true, si:rs=>cnPisa(rs,'barro')},
+  {id:'cn_pasada',  text:'Adelantáis a tres equipos en la misma cuesta. [DOG] no mira a ninguno.', bondMod:5, mentalMod:1, propio:true, si:(rs,seg)=>seg.type==='climb'&&cnRivalCerca(rs)},
+  {id:'cn_resbalas',text:'Resbalas. [DOG] se para en seco y te mira hasta que te levantas.', bondMod:7, si:rs=>cnPisa(rs,'barro','nieve','hierba','piedra')},
+  {id:'cn_rebano',  text:'Pasáis junto a un rebaño. [DOG] gira una oreja, y nada más.', bondMod:5, propio:true, si:rs=>cnPisa(rs,'hierba','tierra')&&cnSabe('leaveit')},
+  {id:'cn_niebla',  text:'La niebla no deja ver la curva. [DOG] ya la está tomando.', bondMod:6, ritmo:{mult:0.96,tramos:1}, si:(rs,seg)=>seg.type!=='flat'&&cnSegTemp(rs,rs.currentSeg||0)<=8},
+  {id:'cn_rodilla', text:'En el puesto, [DOG] bebe y apoya la cabeza en tu rodilla.', bondMod:5, piernas:4, propio:true, si:(rs,seg)=>!!seg.aid},
+  {id:'cn_nina',    text:'Una niña pregunta cómo se llama [DOG]. Cuando ya estáis lejos, lo grita.', bondMod:3, mentalMod:1},
+  {id:'cn_zancada', text:'[DOG] coge tu ritmo en la primera zancada.', bondMod:4, piernas:4, propio:true, si:rs=>!rs.currentSeg},
+  {id:'cn_palmada', text:'Alguien de otro equipo te da una palmada. «Vaya perr{o|a}».', mentalMod:1, seguidores:40},
+  {id:'cn_manta',   text:'Un perro viejo os ve pasar desde una manta. [DOG] le mira a él.', bondMod:5},
+  {id:'cn_canta',   text:'En la salida, [DOG] empieza a aullar, y le contestan otros nueve.', bondMod:5, propio:true, si:rs=>cnEsRaza('husky')&&!rs.currentSeg},
+  {id:'cn_mestizo', text:'Te preguntan de qué raza es. Contestas la verdad: de todas.', mentalMod:1, bondMod:2, si:()=>cnEsRaza('mestizo')},
 ];
 const CN_EVENTS_NEG=[
-  {id:'olor', text:'[DOG] se para en seco: huele algo', decision:true,
-   options:[{label:'Esperar con calma (+2 vínculo, +15 s)',bondMod:2,timeLoss:15},{label:'Tirar de la línea (−4 vínculo)',bondMod:-4}]},
-  {id:'cojera', text:'[DOG] cojea un poco. ¿Sigues o bajas el ritmo?', decision:true,
-   options:[{label:'Seguir igual (−8 vínculo, riesgo de lesión)',bondMod:-8,injuryRisk:true},{label:'Bajar el ritmo (+4 vínculo, +2 min)',bondMod:4,timeLoss:120}]},
-  {id:'dessinc', text:'No vais a una: el arnés tira a cada paso', bondMod:-5, si:rs=>(rs.sync||0)<50&&(rs.currentSeg||0)>=1},
+  {id:'olor', distrae:true, text:'[DOG] se para en seco: huele algo.', decision:true,
+   options:[{l:'Esperar con calma',bondMod:2,timeLoss:15},{l:'Tirar de la línea',bondMod:-4}]},
+  {id:'cojera', cada:4, text:'[DOG] cojea un poco. ¿Sigues o bajas el ritmo?', decision:true, si:cnMotivoCojera,
+   options:[{l:'Seguir igual',bondMod:-8,injuryRisk:true},{l:'Bajar el ritmo',bondMod:4,timeLoss:120}]},
+  {id:'dessinc', text:'No vais a una: el arnés tira a cada paso.', bondMod:-5, si:rs=>(rs.sync||0)<50&&(rs.currentSeg||0)>=1},
+  {id:'cn_nudo', text:'La línea del equipo de al lado y la vuestra son ahora un nudo.', decision:true, si:rs=>!rs.currentSeg||cnRivalCerca(rs),
+   options:[{l:'Parar los dos y soltarlo',timeLoss:20,bondMod:1},{l:'Pasar por debajo sin parar',piernas:-4,azar:{p:0.5,si:{timeLoss:20,dice:'El nudo se cierra, y hay que parar igual.'},no:{dice:'Pasas limpio.'}}}]},
+  {id:'cn_suelto', distrae:true, text:'Un perro suelto viene a saludar. Su dueño grita que no hace nada.', decision:true,
+   options:[{l:'Ponerte en medio y andar',timeLoss:25,bondMod:4},{l:'Seguir corriendo',bondMod:-4}]},
+  {id:'cn_conejo', distrae:true, text:'Se cruza un conejo, y la línea se tensa de lado.', decision:true, si:rs=>!cnPisa(rs,'pista'),
+   options:[{l:'Ir detrás diez metros y volver',timeLoss:20,bondMod:2},{l:'Clavar los pies',piernas:-7}]},
+  {id:'cn_ladra', distrae:true, text:'[DOG] ladra al equipo que vais a pasar.', decision:true, propio:true, si:rs=>cnRivalCerca(rs,1),
+   options:[{l:'Esperar a que calle',timeLoss:15,bondMod:3},{l:'Pasar deprisa',piernas:-6}]},
+  {id:'cn_hielo', text:'[DOG] se para a morderse una pata. Lleva bolas de hielo entre los dedos.', decision:true, propio:true, si:rs=>cnPisa(rs,'nieve')&&cnDescalzo(rs),
+   options:[{l:'Quitárselas con la mano',timeLoss:30,bondMod:5},{l:'Seguir hasta el puesto',azar:{p:0.2,si:{lesion:'almohadillas',dice:'En el puesto le ven las almohadillas en carne viva.'},no:{dice:'El hielo se cae solo.'}}}]},
+  {id:'cn_escarpin', text:'Falta un escarpín. Está atrás, en la nieve.', decision:true, propio:true, si:rs=>cnPisa(rs,'nieve')&&!cnDescalzo(rs),
+   options:[{l:'Volver a por él',timeLoss:30},{l:'Quitarle los otros tres',timeLoss:10,bondMod:-2,descalzo:true}]},
+  {id:'cn_arnes', text:'El arnés se ha movido. [DOG] lleva una tira en la axila.', decision:true,
+   options:[{l:'Parar y ajustarlo',timeLoss:20,bondMod:3},{l:'Aguantar hasta la meta',bondMod:-3,salud:-5}]},
+  {id:'cn_mosqueton', text:'Se ha abierto el mosquetón. [DOG] corre diez metros por delante, suelt{o|a}.', decision:true,
+   options:[{l:'Llamar{le|la}',segun:{fia:true,si:{bondMod:6,dice:'Vuelve, y se pone a tu lado.'},no:{timeLoss:40,dice:'Da tres vueltas a un pino antes de dejarse coger.'}}},{l:'Correr hasta alcanzar{le|la}',timeLoss:-10,piernas:-9}]},
+  {id:'cn_petardo', text:'Un petardo, lejos. [DOG] ha pegado la barriga al suelo.', decision:true, peso:()=>cnHasTrait(cnActiveDog(),'miedoso')?3:1,
+   options:[{l:'Sentarte a su lado',timeLoss:40,bondMod:8},{l:'Trotar despacio para salir de ahí',timeLoss:10,bondMod:-3}]},
+  {id:'cn_espiga', text:'[DOG] se para y levanta la pata. Hay una espiga entre los dedos.', decision:true, si:rs=>cnPisa(rs,'hierba','tierra')&&!cnLlueve(rs),
+   options:[{l:'Sacarla',timeLoss:25,bondMod:4},{l:'Que la vean en el puesto',timeLoss:10,bondMod:-2}]},
+  {id:'cn_caes', text:'Te caes. [DOG] sigue un metro más, y tú con él.', decision:true, propio:true, si:(rs,seg)=>seg.type==='descent'||cnPisa(rs,'barro'),
+   options:[{l:'Soltar el cinturón',timeLoss:20},{l:'Aguantar y levantarte en marcha',piernas:-8}]},
 ];
+// Raros, para que se recuerden. Los dos primeros, solo con mucho vínculo
 const CN_EVENTS_RARE=[
-  {id:'autopilot',    text:'[DOG] se adelanta a lo que vas a hacer. Dos tramos más rápidos y +8 de piernas', ritmo:{mult:0.95,tramos:2}, piernas:8, si:rs=>(rs.sync||0)>=70&&cnQuedan(rs)>=2},
-  {id:'publico_rare', text:'El público os señala a los dos. Alguien grita vuestros dos nombres', mentalMod:2, bondMod:5},
+  {id:'autopilot',    text:'[DOG] se adelanta a lo que vas a hacer.', ritmo:{mult:0.95,tramos:2}, piernas:8, propio:true, si:rs=>cnActiveDog().bond>=75&&(rs.sync||0)>=70},
+  {id:'publico_rare', text:'El público os señala a los dos. Alguien grita vuestros dos nombres.', mentalMod:2, bondMod:5, propio:true, si:()=>cnActiveDog().bond>=75},
+  {id:'cn_corzo',     cada:18, text:'Un corzo corre en paralelo a vosotros, al otro lado del arroyo. Dura seis segundos.', si:rs=>!cnPisa(rs,'pista')},
+  {id:'cn_copos',     cada:12, text:'Empieza a nevar. [DOG] salta a por cada copo.', bondMod:6, propio:true, si:rs=>{const w=rs.weatherTimeline||[],i=rs.currentSeg||0;return w[i]==='nieve'&&w[i-1]!=='nieve';}},
+  {id:'cn_primera',   cada:18, text:'Aquí corristeis vuestra primera carrera. [DOG] huele el mismo poste que entonces.', bondMod:8, propio:true, si:rs=>(cnActiveDog().races||0)>=1&&cnPrimeraCarrera()===rs.raceId},
+  {id:'cn_familia',   cada:18, text:'Junto al camino está la familia que vive con [EX]. Le han traído. [DOG] y [EX] se huelen.', mentalMod:2, propio:true, si:()=>!!cnConFamilia()},
+  {id:'cn_medalla',   cada:12, text:'En la meta, [DOG] se tumba encima de tus pies y no deja que te den la medalla.', bondMod:5, propio:true, si:rs=>cnQuedan(rs)===0},
+  {id:'cn_teckel',    cada:18, text:'Os adelanta una mujer de setenta con un teckel. No volvéis a verlos.'},
 ];
 const CN_EVENTS_SPECIAL=[
-  {id:'ardilla',  text:'[DOG] ve una ardilla', decision:true,
-   options:[{label:'Dejar que mire (+3 vínculo, +15 s)',bondMod:3,timeLoss:15},{label:'Sujetar y seguir (−3 vínculo)',bondMod:-3}]},
-  {id:'arroyo',   text:'[DOG] encuentra un arroyo y bebéis los dos: +10 de piernas', piernas:10},
-  {id:'espectad', text:'Los espectadores gritan tu nombre y el de [DOG]',   mentalMod:1, bondMod:4},
-  {id:'coj_grave',cada:12, text:'[DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:rs=>cnFatigaHoy(rs)>50||['piedra','nieve'].includes(cnSegSurface(rs,rs.currentSeg)),
-   options:[{label:'Dejar la carrera (+2 vínculo)',retire:true,bondMod:2},{label:'Seguir (−3 vínculo, riesgo de lesión grave)',injuryRisk:true,injurySevere:true,bondMod:-3}]},
+  {id:'ardilla',  distrae:true, text:'[DOG] ve una ardilla.', decision:true,
+   options:[{l:'Dejar que mire',bondMod:3,timeLoss:15},{l:'Sujetar y seguir',bondMod:-3}]},
+  {id:'arroyo',   text:'[DOG] encuentra un arroyo y bebéis los dos.', piernas:10, si:rs=>!cnPisa(rs,'pista')},
+  {id:'espectad', text:'Los espectadores gritan tu nombre y el de [DOG].', mentalMod:1, bondMod:4, si:()=>cnActiveDog().bond<75},
+  {id:'coj_grave',cada:12, text:'[DOG] cojea en el km [KM]. ¿Lo dejáis o seguís?', decision:true, si:cnMotivoCojera,
+   options:[{l:'Dejar la carrera',retire:true,bondMod:2},{l:'Seguir',injuryRisk:true,injurySevere:true,bondMod:-3}]},
+  {id:'cn_agacha', text:'A mitad de recta, [DOG] se agacha. No es para beber.', decision:true, si:rs=>((rs.currentSeg||0)+1)*2<=(rs.numSegs||0),
+   options:[{l:'Esperar y recogerlo',timeLoss:25,bondMod:2},{l:'Recogerlo y dárselo a un voluntario',timeLoss:15,syncMod:-2}]},
+  {id:'cn_charco', text:'El charco es del tamaño de una piscina. [DOG] va derech{o|a}.', decision:true, propio:true, si:rs=>cnLlueve(rs)||cnPisa(rs,'barro'),
+   options:[{l:'Dentro los dos',piernas:-4,bondMod:5},{l:'Rodearlo tirando de la línea',timeLoss:10,bondMod:-3}]},
+  {id:'cn_palo', distrae:true, text:'[DOG] ha cogido un palo. Mide un metro y ocupa todo el camino.', decision:true, si:rs=>!cnPisa(rs,'nieve'),
+   options:[{l:'Dejar que lo lleve',timeLoss:10,bondMod:4},{l:'Quitárselo',bondMod:-2}]},
+  {id:'cn_paso', text:'Os piden paso. «¡Por la izquierda!».', decision:true, propio:true, si:rs=>cnRivalCerca(rs,-1),
+   options:[{l:'Apartarte y sujetar corto',timeLoss:10,syncMod:2},{l:'Mantener la línea',piernas:-4,azar:{p:0.5,si:{bondMod:-3,dice:'Pasan rozando, y la línea da un tirón.'},no:{dice:'Pasan por fuera, sin tocaros.'}}}]},
+  {id:'cn_abrevadero', text:'[DOG] lleva la lengua muy larga. Hay un abrevadero a veinte metros del camino.', decision:true, propio:true, si:cnHaceCalor,
+   options:[{l:'Ir',timeLoss:35,fatiga:-10},{l:'Esperar al puesto',fatiga:4}]},
+  {id:'cn_sombra', text:'En la mitad del camino da el sol. La otra mitad tiene sombra y piedra.', decision:true, propio:true, si:rs=>cnHaceCalor(rs)&&!cnLlueve(rs),
+   options:[{l:'Por la sombra, pisando piedra',piernas:-5},{l:'Por el sol, pisando tierra',fatiga:5}]},
+  {id:'cn_talones', text:'La bajada tira de ti: detrás llevas los talones, y delante un motor.', decision:true, propio:true, si:(rs,seg)=>seg.type==='descent',
+   options:[{l:'Pedirle «Despacio»',segun:{orden:'easy',si:{syncMod:5,dice:'Acorta el paso.'},no:{timeLoss:10,dice:'Sigue tirando igual, y frenas tú.'}}},{l:'Dejarte llevar',piernas:-9,ritmo:{mult:0.96,tramos:1}}]},
+  {id:'cn_puente', text:'El puente es de rejilla, y se ve el río por los agujeros. [DOG] pone una pata y la quita.', decision:true, si:rs=>!cnPisa(rs,'pista'),
+   options:[{l:'Pasar tú primero, agachad{o|a}',mio:true,timeLoss:20,bondMod:6},{l:'Coger{le|la} en brazos',piernas:-8,bondMod:2},{l:'Cruzar el río a pie',piernas:-4,fatiga:4}]},
+  {id:'cn_bocadillo', text:'Un espectador tenía un bocadillo en la mano. Ya no. [DOG] mastica.', decision:true,
+   options:[{l:'Pedir perdón y reírte',timeLoss:15,seguidores:60},{l:'Seguir como si no fuera contigo'}]},
+  {id:'cn_vacas', distrae:true, text:'[DOG] se ha quedado mirando a las vacas de la valla. Ellas también.', decision:true, si:rs=>cnPisa(rs,'hierba','tierra'),
+   options:[{l:'Esperar a que se aburran',timeLoss:15,bondMod:2},{l:'Decirle «Deja»',segun:{orden:'leaveit',si:{dice:'Echa a andar contigo.'},no:{bondMod:-3,dice:'No se mueve hasta que tiras.'}}}]},
+  {id:'cn_otro_cojea', text:'El perro del equipo de delante cojea. Su corredor no se ha dado cuenta.', decision:true, propio:true, si:rs=>cnRivalCerca(rs,1),
+   options:[{l:'Avisarle',timeLoss:15,mentalMod:1,seguidores:50},{l:'Pasarles sin decir nada',timeLoss:-10,mentalMod:-1}]},
+  {id:'cn_perdiz', distrae:true, text:'[DOG] se queda quiet{o|a}, con una pata en el aire. Señala una perdiz.', decision:true, propio:true, si:rs=>cnEsRaza('vizsla')&&!cnPisa(rs,'pista'),
+   options:[{l:'Dejar{le|la}',timeLoss:10,bondMod:4},{l:'Seguir',bondMod:-2}]},
+  {id:'cn_pastor', text:'[DOG] rodea a los corredores de delante para que vayan juntos.', decision:true, propio:true, si:rs=>cnEsRaza('malinois')&&cnRivalCerca(rs,1),
+   options:[{l:'Reírte',timeLoss:10,bondMod:3},{l:'Corregir{le|la}',bondMod:-2,syncMod:3}]},
 ];
+const CN_EVENTOS=()=>[[CN_EVENTS_POS,'pos'],[CN_EVENTS_NEG,'neg'],[CN_EVENTS_SPECIAL,'special'],[CN_EVENTS_RARE,'rare']];
 
 // ── STATE HELPERS ─────────────────────────────────────
 
@@ -237,60 +327,100 @@ function cnInscripciones(){
 }
 // La carrera que habías empezado a preparar y no has corrido: se retoma, no se vuelve a sortear (RC-138).
 function cnAMedias(raceId){const rs=G.cnRaceState;return rs&&!rs.done&&rs.raceId===raceId&&rs.season===(G.cnSeason||1)?rs:null;}
-// ¿Hay alguien a menos de 15 s al acabar este tramo?
-function cnRivalCerca(rs){
+// ¿Hay alguien a menos de 15 s al acabar este tramo? lado: 1, solo por delante; −1, solo por detrás
+function cnRivalCerca(rs,lado){
   const n=(rs.currentSeg||0)+1,t=(rs.time||0)+(rs.timePenalty||0);
-  return (rs.rivals||[]).some(r=>Math.abs(cnRivalTime(r,n)-t)<15);
+  return (rs.rivals||[]).some(r=>{const x=t-cnRivalTime(r,n);return Math.abs(x)<15&&(!lado||x*lado>0);});
 }
+function cnSabe(cmd){return (Number(((cnActiveDog()||{}).commands||{})[cmd])||0)>=1;}
+// «Se fía de ti»: la frase del vínculo que se lee en carrera (CN_FRASES)
+function cnSeFia(rs){return (rs.dogBond||0)+(rs.bondDelta||0)>=50;}
 
 // Un evento para el tramo que se acaba de correr: que encaje donde estáis y que no se repita en la carrera.
 function cnPickEvent(rs){
   const ev=cnSorteaEvento(rs);if(!ev)return null;
   const seg=(rs.segs||[])[rs.currentSeg]||{km:1};
   const antes=(rs.segs||[]).slice(0,rs.currentSeg).reduce((a,s)=>a+(s.km||0),0);
-  const {si,...e}=ev;void si;
-  return {...e,km:Math.max(1,Math.round(antes+(seg.km||1)*(0.3+Math.random()*0.7)))};
+  return {...cnMontaEvento(ev,rs),km:Math.max(1,Math.round(antes+(seg.km||1)*(0.3+Math.random()*0.7)))};
+}
+// Lo que solo sirve si queda carrera: en el último tramo, gastar piernas saldría gratis
+function cnMiraAdelante(e){
+  const L=[e,...(e.options||[])].flatMap(o=>[o,...[o.azar,o.segun].filter(Boolean).flatMap(x=>[x.si,x.no])]).filter(Boolean);
+  return L.reduce((m,o)=>Math.max(m,o.ritmo?o.ritmo.tramos:0,o.piernas||o.syncMod?1:0),e.id==='dessinc'?1:0);
+}
+// Los que encajan ahora, con lo que pesan. v136: cada clase conserva su parte repartida entre los suyos, y de todos ellos
+// sale el que lleve más sin salir. Solo mira.
+function cnCandidatos(rs){
+  const seg=(rs.segs||[])[rs.currentSeg]||{},ya=(rs.eventLog||[]).map(x=>x.event&&x.event.id);
+  const PARTE={pos:0.35,neg:0.35,special:0.25,rare:0.05};
+  return CN_EVENTOS().flatMap(([lista,eventType])=>{
+    const pool=lista.filter(e=>!ya.includes(e.id)&&cnMiraAdelante(e)<=cnQuedan(rs)&&(!e.si||e.si(rs,seg))&&haceQueSalio('canicross',e.id)>(e.cada||0));
+    const peso=e=>(e.propio?2:1)*(typeof e.peso==='function'?e.peso():1),total=pool.reduce((a,e)=>a+peso(e),0);
+    return pool.map(e=>({...e,eventType,peso:PARTE[eventType]*peso(e)/total}));
+  });
 }
 function cnSorteaEvento(rs){
-  const d=cnActiveDog();if(!d)return null;
+  if(!cnActiveDog())return null;
   // DEV: fuerza un evento concreto por id, consumido una sola vez, sin tocar
   // las probabilidades reales del resto de jugadores.
   const forcedId=window.devTake?.('cnEvent');
-  if(forcedId){
-    for(const[pool,eventType]of[[CN_EVENTS_RARE,'rare'],[CN_EVENTS_SPECIAL,'special'],[CN_EVENTS_POS,'pos'],[CN_EVENTS_NEG,'neg']]){
-      const found=pool.find(e=>e.id===forcedId);
-      if(found)return{...found,eventType};
-    }
-  }
+  if(forcedId)for(const [lista,eventType] of CN_EVENTOS()){const found=lista.find(e=>e.id===forcedId);if(found)return {...found,eventType};}
   if(Math.random()>0.57)return null;
-  const seg=(rs.segs||[])[rs.currentSeg]||{},ya=(rs.eventLog||[]).map(x=>x.event&&x.event.id);
-  // v136: cada clase conserva su parte (buenos y malos, 35 % cada una) repartida entre los suyos que encajan, y de
-  // todos ellos sale el que lleve más sin salir. Antes la clase mala solo tenía dos, y salían en una de cada dos carreras.
-  // `cada`: carreras que tiene que esperar como poco (la cojera grave puede acabar la carrera: tan rara como antes).
-  const raros=d.bond>=75?0.15:0,L=[[CN_EVENTS_RARE,'rare',raros],[CN_EVENTS_SPECIAL,'special',0.3-raros],[CN_EVENTS_POS,'pos',0.35],[CN_EVENTS_NEG,'neg',0.35]].flatMap(([lista,eventType,parte])=>{
-    const pool=parte?lista.filter(e=>!ya.includes(e.id)&&(!e.si||e.si(rs,seg))&&haceQueSalio('canicross',e.id)>(e.cada||0)):[];
-    return pool.map(e=>({...e,eventType,peso:parte/pool.length}));
-  });
-  const toca=sorteaEvento('canicross',L);if(!toca)return null;
-  const {peso,...ev}=toca;void peso;
-  return ev;
+  return sorteaEvento('canicross',cnCandidatos(rs));
 }
 
 function cnReplaceVars(text,km){
-  if(!cnActiveDog())return text;
-  return text.replace(/\[DOG\]/g,esc(cnActiveDog().name)).replace(/\[KM\]/g,km||1);
+  const d=cnActiveDog();if(!d)return text;
+  return gen(text,d).replace(/\[DOG\]/g,esc(d.name)).replace(/\[EX\]/g,esc((cnConFamilia()||{name:'tu perro anterior'}).name)).replace(/\[KM\]/g,km||1);
 }
 
 // Mental (decisión de Iñigo, 24-12-2026): quien está tranquilo se hace obedecer. Sube poco a poco.
-function cnSubeMental(n){const s=G.runner&&G.runner.stats;if(s&&n)bumpStat(G.runner,'mental',Math.round(n*statCapMult(s.mental||50)));}
+function cnMentalDa(n){const s=G.runner&&G.runner.stats;return !s||!n?0:n<0?n:Math.round(n*statCapMult(s.mental||50));}
+function cnSubeMental(n){const x=cnMentalDa(n);if(x)bumpStat(G.runner,'mental',x);}
 function cnMentalObed(){const s=G.runner&&G.runner.stats;return ((s&&s.mental!=null?s.mental:50)-50)*0.002;}
 
-function cnApplyEventAuto(ev,rs){
-  if(ev.bondMod)rs.bondDelta=(rs.bondDelta||0)+ev.bondMod;
-  if(ev.piernas)rs.runnerEnergy=Math.min(100,cnPiernas(rs)+ev.piernas);
-  if(ev.ritmo)rs.impulso={...ev.ritmo};
-  if(ev.mentalMod)cnSubeMental(ev.mentalMod);
+// Todo lo que hace un suceso o una opción, en palabras: lo escribe el botón (v138)
+function cnEfectos(o,rs){
+  const n=(v,que)=>v?masMenos(v)+' '+que:'',r=o.ritmo;
+  const L=[o.timeLoss?(o.timeLoss>0?'+':'ganas ')+fmt(Math.abs(o.timeLoss)):'',n(o.piernas,'piernas'),n(o.bondMod,'vínculo'),n(o.syncMod,'sincronía'),n(o.fatiga,'de fatiga'),n(o.salud,'de salud'),
+    n(cnMentalDa(o.mentalMod),'Mental'),n(o.seguidores,'seguidores'),r?(r.tramos>1?'los '+r.tramos+' próximos tramos, un ':'el próximo tramo, un ')+Math.round((1-r.mult)*100)+' % más '+(r.tramos>1?'rápidos':'rápido'):'',
+    o.descalzo?'acaba sin escarpines':'',o.lesion?CN_LESIONES[o.lesion].label.toLowerCase():'',o.injuryRisk?'riesgo de lesión'+(o.injurySevere?' grave':''):''].filter(Boolean);
+  const dos=(x,cuando)=>{const si=cnEfectos(x.si,rs),no=cnEfectos(x.no,rs);return cuando+(si?': '+si:'')+(no?'; si no, '+no:'');};
+  if(o.azar)L.push(dos(o.azar,VECES[Math.round(1/o.azar.p)]));
+  if(o.segun){const s=o.segun;
+    if(s.fia)L.push(dos(s,'si se fía de ti, vuelve'));
+    else{const sabe=cnSabe(s.orden),x=cnEfectos(sabe?s.si:s.no,rs);L.push((sabe?'la sabe':'aún no la sabe')+(x?': '+x:', sin coste'));}
+  }
+  return L.join(', ');
 }
+// El evento, listo para guardar y pintar: sin funciones y con sus botones escritos
+function cnMontaEvento(ev,rs){
+  const {si,peso,propio,cada,...e}=ev;void si;void peso;void propio;void cada;
+  return e.options?{...e,options:cnMontaOpciones(e.options,rs)}:e;
+}
+function cnMontaOpciones(L,rs){return L.map(o=>{const l=o.mio?yo(o.l):gen(o.l,cnActiveDog());return {...o,l,label:l+' ('+(cnEfectos(o,rs)||'sin coste')+')'};});}
+
+// Lo que hace. Devuelve lo que ha pasado al final, para contarlo: {hecho, dice}
+function cnAplica(o,rs){
+  const {azar,segun,...solo}=o,d=cnActiveDog(),tope=v=>Math.max(0,Math.min(100,v)),hecho=cnEfectos(solo,rs);
+  const rama=azar?(Math.random()<azar.p?azar.si:azar.no):segun?((segun.fia?cnSeFia(rs):cnSabe(segun.orden))?segun.si:segun.no):null;
+  if(o.timeLoss)rs.timePenalty=(rs.timePenalty||0)+o.timeLoss;
+  if(o.piernas)rs.runnerEnergy=tope(cnPiernas(rs)+o.piernas);
+  if(o.bondMod)rs.bondDelta=(rs.bondDelta||0)+o.bondMod;
+  if(o.syncMod){rs.sync=tope((rs.sync||0)+o.syncMod);rs.minSync=Math.min(rs.minSync==null?100:rs.minSync,rs.sync);}
+  if(o.fatiga)rs.fatigueGained=Math.max(0,(rs.fatigueGained||0)+o.fatiga);
+  if(o.salud&&d)d.health=tope(cnSalud(d)+o.salud);
+  if(o.mentalMod)cnSubeMental(o.mentalMod);
+  if(o.seguidores)addFollowers(o.seguidores);
+  if(o.ritmo)rs.impulso={...o.ritmo};
+  if(o.descalzo&&rs.pack)rs.pack.booties=false;
+  if(o.lesion&&!rs.injuryPending)rs.injuryPending=o.lesion;
+  if(o.injuryRisk&&Math.random()<(cnDescalzo(rs)?0.4:0.25))rs.injuryPending=o.injurySevere?'luxacion':'almohadillas';   // paso 6: los escarpines protegen
+  if(o.retire)rs.retired=true;
+  const y=rama?cnAplica(rama,rs):{};
+  return {hecho:[hecho,y.hecho].filter(Boolean).join(', '),dice:y.dice||o.dice||''};
+}
+function cnApplyEventAuto(ev,rs){return cnAplica(ev,rs);}
 // Lo que llevas ganado de «Lleváis el mismo ritmo» para el tramo que viene
 function cnImpulso(rs){return rs.impulso&&rs.impulso.tramos>0?rs.impulso.mult:1;}
 
@@ -1035,16 +1165,8 @@ window.cnMakeDecision=optIdx=>{
   const rs=G.cnRaceState;if(!rs||!rs.pendingEvent)return;
   const ev=rs.pendingEvent;
   const opt=(ev.options||[])[optIdx];if(!opt)return;
-  if(opt.bondMod)rs.bondDelta=(rs.bondDelta||0)+opt.bondMod;
-  if(opt.timeLoss)rs.timePenalty=(rs.timePenalty||0)+opt.timeLoss;
-  if(opt.syncMod)rs.sync=Math.max(0,Math.min(100,(rs.sync||0)+opt.syncMod));
-  if(opt.injuryRisk){
-    let riskChance=0.4;
-    if(rs.pack&&rs.pack.booties)riskChance=0.25;   // paso 6: los escarpines protegen las almohadillas
-    if(Math.random()<riskChance)rs.injuryPending=opt.injurySevere?'luxacion':'almohadillas';
-  }
-  if(opt.retire)rs.retired=true;
-  rs.eventLog.push({seg:rs.currentSeg,event:ev,choice:optIdx,resolved:true});
+  const {hecho,dice}=cnAplica(opt,rs);
+  rs.eventLog.push({seg:rs.currentSeg,event:ev,choice:optIdx,resolved:true,hiciste:opt.l,hecho,dice});
   rs.pendingEvent=null;
   if(rs.retired){cnFinishRace();}
   else if(rs.currentSeg+1>=rs.numSegs){cnFinishRace();}
@@ -1149,16 +1271,12 @@ window.cnDecide=(intentId,cmd)=>{
   // modo, por una avería (RC-75).
   if(ev&&ev.id==='dessinc'&&(Number(d?.commands?.left)||0)>=1){
     ev.decision=true;
-    ev.options=[
-      {label:'Recolocaros con «Izquierda» (+2 vínculo, +12 sincronía, +10 s)',bondMod:2,syncMod:12,timeLoss:10},
-      {label:'Seguir así (−5 vínculo)',bondMod:-5},
-    ];
+    ev.options=cnMontaOpciones([{l:'Recolocaros con «Izquierda»',bondMod:2,syncMod:12,timeLoss:10},{l:'Seguir así',bondMod:-5}],rs);
   }
-  // «Deja» acertada corta la distracción: no hay evento negativo en este tramo
-  if(ev&&rs.skipDistraction&&ev.eventType==='neg'){rs.skipDistraction=false;rs.eventLog.push({seg:rs.currentSeg,event:{text:'[DOG] obedece «Deja» y sigue a lo suyo.',eventType:'pos'},resolved:true});}
+  // «Deja» acertada corta la próxima distracción (v138: antes, cualquier cosa mala, hasta una cojera)
+  if(ev&&rs.skipDistraction&&ev.distrae){rs.skipDistraction=false;rs.eventLog.push({seg:rs.currentSeg,event:{text:'[DOG] obedece «Deja» y sigue a lo suyo.',eventType:'pos'},resolved:true});}
   else if(ev&&!ev.decision){
-    cnApplyEventAuto(ev,rs);
-    rs.eventLog.push({seg:rs.currentSeg,event:ev,resolved:true});
+    rs.eventLog.push({seg:rs.currentSeg,event:ev,resolved:true,...cnApplyEventAuto(ev,rs)});
   }else if(ev&&ev.decision){
     rs.pendingEvent=ev;
   }

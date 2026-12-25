@@ -598,7 +598,7 @@ function devActiveMode(){
 const devClassicRace=()=>devIsClassic()&&!!(G.selectedRaces||[])[G.currentRaceIdx]&&!!(G.rivals&&G.rivals.length)
   &&['segment','aid','midRaceEvent'].includes(G.screen);
 function devCnPool(){
-  return [[CN_EVENTS_POS,'pos'],[CN_EVENTS_NEG,'neg'],[CN_EVENTS_RARE,'rare'],[CN_EVENTS_SPECIAL,'special']]
+  return CN_EVENTOS()
     .flatMap(([p,t])=>p.map(e=>({...e,_t:t})));
 }
 const DEV_EVENT_GROUPS=[
@@ -651,7 +651,7 @@ const DEV_EVENT_GROUPS=[
     canLaunch:()=>G.clubModeData?null:'Necesita un club fundado (usa «Ir a Club»)',
     launch:id=>{const ev=clubPreparaEvento(CLUB_EVENTS.find(e=>e.id===id),G.clubModeData);if(!ev)throw new Error('Ese evento no viene a cuento ahora (sin sitio, sin patrocinadores, poca gente…)');G.clubModeData.pendingEvent=ev;G.screen='clubEvent';}},
   {id:'cn',label:'Canicross',mode:'canicross',when:'tramo',armKey:'cnEvent',provisional:true,
-    items:()=>devCnPool().map(e=>({id:e.id,title:(e.text||e.id).replace('[DOG]','el perro').replace('[KM]','X')})),
+    items:()=>devCnPool().map(e=>({id:e.id,title:gen(e.text||e.id).replace(/\[DOG\]/g,'el perro').replace(/\[EX\]/g,'el de antes').replace('[KM]','X')})),
     canArm:()=>cnActiveDog()?null:'Necesita un perro (usa «Ir a Canicross»)'},
 ];
 function devEvtGroup(id){return DEV_EVENT_GROUPS.find(g=>g.id===id);}

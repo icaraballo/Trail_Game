@@ -521,6 +521,8 @@ function renderCanicrossSegment(){
   // Un suceso: tarjeta con el borde de su color y qué es, en una etiqueta
   const cnSuceso=(e,dentro)=>{const [clase,color,que]={pos:['mas','pos','A favor'],neg:['menos','neg','En contra'],special:['ojo','avi-bar','Algo pasa'],rare:['','acc','No se ve todos los días']}[e.eventType]||['','line2','Algo pasa'];
     return `<div class="pz-tarjeta" style="border-color:var(--${color})"><span class="pz-chip ${clase}" style="${clase?'':'background:var(--acc-t);'}margin:0 0 6px">${que}</span><div style="font-size:15px;line-height:1.45">${cnReplaceVars(e.text||'',e.km)}</div>${dentro||''}</div>`;};
+  // Lo que hiciste, cómo acabó y lo que cambió (v138)
+  const cnQuePaso=x=>{const t=[x.hiciste?`<b>${esc(x.hiciste)}.</b>`:'',x.dice?esc(x.dice):'',x.hecho?esc(x.hecho.charAt(0).toUpperCase()+x.hecho.slice(1)):''].filter(Boolean).join(' ');return t?`<div class="pz-efectos" style="margin-top:6px">${t}</div>`:'';};
 
   // (aquí se calculaban segTypeLabel/Col/Bg — la etiqueta y los colores del tipo
   //  de tramo — y no se pintaban. Borrados en v92: profSegInfo() ya los muestra
@@ -573,7 +575,7 @@ function renderCanicrossSegment(){
       </div>`;
     })()}
 
-    ${lastLogEntry?cnSuceso(lastLogEntry.event||{}):''}
+    ${lastLogEntry?cnSuceso(lastLogEntry.event||{},cnQuePaso(lastLogEntry)):''}
     ${ev?cnSuceso(ev,`<div style="margin-top:10px">${(ev.options||[]).map((opt,i)=>`<button class="pz-opcion" onclick="cnMakeDecision(${i})">${opcionHTML(esc(opt.label))}</button>`).join('')}</div>`):''}
 
     ${!rs.paceChosen&&!ev?(()=>{
@@ -637,7 +639,7 @@ function renderCanicrossPostRace(){
 
     ${rs.eventLog&&rs.eventLog.length>0?`<div class="pz-tarjeta">
       <div class="pz-label" style="margin-bottom:4px">Lo que pasó</div>
-      ${rs.eventLog.slice(-4).map(e=>`<div class="pz-diag ${{pos:'mas',neg:'menos'}[(e.event||{}).eventType]||''}">${cnReplaceVars((e.event||{}).text||'',(e.event||{}).km)}</div>`).join('')}
+      ${rs.eventLog.slice(-4).map(e=>`<div class="pz-diag ${{pos:'mas',neg:'menos'}[(e.event||{}).eventType]||''}">${cnReplaceVars((e.event||{}).text||'',(e.event||{}).km)}${e.dice?' '+esc(e.dice):''}</div>`).join('')}
     </div>`:''}
 
     ${seasonDone?
