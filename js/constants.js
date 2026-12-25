@@ -2563,8 +2563,8 @@ const INJURY_TYPES={
 };
 
 // ══════════════════════════════════════
-const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance','proteHub'];
-const RACE_SCREENS=['preRace','segment','aid','raceResult','midRaceEvent'];
+const SCREENS_WITH_TABS=['seasonStart','calendar','sponsors','training','betweenRace','seasonBalance','betweenManage','manana','preRace','preRacePrep','segment','aid','raceResult','expresSeasonStart','expresCalendar','expresSponsors','expresPrep','expresPreRacePrep','expresSeasonBalance','coachHome','coachTraining','coachCalendar','coachTrainingReaction','coachEvent','coachPreRace','coachSponsors','clubSetup','canicrossHub','canicrossSeasonBalance','proteHub'];
+const RACE_SCREENS=['manana','preRace','segment','aid','raceResult','midRaceEvent'];
 
 // ── CANICROSS ──────────────────────────────────────────
 // Rediseño de Canicross, paso 2 (TG-Diseno-Canicross § 4.12): perfiles FIJOS escritos a mano,

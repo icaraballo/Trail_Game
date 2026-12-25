@@ -3,11 +3,12 @@
 // cada casilla: [parte del texto, id de DEV_ESCENAS]; la primera que case, y si ninguna casa, la casilla va sin botón.
 import fs from 'node:fs';import path from 'node:path';import {aqui} from './chrome.mjs';
 const VAULT=process.env.VAULT||path.resolve(aqui,'..','..','..','Vault_Proyectos'),nota=path.join(VAULT,'Trail_Game','QA','TG-Bugs-Corregidos-Sin-Verificar.md');
-const ORDEN=['D','DF','JO','MA','SU','CA','AN','EV','HN','TX','CV','CN','AG','E2','E3','C5','C6','UB','NV','CP','CR','CD','V','G2','PR'];
+const ORDEN=['D','DF','JO','MA','SU','EC','CA','AN','EV','HN','TX','CV','CN','AG','E2','E3','C5','C6','UB','NV','CP','CR','CD','V','G2','PR'];
 const ESCENA={
   D:[['perfil tuyo','cl_previa'],['Eventos','cl_evento'],['Lesiónate','cl_prep']],
   DF:[['Primer año','cl_jornada'],['Hardcore','cl_hardcore'],['12.º o peor','cl_ultimo'],['42 km','cl_prep_larga'],['pasta','cl_prep'],['lesionas','cl_previa_tocado'],['Cierra el año','cl_balance'],['marca de ropa','cl_marcas'],['Exprés','xp_prep'],['jornada','cl_jornada']],
   JO:[['jornada','cl_jornada'],['carga','cl_jornada']],MA:[['Patrocinadores','cl_marcas_grandes']],
+  EC:[['año entero','cl_carrera'],['avituallamiento','cl_avitu'],['barro','cl_nevada'],['Exprés','xp_reloj'],['La mañana','cl_manana'],['previa','cl_previa']],
   CA:[['temporada','cn_carrera'],['botones','cn_carrera'],['cojea','cn_carrera'],['Deja','cn_carrera'],['Valle Alto','cn_mes']],
   AN:[['frase','cl_entre'],['malas','cl_entre'],['pasa entre','cl_entre_evento'],['se nota','cl_prep'],['Exprés','xp_prep']],
   EV:[['año entero','cl_carrera'],['venido','cl_evento'],['Canicross','cn_carrera'],['de más','cl_carrera']],

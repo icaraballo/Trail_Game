@@ -26,7 +26,9 @@ const aTope=()=>{const r=G().runner;return Math.min(r.energy,r.legs,r.hydration)
 function corre(S={}){
   const g=G(),n=g.raceResults.length,race=g.selectedRaces[g.currentRaceIdx];let p=0;
   Object.assign(g,{preRaceNutrition:S.cena||'nada',gelsCarried:S.geles??2,gelsUsed:0,warmedUp:!!S.calentar,startStrategy:S.salida||'equilibrado',dropbagItems:race.km>=40?S.bolsa||[]:[],dropbagUsed:[],_raceInitialized:false});
-  ctx.initRace();if(S.tras)S.tras(g);g.screen='segment';
+  ctx.initRace();if(S.tras)S.tras(g);
+  if(ctx.sorteaManana&&S.eventos!==false){const e=g.manana=ctx.sorteaManana(g.gameMode==='expres'?'expres':'clasico');if(e){const L=e.choices.map((c,i)=>i).filter(i=>!e.choices[i].cost||g.money>=e.choices[i].cost);ctx.eligeManana(L[Math.floor(R()*L.length)]);}}
+  g.screen='segment';
   while(g.raceResults.length===n&&p++<120){
     if(g.screen==='midRaceEvent'){const e=g.midRaceEvent;if(S.eventos===false)g.midRaceEvent=null;else ctx.resolveMidRaceEvent(e.id,e.choices[Math.floor(R()*e.choices.length)].id);if(g.raceResults.length===n)g.screen='segment';continue;}
     if(g.screen==='aid'){const r=g.runner,s=[];(g.dropbagItems||[]).forEach(id=>{if(g.seg===ctx.tramoDeLaBolsa())ctx.useDropbag(id);});

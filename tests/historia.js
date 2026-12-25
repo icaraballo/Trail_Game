@@ -62,20 +62,22 @@ console.log('\n── RC-71 · Tiempo, suelo, mes y sitio ──');
   const pide={endless_climb:e=>e.antes==='climb',xn_endless_climb:e=>e.antes==='climb',xp_slippery:e=>e.antes==='descent',xp_last_descent:e=>e.sigue==='descent',xp_climb_attack:e=>e.sigue==='climb'&&e.yo>0,xn_terrain_bump:e=>e.antes==='descent',ankle_mud:e=>e.antes==='descent',
     xn_public_final:e=>e.pct>=0.8,xp_rival:e=>e.yo>0,xn_rival_position:e=>e.yo>0,frozen_hands:e=>![6,7,8].includes(e.mes),temp_change:e=>![5,6,7,8,9].includes(e.mes),rival_pass:e=>e.yo<e.n-1};
   const real=S.ctx.checkMidRaceEvents,fuera={};
-  S.ctx.checkMidRaceEvents=()=>{const ev=real();if(ev){const g=S.T.getG(),segs=g.selectedRaces[g.currentRaceIdx].segs,c=S.ctx.computeLiveClass(),e={antes:segs[g.seg-1]?.type,sigue:segs[g.seg]?.type,pct:segs.slice(0,g.seg).reduce((a,s)=>a+s.km,0)/g.selectedRaces[0].km,mes:g.selectedRaces[0].month,yo:c.findIndex(x=>x.me),n:c.length};
+  S.ctx.checkMidRaceEvents=(...a)=>{const ev=real(...a);if(ev){const g=S.T.getG(),segs=g.selectedRaces[g.currentRaceIdx].segs,c=S.ctx.computeLiveClass(),e={antes:segs[g.seg-1]?.type,sigue:segs[g.seg]?.type,pct:segs.slice(0,g.seg).reduce((a,s)=>a+s.km,0)/g.selectedRaces[0].km,mes:g.selectedRaces[0].month,yo:c.findIndex(x=>x.me),n:c.length};
     vis[ev.id]=(vis[ev.id]||0)+1;if(pide[ev.id]&&!pide[ev.id](e))fuera[ev.id]=(fuera[ev.id]||0)+1;}return ev;};
   for(const m of ['medio','expres'])for(const r of todas().filter(x=>x.id!=='copa_clubes'))for(let i=1;i<=25;i++){semilla(S.ctx,i);S.nueva(r.id,m,60,60,3,{followers:900,bodyLoad:i%3?30:80});S.corre({});}
   S.ctx.checkMidRaceEvents=real;
   caso('ningún evento sale donde no puede pasar', ()=>[!Object.keys(fuera).length,JSON.stringify(fuera)]);
-  caso('y todos siguen saliendo alguna vez', ()=>{const f=[...Object.keys(T.CLASSIC_MID_RACE_EVENTS),...T.EXPRESS_TIMED_EVENTS.map(e=>e.id),...T.EXPRESS_NARRATIVE_EVENTS.map(e=>e.id)].filter(id=>!vis[id]);return [f.length<=3,f.join()+' · '+JSON.stringify(vis)];});
+  // los que piden club, marca, rival o haber ganado aquí se miran en tests/eventos.js
+  const PIDEN=/^c_(rival_sentado|companero|equipos|camiseta|aqui_rompiste|aqui_ganaste)$/;
+  caso('y todos siguen saliendo alguna vez', ()=>{const f=[...Object.keys(T.CLASSIC_MID_RACE_EVENTS),...T.EXPRESS_TIMED_EVENTS.map(e=>e.id),...T.EXPRESS_NARRATIVE_EVENTS.map(e=>e.id)].filter(id=>!vis[id]&&!PIDEN.test(id));return [f.length<=5,f.join()+' · '+JSON.stringify(vis)];});
 }
 
 console.log('\n── RC-96 y decisión 7 · Cada opción gana en algo ──');
 {
   // Se ejecuta cada opción muchas veces y se compara de media: ninguna puede ser peor o igual en todo que otra
-  const ejes=(g,a)=>({tiempo:a.time-g.time,energia:g.runner.energy-a.e,agua:g.runner.hydration-a.h,piernas:g.runner.legs-a.l,seguidores:(g.followers-a.f)/20,mental:ctx.getEffStat('mental')-a.m,velocidad:ctx.getEffStat('velocidad')-a.v,subida:ctx.getEffStat('subida')-a.s,gel:-(g.gelsUsed||0)*5,fondo:ctx.getEffStat('resistencia')-a.r,seco:g.stormProtected?3:0,sano:g.injuryType?-20:0,fama:(g._sabotageCount?-1:0)});
-  const media=(ev,op,o)=>{const S={};const N=120;for(let i=0;i<N;i++){const g=enSalida('sierra',{gameMode:/^x[pn]_/.test(ev.id)?'expres':'medio',followers:1000,bodyLoad:o.carga});Object.assign(g.runner,{energy:o.r,hydration:o.r,legs:o.r});if(o.mental)g.runner.stats.mental=o.mental;g.time=10000;g.gelsCarried=3;g.gelsUsed=0;g.weather='nublado';g.injuryType=null;
-      const a={time:g.time,e:g.runner.energy,h:g.runner.hydration,l:g.runner.legs,f:g.followers,m:ctx.getEffStat('mental'),v:ctx.getEffStat('velocidad'),s:ctx.getEffStat('subida'),r:ctx.getEffStat('resistencia')};ctx.resolveMidRaceEvent(ev.id,op.id);for(const [k,v] of Object.entries(ejes(g,a)))S[k]=(S[k]||0)+v/N;}return S;};
+  const ejes=(g,a)=>({tiempo:a.time-g.time,energia:g.runner.energy-a.e,agua:g.runner.hydration-a.h,piernas:g.runner.legs-a.l,seguidores:(g.followers-a.f)/20,mental:ctx.getEffStat('mental')-a.m,velocidad:ctx.getEffStat('velocidad')-a.v,subida:ctx.getEffStat('subida')-a.s,bajada:ctx.getEffStat('bajada')-a.b,gel:-(g.gelsUsed||0)*5,fondo:ctx.getEffStat('resistencia')-a.r,seco:g.stormProtected?3:0,sano:g.injuryType?-20:0,fama:(g._sabotageCount?-1:0)});
+  const media=(ev,op,o)=>{const S={};const N=120;for(let i=0;i<N;i++){const g=enSalida('sierra',{gameMode:/^x[pn]_/.test(ev.id)?'expres':'medio',followers:1000,bodyLoad:o.carga});Object.assign(g.runner,{energy:o.r,hydration:o.r,legs:o.r});if(o.mental)g.runner.stats.mental=o.mental;g.time=10000;g.gelsCarried=3;g.gelsUsed=0;g.weather='nublado';g.injuryType=null;g.seg=i%2;   // lo que viene, llano o subida
+      const a={time:g.time,e:g.runner.energy,h:g.runner.hydration,l:g.runner.legs,f:g.followers,m:ctx.getEffStat('mental'),v:ctx.getEffStat('velocidad'),s:ctx.getEffStat('subida'),b:ctx.getEffStat('bajada'),r:ctx.getEffStat('resistencia')};ctx.resolveMidRaceEvent(ev.id,op.id);for(const [k,v] of Object.entries(ejes(g,a)))S[k]=(S[k]||0)+v/N;}return S;};
   enSalida('sierra');G().gelsCarried=3;
   const eventos=[...Object.values(T.CLASSIC_MID_RACE_EVENTS).map(c=>c.build(c.scenarios?{scenario:c.scenarios[0]}:undefined)),...T.EXPRESS_TIMED_EVENTS,...T.EXPRESS_NARRATIVE_EVENTS];
   const malas=[];

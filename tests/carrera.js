@@ -11,6 +11,7 @@ const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);
 const pinta=domStub(ctx);
 const G=()=>T.getG(),copia=x=>JSON.parse(JSON.stringify(x));
 const html=()=>pinta(()=>ctx.render()),limpio=h=>h.replace(/<[^>]*>/g,' ').replace(/\s+/g,' '),texto=()=>limpio(html());
+ctx.sorteaManana=()=>null;   // la mañana de la carrera se prueba en tests/eventos.js
 const avisos=[];ctx.showToast=x=>avisos.push(String(x));ctx.alert=x=>avisos.push(String(x));ctx.confirm=()=>true;
 const corre=codigo=>require('vm').runInContext(codigo,ctx);
 const botones=()=>[...html().matchAll(/<(button|div|label)\b([^>]*)onclick="([^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)].filter(m=>!/\bdisabled\b/.test(m[2])).map(m=>({t:limpio(m[4]).trim(),c:m[3]}));
@@ -162,7 +163,7 @@ console.log('\n── RC-137 · Cada botón dice todo lo que hace ──');
       if(d.fijo>1)permanentes.push(k0);
       if(/undefined|NaN/.test(d.txt||''))mienten.push(k0);
     }}
-  t('las '+n+' opciones dicen lo que quitan y lo que dan',n>=118&&!Object.keys(vis).length,Object.keys(vis).join(' · '));
+  t('las '+n+' opciones dicen lo que quitan y lo que dan',n>=290&&!Object.keys(vis).length,Object.keys(vis).join(' · '));
   t('y el desenlace cuenta lo que ha pasado',!Object.keys(mudo).length,Object.keys(mudo).join(' · '));
   t('si ganas tiempo lo dice, y si lo pierdes también',!signo.length,[...new Set(signo)].join(', '));
   t('nada es para siempre, salvo el +1 por deportividad',!permanentes.length,[...new Set(permanentes)].join(', '));

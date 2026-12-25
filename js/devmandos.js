@@ -185,7 +185,7 @@ function devLlano(diff){
 function devPuesto(){
   const m=devModo();
   if(m==='coach'){const d=G.coachRaceData;if(!d||G.screen!=='coachRace')return null;const i=Math.max(0,Math.min(d.segments.length,G.coachRaceAnimIdx)-1);return {pos:d.segments[i].puesto,total:(d.rivals||[]).length+1};}
-  if(m==='canicross'){const rs=G.cnRaceState;if(!rs||rs.done||G.screen!=='canicrossSegment')return null;const t=rs.rivals.map(r=>cnRivalTime(r,rs.currentSeg));return {pos:t.filter(x=>x<rs.time+(rs.timePenalty||0)).length+1,total:t.length+1};}
+  if(m==='canicross'){const rs=G.cnRaceState;if(!rs||rs.done||G.screen!=='canicrossSegment')return null;const t=rs.rivals.map(r=>cnRivalTime(r,rs.currentSeg)).filter(Number.isFinite);return {pos:t.filter(x=>x<rs.time+(rs.timePenalty||0)).length+1,total:t.length+1};}
   if(m==='ultratrail'||m==='ultra'){const c=ultraCarrera();if(!c||c.fin||!/^ut(Bloque|Bolsa)$/.test(G.screen))return null;return {pos:c.rivales.filter(r=>!r.out&&r.time<G.time).length+1,total:c.rivales.filter(r=>!r.out).length+1};}
   if(m==='clasico'||m==='expres'){if(!devEnCarrera())return null;return {pos:G.rivals.filter(r=>r.time<G.time).length+1,total:G.rivals.length+1};}
   return null;
@@ -364,6 +364,10 @@ const DEV_SACA={
   xpNarr:{txt:'En carrera',m:['expres'],va:()=>devIrATramo(),saca:id=>devLaunchMid(id),opc:devMidOpc,contesta:i=>resolveMidRaceEvent(G.midRaceEvent.id,G.midRaceEvent.choices[i].id)},
   between:{txt:'Entre carreras',m:['clasico','expres'],va:()=>{if(G.gameMode==='expres'){if(G.screen!=='expresPrep')devAvanza(()=>G.screen==='expresPrep',{que:'llegar a la preparación'});return;}if(!['preRacePrep','betweenRace','betweenManage'].includes(G.screen))devAvanza(()=>G.screen==='betweenManage',{que:'acabar una carrera'});},
     saca:id=>{G.pendingEvent=montaEntre(id);G.screen='betweenRace';},opc:()=>(G.pendingEvent?.choices||[]).map(c=>c.text||c.label),contesta:i=>handleEv(G.pendingEvent.id,i)},
+  manana:{txt:'Antes de la salida',m:['clasico','expres'],va:()=>{const p=G.gameMode==='expres'?'expresPreRacePrep':'preRacePrep';if(![p,'manana'].includes(G.screen))devAvanza(()=>G.screen===p,{que:'preparar una carrera'});},
+    saca:id=>devSacaManana(id),opc:()=>(G.manana?.choices||[]).map(c=>c.text),contesta:i=>eligeManana(i)},
+  mananaCn:{txt:'Antes de la salida',m:['canicross'],va:()=>{if(!['canicrossPreRace','manana'].includes(G.screen))devAvanza(()=>G.screen==='canicrossPreRace'||G.screen==='manana',{que:'preparar una carrera'});},
+    saca:id=>devSacaManana(id),opc:()=>(G.manana?.choices||[]).map(c=>c.text),contesta:i=>eligeManana(i)},
   training:{txt:'Entreno',m:['clasico'],va:()=>{if(!(G.screen==='training'&&trainingNextQuarter()))devClasicoEn('training');for(const q of [1,2,3,4])if(!trainingQuarterLocked(q)&&!trainingBlockOf(q))selectTraining(q,'volumen');},
     saca:id=>{G.trainingEvent={...TRAINING_EVENTS_POOL.find(e=>e.id===id)};G.screen='training';},opc:()=>[]},
   monthly:{txt:'En el balance',m:['clasico'],va:()=>{},saca:id=>{devLaunchMonthly(id);},opc:()=>((G.monthlyEvents||[]).find(e=>!e.resolved)?.options||[]).map(o=>o.text||o.label),contesta:i=>resolveMonthlyEvent(G.monthlyEvents.findIndex(e=>!e.resolved),i)},
@@ -405,7 +409,7 @@ function devGrupos(){return [...DEV_EVENT_GROUPS,DEV_GRUPO_PROTE].map(g=>({...g,
 let DEV_LISTA_EV=null;
 function devEventos(){return DEV_LISTA_EV||(DEV_LISTA_EV=devGrupos().flatMap(g=>g.items().map(e=>({gid:g.id,id:e.id,titulo:gen(devPlain(e.title).replace(/\{\w+\}/g,'alguien')),modo:g.s.m[0],donde:g.s.txt}))));}
 const devEventoQueSale=()=>{for(const [gid,s] of Object.entries(DEV_SACA)){try{const o=s.opc();if(o.length&&s.contesta&&devEventoVisible(gid))return {gid,opc:o};}catch(e){/* ese modo no está */}}return null;};
-function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
+function devEventoVisible(gid){return {mid:'midRaceEvent',xpTimed:'midRaceEvent',xpNarr:'midRaceEvent',between:'betweenRace',manana:'manana',mananaCn:'manana',monthly:'seasonBalance',coachMid:'coachRace',coachBetween:'coachEvent',club:'clubEvent',cn:'canicrossSegment',prote:'proteEvento'}[gid]===G.screen;}
 // Saca un evento ahora. Si no estás en su modo, monta una partida de ese modo
 function devSacaEvento(gid,id){
   const s=DEV_SACA[gid];

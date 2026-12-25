@@ -27,6 +27,7 @@ function corre(S,idx,cu){
   const g=G(),d=T.cnActiveDog();ctx.cnStartRace(idx);let rs=g.cnRaceState;
   if(rs&&rs.morning){ctx.cnMorningChoice(rs.morning.type==='condicion'?S.manana||'cuidado':'volver');rs=g.cnRaceState;}
   if(!rs||rs.morning)return;
+  if(g.manana)ctx.eligeManana(Math.floor(R()*g.manana.choices.length));   // v139: lo que pasa antes de salir
   (S.lleva||[]).forEach(id=>{ctx.cnBuyConsumable(id);ctx.cnTogglePack(id);});ctx.cnGoToRace();
   for(let p=0;p<40&&!rs.done;p++){
     if(rs.pendingEvent){const o=rs.pendingEvent.options,i=S.opcion==='tiempo'?o.reduce((b,x,k)=>(x.timeLoss||0)<(o[b].timeLoss||0)?k:b,0):o.findIndex(x=>!x.injuryRisk&&!x.retire);ctx.cnMakeDecision(Math.max(0,i));continue;}

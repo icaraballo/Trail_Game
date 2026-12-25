@@ -384,9 +384,9 @@ function cnEfectos(o,rs){
   const n=(v,que)=>v?masMenos(v)+' '+que:'',r=o.ritmo;
   const L=[o.timeLoss?(o.timeLoss>0?'+':'ganas ')+fmt(Math.abs(o.timeLoss)):'',n(o.piernas,'piernas'),n(o.bondMod,'vínculo'),n(o.syncMod,'sincronía'),n(o.fatiga,'de fatiga'),n(o.salud,'de salud'),
     n(cnMentalDa(o.mentalMod),'Mental'),n(o.seguidores,'seguidores'),r?(r.tramos>1?'los '+r.tramos+' próximos tramos, un ':'el próximo tramo, un ')+Math.round((1-r.mult)*100)+' % más '+(r.tramos>1?'rápidos':'rápido'):'',
-    o.descalzo?'acaba sin escarpines':'',o.lesion?CN_LESIONES[o.lesion].label.toLowerCase():'',o.injuryRisk?'riesgo de lesión'+(o.injurySevere?' grave':''):''].filter(Boolean);
+    o.cost?'−'+fmtEur(o.cost):'',o.descalzo?'acaba sin escarpines':'',o.lesion?CN_LESIONES[o.lesion].label.toLowerCase():'',o.injuryRisk?'riesgo de lesión'+(o.injurySevere?' grave':''):''].filter(Boolean);
   const dos=(x,cuando)=>{const si=cnEfectos(x.si,rs),no=cnEfectos(x.no,rs);return cuando+(si?': '+si:'')+(no?'; si no, '+no:'');};
-  if(o.azar)L.push(dos(o.azar,VECES[Math.round(1/o.azar.p)]));
+  if(o.azar)L.push(dos(o.azar,vecesDe(o.azar.p)+(o.azar.cuando?' '+o.azar.cuando:'')));
   if(o.segun){const s=o.segun;
     if(s.fia)L.push(dos(s,'si se fía de ti, vuelve'));
     else{const sabe=cnSabe(s.orden),x=cnEfectos(sabe?s.si:s.no,rs);L.push((sabe?'la sabe':'aún no la sabe')+(x?': '+x:', sin coste'));}
@@ -404,6 +404,7 @@ function cnMontaOpciones(L,rs){return L.map(o=>{const l=o.mio?yo(o.l):gen(o.l,cn
 function cnAplica(o,rs){
   const {azar,segun,...solo}=o,d=cnActiveDog(),tope=v=>Math.max(0,Math.min(100,v)),hecho=cnEfectos(solo,rs);
   const rama=azar?(Math.random()<azar.p?azar.si:azar.no):segun?((segun.fia?cnSeFia(rs):cnSabe(segun.orden))?segun.si:segun.no):null;
+  if(o.cost)G.cnMoney=(G.cnMoney||0)-o.cost;
   if(o.timeLoss)rs.timePenalty=(rs.timePenalty||0)+o.timeLoss;
   if(o.piernas)rs.runnerEnergy=tope(cnPiernas(rs)+o.piernas);
   if(o.bondMod)rs.bondDelta=(rs.bondDelta||0)+o.bondMod;
@@ -1073,7 +1074,7 @@ window.cnStartRace=idx=>{
   const race=(G.cnSelectedRaces||[])[idx];
   // RC-138: volver atrás y entrar otra vez no sortea otro día
   const antes=race&&cnAMedias(race.id);
-  if(antes){G.cnCurrentRaceIdx=idx;G.screen=antes.morning?'canicrossRaceMorning':antes.packUsed?'canicrossSegment':'canicrossPreRace';render();return;}
+  if(antes){G.cnCurrentRaceIdx=idx;G.screen=antes.morning?'canicrossRaceMorning':antes.packUsed?'canicrossSegment':G.manana?'manana':'canicrossPreRace';render();return;}
   if(!cnCanRace()){
     const d=cnActiveDog();
     if(!d){showToast('Aún no tienes perro');return;}
@@ -1140,7 +1141,8 @@ window.cnStartRace=idx=>{
     }
     if(rs.morning){G.screen='canicrossRaceMorning';render();return;}
   }
-  G.screen='canicrossPreRace';render();
+  G.manana=sorteaManana('canicross');   // v139
+  G.screen=G.manana?'manana':'canicrossPreRace';render();
 };
 
 window.cnGoToRace=()=>{

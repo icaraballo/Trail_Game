@@ -29,17 +29,19 @@ function dice(nombre,L,v,que='carreras'){
 const JUEGA={
   // Quince años de Clásico: en carrera y entre carreras
   clasico(N,perfiles=['normal','bueno','novato'],modo='medio'){
-    const S=require('./simula-clasico.js'),{ctx,T}=S,carrera=[],entre=[];let p,q;
+    const S=require('./simula-clasico.js'),{ctx,T}=S,carrera=[],entre=[],manana=[];let p,q,w;const sm=ctx.sorteaManana;
+    if(sm)ctx.sorteaManana=m=>{const e=sm(m);w.push(e?[e.id]:[]);return e;};
     const mre=ctx.checkMidRaceEvents,ini=ctx.initRace,hev=ctx.handleEv,ini2=()=>{if(!T.getG()._raceInitialized)p.push([]);return ini();};
-    ctx.checkMidRaceEvents=()=>{const e=mre();if(e)p[p.length-1].push(e.id);return e;};ctx.initRace=ini2;
+    ctx.checkMidRaceEvents=(...a)=>{const e=mre(...a);if(e)p[p.length-1].push(e.id);return e;};ctx.initRace=ini2;
     ctx.handleEv=(id,i)=>{q.push([id]);return hev(id,i);};
-    for(const quien of perfiles)for(let i=1;i<=N;i++){p=[];q=[];S.partida(quien,modo,i,15);carrera.push(p);entre.push(q);}
-    ctx.checkMidRaceEvents=mre;ctx.initRace=ini;ctx.handleEv=hev;return {carrera,entre};
+    for(const quien of perfiles)for(let i=1;i<=N;i++){p=[];q=[];w=[];S.partida(quien,modo,i,15);carrera.push(p);entre.push(q);manana.push(w);}
+    if(sm)ctx.sorteaManana=sm;
+    ctx.checkMidRaceEvents=mre;ctx.initRace=ini;ctx.handleEv=hev;return {carrera,entre,manana};
   },
   expres(N){
     const S=require('./simula-clasico.js'),{ctx,T}=S,L=[];let p;
     const mre=ctx.checkMidRaceEvents,ini=ctx.initRace;
-    ctx.checkMidRaceEvents=()=>{const e=mre();if(e)p[p.length-1].push(e.id);return e;};ctx.initRace=()=>{if(!T.getG()._raceInitialized)p.push([]);return ini();};
+    ctx.checkMidRaceEvents=(...a)=>{const e=mre(...a);if(e)p[p.length-1].push(e.id);return e;};ctx.initRace=()=>{if(!T.getG()._raceInitialized)p.push([]);return ini();};
     for(let i=1;i<=N;i++){p=[];S.partidaExpres(i);L.push(p);}
     ctx.checkMidRaceEvents=mre;ctx.initRace=ini;return L;
   },
@@ -67,7 +69,7 @@ const JUEGA={
   },
 };
 const ENSENA={
-  clasico(N){const r=JUEGA.clasico(N);dice('Clásico, en carrera',r.carrera,3);dice('Clásico, entre carreras',r.entre,1,'eventos');},
+  clasico(N){const r=JUEGA.clasico(N);dice('Clásico, en carrera',r.carrera,3);dice('Clásico, entre carreras',r.entre,1,'eventos');if(r.manana[0].length)dice('Clásico, antes de salir',r.manana,3);},
   expres(N){dice('Exprés, en carrera',JUEGA.expres(N*4),1);},
   canicross(N){dice('Canicross',JUEGA.canicross(N),1);},
   entrenador(N){const r=JUEGA.entrenador(N);dice('Entrenador, en carrera',r.carrera,3);dice('Entrenador, entre carreras',r.entre,3,'huecos');},

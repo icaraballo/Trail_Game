@@ -21,6 +21,7 @@ const PENDIENTE={
   },
   claves:{
     'CLASSIC_MID_RACE_EVENTS.val':'bien: lo pinta el panel de desarrollo','EXPRESS_CUANDO.val':'bien: lo pinta el panel de desarrollo',
+    'EVENTOS_CARRERA.val':'bien: lo pinta el panel de desarrollo','EVENTOS_EXPRES.val':'bien: lo pinta el panel de desarrollo',
   },
 };
 // Tablas cuyas claves de dentro son ids que se leen con una variable (PESOS[causa], FRASES[persona]…)

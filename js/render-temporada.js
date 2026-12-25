@@ -1284,6 +1284,7 @@ window.afterRace=()=>{
   const forcedBetween=fb?BETWEEN_EVENTS.find(e=>e.id===fb):null;
   pasaVez('entre');
   const toca=forcedBetween||(Math.random()<ENTRE_PROB[isExpres?'expres':'clasico']?sorteaEvento('entre',candidatosEntre()):null);
+  G.huboEntre=!!toca;
   if(toca){
     const ev=montaEntre(toca.id);
     // T18: el fisio solo neutraliza el susto si el cuerpo está por debajo del

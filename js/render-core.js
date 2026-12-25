@@ -452,7 +452,7 @@ function screenRoutes(){
     intro:renderIntro,workSetup:renderWorkSetup,seasonStart:renderSeasonStart,
     modeSelect:renderModeSelect,saveScreen:renderSaveScreen,
     calendar:renderCalendar,sponsors:renderSponsors,training:renderTraining,
-    preRace:renderPreRace,segment:renderSegment,aid:renderAid,
+    manana:renderManana,preRace:renderPreRace,segment:renderSegment,aid:renderAid,
     betweenRace:renderBetweenRace,seasonBalance:renderSeasonBalance,
     midSeasonCalendar:renderMidSeasonCalendar,circuits:renderCircuits,
     betweenManage:renderBetweenManage,preRacePrep:renderPreRacePrep,

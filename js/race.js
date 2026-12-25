@@ -335,6 +335,7 @@ function initRace(){
   const race=G.selectedRaces[G.currentRaceIdx];
   if(!race||G._raceInitialized)return;
   G._raceInitialized=true;G.xpRespuestas={bien:0,tarde:0};
+  G.manana=null;G.mananaHoy='';G.luego=[];
   // Entreno trimestral: los bloques de los trimestres ya acabados se suman antes de
   // salir, y la previa enseña lo que han dado (G.trainingNews, que afterRace() vacía tras cada carrera).
   applyTrainingUpTo(race.quarter||1);
@@ -472,8 +473,11 @@ function endSeasonRaces(balanceScreen){
 // pantalla. Ahora lo hace el botón que lleva a ella; la pantalla solo lee. initRace() sigue
 // protegida por _raceInitialized, así que volver al briefing no repite nada.
 window.goPreRace=()=>{
+  const primera=!G._raceInitialized;
   initRace();
-  G.screen='preRace';render();
+  // v139: entre la preparación y la previa, a veces pasa algo (eventos-carrera.js)
+  if(primera&&G.selectedRaces[G.currentRaceIdx])G.manana=sorteaManana(G.gameMode==='expres'?'expres':'clasico');
+  G.screen=G.manana?'manana':'preRace';autoSave();render();
 };
 // Entreno trimestral: la línea de «Cómo llegas» con lo que dio el bloque de un trimestre.
 function trainingNewsLine(q,L){
@@ -520,6 +524,7 @@ function renderPreRace(){
     G.runner.legs<100&&!tocado?L('−',`Llegas con las piernas tocadas (${Math.round(G.runner.legs)} %).`):'',
     mm?L(mm>0?'+':'−',`<b>${animoFrase().txt}.</b> ${masMenos(mm)} Mental en esta carrera.`):'',
     G.proximaHoy?L('±',`<b>De estas semanas</b> · ${G.proximaHoy}`):'',
+    G.mananaHoy?L('±',`<b>Esta mañana</b> · ${G.mananaHoy}`):'',
     nutr.energyBonus&&nutr.id!=='pasta'?L(nutr.id==='ayuno'?'±':'+',`${nutr.label}: energía ${nutr.energyBonus>0?'+':'−'}${Math.abs(nutr.energyBonus)}${nutr.legsBonus?`, piernas +${nutr.legsBonus}`:''}`):'',
     (G.dropbagItems||[]).length>0?L('+',`En la bolsa de vida: ${G.dropbagItems.map(id=>DROPBAG_OPTIONS.find(d=>d.id===id)?.label||id).join(' y ').toLowerCase()}`):'',
     (G.gelsCarried||0)>0?L('+',`Llevas ${G.gelsCarried} gel${G.gelsCarried>1?'es':''} en el bolsillo · ${fmtEur(G.gelsCarried*2)}`):'',
@@ -1020,7 +1025,7 @@ window.doPace=p=>{
   if(G.seg>=segs.length)finishRace();
   else if(segs[G.seg-1]?.aid){G.aidSelected=[];G.screen='aid';render();}
   else{
-    const mre=checkMidRaceEvents();
+    const mre=loDeEstaManana()||checkMidRaceEvents();
     if(mre){G.midRaceEvent=mre;G.screen='midRaceEvent';render();}
     else render();
   }
@@ -1588,7 +1593,8 @@ const MISMO_TEMA={xn_goat:'trail_blocked',xn_dog:'dog_fan',xn_endless_climb:'end
 const EXPRESS_TOPE={xp:2,xn:2};   // de cada clase, por carrera
 const EXPRESS_RELOJ=0.55;   // cuando encaja alguno con reloj, las veces que sale uno de ellos: es lo propio de Exprés
 // Si pasa algo en un tramo. Medido para que salgan los mismos que antes: 2,1 por carrera en Clásico y 3,1 en Exprés
-const EVENTOS_POR_TRAMO={clasico:0.74,expres:0.82};
+const EVENTOS_POR_TRAMO={clasico:0.43,expres:0.7};
+const EVENTOS_POR_PUESTO={clasico:0.22,expres:0.22};   // al salir de un avituallamiento (v139)
 // Lo que hace falta para que salga, sea de Clásico o de Exprés: {def, marca, clase}
 function eventoDeCarrera(id){
   const c=CLASSIC_MID_RACE_EVENTS[id];
@@ -1599,11 +1605,12 @@ const cuentaExpres=clase=>clase==='xp'?'_xpTimedCount':'_xpNarrCount';
 function entornoDeCarrera(){const ctx=raceProgressCtx();return ctx&&{...ctx,mental:getEffStat('mental')};}
 // Todos los que encajan en este tramo, con su peso. No cambia nada: lo leen el sorteo y el panel de desarrollo
 function candidatosEnCarrera(env){
-  const ya=G.midRaceEventTriggered||{},ids=Object.keys(CLASSIC_MID_RACE_EVENTS).filter(id=>id!=='storm');
+  // env.puesto: sales de un avituallamiento, y ahí solo pasan las cosas de un avituallamiento
+  const ya=G.midRaceEventTriggered||{},deAqui=def=>!env.puesto||def.conds.some(k=>k.puesto),ids=Object.keys(CLASSIC_MID_RACE_EVENTS).filter(id=>id!=='storm');
   if(G.gameMode==='expres')ids.push(...Object.keys(EXPRESS_CUANDO));
   return ids.flatMap(id=>{
     const {def,marca,clase}=eventoDeCarrera(id);
-    if(ya[marca]||(clase&&(ya[cuentaExpres(clase)]||0)>=EXPRESS_TOPE[clase])||!def.conds.every(k=>k.ok(env))||haceQueSalio('carrera',MISMO_TEMA[id]||id)<=(def.cada||0))return [];
+    if(ya[marca]||!deAqui(def)||(clase&&(ya[cuentaExpres(clase)]||0)>=EXPRESS_TOPE[clase])||!def.conds.every(k=>k.ok(env))||haceQueSalio('carrera',MISMO_TEMA[id]||id)<=(def.cada||0))return [];
     return [{id:MISMO_TEMA[id]||id,evento:id,peso:(def.peso?def.peso(env):1)*(!clase&&def.conds.some(k=>k.propio)?2:1)}];
   });
 }
@@ -1616,20 +1623,22 @@ function montaEvento(id,env){
   if(formas)env={...env,texto:sorteaTexto('carrera',id,formas.map((f,n)=>n).filter(n=>!formas[n][2]||formas[n][2](env)))};
   return def.build(def.roll?def.roll(env):env);
 }
-function checkMidRaceEvents(){
+function checkMidRaceEvents(puesto){
   const race=G.selectedRaces[G.currentRaceIdx];
   if(!race)return null;
   if(!G.midRaceEventTriggered)G.midRaceEventTriggered={};
   // DEV: evento armado desde el panel (devmode.js lo construye; sin ?dev=1 no existe)
   const forcedId=window.devTake?.('midRaceEvent');
   if(forcedId){ const f=window.devBuildMidRaceEvent?.(forcedId); if(f)return f; }
-  const env=entornoDeCarrera();
+  const env={...entornoDeCarrera(),puesto:!!puesto},modo=G.gameMode==='expres'?'expres':'clasico';
   // La tormenta va aparte: su dado es el del tiempo, y se tiró en la salida
-  if(!G.midRaceEventTriggered.storm&&CLASSIC_MID_RACE_EVENTS.storm.conds.every(k=>k.ok(env)))return montaEvento('storm',env);
-  if(Math.random()>=EVENTOS_POR_TRAMO[G.gameMode==='expres'?'expres':'clasico'])return null;
+  if(!puesto&&!G.midRaceEventTriggered.storm&&CLASSIC_MID_RACE_EVENTS.storm.conds.every(k=>k.ok(env)))return montaEvento('storm',env);
+  if(Math.random()>=(puesto?EVENTOS_POR_PUESTO:EVENTOS_POR_TRAMO)[modo])return null;
   let L=candidatosEnCarrera(env);
-  const reloj=L.filter(e=>e.evento.startsWith('xp_'));
-  if(eventosQueTocan('carrera',reloj).length&&Math.random()<EXPRESS_RELOJ)L=reloj;
+  // v139: los de un puesto y los de reloj son pocos. Si ninguno es nuevo, mejor nada (o uno sin reloj) que repetir
+  const nuevos=L.filter(e=>haceQueSalio('carrera',e.id)>MEMORIA_EVENTOS),reloj=nuevos.filter(e=>e.evento.startsWith('xp_'));
+  if(puesto)L=nuevos;
+  if(reloj.length&&Math.random()<EXPRESS_RELOJ)L=reloj;
   const e=sorteaEvento('carrera',L);
   return e&&montaEvento(e.evento,env);
 }
@@ -2167,7 +2176,11 @@ window.confirmAid=()=>{
   });
   G.rivals.forEach(rv=>rv.time+=Math.round(15+Math.random()*20));
   G.aidSelected=[];
-  G.screen='segment';G.raceEvent='';render();
+  G.screen='segment';G.raceEvent='';
+  // v139: al salir de un puesto también pasan cosas, y solo las de un puesto
+  const mre=loDeEstaManana()||checkMidRaceEvents(true);
+  if(mre){G.midRaceEvent=mre;G.screen='midRaceEvent';}
+  render();
 };
 
 // ── CONSECUENCIAS ZONA ROJA ───────────────
@@ -2253,12 +2266,12 @@ function renderRaceResult(){
   if(R.kind==='abandono'||R.kind==='baja'){
     el.innerHTML=`<div class="pz">
       <div class="pz-franja dnf"><div class="pz-franja-sub" style="margin:0 0 4px">${esc(R.raceName||'')}</div><div class="pz-franja-num" style="font-size:44px">No terminó</div>
-        <div class="pz-franja-sub">${R.kind==='abandono'?`Lesión en el km ${R.km}`:'De baja: no sales'}</div></div>
+        <div class="pz-franja-sub">${R.kind==='abandono'?`Lesión en el km ${R.km}`:R.sinLesion?'No sales':'De baja: no sales'}</div></div>
       <div class="pz-tarjeta"><div class="injury-type">${R.inj.label||'Lesión'}</div>
         <div class="pz-efectos" style="margin:4px 0">${R.kind==='abandono'?(R.inj.desc||''):'Esta la ves desde el arcén.'}</div>
         ${R.kind==='abandono'?`<div class="pz-diag menos">Con esto no se sigue.</div>`:''}
         ${R.kind==='baja'&&R.fisio?`<div class="pz-diag mas">Con el fisio vas más deprisa.</div>`:''}
-        ${R.kind==='baja'?(R.remaining>0?`<div class="pz-diag menos">Aún te quedan ${R.remaining} carrera${R.remaining>1?'s':''} de baja.</div>`:'<div class="pz-diag mas">A la siguiente ya puedes ir, con molestias.</div>'):''}
+        ${R.kind==='baja'?(R.remaining>0?`<div class="pz-diag menos">Aún te quedan ${R.remaining} carrera${R.remaining>1?'s':''} de baja.</div>`:`<div class="pz-diag mas">A la siguiente ya puedes ir${R.sinLesion?', con chubasquero':', con molestias'}.</div>`):''}
       </div>
       <div class="pz-label" style="margin:6px 0">Lo que pierdes</div>
       <div class="pz-tarjeta pz-estado">
@@ -2524,7 +2537,7 @@ function finishRace(){
 function resetRaceFlags(){
   G.preRaceNutrition='pasta';G.dropbagItems=[];G.dropbagUsed=[];
   G.redZoneStreak=0;G.redZoneMax=0;G.redZoneZeroHits={energy:false,hydration:false,legs:false};
-  G._raceInitialized=false;G._recoveryUsed=false;
+  G.manana=null;G._raceInitialized=false;G._recoveryUsed=false;
 }
 // El día de carrera propiamente dicho: condición del día, material y plan.
 function resetRaceDayState(){

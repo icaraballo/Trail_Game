@@ -2,7 +2,7 @@
 //   node tests/eventos.js
 // Las cifras de aquí son topes flojos, para que salte si algo se rompe; las buenas las enseña tests/simula-eventos.js.
 const {build,scorer,domStub,semilla}=require('./_bundle');
-const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','CLASSIC_MID_RACE_EVENTS','EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','EXPRESS_CUANDO','MID_TEXTOS','MISMO_TEMA','MEMORIA_EVENTOS','BETWEEN_EVENTS','MONTHLY_EVENTS_POOL','ANIMO','ENTRE_PROB','SPONSORS_DB','CLUBS','CN_EVENTS_POS','CN_EVENTS_NEG','CN_EVENTS_SPECIAL','CN_EVENTS_RARE','CANICROSS_RACES','CN_MONTHS','CN_REV']);
+const {T,ctx}=build(['freshState','LS','RACES_DB','SPEC_RACES','CLASSIC_MID_RACE_EVENTS','EXPRESS_TIMED_EVENTS','EXPRESS_NARRATIVE_EVENTS','EXPRESS_CUANDO','MID_TEXTOS','MISMO_TEMA','MEMORIA_EVENTOS','BETWEEN_EVENTS','MONTHLY_EVENTS_POOL','ANIMO','ENTRE_PROB','SPONSORS_DB','CLUBS','CN_EVENTS_POS','CN_EVENTS_NEG','CN_EVENTS_SPECIAL','CN_EVENTS_RARE','CANICROSS_RACES','CN_MONTHS','CN_REV','MANANA','MANANA_CN','MANANA_PROB','EVENTOS_CARRERA','EVENTOS_EXPRES','INJURY_TYPES']);
 const t=scorer();semilla(ctx,136);const pinta=domStub(ctx),render=ctx.render;for(const f of ['render','showToast'])ctx[f]=()=>{};ctx.scrollTo=()=>{};
 const mem={};T.LS.get=k=>k in mem?mem[k]:null;T.LS.set=(k,v)=>{mem[k]=String(v);return true;};T.LS.del=k=>{delete mem[k];};
 const G=()=>T.getG(),copia=x=>JSON.parse(JSON.stringify(x)),pc=x=>Math.round(x*100)+' %';
@@ -50,9 +50,9 @@ console.log('\n── El sorteo de cada modo ──');
   const mira=(nombre,L,v,{repite,de,a,tope},fuera)=>caso(nombre, ()=>{const m=mide(L,v);
     return [m.repite<=repite&&m.porCarrera>=de&&m.porCarrera<=a&&m.top[0].parte<=tope&&!(fuera&&fuera(m)),`repite ${pc(m.repite)} · ${m.porCarrera.toFixed(2)} por vez · ${m.top[0].id} ${pc(m.top[0].parte)}`];});
   const c=JUEGA.clasico(8);
-  mira('Clásico: menos de 1 de cada 20 con algo de las tres anteriores, y 2 por carrera',c.carrera,3,{repite:0.05,de:1.8,a:2.6,tope:0.22});
+  mira('Clásico: menos de 1 de cada 20 con algo de las tres anteriores, y 2 por carrera',c.carrera,3,{repite:0.03,de:1.8,a:2.5,tope:0.1});
   mira('Clásico, entre carreras: nunca el mismo dos veces seguidas',c.entre,1,{repite:0,de:1,a:1,tope:0.3});
-  mira('Exprés: menos de 1 de cada 20 repite de la anterior, y 3 por carrera',JUEGA.expres(60),1,{repite:0.05,de:2.7,a:3.5,tope:0.25});
+  mira('Exprés: menos de 1 de cada 20 repite de la anterior, y 3 por carrera',JUEGA.expres(60),1,{repite:0.03,de:2.7,a:3.5,tope:0.13});
   mira('Canicross: nada de las tres anteriores, y ninguno en más de 1 de cada 9',JUEGA.canicross(12),3,{repite:0.03,de:2.4,a:3.1,tope:0.11});
   const e=JUEGA.entrenador(12);
   mira('Entrenador: uno por carrera, y ninguno de las tres anteriores',e.carrera,3,{repite:0.05,de:0.95,a:1.05,tope:0.2});
@@ -150,5 +150,59 @@ console.log('\n── Canicross (v138) ──');
   caso('la hembra se escribe en femenino, y el que vive con la familia, con su nombre', ()=>{const g=en('cn_otono',1,{},{sex:'hembra'});g.dogs.unshift({id:99,name:'Lur',retired:true,destiny:'familia'});const f=id=>ctx.cnReplaceVars(TODOS.find(e=>e.id===id).text,3);return [/suelta\.$/.test(f('cn_mosqueton'))&&/Vaya perra/.test(f('cn_palmada'))&&/vive con Lur/.test(f('cn_familia'))&&/^Llamarla /.test(ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_mosqueton'),g.cnRaceState).options[0].label),f('cn_mosqueton')];});
   caso('del perro, lo que hace: nunca lo que siente ni lo que quiere', ()=>{const x=JSON.stringify(TODOS).match(/\b(quier\w+|sient\w+|parece\w*|feliz|content\w+|asustad\w+|miedo|triste\w*|alegr\w+|nervios\w+|orgullos\w+)\b/gi);return [!x,(x||[]).join()];});
   caso('la partida se guarda con uno a medias', ()=>{const g=en('cn_otono',1);g.cnRev=T.CN_REV;g.cnRaceState.pendingEvent={...ctx.cnMontaEvento(TODOS.find(e=>e.id==='cn_nudo'),g.cnRaceState),eventType:'neg'};const a=JSON.stringify(g.cnRaceState.pendingEvent);ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return [JSON.stringify(G().cnRaceState?.pendingEvent)===a,JSON.stringify(G().cnRaceState?.pendingEvent)];});
+}
+console.log('\n── En carrera, Clásico y Exprés (v139) ──');
+{
+  const C=T.CLASSIC_MID_RACE_EVENTS,todas=[...T.RACES_DB,...Object.values(T.SPEC_RACES).flat()],club=T.CLUBS[1],ropa=T.SPONSORS_DB.find(s=>s.cat==='ropa');
+  caso('80 nuevos en Clásico y 12 en Exprés', ()=>[Object.keys(T.EVENTOS_CARRERA).length===80&&Object.keys(T.EVENTOS_EXPRES).length===12&&Object.keys(C).length===109,Object.keys(T.EVENTOS_CARRERA).length+' '+Object.keys(T.EVENTOS_EXPRES).length]);
+  caso('todos pueden salir', ()=>{const vis=new Set();
+    for(const r of todas)for(const x of [{},{terrainCondition:{id:'barro'},weather:'extremo',clima:'temporal'},{weather:'soleado',terrainCondition:{id:'seco'}}]){
+      const g=enSalida(r.id,{gameMode:'expres',gelsCarried:3,club,nemesis:{name:'x',wins:3},year:3});g.sponsors.ropa=ropa;g.injuryHistory=[{race:r.name,year:1,type:'rotura'}];g.careerHistory=[{name:r.name,year:1,pos:1}];g.gelsCarried=3;g.gelsUsed=1;g.nemesis.name=g.rivals[0].name;
+      Object.assign(g,{weather:'nublado',clima:null,terrainCondition:{id:'bueno'}},x);g.runner.legs=28;g.bodyLoad=80;g.paceLog=['push','push','push'];g.rivals.forEach((v,k)=>{v.time=k<7?970:1030;});g.time=1000;
+      for(let s=1;s<r.segs.length;s++){g.seg=s;const p=!!r.segs[s-1].aid;ctx.candidatosEnCarrera({...ctx.entornoDeCarrera(),puesto:p}).forEach(e=>vis.add(e.evento));}}
+    const f=[...Object.keys(T.EVENTOS_CARRERA),...Object.keys(T.EVENTOS_EXPRES)].filter(id=>!vis.has(id));return [!f.length,f.join()];});
+  caso('al salir de un puesto, solo lo de un puesto; y en el tramo, nada de eso', ()=>{const g=enSalida('sierra',{gameMode:'expres'});g.seg=3;const f=p=>ctx.candidatosEnCarrera({...ctx.entornoDeCarrera(),puesto:p}).map(e=>e.evento),a=f(true),b=f(false),de=/^c_(picadura|roce|jamon|caldo|sin_agua|nina|vas_doce|control)$|^xp_vaso$/;return [a.length>=3&&a.every(x=>de.test(x))&&b.length>10&&!b.some(x=>de.test(x)),a.join()+' / '+b.filter(x=>de.test(x)).join()];});
+  caso('el avituallamiento lleva a uno de ellos, y de ahí a la carrera', ()=>{const g=enSalida('sierra');g.seg=3;g.screen='aid';g.time=5000;conDado(0.01,()=>ctx.confirmAid());const id=g.midRaceEvent?.id,a=g.screen;if(!id)return [false,a];ctx.resolveMidRaceEvent(id,'a');return [a==='midRaceEvent'&&g.screen==='segment'&&g.raceEvent.length>5,a+' '+g.raceEvent];});
+  caso('un momento se lee y se sigue, sin tocar nada', ()=>{const g=enSalida('sierra');g.seg=2;const a=JSON.stringify([g.runner,g.time,g.followers]);const e=ctx.montaEvento('c_buitres',ctx.entornoDeCarrera());ctx.resolveMidRaceEvent('c_buitres',e.choices[0].id);return [e.choices.length===1&&e.choices[0].text==='Seguir'&&JSON.stringify([g.runner,g.time,g.followers])===a,JSON.stringify(e.choices)];});
+  caso('el rival y el compañero, por su nombre', ()=>{const g=enSalida('sierra',{club});g.nemesis={name:g.rivals[2].name,wins:3};const a=C.c_rival_sentado.build(),b=C.c_companero.build();return [a.title.startsWith(g.rivals[2].name)&&club.companions.includes(b.title.split(' ')[0]),a.title+' · '+b.title];});
+  caso('ayudar a tu compañero se sabe en el club', ()=>{const g=enSalida('sierra',{club,clubReputation:40});g.seg=4;ctx.resolveMidRaceEvent('c_companero','a');return [g.clubReputation===44&&/en el club se sabe/.test(g.raceEvent),g.raceEvent];});
+  caso('«Lo que queda es bajar»: vale lo que venga', ()=>{const f=s=>{const g=enSalida('sierra');g.seg=s;const a=ctx.getEffStat('mental');ctx.resolveMidRaceEvent('c_es_bajar','a');return ctx.getEffStat('mental')-a;};return [f(3)===4&&f(1)===-3,f(3)+' '+f(1)];});
+}
+
+console.log('\n── La mañana de la carrera (v139) ──');
+{
+  const M=T.MANANA,en=(o={},id='sierra')=>{const g=enSalida(id,{money:500,...o});g.terrainCondition={id:'barro',descentMult:1.2,climbMult:1.1};g.screen='manana';g.time=0;return g;};
+  const HAB=['mental','velocidad','bajada'],foto=()=>{const g=G();return {tiempo:g.time,energia:g.runner.energy,agua:g.runner.hydration,piernas:g.runner.legs,seg:g.followers,animo:g.animo,cost:-g.money,...Object.fromEntries(HAB.map(k=>[k,g.raceModifiers[k]]))};};
+  const ramas=o=>o.azar?[[0,o.azar.si],[0.999,o.azar.no]]:[[0.5,{}]];
+  const callado=f=>{const av=ctx.avisa;ctx.avisa=()=>{};try{return f();}finally{ctx.avisa=av;}};
+  caso('son 19, y 8 en Canicross', ()=>[M.length===19&&T.MANANA_CN.length===8&&new Set([...M,...T.MANANA_CN].map(e=>e.id)).size===27,M.length+' '+T.MANANA_CN.length]);
+  caso('cada opción hace lo que dice su botón, y nada más', ()=>{const mal=[];
+    for(const e of M)e.ops.forEach(([,o],i)=>{for(const [d,x] of ramas(o)){const g=en({animo:50});Object.assign(g.runner,{energy:60,hydration:60,legs:60});g.manana=ctx.montaManana(e.id);const b=g.manana.choices[i].text,a=foto();callado(()=>conDado(d,()=>ctx.eligeManana(i)));const z=foto(),m=[];
+      if(o.nocorre||x.nocorre){if(g.screen!=='raceResult'||!g.raceResults[0].dnf||!/no corres, y pierdes la inscripción/.test(b))m.push('no corre');}
+      else{for(const k in a)if(z[k]-a[k]!==(o[k]||0)+(x[k]||0))m.push(k+' '+(z[k]-a[k]));if(g.screen!=='preRace'||g.manana)m.push('pantalla');}
+      const l=o.luego||x.luego;if(!!l!==(g.luego.length===1))m.push('luego');
+      for(const y of [o,x,l||{}])for(const k of ['energia','agua','piernas','seg','cost',...HAB])if(y[k]&&!new RegExp('(^|\\D)'+Math.abs(y[k])+'(\\D|$)').test(b))m.push('no dice '+k);
+      for(const y of [o,x,l||{}])if(y.tiempo&&!b.includes(ctx.fmt(Math.abs(y.tiempo))))m.push('no dice el tiempo');
+      if((o.animo||0)+(x.animo||0)>0&&!/te anima/.test(b))m.push('ánimo');if(/undefined|NaN|[{}]|\(\)/.test(b))m.push('botón');
+      if(m.length)mal.push(e.id+'/'+i+' '+m.join('+')+': '+b);}});
+    return [!mal.length,mal.slice(0,4).join(' · ')];});
+  caso('ninguna opción es peor en todo que otra', ()=>{const K=['energia','agua','piernas','seg','animo','mental','velocidad','bajada'];const v=o=>{const s=(x,p=1)=>{const l=x.luego||{};return {t:-((x.tiempo||0)+(l.tiempo||0)+(l.evento?75:0))*p,din:-(x.cost||0)*p,no:-(x.nocorre?1:0)*p,...Object.fromEntries(K.map(k=>[k,((x[k]||0)+(l[k]||0))*p]))};};
+      const a=s(o);if(o.azar)for(const [x,p] of [[o.azar.si,o.azar.p],[o.azar.no,1-o.azar.p]]){const b=s(x,p);for(const k in a)a[k]+=b[k];}return a;};
+    const mal=M.flatMap(e=>e.ops.flatMap(([l,o],i)=>e.ops.filter((q,j)=>j!==i&&Object.keys(v(o)).every(k=>v(o)[k]<=v(q[1])[k])).map(()=>e.id+': '+l)));return [!mal.length,mal.join(' · ')];});
+  caso('siempre hay una opción que no cuesta dinero', ()=>{const f=M.filter(e=>!e.ops.some(([,o])=>!o.cost)).map(e=>e.id);return [!f.length,f.join()];});
+  caso('todos pueden salir', ()=>{const vis=new Set();for(const [id,x] of [['sierra',{weather:'nublado'}],['diciembre',{weather:'nublado'}]]){Object.assign(en({},id),x);ctx.candidatosManana().forEach(e=>vis.add(e.id));}const f=M.map(e=>e.id).filter(id=>!vis.has(id));return [!f.length,f.join()];});
+  const L=JUEGA2();function JUEGA2(){return require('./simula-eventos.js').JUEGA.clasico(6).manana;}
+  caso('en una de cada tres carreras, y sin repetirse', ()=>{const m=require('./simula-eventos.js').mide(L,3);return [m.porCarrera>0.26&&m.porCarrera<0.4&&m.repite<0.02,m.porCarrera.toFixed(2)+' '+m.repite];});
+  caso('si estas semanas ya ha pasado algo, esa mañana no', ()=>{const g=en({huboEntre:true});const a=conDado(0.01,()=>ctx.sorteaManana('clasico')),b=conDado(0.01,()=>ctx.sorteaManana('clasico'));return [a===null&&!!b&&!g.huboEntre,JSON.stringify([a,b&&b.id])];});
+  caso('sale entre la preparación y la previa, una vez, y «Volver» no la repite', ()=>{const g=enSalida('sierra',{money:500});g._raceInitialized=false;g.screen='preRacePrep';conDado(0.01,()=>ctx.goPreRace());const a=g.screen;const i=g.manana.choices.findIndex(c=>!c.cost);callado(()=>ctx.eligeManana(i));const b=g.screen;conDado(0.01,()=>ctx.goPreRace());return [a==='manana'&&(b==='preRace'||b==='raceResult')&&g.screen!=='manana',[a,b,g.screen].join()];});
+  caso('se lee en la previa, y no se adelanta lo que está por ver', ()=>{const f=(id,i,d)=>{const g=en();g.manana=ctx.montaManana(id);callado(()=>conDado(d,()=>ctx.eligeManana(i)));return pinta(render).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');};const a=f('s_calcetines',0,0.5),b=f('s_guantes',1,0);return [/Esta mañana · Correr con ellos\. Desde la mitad, −8 piernas\./.test(a)&&/Esta mañana · Con ellos puestos\./.test(b)&&!/45 s/.test(b),a.slice(a.indexOf('Esta mañana')-5,a.indexOf('Esta mañana')+120)];});
+  caso('los calcetines, a la mitad; y solo una vez', ()=>{const g=en();g.manana=ctx.montaManana('s_calcetines');ctx.eligeManana(0);g.runner.legs=60;const f=s=>{g.seg=s;g.raceEvent='';ctx.loDeEstaManana();return g.runner.legs;};const v=[f(2),f(8),f(9)];return [v.join()==='60,52,52'&&!g.luego.length,v.join()];});
+  caso('aguantarse en la salida lleva a la cola del baño', ()=>{const g=en();g.manana=ctx.montaManana('s_bano');callado(()=>conDado(0.99,()=>ctx.eligeManana(2)));g.seg=1;const e=ctx.loDeEstaManana();return [e&&e.id==='c_bano'&&ctx.loDeEstaManana()===null,e&&e.id];});
+  caso('sin chubasquero no se sale: ni lesión, ni la carrera siguiente perdida', ()=>{const g=en();g.selectedRaces.push(carrera('diciembre'));g.manana=ctx.montaManana('s_material');callado(()=>conDado(0.99,()=>ctx.eligeManana(2)));const x=pinta(render).replace(/<[^>]*>/g,' ');const a=g.raceResults.length===1&&!g.injuryType&&!g.injuryRacesLeft&&/No te dejaron salir/.test(x)&&/con chubasquero/.test(x)&&!/molestias/.test(x);conDado(0.99,()=>ctx.afterRace());return [a&&g.currentRaceIdx===1&&g.raceResults.length===1,x.slice(0,300)];});
+  caso('una multa no te deja en números rojos', ()=>{const g=en({money:20});g.manana=ctx.montaManana('s_aparcar');callado(()=>conDado(0,()=>ctx.eligeManana(1)));return [g.money===0,g.money];});
+  caso('la partida se guarda con la mañana a medias', ()=>{const g=en();g.manana=ctx.montaManana('s_donde');g.luego=[{desde:0.5,piernas:-8}];ctx.autoSave();T.setG(T.freshState());ctx.loadSlot(0);return [G().manana?.choices.length===3&&G().luego[0].piernas===-8,JSON.stringify(G().manana)];});
+  caso('en Canicross, también: lo que dice el botón es lo que pasa', ()=>{const mal=[];for(const e of T.MANANA_CN)e.options.forEach((o,i)=>{for(const [d,x] of ramas(o)){const g=T.freshState();Object.assign(g,{gameMode:'canicross',canicrossMode:true,cnSeason:2,cnMoney:200,cnMonthIdx:0});g.runner.name='Ane';T.setG(g);ctx.cnAddDog(ctx.cnInitDog('Txuri','mestizo'));const def=T.CANICROSS_RACES[0];g.cnSelectedRaces=[def];g.cnCurrentRaceIdx=0;
+      g.cnRaceState={raceId:def.id,segs:copia(def.segs),currentSeg:0,timePenalty:0,bondDelta:0,runnerEnergy:60,sync:50,rivals:[],eventLog:[]};g.manana=ctx.montaManana(e.id);const b=g.manana.choices[i].text;callado(()=>conDado(d,()=>ctx.eligeManana(i)));const r=g.cnRaceState,s=k=>(o[k]||0)+(x[k]||0);
+      if(r.timePenalty!==s('timeLoss')||r.runnerEnergy-60!==s('piernas')||r.bondDelta!==s('bondMod')||r.sync-50!==s('syncMod')||200-g.cnMoney!==s('cost')||g.screen!=='canicrossPreRace'||/undefined|NaN|\[|[{}]/.test(b+g.manana)||[o,x].some(y=>Object.values(y).some(v=>typeof v==='number'&&!b.includes(v>=60&&y.timeLoss===v?'1 min':String(Math.abs(v))))))mal.push(e.id+'/'+i+': '+b);}});return [!mal.length,mal.join(' · ')];});
 }
 t.done('LOS EVENTOS NO SE REPITEN');

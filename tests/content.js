@@ -321,7 +321,8 @@ for(const [nom,tabla] of Object.entries({BETWEEN_EVENTS:T.BETWEEN_EVENTS,
     COACH_BETWEEN_EVENTS:T.COACH_BETWEEN_EVENTS,COACH_MID_RACE_EVENTS:T.COACH_MID_RACE_EVENTS}))
   for(const e of tabla){
     const ops=e.choices||e.options;
-    if(ops&&ops.length<2){err('evento con una sola opción en '+nom, e.id);unaOpcion++;}
+    if(ops&&ops.length<2&&!e.momento){   // un momento (v139) se lee y se sigue
+    err('evento con una sola opción en '+nom, e.id);unaOpcion++;}
     if(ops) for(const o of ops) if(!o.text){err('opción sin texto en '+nom+'/'+e.id);unaOpcion++;}
   }
 if(!unaOpcion) ok('todos los eventos ofrecen al menos dos opciones con texto');

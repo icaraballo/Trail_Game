@@ -85,6 +85,8 @@ function freshState(){
     animo:ANIMO.normal,       // v137: de 0 a 100, 60 de normal. Se cuenta con frases (animoFrase), nunca con la cifra
     proxima:{},               // v137: lo que te llevas a la próxima salida {energia,piernas,agua, y habilidades de esa carrera}
     proximaHoy:'',            // v137: lo que te has traído a la de hoy, ya dicho, para la previa
+    manana:null,mananaHoy:'',luego:[],   // v139: lo que pasa antes de salir, lo que hiciste (para la previa) y lo que se paga en carrera
+    huboEntre:false,          // v139: si estas semanas ya ha pasado algo, esa mañana no
     gelsCarried:0,            // geles en bolsillo al inicio de carrera
     gelsUsed:0,               // geles usados
     warmedUp:false,           // calentamiento hecho esta carrera
@@ -1328,12 +1330,11 @@ function proximaTxt(p){
   const L=Object.entries(p||{}).filter(([,v])=>v),res=L.filter(([k])=>RESERVA_TXT[k]).map(([k,v])=>masMenos(v)+' '+RESERVA_TXT[k]),hab=L.filter(([k])=>!RESERVA_TXT[k]).map(([k,v])=>masMenos(v)+' '+statTxt(k));
   return [res.length?'sales con '+res.join(' y '):'',hab.length?hab.join(' y ')+' en la próxima':''].filter(Boolean).join(', ');
 }
-const VECES={2:'la mitad de las veces',3:'1 de cada 3 veces',5:'1 de cada 5 veces'};
 // Todo lo que hace una opción, en palabras: lo escribe el botón
 function efectosEntre(o){
   const L=[o.animo?animoTxt(o.animo):'',o.cost?'−'+fmtEur(o.cost):'',o.gana?'+'+fmtEur(o.gana):'',o.seg?masMenos(o.seg)+' seguidores':'',o.carga?'carga '+masMenos(o.carga):'',
     o.bloque?'este bloque rinde al '+Math.round(o.bloque*100)+' %':'',proximaTxt(o.prox)].filter(Boolean);
-  if(o.azar){const a=o.azar,si=efectosEntre(a.si),no=efectosEntre(a.no);L.push(VECES[Math.round(1/a.p)]+' '+a.cuando+(si?': '+si:'')+(no?'; si no, '+no:''));}
+  if(o.azar){const a=o.azar,si=efectosEntre(a.si),no=efectosEntre(a.no);L.push(vecesDe(a.p)+' '+a.cuando+(si?': '+si:'')+(no?'; si no, '+no:''));}
   return L.join(', ');
 }
 // El evento, listo para guardar y pintar

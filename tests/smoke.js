@@ -934,9 +934,9 @@ console.log('\n── v98 · modo desarrollador (CR-80) ──');
     const races=T.RACES_DB.slice(0,1).map(r=>({...r}));
     setG({gameMode:'medio',selectedRaces:races,currentRaceIdx:0,seg:1,followers:900});
     ctx.initRace();
-    const malos=ids.filter(id=>{const e=C[id].build();return !(e.id===id&&e.title&&e.desc&&Array.isArray(e.choices)&&e.choices.length>=2&&e.choices.every(c=>c.text&&c.id));});
-    t('los 29 build() devuelven id, title, desc y choices', ids.length===29&&!malos.length, ids.length+' · '+malos.join(','));
-    t('los 29 tienen resolutor', ids.every(id=>typeof T.MID_RACE_RESOLVERS[id]==='function'));
+    const malos=ids.filter(id=>{const e=C[id].build();return !(e.id===id&&e.title&&e.desc&&Array.isArray(e.choices)&&e.choices.length>=(C[id].momento?1:2)&&e.choices.every(c=>c.text&&c.id));});
+    t('los 109 build() devuelven id, title, desc y choices', ids.length===109&&!malos.length, ids.length+' · '+malos.join(','));
+    t('los 109 tienen resolutor', ids.every(id=>typeof T.MID_RACE_RESOLVERS[id]==='function'));
     let fallan=[];
     for(const id of ids){
       setG({gameMode:'medio',selectedRaces:races.map(r=>({...r})),currentRaceIdx:0,seg:1,screen:'segment',midRaceEventTriggered:{},followers:900});
@@ -992,7 +992,7 @@ console.log('\n── v98 · CR-81 · las precarreras no cambian la partida al p
   const antes=foto();
   pinta(()=>ctx.renderPreRace());
   t('pintar preRace sin haber preparado la carrera no toca nada', foto()===antes);
-  ctx.goPreRace();
+  const sm=ctx.sorteaManana;ctx.sorteaManana=()=>null;ctx.goPreRace();ctx.sorteaManana=sm;
   const g=T.getG();
   t('goPreRace prepara la carrera (rivales, clima, condición del día, geles cobrados)', g.screen==='preRace'&&g.rivals.length>0&&g.dayConditionGenerated&&g.money<500, g.money);
   const tras=foto();

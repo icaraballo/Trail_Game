@@ -58,6 +58,7 @@ const DEV_ARMABLE={
   midRaceEvent:  {when:'tramo',    txt:v=>'Evento en el próximo tramo: '+devEvtTitle(v)},
   coachMidEvent: {when:'carrera',  txt:v=>'Entrenador, en la próxima carrera: '+devEvtTitle(v)},
   cnEvent:       {when:'tramo',    txt:v=>'Canicross, próximo tramo: '+devEvtTitle(v)},
+  manana:        {when:'carrera',  txt:v=>'La mañana de la próxima carrera: '+devEvtTitle(v)},
   betweenEvent:  {when:'carrera',  txt:v=>'Al terminar la próxima carrera: '+devEvtTitle(v)},
   trainingEvent: {when:'carrera',  txt:v=>'Al elegir el próximo bloque de entreno: '+devEvtTitle(v)},
   dayCondition:  {when:'carrera',  txt:v=>'Condición del día de la próxima carrera: '+v},
@@ -624,6 +625,16 @@ const DEV_EVENT_GROUPS=[
     canLaunch:()=>devIsClassic()&&['preRacePrep','betweenRace','expresPrep'].includes(G.screen)?null:'Necesita Clásico o Exprés en la preparación de carrera o entre carreras',
     canArm:()=>devIsClassic()?null:'Necesita Clásico o Exprés',
     launch:id=>{G.pendingEvent=montaEntre(id);G.screen='betweenRace';}},
+  {id:'manana',label:'Clásico/Exprés · antes de la salida',mode:'clasico',when:'carrera',armKey:'manana',
+    items:()=>MANANA.map(e=>({id:e.id,title:e.title})),
+    canLaunch:()=>devIsClassic()&&['preRacePrep','expresPreRacePrep','preRace','manana'].includes(G.screen)?null:'Necesita Clásico o Exprés preparando la carrera',
+    canArm:()=>devIsClassic()?null:'Necesita Clásico o Exprés',
+    launch:id=>devSacaManana(id)},
+  {id:'mananaCn',label:'Canicross · antes de la salida',mode:'canicross',when:'carrera',armKey:'manana',
+    items:()=>MANANA_CN.map(e=>({id:e.id,title:e.title})),
+    canLaunch:()=>G.cnRaceState&&['canicrossPreRace','manana'].includes(G.screen)?null:'Necesita Canicross, antes de salir',
+    canArm:()=>cnActiveDog()?null:'Necesita un perro',
+    launch:id=>devSacaManana(id)},
   {id:'training',label:'Clásico · entreno',mode:'clasico',when:'carrera',armKey:'trainingEvent',
     items:()=>TRAINING_EVENTS_POOL.map(e=>({id:e.id,title:e.title})),
     canLaunch:()=>devIsClassic()&&G.screen==='training'&&trainingPlanComplete()&&trainingNextQuarter()?null:'Necesita estar en Entreno con el plan elegido y algún trimestre sin sumar (sale en el próximo bloque que se sume)',
@@ -678,6 +689,10 @@ window.devBuildMidRaceEvent=id=>{
   devLog('warn','No se puede construir el evento de carrera «'+id+'»');
   return null;
 };
+function devSacaManana(id){
+  if(!esMananaCn(id))initRace();
+  G.manana=montaManana(id);G.screen='manana';
+}
 function devLaunchMid(id){
   const ev=devBuildMidRaceEvent(id);
   if(!ev)throw new Error('No se pudo construir «'+id+'»');
@@ -2027,6 +2042,7 @@ function devPendingNow(){
   const mid=G.midRaceEvent;
   if(mid&&mid.id!=null)put(String(mid.id).startsWith('xp_')?'xpTimed':String(mid.id).startsWith('xn_')?'xpNarr':'mid',mid);
   put('between',G.pendingEvent);
+  if(G.manana)put(esMananaCn(G.manana.id)?'mananaCn':'manana',G.manana);
   put('training',G.trainingEvent);
   (G.monthlyEvents||[]).forEach(e=>{if(e&&!e.resolved)put('monthly',e);});
   put('coachMid',G.coachRaceEventPending);
@@ -2072,6 +2088,7 @@ const DEV_EFFECT_RE=/^(money|time|bodyLoad|followers|runner\.|coach|clubModeData
 const DEV_RESOLVERS=[
   ['resolveMidRaceEvent','clasico',a=>G.midRaceEvent,(ev,a)=>(ev.choices||[]).find(c=>c.id===a[1])],
   ['handleEv','clasico',a=>G.pendingEvent,(ev,a)=>(ev.choices||[])[a[1]]],
+  ['eligeManana','clasico',a=>G.manana,(ev,a)=>(ev.choices||[])[a[0]]],
   ['resolveMonthlyEvent','clasico',a=>(G.monthlyEvents||[])[a[0]],(ev,a)=>(ev.options||[])[a[1]]],
   ['doCoachMidRaceEvent','coach',a=>G.coachRaceEventPending,(ev,a)=>(ev.choices||[])[a[0]]],
   ['doCoachEventChoice','coach',a=>G.coachPendingEvent,(ev,a)=>(ev.choices||[])[a[0]]],
