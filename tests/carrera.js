@@ -119,7 +119,7 @@ console.log('\n── RC-88 · Llegar vacío: lo que dice, y hasta el invierno �
 
 console.log('\n── RC-89 · La tarjeta de ritmo dice lo que vas a gastar ──');
 {
-  const lee=()=>[...html().matchAll(/doPace\('(\w+)'\)">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/g)].map(m=>{const x=limpio(m[2]),n=k=>+(x.match(new RegExp(k+' −(\\d+(?:,\\d)?)'))||[])[1]?.replace(',','.');return {id:m[1],e:n('Energía'),h:n('Hidratación'),l:n('Piernas'),min:+(x.match(/~(\d+) min/)||[])[1]};});
+  const lee=()=>[...html().matchAll(/correTramo\('(\w+)'\)">([\s\S]*?)<\/button>/g)].map(m=>{const x=limpio(m[2]),n=k=>+(x.match(new RegExp(k+' −(\\d+(?:,\\d)?)'))||[])[1]?.replace(',','.');return {id:m[1],e:n('Energía'),h:n('Hidratación'),l:n('Piernas'),min:+(x.match(/~(\d+) min/)||[])[1]};});
   const prueba=(nombre,o,stats)=>caso(nombre, ()=>{let mal=[];for(const id of Object.keys(T.PACE_COSTS)){const g=enSalida('octubre',copia({...o,seg:1}),stats);g.seg=1;g.paceLog=['push','push'];const c=lee().find(x=>x.id===id),a={...g.runner},t0=g.time;sinSorpresas(()=>ctx.doPace(id));const r=[a.energy-g.runner.energy,a.hydration-g.runner.hydration,Math.round((a.legs-g.runner.legs)*10)/10,Math.round((g.time-t0)/60)];if(!c||[c.e,c.h,c.l,c.min].join()!==r.join())mal.push(id+': dice '+(c&&[c.e,c.h,c.l,c.min])+' y es '+r);}return [!mal.length,mal.join(' · ')];});
   prueba('Medio',{});prueba('Hardcore, con 80 de stats',{gameMode:'hardcore'},80);prueba('Fácil, saliendo a tope',{gameMode:'facil',startStrategy:'atope'});prueba('Exprés',{gameMode:'expres'});
   prueba('con nieve, calor, 50 años y en ayunas',{preRaceNutrition:'ayuno',runner:{age:50},tras:{weather:'soleado',terrainCondition:{id:'nieve',descentMult:1.3,climbMult:1.2}}});
@@ -183,7 +183,7 @@ console.log('\n── B-24, B-26 · Los menores de la carrera ──');
   caso('con entrenamiento de altura no dice que te falta', ()=>{enSalida('agosto',{club:T.CLUBS.find(c=>c.id==='montana'),tras:{screen:'preRace'}});const x=texto();return [/subes un 3 % más lento, y eso que entrenas arriba/.test(x)&&!/sin entrenamiento específico/.test(x),x.slice(0,600)];});
   caso('lesionado, ni se cobra la cena ni se promete el calentamiento', ()=>{const g=corredor({selectedRaces:[carrera('pinar')],injuryType:'tendinitis',preRaceNutrition:'pasta',warmedUp:true,taperBonus:true,screen:'preRacePrep'});const p=texto();ctx.goPreRace();const x=texto();return [g.money===3000&&!/Calentamiento hecho|tapering|Nutrición previa/.test(x)&&/Sales con tendinitis/.test(x)&&/no puedes calentar/.test(p),g.money+' '+x.slice(0,700)];});
   caso('con el protocolo pro, un gel no te baja la energía', ()=>{const g=enSalida('pinar',{gelsCarried:1});g.gelsCarried=1;g.runner.energy=110;ctx.doUseGel();return [g.runner.energy===110,g.runner.energy];});
-  caso('con los años, el avituallamiento dice lo que da', ()=>{const g=enSalida('pinar',{runner:{age:52}});g.runner.energy=20;g.screen='aid';const n=+texto().match(/Comida sólida \+(\d+) energía/)[1];ctx.toggleAid('solido');ctx.confirmAid();return [n<35&&g.runner.energy===20+n,n+' '+g.runner.energy];});
+  caso('con los años, el avituallamiento dice lo que da', ()=>{const g=enSalida('pinar',{runner:{age:52}});g.runner.energy=20;g.screen='aid';const n=+texto().match(/Comida sólida \+45 s \+(\d+) energía/)[1];ctx.toggleAid('solido');ctx.confirmAid();return [n<35&&g.runner.energy===20+n,n+' '+g.runner.energy];});
   caso('no se dibuja un avituallamiento en la meta', ()=>!todas().some(r=>r.segs[r.segs.length-1].aid));
 }
 t.done('LA CARRERA CUADRA');

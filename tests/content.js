@@ -434,7 +434,8 @@ bloque('10 · Dirección visual: hex fuera de los tokens');
 // Vacía desde el 2026-10-30 (paso 6 acabado): ningún fichero puede tener hex fuera del bloque de
 // tokens. Si algún día hace falta una excepción, va aquí con su techo y su porqué.
 const HEX_TECHO={};
-const HEX_FUERA=new Set(FILES.filter(f=>/^dev/.test(f)));
+// escena.js (v142) también: son las tintas de los dibujos (cartel, mapas), no las de la interfaz.
+const HEX_FUERA=new Set(FILES.filter(f=>/^dev|^escena\.js$/.test(f)));
 // `&#127939;` es una entidad HTML, no un color; `#tab-nav` un selector, no un hex.
 const RE_HEX=/(?<![&\w])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g;
 function sinTokens(html){

@@ -18,7 +18,7 @@ const conDesnivel=n=>({label:'Carrera con '+(n===1000?'1.000':'1.500')+' m de de
 const enRegion=re=>({propio:1,label:'Solo en '+re.source.replace(/\|/g,', '),ok:()=>re.test(carreraHoy().location||''),val:()=>carreraHoy().location||'—'});
 const conSol=()=>G.weather==='soleado'||climaHoy('calor');
 const siHoy=(label,ok,val)=>({propio:1,label,ok,val:val||(()=>G.clima||G.weather)});
-const conCalor=siHoy('Sol o calor extremo',conSol),conFrio=siHoy('Frío',()=>haceFrio());
+const conCalor=siHoy('Sol o calor extremo',()=>conSol()&&!pocaLuz()),conFrio=siHoy('Frío',()=>haceFrio());
 const conBarro=siHoy('Barro, nieve pisada o tormenta',()=>['barro','nieve'].includes(G.terrainCondition.id)||!!G.stormActive,()=>G.terrainCondition.id);
 const alSalirDelPuesto={propio:1,puesto:1,label:'Al salir de un avituallamiento',ok:e=>!!e.puesto,val:e=>e.puesto?'sí':'no'};
 const llevasGel={label:'Llevas geles en el bolsillo',ok:()=>gelesQuedan()>0,val:()=>gelesQuedan()+' geles'};

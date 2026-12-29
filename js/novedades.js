@@ -7,6 +7,13 @@
 // «~ » cambiado, «- » quitado) o [] si no hay nada que contar. tests/smoke.js falla si falta.
 // version.json lo pone bump-version.sh: es lo que mira la página para ofrecer «Recargar».
 const NOVEDADES={
+  '142':[
+    '+ Clásico y Exprés: la carrera se ve. Corres por un cartel de montaña que cambia con el mes, el tiempo, el suelo y la hora.',
+    '+ Un botón enseña el mapa del recorrido, con los rivales. «Toda la ruta» lo enseña entero, y se puede arrastrar.',
+    '+ Cada carrera tiene su hora de salida y su recorrido. La San Silvestre sale a las cinco y media de la tarde y acaba de noche.',
+    '+ La previa abre con el mapa, tramo a tramo. Y el calendario, con el de España y el recorrido de cada carrera.',
+    '~ Los cuatro ritmos se ven sin bajar. Si no quieres ver el tramo entero, toca el dibujo.',
+  ],
   '141':[
     '+ Entrenador: 26 cosas nuevas en carrera, según el sitio, cómo va y cómo es. Sus padres en una curva, el cartón con sitio para una palabra. Una o dos por carrera, y nunca una de las tres últimas.',
     '+ Entrenador: antes de la salida también pasa algo, en una de cada tres. Y hay doce cosas nuevas entre carreras.',

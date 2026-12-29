@@ -62,7 +62,7 @@ if(!window.DEV_ON){
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Trail Game · v141</title>
+<title>Trail Game · v142</title>
 <style>
 /* ══ DIRECCIÓN VISUAL (v102) · TOKENS ══════════════════════════════════════════
    Vault: Diseño/TG-Direccion-Visual § 2. ÚNICO sitio con hex permitido: los renders
@@ -109,6 +109,7 @@ if(!window.DEV_ON){
   /* Tipografía */
   --f-text:'Barlow',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   --f-num:'Barlow Condensed','Barlow',-apple-system,BlinkMacSystemFont,sans-serif;
+  --f-cartel:'Josefin Sans','Barlow',-apple-system,BlinkMacSystemFont,sans-serif;   /* rótulos de la carrera (v142) */
 }
 /* ── Modo oscuro (paso 6, 2026-10-30): los mismos tokens, redefinidos. Sigue al sistema.
    Las señales y familias se aclaran para leerse sobre fondo oscuro; los tintes (-t) se
@@ -193,11 +194,26 @@ if(!window.DEV_ON){
   --acc:#C98744;--acc-t:#41301C;--fill-oscuro:#3E3022;--fill-medio:#5C452F;
 }
 }
+/* La piel de la carrera y del calendario (v142): cartel antiguo. Mismos tokens con otras tintas, así que las piezas pz-* valen tal cual */
+:root{--esc-navy:#1D2B3A;--esc-crema:#F8EFD9;--esc-rojo:#B8371F}   /* lo que va encima del dibujo: igual de día y de noche */
+:root[data-piel=cartel]{
+  --ground:#EFE4C9;--card:#F8F0DC;--soft:#EADDBF;--line:#D3C39B;--line2:#1D2B3A;--trk:#DCCBA3;
+  --ink:#1D2B3A;--ink2:#46505B;--ink3:#565C5E;--cuerpo:#24506F;--ter-avi:#24506F;
+  --pos:#225F2D;--neg:#A32616;--avi:#6E4C00;--acc-clasico:#B8371F;
+}
+@media (prefers-color-scheme:dark){
+:root[data-piel=cartel]{
+  --ground:#121A23;--card:#1C2733;--soft:#18222C;--line:#34424F;--line2:#8E9A9E;--trk:#2B3844;
+  --ink:#F0E4C8;--ink2:#CDC3A9;--ink3:#A9A390;--cuerpo:#7FB2D4;--ter-avi:#7FB2D4;
+  --pos:#7CC987;--neg:#F0826E;--avi:#E6BA5C;--acc-clasico:#E0704A;
+}}
 /* Barlow servida desde el repo (la CSP tiene font-src 'self'). Licencia: fonts/OFL.txt */
 @font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Josefin Sans';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/josefin-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Crimson Pro';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/crimson-pro-latin-600-italic.woff2) format('woff2')}
 *{box-sizing:border-box;margin:0;padding:0}
 /* Novedades y «Recargar» (lib/avisos-version.js): los colores salen de los tokens */
 :root{--av-fondo:var(--card);--av-texto:var(--ink);--av-acento:var(--ink);--av-acento-texto:var(--card);--av-fuente:var(--f-text);--av-fuente-titulo:var(--f-num);--av-radio:14px;--av-radio-boton:10px;--av-velo:rgba(0,0,0,.45);--av-nuevo:var(--fill-medio);--av-cambiado:var(--fill-medio);--av-quitado:var(--fill-medio);--av-foco:var(--cuerpo);--av-bloqueo-fondo:var(--ground);--av-bloqueo-texto:var(--ink)}
@@ -836,6 +852,69 @@ button.secondary{min-height:38px}
 .ut-reco{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .ut-reco .pz-btn{width:auto;flex-shrink:0}
 .ut-vet{margin-top:8px;text-align:center}
+
+/* ══ LA CARRERA DIBUJADA (v142) · js/escena.js ══════════════════════════════════
+   El lienzo va de lado a lado; encima, el puesto, el reloj y los botones de mapa. */
+[data-piel=cartel] :is(.pz-tarjeta,.pz-btn,.pz-opcion,.pz-chip,.pz-consejo,.pz-etiqueta,.live-class,.pace,.abandon-btn,.pz-franja,.pz-casilla,.event-box,.card){border-radius:0}
+[data-piel=cartel] :is(.pz-titulo,.esc-rotulo,.pace-label){font-family:var(--f-cartel);font-weight:700}
+[data-piel=cartel] .pz-titulo{font-size:23px;padding-top:4px}
+.esc-caja{margin:-16px -1rem 10px}
+.esc-caja[data-esc=carrera]{margin-top:-1.5rem}#recorrido-overlay .esc-caja{margin-top:0}
+.esc{position:relative;outline:none}
+.esc canvas{display:block;width:100%;touch-action:pan-y}
+.esc.mueve canvas{cursor:grab}.esc.mueve canvas:active{cursor:grabbing}
+.esc.en-mapa canvas{touch-action:none}
+.esc-hud{position:absolute;inset:0;pointer-events:none;--navy:var(--esc-navy);--crema:var(--esc-crema);--rojo:var(--esc-rojo)}
+.esc-puesto{position:absolute;left:18px;top:18px;width:84px;height:84px;border-radius:50%;background:var(--rojo);color:var(--crema);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.esc-puesto b{font:700 35px/1 var(--f-cartel);padding-top:7px}.esc-puesto small{font-size:12.5px;font-weight:600}
+.esc-reloj{position:absolute;right:18px;top:18px;background:var(--navy);color:var(--crema);padding:9px 11px 7px;text-align:right;font-size:13.5px;line-height:1.2;font-variant-numeric:tabular-nums}
+.esc-reloj b{display:block;font:700 18px/1.05 var(--f-cartel)}
+.esc-botones{position:absolute;right:18px;top:76px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.esc-caja:not([data-esc=carrera]) .esc-botones{top:18px}
+.baja .esc-botones,.esc-caja.baja:not([data-esc=carrera]) .esc-botones{top:auto;bottom:8px;left:18px;flex-flow:row wrap;justify-content:flex-end}
+.baja .esc-aviso{bottom:56px}
+.baja .esc-puesto{width:72px;height:72px}.baja .esc-puesto b{font-size:30px}
+.esc-botones button{pointer-events:auto;border:2px solid var(--navy);background:var(--crema);color:var(--navy);min-height:40px;padding:5px 11px 2px;font:700 13.5px/1 var(--f-cartel);display:flex;align-items:center;gap:7px;cursor:pointer}
+.esc-botones button:hover{background:var(--navy);color:var(--crema)}
+.esc-botones svg,.esc-elige svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.esc-botones svg{margin-top:-3px}
+.esc-aviso{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--navy);color:var(--crema);padding:7px 14px;font-weight:600;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s}
+.esc-aviso.si{opacity:1}
+.esc-rotulo{font:700 24px/1.05 var(--f-cartel);text-transform:uppercase;letter-spacing:.02em;text-align:center;padding:12px 16px 6px;text-wrap:balance}
+.esc-rotulo.largo{font-size:19.5px}.esc-rotulo.muy-largo{font-size:17px}
+.esc-perfil{display:block;width:100%;background:var(--card);border-block:2px solid var(--line2);cursor:pointer;touch-action:pan-y}
+.esc-elige{display:flex;align-items:center;gap:8px;padding:10px 1rem 0}
+.esc-elige button{width:44px;height:44px;border:2px solid var(--line2);background:var(--card);color:var(--ink);flex:none;display:grid;place-items:center;cursor:pointer}
+.esc-elige button:hover{background:var(--soft)}
+.esc-tramo{flex:1;min-width:0;text-align:center}
+.esc-tramo b{display:block;font:700 16px/1.15 var(--f-cartel);padding-top:3px}.esc-tramo span{font-size:13.5px;color:var(--ink2)}
+.datos4{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;border-block:2px solid var(--line2);padding:8px 0 7px;margin:0 0 12px}
+.datos4 dt{font-size:12.5px;color:var(--ink2)}.datos4 dd{margin:0;font:600 17px/1.15 var(--f-num);color:var(--ink)}
+.cuerpo3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:10px}
+.cuerpo3 p{margin:0 0 3px;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--ink2)}
+.cuerpo3 p b{font:600 16px/1.1 var(--f-num);color:var(--ink);font-variant-numeric:tabular-nums}
+.cuerpo3 .bajo,.cuerpo3 .bajo b{color:var(--neg)}
+.cuerpo3 .tira{height:7px;background:var(--trk);position:relative;overflow:hidden}
+.cuerpo3 .tira i{position:absolute;inset:0 auto 0 0}.cuerpo3 .tira u{position:absolute;top:0;bottom:0;background:var(--acc)}
+.parte{min-height:36px;margin:-2px 0 8px;font-size:13px;line-height:18px;font-style:italic;color:var(--ink2)}
+@media (max-height:720px){[data-piel=cartel] .pace-desc.sobra{display:none!important}}
+.elige-ritmo{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px;font-size:12.5px;color:var(--ink2)}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-piel=cartel] .pace{border:2px solid var(--line2);padding:8px 10px 7px;text-align:left;color:var(--ink);min-width:0;font:inherit}
+[data-piel=cartel] .pace:hover:not(:disabled),[data-piel=cartel] .pace.sel,[data-piel=cartel] .pace.va{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--card)}
+[data-piel=cartel] .pace:disabled{opacity:.5;cursor:default}[data-piel=cartel] .pace.va:disabled{opacity:1}
+[data-piel=cartel] .pace-label{font-size:15px;padding-top:3px;margin:0}
+[data-piel=cartel] .pace-desc{color:var(--ink2);margin:1px 0 4px;font-size:12.5px}
+[data-piel=cartel] .pace-gasto{display:flex;gap:9px;font-size:13px;color:var(--ink2)}
+.pace-gasto .gasto{display:inline-flex;align-items:center;gap:3px;justify-content:flex-start}
+.pace-gasto .gasto svg{width:12px;height:12px;fill:currentColor;flex:none}
+.pace-gasto .gasto .pz-num{font-size:14.5px;color:var(--ink)}.pace-gasto .gasto .pz-num.pz-menos{color:var(--neg)}
+.ver-recorrido{display:block;min-height:40px;margin:-10px 0 4px 31px;border:none;background:none;padding:6px 12px 6px 0;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.pz-fila:has(+.ver-recorrido){border-bottom:none}.ver-recorrido+.pz-fila{border-top:1px solid var(--line)}
+.esp{margin:0 -1rem 12px}.esp canvas{display:block;width:100%;cursor:pointer}
+#recorrido-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;align-items:flex-end;justify-content:center}
+#recorrido-overlay .tip-modal{background:var(--ground);border-radius:0;padding:0 1rem calc(16px + env(safe-area-inset-bottom));max-height:100vh;overflow-y:auto}
+#recorrido-overlay .esc-elige{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -909,6 +988,13 @@ button.secondary{min-height:38px}
     <div id="dialogo-botones"></div>
   </div>
 </div>
+<!-- v142 · El recorrido de una carrera, desde el calendario (verRecorrido(), escena.js) -->
+<div id="recorrido-overlay" onclick="if(event.target===this)cierraRecorrido()">
+  <div class="tip-modal pz" role="dialog" aria-modal="true" aria-label="Recorrido de la carrera">
+    <div id="recorrido-dentro"></div>
+    <button type="button" class="pz-btn" id="recorrido-x" onclick="cierraRecorrido()">Volver al calendario</button>
+  </div>
+</div>
 <nav id="tab-nav">
   <div class="tab-nav-inner">
     <!-- v102: los iconos (SVG de línea) los pone updateTabNav() según el modo -->
@@ -937,34 +1023,36 @@ button.secondary{min-height:38px}
 
 
 <!-- v112: pieza común de novedades y versión nueva; va en lib/ porque es una copia exacta del vault -->
-<script src="lib/avisos-version.js?v=141"></script>
-<script src="js/constants.js?v=141"></script>
-<script src="js/state.js?v=141"></script>
-<script src="js/save.js?v=141"></script>
-<script src="js/novedades.js?v=141"></script>
-<script src="js/ventanas.js?v=141"></script>
-<script src="js/race.js?v=141"></script>
-<script src="js/eventos-carrera.js?v=141"></script>
-<script src="js/coach.js?v=141"></script>
-<script src="js/club.js?v=141"></script>
-<script src="js/canicross.js?v=141"></script>
-<script src="js/canicross-render.js?v=141"></script>
-<script src="js/protectora.js?v=141"></script>
-<script src="js/protectora-render.js?v=141"></script>
-<script src="js/backyard.js?v=141"></script>
-<script src="js/backyard-render.js?v=141"></script>
-<script src="js/ultra.js?v=141"></script>
-<script src="js/ultra-render.js?v=141"></script>
-<script src="js/ultratrail.js?v=141"></script>
-<script src="js/ultratrail-render.js?v=141"></script>
-<script src="js/eventos-ultra.js?v=141"></script>
-<script src="js/eventos-equipo.js?v=141"></script>
+<script src="lib/avisos-version.js?v=142"></script>
+<script src="js/constants.js?v=142"></script>
+<script src="js/state.js?v=142"></script>
+<script src="js/save.js?v=142"></script>
+<script src="js/novedades.js?v=142"></script>
+<script src="js/ventanas.js?v=142"></script>
+<script src="js/race.js?v=142"></script>
+<script src="js/eventos-carrera.js?v=142"></script>
+<script src="js/recorridos.js?v=142"></script>
+<script src="js/escena.js?v=142"></script>
+<script src="js/coach.js?v=142"></script>
+<script src="js/club.js?v=142"></script>
+<script src="js/canicross.js?v=142"></script>
+<script src="js/canicross-render.js?v=142"></script>
+<script src="js/protectora.js?v=142"></script>
+<script src="js/protectora-render.js?v=142"></script>
+<script src="js/backyard.js?v=142"></script>
+<script src="js/backyard-render.js?v=142"></script>
+<script src="js/ultra.js?v=142"></script>
+<script src="js/ultra-render.js?v=142"></script>
+<script src="js/ultratrail.js?v=142"></script>
+<script src="js/ultratrail-render.js?v=142"></script>
+<script src="js/eventos-ultra.js?v=142"></script>
+<script src="js/eventos-equipo.js?v=142"></script>
 <!-- T53 (v92): render.js partido en tres. El orden importa solo para las
      sentencias de nivel raíz, y entre estos tres no hay ninguna que dependa
      de otra — pero se mantiene el orden temático por legibilidad. -->
-<script src="js/render-core.js?v=141"></script>
-<script src="js/render-clasico.js?v=141"></script>
-<script src="js/render-temporada.js?v=141"></script>
+<script src="js/render-core.js?v=142"></script>
+<script src="js/render-clasico.js?v=142"></script>
+<script src="js/render-temporada.js?v=142"></script>
 <script>
 // T70 (v90): devmode.js solo sirve con ?dev=1. Se carga a
 // demanda; render() espera a que esté dentro para que renderDevOverlay()
@@ -978,7 +1066,7 @@ iniciarNovedades();   // v112: antes de pintar nada
 if(window.DEV_ON){
   // v135: el panel son cinco ficheros, y en este orden (async=false): devmode (consola, diagnóstico y carga),
   // devescenas (la copia, los pasos y las escenas), devmandos (editar, logros, eventos) y devpanel (lo que se ve).
-  const dev=['js/devmode.js?v=141','js/devescenas.js?v=141','js/devmandos.js?v=141','js/devsesiones.js?v=141','js/devpanel.js?v=141'];
+  const dev=['js/devmode.js?v=142','js/devescenas.js?v=142','js/devmandos.js?v=142','js/devsesiones.js?v=142','js/devpanel.js?v=142'];
   dev.forEach((src,i)=>{
     const s=document.createElement('script');s.async=false;s.src=src;
     if(i===dev.length-1)s.onload=()=>{if(window.DEV_ON)render();};

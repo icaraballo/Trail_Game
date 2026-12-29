@@ -61,7 +61,7 @@ console.log('\n── RC-08 · Resistencia, Nutrición y Mental sirven ──');
   const costes=(k,v,o={})=>{const g=enSalida('julio',{stats:{[k]:v}});Object.assign(g,{weather:'nublado'});Object.assign(g.runner,o);return g.selectedRaces[0].segs.map(s=>ctx.calcPaceCosts('push',s,['push']));};
   caso('Resistencia: menos piernas en todos los tramos', ()=>{const a=costes('resistencia',50),b=costes('resistencia',80);return [a.every((x,i)=>b[i].lc<x.lc*0.88),a[0].lc+' '+b[0].lc];});
   caso('Nutrición: la comida sólida devuelve más piernas', ()=>{const come=v=>{const g=enSalida('julio',{stats:{nutricion:v}});g.runner.legs=40;g.screen='aid';g.aidSelected=['solido'];ctx.confirmAid();return g.runner.legs-40;};return [come(50)>=3&&come(80)>=come(50)+4,come(50)+' '+come(80)];});
-  caso('y el avituallamiento lo dice, con su cifra', ()=>{const g=enSalida('julio',{stats:{nutricion:80}});g.screen='aid';g.seg=3;return /Comida sólida \+35 energía · \+10 piernas/.test(texto());});
+  caso('y el avituallamiento lo dice, con su cifra', ()=>{const g=enSalida('julio',{stats:{nutricion:80}});g.screen='aid';g.seg=3;return /Comida sólida \+45 s \+35 energía · \+10 piernas/.test(texto());});
   caso('Mental: con las piernas a 20, frenas menos', ()=>{const a=costes('mental',50,{legs:20})[0].tm,b=costes('mental',90,{legs:20})[0].tm;return [b<a*0.95,a+' '+b];});
   caso('y a 5 también', ()=>{const a=costes('mental',50,{legs:5})[0].tm,b=costes('mental',90,{legs:5})[0].tm;return [b<a*0.97,a+' '+b];});
   caso('la tarjeta de ritmo marca en rojo con esa misma raya', ()=>{const rojos=v=>{const g=enSalida('julio',{stats:{mental:v}});g.runner.legs=28;return (html().match(/Piernas<\/span><span class="pz-num pz-menos"/g)||[]).length;};return [rojos(90)<rojos(30),rojos(90)+' '+rojos(30)];});

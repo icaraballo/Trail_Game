@@ -50,7 +50,7 @@
     if(/retir|abandon|dimit|No salgo|Dejar|colgar/i.test(t))return 0.04;
     if(e.closest('#tab-nav'))return 0.12;
     if(/^\s*←/.test(e.textContent||''))return 0.25;
-    if(/ⓘ|showTip/.test(t))return 0.05;
+    if(/ⓘ|showTip|verRecorrido|ESCENA./.test(t))return 0.05;   // solo sirven para mirar
     if(/achievements|abrirLogros|glosario|showTutorial/i.test(t)&&!/←/.test(t))return 0.01;
     if(/achievements|glosario/.test(G.screen))return /←|Volver/.test(t)?5:0.1;
     if(e.classList.contains('pz-btn')&&!e.classList.contains('sec'))return 5;

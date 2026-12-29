@@ -493,7 +493,6 @@ function renderPreRace(){
   // endSeasonRaces(). Se deja como red de seguridad, ahora idempotente.
   if(!race){endSeasonRaces();render();return;}
   const el=$main();
-  const wlabel={soleado:'Soleado',nublado:'Nublado',extremo:CLIMA_EXTREMO[G.clima||'calor'].label,tormenta:'Tormenta'};
   const hint=bodyLoadHint();
   const altPenalty=getAltitudePenalty(race);
   const rep=getReputationBonus(race.id);
@@ -534,23 +533,17 @@ function renderPreRace(){
   ].filter(Boolean);
   const chip=t=>`<span class="pz-chip" style="background:var(--soft);margin:0">${t}</span>`;
   el.innerHTML=`<div class="pz">
-    <div class="pz-etiqueta fam-carrera">${icono('temporada')}Carrera ${G.currentRaceIdx+1} de ${G.selectedRaces.length}</div>
-    <div class="pz-titulo">${esc(race.name)}</div>
-    <p class="pz-sub">${dondeEs(race)}${race.type} · ${race.km} km · ${raceDesnivel(race)}</p>
-    <div class="pz-tarjeta">
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
-        ${[['Distancia',race.km+' km'],['Desnivel',raceDesnivel(race)],['Clima',wlabel[G.weather]]].map(([l,v])=>`<div><div class="pz-label">${l}</div><div class="pz-num" style="font-size:16px">${v}</div></div>`).join('')}
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+    ${ESCENA.html('previa',race,race.name)}
+    <p class="pz-sub" style="margin-bottom:10px">Carrera ${G.currentRaceIdx+1} de ${G.selectedRaces.length} · ${dondeEs(race)}${race.type}</p>
+    <dl class="datos4">${[['Distancia',race.km+' km'],['Desnivel',raceDesnivel(race)],['Clima',climaTxt()],['Salida',horaTxt(recorridoDe(race).hora)]].map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
         ${chip(G.terrainCondition.label)}
         ${race.altitude?chip('Mucha altura'):''}
         ${rep?chip(rep.label):''}
         ${chip(modeLabelFull(G.gameMode))}
         ${G.startStrategy&&G.startStrategy!=='equilibrado'?chip(G.startStrategy==='conservador'?'Conservador':'A tope'):''}
-      </div>
     </div>
     ${llegas.length?`<div class="pz-label" style="margin:14px 0 6px">Cómo llegas</div><div class="pz-tarjeta pz-estado">${llegas.join('')}</div>`:''}
-    ${racePreviewCard(race,'preview',0)}
     <div class="pz-label" style="margin:14px 0 6px">${G.rivals.length} corredores en carrera <button class="tip-btn" onclick="showTip('Rivales en carrera','El primer número es su puesto en el ranking. Si pone «ganó 2», las carreras que ha ganado hace poco.<br><br>A los de arriba casi nadie les gana los primeros años. Mira a los de tu nivel.')">ⓘ</button></div>
     ${(()=>{const nem=G.nemesis;if(!nem||nem.wins<2)return '';const inRace=G.rivals.some(r=>r.name===nem.name);if(!inRace)return '';return `<div class="pz-diag ojo" style="margin-bottom:8px"><span><b>${nem.flag} ${nem.name}</b> está en esta carrera. ${nemesisTexto(nem)}</span></div>`;})()}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
@@ -559,7 +552,6 @@ function renderPreRace(){
     </div>
     <button class="pz-btn" onclick="G.startStrategy=G.startStrategy||'equilibrado';G.screen=${G.gameMode==='expres'?`'segment';G.raceEvent=''`:`'startStrategy'`};render()">${G.gameMode==='expres'?'Salir a correr →':'Estrategia de salida →'}</button>
   </div>`;
-  attachProfHandlers(race, race.id+'preview', 'preview', 0);
 }
 
 // T14 (v82): la clasificación en vivo se construía como variable local del panel
@@ -662,41 +654,27 @@ function renderStartStrategy(){
   </div>`;
 }
 
+// Energía, agua y piernas, en pequeño, para los ritmos
+const ICONO_GASTO={energy:'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7 0 2 7h3l-1 5 6-7H6.5z"/></svg>',hydration:'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0c3 4 4 5.5 4 7.5a4 4 0 0 1-8 0C2 5.5 3 4 6 0z"/></svg>',legs:'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 0h4v5l4 3.5V11H3z"/></svg>'};
 function renderSegment(){
   const segs=curSegs();const s=segs[G.seg];
   if(!s){finishRace();return;}
   const race=G.selectedRaces[G.currentRaceIdx];
   const el=$main();
-  // Paso 6 de la dirección visual (2026-10-30): tipo En directo, referencia «Tramo» (§ 7):
-  // cabecera de carrera (posición en grande, tiempo, km y el perfil con tu punto), el aviso de
-  // fatiga una sola vez y sin pestaña Finanzas. La barra de arriba no sale en carrera.
-  const segsAll=segs,kmHechos=segsAll.slice(0,G.seg).reduce((a,x)=>a+x.km,0),kmTot=segsAll.reduce((a,x)=>a+x.km,0);
-  const clas=(G.rivals&&G.rivals.length&&G.seg>0)?computeLiveClass():null;
-  const miPos=clas?clas.findIndex(x=>x.me)+1:null;
+  // v142: la carrera dibujada arriba (escena.js: puesto, tiempo, km, mapa y perfil) y, debajo, lo que hace falta para
+  // decidir. El aviso de fatiga, una sola vez; la clasificación y la ayuda, al final.
   // Aviso de racha una sola vez, encima de los ritmos (antes salía en cada tarjeta)
   const logPrev=G.paceLog||[];
   const rachaTope=logPrev.slice(-2).filter(x=>x==='allout').length, rachaDura=logPrev.slice(-3).filter(x=>x==='allout'||x==='push').length;
   const avisoRacha=rachaTope>=2?`Llevas ${rachaTope} tramos a tope: otro más multiplica lo que gastas.`
     :rachaDura>=3?`Llevas ${rachaDura} tramos duros seguidos, y cada uno cuesta más.`:'';
-  el.innerHTML=`
-    <div class="pz-cab-carrera pz">
-      <div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · tramo ${G.seg+1}/${segsAll.length}</span><span class="pz-cab-nombre">${modeLabelFull(G.gameMode)}</span></div>
-      <div class="pz-cab-fila" style="margin:4px 0 6px">
-        <span><span class="pz-cab-pos">${miPos?miPos+'.º':'—'}</span>${clas?` <span class="pz-efectos">de ${clas.length}</span>`:''}</span>
-        <span style="text-align:right"><span class="pz-cab-dato">${fmt(G.time)}</span><div class="pz-efectos">${kmHechos} de ${kmTot} km</div></span>
-      </div>
-      ${race?`<div id="prof-wrap-race">${profSvg(race,G.seg,'race',G.seg,'race')}</div>
-      <div id="prof-info-race" data-sel="${G.seg}">${profSegInfo(race,G.seg,'race',G.seg)}</div>`:''}
-    </div>
-    ${raceStats()}
-    ${liveClassPanel()}
-    ${G.rivalRadio?`<div class="race-radio">${G.rivalRadio.txt} <span style="color:${G.rivalRadio.delta>0?'var(--pos)':'var(--neg)'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
-    ${G.raceEvent?`<div class="event-box">${G.raceEvent}</div>`:''}
+  el.innerHTML=`<div class="pz">
+    ${ESCENA.html('carrera',race,s.name)}
+    ${cuerpo3()}
+    ${G.seg>0?`<div class="parte">${G.rivalRadio?`<div>${G.rivalRadio.txt} <span class="${G.rivalRadio.delta>0?'pz-mas':'pz-menos'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}${G.raceEvent?`<div>${G.raceEvent}</div>`:''}</div>`:''}
     ${G.stormActive?`<div class="pz-diag ${G.stormProtected?'mas':'menos'}" style="margin-bottom:8px">Sigue la tormenta. ${G.stormProtected?'Vas a cubierto, y no te da más sed.':'Gastas mucha más agua en cada tramo.'}</div>`:''}
     ${avisoRacha?`<div class="pz-diag ojo" style="margin-bottom:8px">${avisoRacha}</div>`:''}
-    ${fichaHTML('cl_ritmo')}
-    <div class="pz-label" style="margin:6px 0">Elige tu ritmo</div>
-    <div class="pz-efectos" style="margin:-2px 0 8px">Lo que gastas en este tramo. En rojo, lo que te deja en reserva: desde ahí vas más lento. Tu Mental baja esa raya.</div>
+    <div class="elige-ritmo"><span class="pz-label">Elige tu ritmo</span><span>${G.seg+1} de ${segs.length} · ${s.km} km${s.gain?` · ${s.gain>0?'+':'−'}${fmtMiles(s.gain)} m`:''}${s.aid?' · avituallamiento':''}</span></div>
     <div class="pace-grid">
       ${Object.entries(PACE_COSTS).map(([id,pcDef])=>{
         // T17 (v88): antes estos cinco valores estaban copiados a mano aquí.
@@ -705,7 +683,7 @@ function renderSegment(){
         // Enseñaba la energía «de libro» y callaba la sed y las piernas, que son lo que decide.
         const cu=calcPaceCosts(id,s,[...(G.paceLog||[]),id]);
         const mins=Math.round(s.base*cu.tm/60);
-        const gasto=(txt,k,n)=>`<div><span>${txt}</span><span class="pz-num ${G.runner[k]-n<umbralReserva(k)?'pz-menos':''}">−${String(n).replace('.',',')}</span></div>`;
+        const gasto=(txt,k,n)=>`<span class="gasto">${ICONO_GASTO[k]}<span class="oculto">${txt}</span><span class="pz-num ${G.runner[k]-n<umbralReserva(k)?'pz-menos':''}">−${String(n).replace('.',',')}</span></span>`;
         const sb=getEffStat('bajada');
         const load=getBodyLoad();
         const isAllout=id==='allout';
@@ -733,13 +711,13 @@ function renderSegment(){
         } else if(isAllout&&load>=lt.warningLevel2&&!onDescent){
           warningMsg=`${load} % de carga: te costará más`;warningCol='ojo';
         }
-        return `<div class="pace" onclick="doPace('${id}')">
-          <div class="pace-cab"><span class="pace-label">${l}</span><span class="pz-num">~${mins} min</span></div>
-          <div class="pace-desc">${d}</div>
-          ${warningMsg?`<div class="pz-diag ${warningCol}" style="font-size:12.5px;padding:0 0 4px">${warningMsg}</div>`:''}
-          <div class="pace-gasto">${gasto('Energía','energy',cu.ec)}${gasto('Hidratación','hydration',cu.hc)}${gasto('Piernas','legs',cu.lc)}</div>
-        </div>`;}).join('')}
+        return `<button type="button" class="pace" data-p="${id}" data-gasto="${cu.ec},${cu.hc},${cu.lc}" onclick="correTramo('${id}')">
+          <span class="pace-cab"><span class="pace-label">${l}</span><span class="pz-num">~${mins} min</span></span>
+          <span class="pace-desc${warningMsg?'':' sobra'}" style="display:block">${warningMsg?`<span class="${warningCol==='menos'?'pz-menos':'pz-ojo'}">${warningMsg}</span>`:d}</span>
+          <span class="pace-gasto">${gasto('Energía','energy',cu.ec)}${gasto('Hidratación','hydration',cu.hc)}${gasto('Piernas','legs',cu.lc)}</span>
+        </button>`;}).join('')}
     </div>
+    <div class="pz-efectos" style="margin:8px 0 0">Lo que gastas en este tramo. En rojo, lo que te deja en reserva: desde ahí vas más lento. Tu Mental baja esa raya.</div>
     ${(()=>{
       const {minStat,critCount}=runnerCritState();
       if(minStat<10){
@@ -767,8 +745,10 @@ function renderSegment(){
         <button class="pz-btn sec" style="width:auto;padding:8px 14px" onclick="doUseGel()">Usar gel</button>
       </div>`;
     })()}
-    `;
-  if(race) attachProfHandlers(race,'race','race',G.seg);
+    <div style="height:14px"></div>
+    ${fichaHTML('cl_ritmo')}
+    ${liveClassPanel()}
+  </div>`;
 }
 
 // ── AID ────────────────────────────────
@@ -815,9 +795,6 @@ function renderAid(){
   const nutSolid=Math.round(35*1.2*ef);
   // Check if this is the dropbag aid point (middle of ultra)
   const race=G.selectedRaces[G.currentRaceIdx];
-  const segs=curSegs();
-  const _doneKm=segs.slice(0,G.seg).reduce((a,s)=>a+s.km,0);
-  const _totalKm=segs.reduce((a,s)=>a+s.km,0);
   const dropItems=(G.dropbagItems||[]).filter(id=>!G.dropbagUsed?.includes(id));
   const isDropbagPoint=dropItems.length>0&&G.seg===tramoDeLaBolsa();
   // Paso 6 de la dirección visual (2026-10-30): tipo Decisión con cabecera de carrera; hasta
@@ -826,22 +803,19 @@ function renderAid(){
   const scaledAid=getLoadWarningMsg(getBodyLoad());
   const abLabel=crit>=1&&scaledAid.msg?scaledAid.msg:crit>=2?'Abandonar aquí, que es lo sensato':crit===1?'Estás en las últimas. Abandonar aquí':'Abandonar en este avituallamiento';
   el.innerHTML=`<div class="pz">
-    <div class="pz-cab-carrera"><div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · avituallamiento · ${Math.round(_doneKm)} de ${Math.round(_totalKm)} km</span><span class="pz-cab-dato">${fmt(G.time)}</span></div></div>
-    ${raceStats()}
-    ${liveClassPanel()}
+    ${ESCENA.html('carrera',race,'Avituallamiento')}
+    ${cuerpo3()}
     ${G.rivalRadio?`<div class="race-radio">${G.rivalRadio.txt} <span class="${G.rivalRadio.delta>0?'pz-mas':'pz-menos'}">${G.rivalRadio.delta>0?'+':'−'}${fmt(Math.abs(G.rivalRadio.delta))}</span></div>`:''}
-    <div class="pz-titulo" style="font-size:22px">Avituallamiento</div>
-    <p class="pz-sub">Hasta 2 cosas · te ${remaining===1?'queda':'quedan'} ${remaining}${nutBadge}</p>
+    <p class="pz-sub" style="margin-bottom:8px">Hasta 2 cosas · te ${remaining===1?'queda':'quedan'} ${remaining}${nutBadge}</p>
     <div id="nut-tooltip" class="pz-consejo plegable">Con tu patrocinador de nutrición, los geles y la comida dan un 20 % más. Gel: +${nutGel} energía (en vez de +${Math.round(20*ef)}). Comida sólida: +${nutSolid} energía (en vez de +${Math.round(35*ef)}).</div>
-    <div class="pz-tarjeta" style="padding:2px 14px">
+    <div class="pace-grid" role="group" aria-label="Qué coges">
     ${AID_OPTIONS.map(a=>{
       const isSel=sel.includes(a.id);
       const disabled=!isSel&&remaining===0;
-      return `<div class="pz-fila" style="cursor:${disabled?'default':'pointer'};${disabled?'color:var(--ink3)':''}" ${disabled?'':`onclick="toggleAid('${a.id}')"`}>
-        <input type="checkbox" class="pz-casilla" style="pointer-events:none" ${isSel?'checked':''} ${disabled?'disabled':''} tabindex="-1" aria-hidden="true">
-        <span class="pz-fila-txt"><b>${a.label}</b><div class="pz-efectos">${a.efFn(nb,ef)}</div></span>
-        <span class="pz-fila-dato">${a.timeCost>0?`+${a.timeCost} s`:'sin parar'}</span>
-      </div>`;}).join('')}
+      return `<button type="button" class="pace${isSel?' sel':''}" aria-pressed="${isSel}" ${disabled?'disabled':''} onclick="toggleAid('${a.id}')">
+        <span class="pace-cab"><span class="pace-label">${a.label}</span><span class="pz-num">${a.timeCost>0?`+${a.timeCost} s`:'sin parar'}</span></span>
+        <span class="pace-desc" style="display:block;margin:0">${a.efFn(nb,ef)}</span>
+      </button>`;}).join('')}
     </div>
     ${isDropbagPoint&&dropItems.length>0?`<div class="pz-tarjeta" style="border-color:var(--acc)">
       <b>Tu bolsa de vida está aquí</b>
@@ -850,6 +824,8 @@ function renderAid(){
     </div>`:''}
     <button class="pz-btn" style="margin-top:8px" onclick="confirmAid()">${selLabel?`Seguir con ${selLabel}`:'Seguir sin coger nada'} →</button>
     <button class="abandon-btn" style="margin-top:6px;font-size:13px;${crit>=1?'font-weight:600':'color:var(--ink3)'}" onclick="doAbandon()">${abLabel}</button>
+    <div style="height:14px"></div>
+    ${liveClassPanel()}
   </div>`;
 }
 function calcPaceCosts(p,seg,paceLog){
@@ -1144,7 +1120,7 @@ const CLASSIC_MID_RACE_EVENTS={
     }},
   // 💨 EL VIENTO SE LLEVA LA GORRA — condiciones adversas, 1 vez
   hat_blown:{key:'hat',system:'clima',
-    conds:[{propio:1,label:'Sol o calor extremo',ok:()=>G.weather==='soleado'||climaHoy('calor'),val:()=>G.clima||G.weather},
+    conds:[{propio:1,label:'Sol o calor extremo',ok:()=>!pocaLuz()&&(G.weather==='soleado'||climaHoy('calor')),val:()=>G.clima||G.weather},
       classicPct(0.1,0.7)],
     build:env=>{
       return{id:'hat_blown',
@@ -1659,8 +1635,8 @@ function renderMidRaceEvent(){
   const famLabel={carrera:'Carrera',cuerpo:'Cuerpo',gente:'Gente',dinero:'Dinero'}[fam];
   const race=G.selectedRaces[G.currentRaceIdx];
   el.innerHTML=`<div class="pz">
-    <div class="pz-cab-carrera"><div class="pz-cab-fila"><span class="pz-cab-nombre">${esc(race?.name||'')} · tramo ${G.seg+1}/${curSegs().length}</span><span class="pz-cab-dato">${fmt(G.time)}</span></div></div>
-    ${raceStats()}
+    ${ESCENA.html('carrera',race,curSegs()[Math.max(0,G.seg-1)]?.name||race.name)}
+    ${cuerpo3()}
     <div class="pz-tarjeta fam-${fam}" style="border-color:var(--fam);border-width:1.5px">
       <div class="pz-etiqueta fam-${fam}">${icono({carrera:'temporada',cuerpo:'corredor',gente:'personas',dinero:'finanzas'}[fam])}${famLabel} · ${isTimed?'contra el reloj':'evento'}</div>
       ${isTimed?`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -2520,8 +2496,7 @@ function finishRace(){
     ranking:G.ranking,rankingAntes:res.rankingAntes,rankingTope:res.rankingTope,firstWin:pos===1&&wins===1,vacio:!!G.raceResults[G.raceResults.length-1]?.zeroedOut,
     consequence:pc?{label:pc.label,desc:pc.desc,fameBonus:pc.fameBonus||0}:null,
     injury:G.injuryType?{type:G.injuryType,baja:bajaTexto()}:G.injuryStatus==='leve'?{leve:true}:null};
-  updateFinBar();
-  renderRaceResult();
+  if(!ESCENA.retiene()){updateFinBar();renderRaceResult();}
   autoSave();
 }
 // T74 (v90): estas líneas estaban copiadas en cuatro sitios (race.js:goNextRace,

@@ -241,9 +241,17 @@ function aplicarModoChasis(){
   if(!root)return;   // banco de pruebas: su document no tiene <html>
   const m=chasisModo();
   if(root.dataset.modo!==m)root.dataset.modo=m;
+  if(pideCartel())root.dataset.piel='cartel';else if(root.dataset.piel)delete root.dataset.piel;
   // La noche del Backyard oscurece la pantalla redefiniendo los tokens (TG-Orden § Paso 5)
   const noche=(typeof byNocheAhora==='function'&&byNocheAhora())||(typeof ultraNocheAhora==='function'&&ultraNocheAhora())?'1':'';
   if((root.dataset.noche||'')!==noche){if(noche)root.dataset.noche=noche;else delete root.dataset.noche;}
+}
+// v142: la carrera y el calendario de Clásico y Exprés van de cartel (data-piel; los tokens, en index.html)
+const PIEL_CARTEL=['calendar','midSeasonCalendar','expresCalendar','manana','preRace','startStrategy','segment','aid','midRaceEvent','raceResult'];
+function pideCartel(){
+  if(G.canicrossMode||G.gameMode==='canicross'||coachViewActive())return false;
+  if(SCREENS_WITH_TABS.includes(G.screen)&&G.activeTab&&G.activeTab!=='game')return G.activeTab==='calendar'&&['clasico','expres'].includes(chasisModo());
+  return PIEL_CARTEL.includes(G.screen)&&['clasico','expres'].includes(chasisModo());
 }
 // RC-39 (v115): de quién es el dinero de la barra. En Entrenador y Club salía siempre el del corredor de Clásico.
 function finVista(){
@@ -346,6 +354,11 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').repl
 function rbar(v){const p=Math.max(0,Math.min(100,Math.round(v)));const c=p>50?'var(--cuerpo)':p>25?'var(--avi-bar)':'var(--neg)';return `<div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${c}"></div></div>`;}
 function srow(label,val){const p=Math.max(0,Math.min(100,Math.round(val)));const c=p>=70?'var(--pos)':p>=50?'var(--cuerpo)':p>=35?'var(--avi-bar)':'var(--neg)';return `<div class="bar-row"><span class="bar-label">${label}</span><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${c}"></div></div><span class="bar-pct">${Math.round(val)}</span></div>`;}
 function raceStats(){const r=G.runner;return `<div class="card">${[['Energía',r.energy],['Hidratación',r.hydration],['Piernas',r.legs]].map(([l,v])=>`<div class="bar-row"><span class="bar-label" style="color:${v<25?'var(--neg)':'var(--ink2)'}">${l}${v<25?'':''}</span>${rbar(v)}<span class="bar-pct" style="color:${v<25?'var(--neg)':'var(--ink)'}">${Math.round(v)} %</span></div>`).join('')}</div>`;}
+function cuerpo3(){
+  const r=G.runner;
+  return `<div class="cuerpo3">${[['Energía',r.energy],['Hidratación',r.hydration],['Piernas',r.legs]].map(([l,v])=>{const p=Math.max(0,Math.min(100,Math.round(v)));
+    return `<div class="${v<25?'bajo':''}"><p><span>${l}</span><b>${Math.round(v)}</b></p><div class="tira"><i style="width:${p}%;background:${p>50?'var(--cuerpo)':p>25?'var(--avi-bar)':'var(--neg)'}"></i><u data-v="${p}" style="width:0"></u></div></div>`;}).join('')}</div>`;
+}
 function progBar(){const segs=curSegs();const done=segs.slice(0,G.seg).reduce((a,s)=>a+s.km,0);const total=segs.reduce((a,s)=>a+s.km,0);const pct=total>0?Math.round(done/total*100):0;return `<div class="prog-wrap"><div class="prog-meta"><span>${done} km hechos</span><span>${total-done} km restantes</span></div><div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div></div>`;}
 function topBar(){const race=G.selectedRaces[G.currentRaceIdx];return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="font-size:12px;color:var(--ink3)">${race?.name||''} · ${G.seg+1}/${curSegs().length}</span><span style="font-size:13px;font-weight:600">${fmt(G.time)}</span></div>`;}
 // T102 (v88): sin optional chaining sobre statBonus, un sponsor o club sin ese
@@ -414,6 +427,7 @@ const TOAST_QUEUE=[];
 // Ya no recibe color: con 200 llamadas pasando su hex, el verde, el rojo y el ámbar
 // salían en fondos, justo donde el sistema no los quiere.
 function showToast(msg){
+  if(ESCENA.aplaza(()=>showToast(msg)))return;   // lo del final, cuando se haya visto el tramo
   const t=document.getElementById('toast-notif');
   if(!t)return;
   const last=TOAST_QUEUE.length?TOAST_QUEUE[TOAST_QUEUE.length-1]:t._cur;
@@ -552,6 +566,7 @@ function shuffle(arr){
 }
 
 function render(){
+  if(ESCENA.retiene())return;   // v142: doPace() ya ha decidido, y primero se ve correr el tramo
   antesDePintar();   // RC-195 (v124): dónde estaba el foco
   // Defensive timer cleanup — prevent orphaned intervals from previous screens
   clearExpressTimer();
@@ -606,8 +621,9 @@ function render(){
 function triggerFade(el){
   // Canicross (rediseño, paso 7 · § 8.2): la franja del compañero, arriba en sus pantallas
   if(G.canicrossMode&&typeof cnCompanionStrip==='function'){const h=cnCompanionStrip();if(h&&el.insertAdjacentHTML)el.insertAdjacentHTML('afterbegin',h);}
-  trasPintar(el);
-  if(!tocaFundido())return;
+  const sigue=ESCENA.sigue();
+  trasPintar(el);ESCENA.monta();
+  if(!tocaFundido()||(sigue&&ESCENA.sigue()))return;
   el.classList.remove('fade-in');
   void el.offsetWidth;
   el.classList.add('fade-in');

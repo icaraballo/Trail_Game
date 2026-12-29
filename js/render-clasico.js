@@ -117,12 +117,13 @@ function renderCalendarTab(){
       <span class="pz-fila-txt"><span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><b>${esc(r.name)}</b>${nivelTag(r.tier)}${circuitBadge(r.id)}${r.spec?`<span class="pz-chip" style="margin:0;border:1px solid var(--acc)">★ ${r.spec}</span>`:''}${inviteBadge(r)}</span>
         <div class="pz-efectos">${dondeEs(r)}${r.monthName} · ${r.type} · ${raceDesnivel(r)}${isInvited?' · te han invitado':''}</div>
         ${isLocked?motivoHTML('Pide estar entre los '+r.reqRanking+' primeros del ranking'):''}</span>
-    </div>`;
+    </div>${botonRecorrido(r)}`;
   }
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-carrera">${icono('calendario')}Carrera · temporada ${G.year}</div>
     <div class="pz-titulo">Calendario ${G.year}</div>
     <p class="pz-sub">Tu temporada de un vistazo.</p>
+    ${ESCENA.espana(G.openQuarters?.tab||[])}
     ${G.joinedCircuits.length>0?`<div class="pz-diag" style="margin-bottom:12px">Las carreras con «Liga» suman puntos</div>`:''}
     ${QUARTERS.map(q=>{
       const spec=specRaces.filter(r=>r.quarter===q.n);
@@ -513,6 +514,7 @@ function renderExpresCalendar(){
     <div class="pz-etiqueta acento">Exprés · temporada ${G.year}/3</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="pz-titulo">Elige 5 carreras</div><span class="pz-num" style="font-size:20px">${selIds.length}/${MAX}</span></div>
     <p class="pz-sub">Sin coste de inscripción.</p>
+    ${ESCENA.espana([])}
     <div class="pz-tarjeta" style="padding:2px 14px">
       ${allRaces.map(r=>{
         const sel=selIds.includes(r.id);
@@ -525,7 +527,7 @@ function renderExpresCalendar(){
           <span class="pz-fila-txt"><span style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><b>${esc(r.name)}</b>${nivelTag(r.tier)}</span>
             <div class="pz-efectos">${dondeEs(r)}${r.km} km · ${r.type} · ${r.monthName}</div>
             ${locked?motivoHTML(r.zegamaSpecial?'Para los 20 primeros del ranking, o con plaza por tiempo':'Ranking #'+r.reqRanking):zegamaBadge}</span>
-        </div>`;}).join('')}
+        </div>${botonRecorrido(r)}`;}).join('')}
     </div>
     <button class="pz-btn" onclick="G.screen='expresSponsors';render()" ${selIds.length<MAX?'disabled':''}>Continuar →</button>
     <button class="pz-btn sec" onclick="G.screen='expresSeasonStart';render()">← Volver</button>
@@ -861,13 +863,14 @@ function renderCalendar(){
         ${noMoney&&!sel?motivoHTML('No te llega'):''}
       </span>
       <span style="text-align:right"><div class="pz-num">${fmtEur(premioMax(r))}</div><div class="pz-efectos">${cost>0?'€'+cost+' inscr.':'sin inscripción'}</div></span>
-    </div>`;
+    </div>${botonRecorrido(r)}`;
   }
 
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-carrera">${icono('calendario')}Carrera · temporada ${G.year}</div>
     <div class="pz-titulo">Calendario anual</div>
-    <p class="pz-sub">Comunes y específicas de ${myLabel}.</p>
+    <p class="pz-sub">Comunes y específicas de ${myLabel}. En rojo, las tuyas; el número es el mes.</p>
+    ${ESCENA.espana(G.openQuarters?.cal||[])}
     <div class="pz-tarjeta">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
         <span class="pz-label">Inscripciones <button class="tip-btn" onclick="showTip('Inscripciones','La parte de tus ahorros que se va en inscripciones.<br><br>Desde el 85 % se pone en rojo: queda poco por si algo se rompe.')">ⓘ</button></span>
@@ -1308,12 +1311,13 @@ function renderMidSeasonCalendar(){
         <div class="pz-efectos">${dondeEs(r)}${r.monthName} · ${r.type} · ${raceDesnivel(r)}</div>
         ${isSel?'':pasada?motivoHTML('Ya ha pasado este año'):locked?motivoHTML(r.zegamaSpecial?'Invitan a los 20 primeros del ranking, o a quien haya bajado allí de 4 h 20 min':'Pide estar entre los '+r.reqRanking+' primeros del ranking'):noMoney?motivoHTML('No te llega'):''}</span>
       <span style="text-align:right"><div class="pz-num">${fmtEur(premioMax(r))}</div><div class="pz-efectos">${cost>0?'€'+cost+' inscr.':'sin inscripción'}</div></span>
-    </div>`;
+    </div>${botonRecorrido(r)}`;
   }
   el.innerHTML=`<div class="pz">
     <div class="pz-etiqueta fam-carrera">${icono('calendario')}Carrera · a mitad de temporada</div>
     <div class="pz-titulo">Cambiar el calendario</div>
     <p class="pz-sub">Solo se tocan las de los meses que quedan.</p>
+    ${ESCENA.espana(G.openQuarters?.mid||[])}
     ${QUARTERS.map(q=>{
       const specRaces=getSpecRaces().filter(r=>r.quarter===q.n);
       const races=carrerasDelAnio().filter(r=>r.quarter===q.n&&!specRaces.includes(r));

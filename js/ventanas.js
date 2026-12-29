@@ -12,7 +12,7 @@
 // ── Ventanas abiertas ──────────────────
 // La última manda: lo de debajo queda inerte (ni se toca ni se lee) hasta que se cierra.
 const VENTANAS=[];
-const CAPAS=['app','tab-nav','opinion','tip-overlay','tut-overlay','dialogo-overlay'];
+const CAPAS=['app','tab-nav','opinion','tip-overlay','tut-overlay','recorrido-overlay','dialogo-overlay'];
 function hayVentana(){return VENTANAS.length>0;}
 function marcaFondo(){
   const arriba=hayVentana()?VENTANAS[VENTANAS.length-1].id:null;
@@ -161,7 +161,7 @@ function tocaFundido(){
 // ── Teclas ─────────────────────────────
 // Escape cierra la ventana de arriba, y en una pregunta es «Cancelar». Enter y espacio pulsan lo que no es
 // un botón de verdad.
-const CIERRA={'dialogo-overlay':()=>window.cierraDialogo(false),'tip-overlay':()=>window.closeTip(),'tut-overlay':()=>window.closeTutorial(),opinion:()=>window.cerrarOpinion()};
+const CIERRA={'dialogo-overlay':()=>window.cierraDialogo(false),'tip-overlay':()=>window.closeTip(),'tut-overlay':()=>window.closeTutorial(),opinion:()=>window.cerrarOpinion(),'recorrido-overlay':()=>window.cierraRecorrido()};
 function teclaPulsada(e){
   if(e.key==='Escape'){if(hayVentana())CIERRA[VENTANAS[VENTANAS.length-1].id]();return;}
   if(e.key!=='Enter'&&e.key!==' ')return;

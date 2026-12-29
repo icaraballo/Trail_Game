@@ -40,7 +40,7 @@ module.exports=[
         clearInterval:'readonly', requestAnimationFrame:'readonly',
         console:'readonly', navigator:'readonly', alert:'readonly',
         confirm:'readonly', prompt:'readonly', atob:'readonly', btoa:'readonly',
-        TextEncoder:'readonly', TextDecoder:'readonly', Uint8Array:'readonly',
+        performance:'readonly', Path2D:'readonly', TextEncoder:'readonly', TextDecoder:'readonly', Uint8Array:'readonly',
         structuredClone:'readonly', getComputedStyle:'readonly', location:'readonly',
       },
     },

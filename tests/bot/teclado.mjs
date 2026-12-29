@@ -87,7 +87,7 @@ console.log('\n── Las ventanas ──');
 {
   // En el móvil todo esto pasa también, pero no se ve ningún marco
   const p=await abre({antes:c=>c('Emulation.setTouchEmulationEnabled',{enabled:true})});const {ev}=p;
-  const toca=async q=>{const [x,y]=await ev(`(()=>{const b=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];})()`);
+  const toca=async q=>{const [x,y]=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(q)});e.scrollIntoView({block:'center'});const b=e.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];})()`);
     await p.cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await p.cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await espera(350);};
   const marco=()=>ev(`document.activeElement.matches(':focus-visible')`);
   await ev(JUEGO+`G.screen='seasonStart';autoSave();openSaveScreen()`);await toca('[onclick^="confirmDeleteSlot"]');

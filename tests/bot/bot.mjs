@@ -15,7 +15,7 @@ const bot=fs.readFileSync(path.join(aqui,'jugador.js'),'utf8').trim().replace(/;
 async function corre(modo,semilla){
   let p;
   try{
-    p=await chrome.pagina({medios:[{name:'prefers-color-scheme',value:process.env.TEMA||'light'}]});
+    p=await chrome.pagina({medios:[{name:'prefers-color-scheme',value:process.env.TEMA||'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
     const r=await p.cmd('Runtime.evaluate',{expression:`${bot}(${JSON.stringify({recarga:process.env.RECARGA!=='0',vista:!!process.env.VISTA,tema:process.env.TEMA||'light',modo,semilla,pasos:1e9,ms:Number(segs)*1000})})`,awaitPromise:true,returnByValue:true},Number(segs)*1000+60000);
     if(r.exceptionDetails)return {modo,semilla,error:JSON.stringify(r.exceptionDetails).slice(0,800)};
     return JSON.parse(r.result.value);
